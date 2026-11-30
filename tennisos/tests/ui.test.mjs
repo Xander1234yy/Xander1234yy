@@ -52,7 +52,7 @@ for (const app of ['index.html', 'dist/TennisOS_v27.html']) {
   const stan = saved.find(m => m.opponent === 'Stan Claassen');
   eq([stan.score, stan.result, stan.ratingChange, stan.postRating], ['6-0, 6-1', 'win', '-0.0923', '6.9712'], `${app}: gecorrigeerde waarden opgeslagen`);
   eq(saved.every(m => !/Jesse/.test(m.opponent)), true, `${app}: uitgevinkte kaart niet opgeslagen`);
-  eq(saved.find(m => m.opponent === 'Joel Schenkers').importStatus, 'OCR-volledig; door gebruiker bevestigd', `${app}: status volledig`);
+  eq(saved.find(m => m.opponent === 'Joel Schenkers').importStatus, 'Import volledig; door gebruiker bevestigd', `${app}: status volledig`);
   // Nogmaals importeren → als bestaand gemarkeerd en standaard uit
   await page.evaluate(s => window.TennisOSImport.renderReview(document.getElementById('knltbReview'), s, { ownName: 'Xander Lacroix', existingMatches: JSON.parse(localStorage.getItem('tennisos_v01')).matches, onSave: window.TennisOSImport.saveRecords }), sample);
   eq(await page.isChecked('[data-include="0"]'), false, `${app}: bestaande wedstrijd standaard niet opnieuw geselecteerd`);
