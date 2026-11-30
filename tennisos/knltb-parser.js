@@ -27,7 +27,7 @@
 
   // Woorden die nooit in een spelersnaam voorkomen: labels, rondes,
   // categorieën, competities en clubnamen die in het project zijn gezien.
-  const NON_NAME_WORDS = new Set(['tennis', 'padel', 'toernooi', 'toernooien', 'club', 'tc', 'ltc', 'tv', 'tvc', 'ltv', 'tennisclub', 'tennisvereniging', 'tennispark', 'vereniging', 'finale', 'halve', 'kwart', 'kwartfinale', 'achtste', 'achtstefinale', 'ronde', 'round', 'groep', 'poule', 'jongens', 'meisjes', 'heren', 'dames', 'gemengd', 'mix', 'enkel', 'enkelspel', 'dubbel', 'dubbelspel', 'klasse', 'afdeling', 'competitie', 'competities', 'voorjaar', 'najaar', 'voorjaarscompetitie', 'najaarscompetitie', 'zomeravondcompetitie', 'wintercompetitie', 'knltb', 'junioren', 'senioren', 'jeugd', 'open', 'kampioenschap', 'kampioenschappen', 'clubkampioenschappen', 'baan', 'je', 'jd', 'he', 'hd', 'dd', 'gd', 'md', 'me', 'team', 'zondag', 'zaterdag', 'vrijdag', 'donderdag', 'woensdag', 'dinsdag', 'maandag', 'overzicht', 'startrating', 'rating', 'ratings', 'huidige', 'wedstrijd', 'wedstrijden', 'profiel', 'mijn', 'meer', 'gtr', 'brz', 'fresher', 'aope', 'tappes', 'gelaenbaek', 'rapid', 'margraten', 'kerkrade', 'sittard', 'sittardse', 'burght', 'ativu', 't/m', 'tm', 'jaar', 'winnaar', 'verliezer', 'uitslag', 'uitslagen', 'score', 'sets', 'games', 'opgave', 'walkover', 'seizoen', 'dss', 'categorie', 'speler', 'spelers', 'partner', 'tegenstander', 'bekijk', 'details', 'gespeeld', 'gepland', 'niet', 'tijd', 'datum', 'locatie', 'gewonnen', 'verloren', 'winst', 'verlies', 'won', 'lost', 'vs', 'tegen', 'bracket', 'schema', 'hoofdschema', 'troostronde', 'plaats', 'sportpark', 'park']);
+  const NON_NAME_WORDS = new Set(['tennis', 'padel', 'toernooi', 'toernooien', 'club', 'tc', 'ltc', 'tv', 'tvc', 'ltv', 'tennisclub', 'tennisvereniging', 'tennispark', 'vereniging', 'finale', 'halve', 'kwart', 'kwartfinale', 'achtste', 'achtstefinale', 'ronde', 'round', 'groep', 'poule', 'jongens', 'meisjes', 'heren', 'dames', 'gemengd', 'mix', 'enkel', 'enkelspel', 'dubbel', 'dubbelspel', 'klasse', 'afdeling', 'competitie', 'competities', 'voorjaar', 'najaar', 'voorjaarscompetitie', 'najaarscompetitie', 'zomeravondcompetitie', 'wintercompetitie', 'knltb', 'junioren', 'senioren', 'jeugd', 'open', 'kampioenschap', 'kampioenschappen', 'clubkampioenschappen', 'baan', 'je', 'jd', 'he', 'hd', 'dd', 'gd', 'md', 'me', 'team', 'zondag', 'zaterdag', 'vrijdag', 'donderdag', 'woensdag', 'dinsdag', 'maandag', 'overzicht', 'startrating', 'rating', 'ratings', 'huidige', 'wedstrijd', 'wedstrijden', 'profiel', 'mijn', 'gtr', 'brz', 'fresher', 'aope', 'tappes', 'gelaenbaek', 'rapid', 'margraten', 'kerkrade', 'sittard', 'sittardse', 'burght', 'ativu', 't/m', 'tm', 'jaar', 'winnaar', 'verliezer', 'uitslag', 'uitslagen', 'score', 'sets', 'games', 'opgave', 'walkover', 'seizoen', 'dss', 'categorie', 'speler', 'spelers', 'partner', 'tegenstander', 'bekijk', 'details', 'gespeeld', 'gepland', 'niet', 'tijd', 'datum', 'locatie', 'gewonnen', 'verloren', 'winst', 'verlies', 'won', 'lost', 'vs', 'tegen', 'bracket', 'schema', 'hoofdschema', 'troostronde', 'sportpark']);
 
   // Rondes / titels die in de metadata van een kaart staan.
   const ROUND_RE = /(halve\s*finale|kwart\s*finale|achtste\s*finale|\bfinale\b|\bfinal\b|ronde\s*\d+|round\s*\d+|groep\s*[a-z]\b|poule\s*[a-z0-9]+|troostronde|plaats\s*\d+\s*[\/-]\s*\d+|\b[hdgjm][ed]\s?[1-9]\b|\be[1-9]\b)/ig;
@@ -432,22 +432,34 @@
       const ga = d.y0 - prev.y1, gb = next.y0 - d.y1;
       if (gb > ga * 1.35 + 1) { gapVote++; gapCount++; } else if (ga > gb * 1.35 + 1) { gapVote--; gapCount++; }
     }
-    let orientation;
-    if (gapCount >= 1 && Math.abs(gapVote) >= Math.max(1, gapCount * 0.5)) orientation = gapVote > 0 ? 'below' : 'above';
-    else orientation = above > below ? 'above' : 'below';
-
-    // Kaartgrenzen: elke datumrij sluit (below) of opent (above) een kaart.
-    // Datumrijen zonder spelers in de buurt (bijv. 'seizoen 2026') tellen niet.
-    const separators = dateRows.map(r => r.yc);
-    const segments = [];
-    if (orientation === 'below') {
-      let prev = -Infinity;
-      for (const d of dateRows) { segments.push({ top: prev, bottom: d.y1 + hMed * 0.2, dateRow: d }); prev = d.y1 + hMed * 0.2; }
-      segments.push({ top: prev, bottom: Infinity, dateRow: null });
-    } else {
-      segments.push({ top: -Infinity, bottom: dateRows.length ? dateRows[0].y0 - hMed * 0.2 : Infinity, dateRow: null });
-      dateRows.forEach((d, i) => segments.push({ top: d.y0 - hMed * 0.2, bottom: i + 1 < dateRows.length ? dateRows[i + 1].y0 - hMed * 0.2 : Infinity, dateRow: d }));
+    const makeSegments = orient => {
+      const segs = [];
+      if (orient === 'below') {
+        let prev = -Infinity;
+        for (const d of dateRows) { segs.push({ top: prev, bottom: d.y1 + hMed * 0.2, dateRow: d }); prev = d.y1 + hMed * 0.2; }
+        segs.push({ top: prev, bottom: Infinity, dateRow: null });
+      } else {
+        segs.push({ top: -Infinity, bottom: dateRows.length ? dateRows[0].y0 - hMed * 0.2 : Infinity, dateRow: null });
+        dateRows.forEach((d, i) => segs.push({ top: d.y0 - hMed * 0.2, bottom: i + 1 < dateRows.length ? dateRows[i + 1].y0 - hMed * 0.2 : Infinity, dateRow: d }));
+      }
+      return segs;
+    };
+    // Kaarten (eigen speler + tegenstander) zonder datum bij een indeling.
+    const orphans = segs => segs.filter(sg => !sg.dateRow && rows.some(r => r.yc > sg.top && r.yc <= sg.bottom && r.players.some(p => p.own)) && rows.some(r => r.yc > sg.top && r.yc <= sg.bottom && r.players.some(p => !p.own))).length;
+    let orientation, orientationSure;
+    if (gapCount >= 1 && Math.abs(gapVote) >= Math.max(1, gapCount * 0.5)) { orientation = gapVote > 0 ? 'below' : 'above'; orientationSure = true; }
+    else {
+      // Geen duidelijke witruimte (bijv. geplakte tekst): kies de indeling waarbij
+      // geen kaart zonder datum overblijft. Blijft het onduidelijk, dan worden
+      // de datums alleen voorstellen.
+      const ob = orphans(makeSegments('below')), oa = orphans(makeSegments('above'));
+      if (ob !== oa) { orientation = ob < oa ? 'below' : 'above'; orientationSure = true; }
+      else { orientation = above > below ? 'above' : 'below'; orientationSure = false; }
     }
+    opts.orientationSure = orientationSure;
+
+    const separators = dateRows.map(r => r.yc);
+    const segments = makeSegments(orientation);
     const gaps = separators.slice(1).map((y, i) => y - separators[i]).filter(g => g > hMed * 3);
     const typicalCard = median(gaps) || hMed * 14;
 
@@ -549,8 +561,9 @@
     // Datum
     if (dateRow && dateRow.info.dates.length) {
       const ds = [...new Set(dateRow.info.dates.map(d => d.value))];
-      if (ds.length === 1) fields.date = ds[0];
-      else { uncertain.date = { suggestion: ds[0], reason: 'Meerdere datums op dezelfde rij gelezen.' }; }
+      if (ds.length > 1) uncertain.date = { suggestion: ds[0], reason: 'Meerdere datums op dezelfde rij gelezen.' };
+      else if (opts.orientationSure === false) uncertain.date = { suggestion: ds[0], reason: 'Niet zeker of de datum boven of onder de spelers van deze kaart staat; controleer of de datum bij deze wedstrijd hoort.' };
+      else fields.date = ds[0];
     } else if (dateRow) {
       issues.push('Datum op deze kaart niet leesbaar.');
     } else {

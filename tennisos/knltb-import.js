@@ -308,8 +308,8 @@
         partnerName: f.type === 'Dubbel' ? (f.partnerName || '') : '', partnerRating: f.type === 'Dubbel' ? (f.partnerRating || '') : '',
         opponent2: f.type === 'Dubbel' ? (f.opponent2 || '') : '', opponent2Rating: f.type === 'Dubbel' ? (f.opponent2Rating || '') : '',
         tournament: f.tournament || '', title: f.title || '', location: f.location || '', good: '', improve: '',
-        source: 'KNLTB-screenshot OCR (v27, door gebruiker gecontroleerd)', player: state.ctx.ownName || P.DEFAULT_OWN_NAME,
-        importStatus: missing.length ? 'OCR-onvolledig; controle nodig' : 'OCR-volledig; door gebruiker bevestigd', importMissingFields: missing,
+        source: `${state.ctx.sourceLabel || 'KNLTB-screenshot OCR'} (v27, door gebruiker gecontroleerd)`, player: state.ctx.ownName || P.DEFAULT_OWN_NAME,
+        importStatus: missing.length ? 'Import onvolledig; controle nodig' : 'Import volledig; door gebruiker bevestigd', importMissingFields: missing,
         importExcerpt: r.excerpt || ''
       };
       return record;
@@ -319,8 +319,131 @@
     state = null;
   }
 
+
+  // ───────────────────────── knop "Naar TennisOS" (bladwijzer) ─────────────────────────
+  // De knop draait op de MijnKNLTB-pagina (waar jij al bent ingelogd), verzamelt
+  // alle zichtbare woorden mét hun positie en stuurt die naar TennisOS. TennisOS
+  // gebruikt precies dezelfde parser als bij OCR, maar dan zonder leesfouten.
+  // Er gaat niets naar een server; je wachtwoord wordt niet gebruikt.
+  const KNOWN_SOURCE = /(^|\.)(toernooi\.nl|knltb\.nl|tennis\.nl)$/i;
+  function appUrl() { return location.origin + location.pathname; }
+  function bookmarkletSource(app) {
+    const code = function (A) {
+      var W = [], seen = new Map(), R = document.createRange(), T = document.createTreeWalker(document.body, 4), n, m, re;
+      function vis(el) { if (seen.has(el)) return seen.get(el); var s = getComputedStyle(el), v = s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity !== 0; seen.set(el, v); return v; }
+      while ((n = T.nextNode())) {
+        var t = n.nodeValue, p = n.parentElement;
+        if (!t || !t.trim() || !p || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(p.tagName) || !vis(p)) continue;
+        re = /\S+/g;
+        while ((m = re.exec(t))) {
+          R.setStart(n, m.index); R.setEnd(n, m.index + m[0].length);
+          var r = R.getClientRects()[0];
+          if (!r || r.width < 1 || r.height < 1) continue;
+          W.push([m[0], Math.round(r.left + scrollX), Math.round(r.top + scrollY), Math.round(r.right + scrollX), Math.round(r.bottom + scrollY)]);
+        }
+      }
+      if (!W.length) { alert('TennisOS: geen tekst gevonden op deze pagina.'); return; }
+      var w = window.open(A + '?van=knltb&t=' + Date.now() + '#knltb-bridge', 'tennisos');
+      if (!w) { alert('TennisOS: de pop-up werd geblokkeerd. Sta pop-ups toe voor deze site en probeer het opnieuw.'); return; }
+      var origin = A.replace(/^(https?:\/\/[^\/]+).*$/, '$1'), sent = false;
+      var data = { type: 'tennisos-knltb-words', v: 1, url: location.href, title: document.title, words: W };
+      function onMsg(e) { if (e.source === w && e.data && e.data.type === 'tennisos-ready') { w.postMessage(data, origin); sent = true; removeEventListener('message', onMsg); } }
+      addEventListener('message', onMsg);
+      setTimeout(function () { if (!sent) alert('TennisOS reageerde niet. Open TennisOS één keer gewoon en probeer het opnieuw.'); }, 30000);
+    };
+    return 'javascript:' + encodeURIComponent('(' + code.toString().replace(/\n\s*/g, ' ') + ')(' + JSON.stringify(app) + ');void 0');
+  }
+
+  /** Woorden uit de knop: [tekst, x0, y0, x1, y1] → parserwoorden. */
+  function wordsFromBridge(list) {
+    return (Array.isArray(list) ? list : []).filter(w => Array.isArray(w) && typeof w[0] === 'string' && w.slice(1, 5).every(Number.isFinite))
+      .slice(0, 200000).map(([text, x0, y0, x1, y1]) => ({ text: text.slice(0, 80), x0, y0, x1, y1, conf: 99 }));
+  }
+
+  /** Geplakte tekst (Ctrl+A, Ctrl+C op MijnKNLTB) → nepwoorden met posities per regel. */
+  function wordsFromText(text) {
+    // Bij kopiëren komen kolommen vaak op een eigen regel: losse scorecijfers,
+    // "Open", speelduur of ratingverandering. Die horen visueel bij de regel
+    // erboven (rechts ernaast) en worden daar weer aan vastgemaakt.
+    const ATTACH = /^\s*(?:[+\-−–]?\s*0[,.]\d{4}|\d{1,2}\s*[uh]\s*\d{1,2}\s*m(?:in)?|\d{1,2}|open)\s*$/i;
+    const lines = [];
+    for (const raw of String(text || '').replace(/\r/g, '').split('\n')) {
+      const line = raw.replace(/\t/g, '    ').replace(/\s+$/, '');
+      if (!line.trim()) { lines.push(null); continue; }
+      const prev = lines.length && lines[lines.length - 1];
+      if (prev && ATTACH.test(line)) { lines[lines.length - 1] = prev + '      ' + line.trim(); continue; }
+      lines.push(line);
+    }
+    const out = []; let y = 0;
+    for (const line of lines) {
+      if (line === null) { y += 14; continue; }
+      const re = /\S+/g; let m;
+      while ((m = re.exec(line))) out.push({ text: m[0], x0: m.index * 9, x1: (m.index + m[0].length) * 9, y0: y, y1: y + 16, conf: 90 });
+      y += 22;
+    }
+    return out;
+  }
+
+  function recordsFromWords(words, ownName) {
+    const parsed = P.parseWords(words, { ownName, passId: 'tekst', weight: 1 });
+    return P.finalize(P.mergeCandidates(parsed.candidates, { tolerance: Math.max(40, parsed.hMed * 2.5) }));
+  }
+
+  function showImportPanel() {
+    const btn = document.querySelector('[data-page=matches]');
+    if (typeof window.showPage === 'function') window.showPage('matches', btn);
+    const panel = $('knltbImportPanel'); if (panel && panel.scrollIntoView) panel.scrollIntoView({ block: 'start' });
+  }
+
+  function handleWords(words, meta) {
+    const status = $('knltbStatus'), review = $('knltbReview'), ownEl = $('knltbOwnName');
+    const ownName = (ownEl && ownEl.value.trim()) || P.DEFAULT_OWN_NAME;
+    const records = recordsFromWords(words, ownName);
+    window.TennisOSImport.lastText = { records, meta };
+    showImportPanel();
+    if (!records.length) {
+      status.textContent = `Geen wedstrijden met "${ownName}" gevonden in ${meta.label}. Er is niets opgeslagen.`;
+      review.innerHTML = '<p class="small">Open in MijnKNLTB de pagina met je wedstrijdresultaten, scroll tot alle wedstrijden zichtbaar zijn, en probeer het opnieuw. Controleer ook of je naam hierboven goed gespeld is.</p>';
+      return records;
+    }
+    status.textContent = `${records.length} wedstrijd(en) gelezen uit ${meta.label}. Controleer de gegevens hieronder; er is nog niets opgeslagen.`;
+    renderReview(review, records, { ownName, sourceLabel: meta.source, existingMatches: (getData() || {}).matches || [], onSave: saveRecords });
+    return records;
+  }
+
+  function initBridge() {
+    const link = $('knltbBookmarklet'), copyBtn = $('knltbCopyBookmarklet');
+    const code = bookmarkletSource(appUrl());
+    if (link) { link.href = code; link.addEventListener('click', e => { e.preventDefault(); alert('Sleep deze knop naar je bladwijzerbalk. Klik er daarna op terwijl je op je MijnKNLTB-resultatenpagina bent.'); }); }
+    if (copyBtn) copyBtn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(code); copyBtn.textContent = 'Gekopieerd ✓'; }
+      catch (e) { const ta = $('knltbBookmarkletCode'); if (ta) { ta.hidden = false; ta.value = code; ta.select(); } copyBtn.textContent = 'Selecteer en kopieer de code hieronder'; }
+    });
+    window.addEventListener('message', e => {
+      const d = e.data;
+      if (!d || d.type !== 'tennisos-knltb-words') return;
+      let host = '';
+      try { host = new URL(e.origin).hostname; } catch (err) { return; }
+      if (!KNOWN_SOURCE.test(host) && !confirm(`TennisOS heeft gegevens ontvangen van ${host}. Dit is geen KNLTB-site. Toch bekijken? (Er wordt niets opgeslagen zonder jouw controle.)`)) return;
+      handleWords(wordsFromBridge(d.words), { label: `de pagina "${String(d.title || host).slice(0, 80)}"`, source: 'MijnKNLTB-pagina via TennisOS-knop', url: d.url });
+      try { history.replaceState(null, '', location.pathname); } catch (err) { /* niet erg */ }
+    });
+    if (location.hash === '#knltb-bridge' && window.opener) {
+      try { window.opener.postMessage({ type: 'tennisos-ready' }, '*'); } catch (err) { /* opener weg */ }
+      const st = $('knltbStatus'); if (st) st.textContent = 'Gegevens van MijnKNLTB ontvangen…';
+      showImportPanel();
+    }
+    const pasteBtn = $('knltbPasteBtn');
+    if (pasteBtn) pasteBtn.addEventListener('click', () => {
+      const text = ($('knltbPaste') || {}).value || '';
+      if (!text.trim()) { $('knltbStatus').textContent = 'Plak eerst de tekst van je MijnKNLTB-pagina.'; return; }
+      handleWords(wordsFromText(text), { label: 'de geplakte tekst', source: 'Geplakte MijnKNLTB-tekst' });
+    });
+  }
+
   // ───────────────────────── koppeling aan de pagina ─────────────────────────
   function init() {
+    try { initBridge(); } catch (e) { console.error('TennisOS-knop', e); }
     const fileEl = $('knltbImage'), readBtn = $('knltbReadBtn'), status = $('knltbStatus'), review = $('knltbReview');
     if (!fileEl || !readBtn || !status || !review || !P) return;
     const ownEl = $('knltbOwnName');
@@ -364,6 +487,6 @@
     return { added, skipped };
   }
 
-  window.TennisOSImport = { analyseFile, renderReview, saveRecords, last: null };
+  window.TennisOSImport = { analyseFile, renderReview, saveRecords, bookmarkletSource, wordsFromText, wordsFromBridge, recordsFromWords, handleWords, last: null };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

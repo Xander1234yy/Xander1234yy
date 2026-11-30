@@ -118,6 +118,9 @@ button{transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
 
 
 /* v27 KNLTB-importcontrole */
+.kr-bridge{border:1px solid #d8ebdf;background:#f7fbf8;border-radius:14px;padding:12px 14px;margin:10px 0}.kr-bridge h4,#knltbImportPanel h4{margin:0 0 6px;font-size:15px}
+.kr-bm{display:inline-block;background:#08794e;color:#fff;border-radius:12px;padding:10px 14px;font-weight:700;text-decoration:none;cursor:grab}
+.kr-bridge ul{padding-left:18px;line-height:1.55}
 .kr-summary{background:#f0f7f3;border:1px solid #d8ebdf;border-radius:14px;padding:12px 14px;margin:12px 0;line-height:1.5}
 .kr-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
 .kr-card{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px;background:#fff}
@@ -196,7 +199,12 @@ button{transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
 <div class="field doubles-only" hidden><label>Naam dubbelpartner</label><input name="partnerName" placeholder="Naam partner"></div><div class="field doubles-only" hidden><label>Rating dubbelpartner (optioneel)</label><input name="partnerRating" type="number" min="1" max="9.99" step="0.0001" placeholder="Bijv. 6.2500"></div><div class="field doubles-only" hidden><label>Naam tegenstander 2</label><input name="opponent2" placeholder="Naam tweede tegenstander"></div><div class="field doubles-only" hidden><label>Rating tegenstander 2 (optioneel)</label><input name="opponent2Rating" type="number" min="1" max="9.99" step="0.0001" placeholder="Bijv. 6.7500"></div><div class="field"><label>Ratingverandering (optioneel)</label><input name="ratingChange" type="number" min="-5" max="5" step="0.0001" placeholder="Bijv. -0.0250"></div><div class="field"><label>Mijn rating na wedstrijd (optioneel)</label><input name="postRating" type="number" min="1" max="9.99" step="0.0001" placeholder="Alleen invullen als bekend"></div>
 <div class="field full"><label>Wat ging goed?</label><textarea name="good" placeholder="Bijv. veel druk met de forehand"></textarea></div><div class="field full"><label>Wat wil je verbeteren?</label><textarea name="improve" placeholder="Bijv. rustiger spelen op belangrijke punten"></textarea></div></div><div class="form-actions"><button type="button" class="secondary" onclick="toggleForm('matchForm')">Annuleren</button><button class="green">Wedstrijd opslaan</button></div></form></div>
 <div class="panel"><div id="matchesList" class="empty"><div class="emoji">🎾</div>Je wedstrijden verschijnen hier.</div></div>
-<div class="panel" id="knltbImportPanel" style="margin-top:16px"><h3>KNLTB-wedstrijden importeren · v27</h3><p class="small">Upload een (lange) screenshot van je wedstrijdresultaten in MijnKNLTB. TennisOS leest de hele afbeelding in delen, leest daarna elke wedstrijdkaart apart en toont alles eerst ter controle. <b>Er wordt niets opgeslagen voordat jij op Opslaan klikt.</b></p><p class="small">Onzekere gegevens (bijv. een slecht leesbare score, een ontbrekend plus/min-teken of een twijfelachtige naam) worden geel gemarkeerd en niet automatisch ingevuld. Een uitslag wordt alleen afgeleid uit een volledige, geldige tennisstand. Wedstrijden die alleen “Open” tonen krijgen geen uitslag. Clubnamen, toernooi- en categorieteksten worden nooit als tegenstander gebruikt.</p><p class="small"><a href="https://mijnknltb.toernooi.nl/" target="_blank" rel="noopener noreferrer">Open MijnKNLTB ↗</a></p><div class="formgrid"><div class="field"><label for="knltbOwnName">Jouw naam zoals in MijnKNLTB</label><input id="knltbOwnName" value="Xander Lacroix" autocomplete="name"></div><div class="field"><label for="knltbImage">Screenshot (PNG, JPG of WebP)</label><input id="knltbImage" type="file" accept="image/*"></div></div><div class="form-actions"><button type="button" id="knltbReadBtn">Lees screenshot</button></div><p id="knltbStatus" class="small" aria-live="polite"></p><div id="knltbReview"></div></div>
+<div class="panel" id="knltbImportPanel" style="margin-top:16px"><h3>KNLTB-wedstrijden importeren · v27</h3><p class="small">Upload een (lange) screenshot van je wedstrijdresultaten in MijnKNLTB. TennisOS leest de hele afbeelding in delen, leest daarna elke wedstrijdkaart apart en toont alles eerst ter controle. <b>Er wordt niets opgeslagen voordat jij op Opslaan klikt.</b></p><p class="small">Onzekere gegevens (bijv. een slecht leesbare score, een ontbrekend plus/min-teken of een twijfelachtige naam) worden geel gemarkeerd en niet automatisch ingevuld. Een uitslag wordt alleen afgeleid uit een volledige, geldige tennisstand. Wedstrijden die alleen “Open” tonen krijgen geen uitslag. Clubnamen, toernooi- en categorieteksten worden nooit als tegenstander gebruikt.</p><p class="small"><a href="https://mijnknltb.toernooi.nl/" target="_blank" rel="noopener noreferrer">Open MijnKNLTB ↗</a></p>
+<div class="kr-bridge"><h4>Snelste en nauwkeurigst: de knop “Naar TennisOS”</h4><p class="small">Eén keer instellen. Daarna open je MijnKNLTB zoals altijd (ingelogd), scroll je tot al je wedstrijden zichtbaar zijn, en tik je op de knop. TennisOS leest de tekst rechtstreeks van de pagina: geen OCR, geen leesfouten. Je wachtwoord wordt niet gebruikt en er gaat niets naar een server.</p>
+<p><a id="knltbBookmarklet" class="kr-bm" href="#">⇢ Naar TennisOS</a> <button type="button" class="secondary" id="knltbCopyBookmarklet">Kopieer knopcode</button></p><textarea id="knltbBookmarkletCode" class="kr-pre" hidden readonly rows="3" style="width:100%"></textarea>
+<details class="small"><summary>Zo stel je de knop in</summary><ul><li><b>Chrome of Safari op de computer:</b> toon de bladwijzerbalk (Chrome: Ctrl/Cmd+Shift+B) en sleep de groene knop “⇢ Naar TennisOS” erheen.</li><li><b>Safari op iPhone:</b> tik op “Kopieer knopcode”. Maak een bladwijzer van deze pagina (deelknop → Voeg bladwijzer toe) en noem hem “Naar TennisOS”. Open Bladwijzers → Wijzig → tik de bladwijzer aan → vervang het adres door de gekopieerde code → Gereed.</li><li><b>Gebruiken:</b> open je wedstrijdresultaten in MijnKNLTB, scroll naar beneden tot alles geladen is, en kies de bladwijzer “Naar TennisOS” (iPhone: via het bladwijzermenu). TennisOS opent met alle wedstrijden ter controle.</li><li>Krijg je een melding over pop-ups? Sta pop-ups toe voor de MijnKNLTB-site.</li></ul></details></div>
+<details class="small" style="margin:10px 0"><summary>Of: plak de tekst van de pagina</summary><p>Selecteer op de MijnKNLTB-pagina alles (Ctrl/Cmd+A), kopieer (Ctrl/Cmd+C) en plak het hier. Minder nauwkeurig dan de knop: scores die in losse kolommen staan worden dan vaak niet herkend.</p><div class="field"><textarea id="knltbPaste" rows="5" placeholder="Plak hier de tekst van je MijnKNLTB-pagina"></textarea></div><div class="form-actions"><button type="button" class="secondary" id="knltbPasteBtn">Lees geplakte tekst</button></div></details>
+<h4 style="margin:14px 0 6px">Of: lees een screenshot</h4><div class="formgrid"><div class="field"><label for="knltbOwnName">Jouw naam zoals in MijnKNLTB</label><input id="knltbOwnName" value="Xander Lacroix" autocomplete="name"></div><div class="field"><label for="knltbImage">Screenshot (PNG, JPG of WebP)</label><input id="knltbImage" type="file" accept="image/*"></div></div><div class="form-actions"><button type="button" id="knltbReadBtn">Lees screenshot</button></div><p id="knltbStatus" class="small" aria-live="polite"></p><div id="knltbReview"></div></div>
 </section>
 <section class="page" id="training">
 <div class="page-intro"><span class="page-kicker">TRAININGSLOGBOEK</span><h2>Training.</h2><p class="subtitle">Registreer trainingssessies en ontdek waar je tijd naartoe gaat.</p></div>
@@ -805,7 +813,7 @@ renderRallyPreview();
 
   // Woorden die nooit in een spelersnaam voorkomen: labels, rondes,
   // categorieën, competities en clubnamen die in het project zijn gezien.
-  const NON_NAME_WORDS = new Set(['tennis', 'padel', 'toernooi', 'toernooien', 'club', 'tc', 'ltc', 'tv', 'tvc', 'ltv', 'tennisclub', 'tennisvereniging', 'tennispark', 'vereniging', 'finale', 'halve', 'kwart', 'kwartfinale', 'achtste', 'achtstefinale', 'ronde', 'round', 'groep', 'poule', 'jongens', 'meisjes', 'heren', 'dames', 'gemengd', 'mix', 'enkel', 'enkelspel', 'dubbel', 'dubbelspel', 'klasse', 'afdeling', 'competitie', 'competities', 'voorjaar', 'najaar', 'voorjaarscompetitie', 'najaarscompetitie', 'zomeravondcompetitie', 'wintercompetitie', 'knltb', 'junioren', 'senioren', 'jeugd', 'open', 'kampioenschap', 'kampioenschappen', 'clubkampioenschappen', 'baan', 'je', 'jd', 'he', 'hd', 'dd', 'gd', 'md', 'me', 'team', 'zondag', 'zaterdag', 'vrijdag', 'donderdag', 'woensdag', 'dinsdag', 'maandag', 'overzicht', 'startrating', 'rating', 'ratings', 'huidige', 'wedstrijd', 'wedstrijden', 'profiel', 'mijn', 'meer', 'gtr', 'brz', 'fresher', 'aope', 'tappes', 'gelaenbaek', 'rapid', 'margraten', 'kerkrade', 'sittard', 'sittardse', 'burght', 'ativu', 't/m', 'tm', 'jaar', 'winnaar', 'verliezer', 'uitslag', 'uitslagen', 'score', 'sets', 'games', 'opgave', 'walkover', 'seizoen', 'dss', 'categorie', 'speler', 'spelers', 'partner', 'tegenstander', 'bekijk', 'details', 'gespeeld', 'gepland', 'niet', 'tijd', 'datum', 'locatie', 'gewonnen', 'verloren', 'winst', 'verlies', 'won', 'lost', 'vs', 'tegen', 'bracket', 'schema', 'hoofdschema', 'troostronde', 'plaats', 'sportpark', 'park']);
+  const NON_NAME_WORDS = new Set(['tennis', 'padel', 'toernooi', 'toernooien', 'club', 'tc', 'ltc', 'tv', 'tvc', 'ltv', 'tennisclub', 'tennisvereniging', 'tennispark', 'vereniging', 'finale', 'halve', 'kwart', 'kwartfinale', 'achtste', 'achtstefinale', 'ronde', 'round', 'groep', 'poule', 'jongens', 'meisjes', 'heren', 'dames', 'gemengd', 'mix', 'enkel', 'enkelspel', 'dubbel', 'dubbelspel', 'klasse', 'afdeling', 'competitie', 'competities', 'voorjaar', 'najaar', 'voorjaarscompetitie', 'najaarscompetitie', 'zomeravondcompetitie', 'wintercompetitie', 'knltb', 'junioren', 'senioren', 'jeugd', 'open', 'kampioenschap', 'kampioenschappen', 'clubkampioenschappen', 'baan', 'je', 'jd', 'he', 'hd', 'dd', 'gd', 'md', 'me', 'team', 'zondag', 'zaterdag', 'vrijdag', 'donderdag', 'woensdag', 'dinsdag', 'maandag', 'overzicht', 'startrating', 'rating', 'ratings', 'huidige', 'wedstrijd', 'wedstrijden', 'profiel', 'mijn', 'gtr', 'brz', 'fresher', 'aope', 'tappes', 'gelaenbaek', 'rapid', 'margraten', 'kerkrade', 'sittard', 'sittardse', 'burght', 'ativu', 't/m', 'tm', 'jaar', 'winnaar', 'verliezer', 'uitslag', 'uitslagen', 'score', 'sets', 'games', 'opgave', 'walkover', 'seizoen', 'dss', 'categorie', 'speler', 'spelers', 'partner', 'tegenstander', 'bekijk', 'details', 'gespeeld', 'gepland', 'niet', 'tijd', 'datum', 'locatie', 'gewonnen', 'verloren', 'winst', 'verlies', 'won', 'lost', 'vs', 'tegen', 'bracket', 'schema', 'hoofdschema', 'troostronde', 'sportpark']);
 
   // Rondes / titels die in de metadata van een kaart staan.
   const ROUND_RE = /(halve\s*finale|kwart\s*finale|achtste\s*finale|\bfinale\b|\bfinal\b|ronde\s*\d+|round\s*\d+|groep\s*[a-z]\b|poule\s*[a-z0-9]+|troostronde|plaats\s*\d+\s*[\/-]\s*\d+|\b[hdgjm][ed]\s?[1-9]\b|\be[1-9]\b)/ig;
@@ -1210,22 +1218,34 @@ renderRallyPreview();
       const ga = d.y0 - prev.y1, gb = next.y0 - d.y1;
       if (gb > ga * 1.35 + 1) { gapVote++; gapCount++; } else if (ga > gb * 1.35 + 1) { gapVote--; gapCount++; }
     }
-    let orientation;
-    if (gapCount >= 1 && Math.abs(gapVote) >= Math.max(1, gapCount * 0.5)) orientation = gapVote > 0 ? 'below' : 'above';
-    else orientation = above > below ? 'above' : 'below';
-
-    // Kaartgrenzen: elke datumrij sluit (below) of opent (above) een kaart.
-    // Datumrijen zonder spelers in de buurt (bijv. 'seizoen 2026') tellen niet.
-    const separators = dateRows.map(r => r.yc);
-    const segments = [];
-    if (orientation === 'below') {
-      let prev = -Infinity;
-      for (const d of dateRows) { segments.push({ top: prev, bottom: d.y1 + hMed * 0.2, dateRow: d }); prev = d.y1 + hMed * 0.2; }
-      segments.push({ top: prev, bottom: Infinity, dateRow: null });
-    } else {
-      segments.push({ top: -Infinity, bottom: dateRows.length ? dateRows[0].y0 - hMed * 0.2 : Infinity, dateRow: null });
-      dateRows.forEach((d, i) => segments.push({ top: d.y0 - hMed * 0.2, bottom: i + 1 < dateRows.length ? dateRows[i + 1].y0 - hMed * 0.2 : Infinity, dateRow: d }));
+    const makeSegments = orient => {
+      const segs = [];
+      if (orient === 'below') {
+        let prev = -Infinity;
+        for (const d of dateRows) { segs.push({ top: prev, bottom: d.y1 + hMed * 0.2, dateRow: d }); prev = d.y1 + hMed * 0.2; }
+        segs.push({ top: prev, bottom: Infinity, dateRow: null });
+      } else {
+        segs.push({ top: -Infinity, bottom: dateRows.length ? dateRows[0].y0 - hMed * 0.2 : Infinity, dateRow: null });
+        dateRows.forEach((d, i) => segs.push({ top: d.y0 - hMed * 0.2, bottom: i + 1 < dateRows.length ? dateRows[i + 1].y0 - hMed * 0.2 : Infinity, dateRow: d }));
+      }
+      return segs;
+    };
+    // Kaarten (eigen speler + tegenstander) zonder datum bij een indeling.
+    const orphans = segs => segs.filter(sg => !sg.dateRow && rows.some(r => r.yc > sg.top && r.yc <= sg.bottom && r.players.some(p => p.own)) && rows.some(r => r.yc > sg.top && r.yc <= sg.bottom && r.players.some(p => !p.own))).length;
+    let orientation, orientationSure;
+    if (gapCount >= 1 && Math.abs(gapVote) >= Math.max(1, gapCount * 0.5)) { orientation = gapVote > 0 ? 'below' : 'above'; orientationSure = true; }
+    else {
+      // Geen duidelijke witruimte (bijv. geplakte tekst): kies de indeling waarbij
+      // geen kaart zonder datum overblijft. Blijft het onduidelijk, dan worden
+      // de datums alleen voorstellen.
+      const ob = orphans(makeSegments('below')), oa = orphans(makeSegments('above'));
+      if (ob !== oa) { orientation = ob < oa ? 'below' : 'above'; orientationSure = true; }
+      else { orientation = above > below ? 'above' : 'below'; orientationSure = false; }
     }
+    opts.orientationSure = orientationSure;
+
+    const separators = dateRows.map(r => r.yc);
+    const segments = makeSegments(orientation);
     const gaps = separators.slice(1).map((y, i) => y - separators[i]).filter(g => g > hMed * 3);
     const typicalCard = median(gaps) || hMed * 14;
 
@@ -1327,8 +1347,9 @@ renderRallyPreview();
     // Datum
     if (dateRow && dateRow.info.dates.length) {
       const ds = [...new Set(dateRow.info.dates.map(d => d.value))];
-      if (ds.length === 1) fields.date = ds[0];
-      else { uncertain.date = { suggestion: ds[0], reason: 'Meerdere datums op dezelfde rij gelezen.' }; }
+      if (ds.length > 1) uncertain.date = { suggestion: ds[0], reason: 'Meerdere datums op dezelfde rij gelezen.' };
+      else if (opts.orientationSure === false) uncertain.date = { suggestion: ds[0], reason: 'Niet zeker of de datum boven of onder de spelers van deze kaart staat; controleer of de datum bij deze wedstrijd hoort.' };
+      else fields.date = ds[0];
     } else if (dateRow) {
       issues.push('Datum op deze kaart niet leesbaar.');
     } else {
@@ -1957,8 +1978,8 @@ renderRallyPreview();
         partnerName: f.type === 'Dubbel' ? (f.partnerName || '') : '', partnerRating: f.type === 'Dubbel' ? (f.partnerRating || '') : '',
         opponent2: f.type === 'Dubbel' ? (f.opponent2 || '') : '', opponent2Rating: f.type === 'Dubbel' ? (f.opponent2Rating || '') : '',
         tournament: f.tournament || '', title: f.title || '', location: f.location || '', good: '', improve: '',
-        source: 'KNLTB-screenshot OCR (v27, door gebruiker gecontroleerd)', player: state.ctx.ownName || P.DEFAULT_OWN_NAME,
-        importStatus: missing.length ? 'OCR-onvolledig; controle nodig' : 'OCR-volledig; door gebruiker bevestigd', importMissingFields: missing,
+        source: `${state.ctx.sourceLabel || 'KNLTB-screenshot OCR'} (v27, door gebruiker gecontroleerd)`, player: state.ctx.ownName || P.DEFAULT_OWN_NAME,
+        importStatus: missing.length ? 'Import onvolledig; controle nodig' : 'Import volledig; door gebruiker bevestigd', importMissingFields: missing,
         importExcerpt: r.excerpt || ''
       };
       return record;
@@ -1968,8 +1989,131 @@ renderRallyPreview();
     state = null;
   }
 
+
+  // ───────────────────────── knop "Naar TennisOS" (bladwijzer) ─────────────────────────
+  // De knop draait op de MijnKNLTB-pagina (waar jij al bent ingelogd), verzamelt
+  // alle zichtbare woorden mét hun positie en stuurt die naar TennisOS. TennisOS
+  // gebruikt precies dezelfde parser als bij OCR, maar dan zonder leesfouten.
+  // Er gaat niets naar een server; je wachtwoord wordt niet gebruikt.
+  const KNOWN_SOURCE = /(^|\.)(toernooi\.nl|knltb\.nl|tennis\.nl)$/i;
+  function appUrl() { return location.origin + location.pathname; }
+  function bookmarkletSource(app) {
+    const code = function (A) {
+      var W = [], seen = new Map(), R = document.createRange(), T = document.createTreeWalker(document.body, 4), n, m, re;
+      function vis(el) { if (seen.has(el)) return seen.get(el); var s = getComputedStyle(el), v = s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity !== 0; seen.set(el, v); return v; }
+      while ((n = T.nextNode())) {
+        var t = n.nodeValue, p = n.parentElement;
+        if (!t || !t.trim() || !p || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(p.tagName) || !vis(p)) continue;
+        re = /\S+/g;
+        while ((m = re.exec(t))) {
+          R.setStart(n, m.index); R.setEnd(n, m.index + m[0].length);
+          var r = R.getClientRects()[0];
+          if (!r || r.width < 1 || r.height < 1) continue;
+          W.push([m[0], Math.round(r.left + scrollX), Math.round(r.top + scrollY), Math.round(r.right + scrollX), Math.round(r.bottom + scrollY)]);
+        }
+      }
+      if (!W.length) { alert('TennisOS: geen tekst gevonden op deze pagina.'); return; }
+      var w = window.open(A + '?van=knltb&t=' + Date.now() + '#knltb-bridge', 'tennisos');
+      if (!w) { alert('TennisOS: de pop-up werd geblokkeerd. Sta pop-ups toe voor deze site en probeer het opnieuw.'); return; }
+      var origin = A.replace(/^(https?:\/\/[^\/]+).*$/, '$1'), sent = false;
+      var data = { type: 'tennisos-knltb-words', v: 1, url: location.href, title: document.title, words: W };
+      function onMsg(e) { if (e.source === w && e.data && e.data.type === 'tennisos-ready') { w.postMessage(data, origin); sent = true; removeEventListener('message', onMsg); } }
+      addEventListener('message', onMsg);
+      setTimeout(function () { if (!sent) alert('TennisOS reageerde niet. Open TennisOS één keer gewoon en probeer het opnieuw.'); }, 30000);
+    };
+    return 'javascript:' + encodeURIComponent('(' + code.toString().replace(/\n\s*/g, ' ') + ')(' + JSON.stringify(app) + ');void 0');
+  }
+
+  /** Woorden uit de knop: [tekst, x0, y0, x1, y1] → parserwoorden. */
+  function wordsFromBridge(list) {
+    return (Array.isArray(list) ? list : []).filter(w => Array.isArray(w) && typeof w[0] === 'string' && w.slice(1, 5).every(Number.isFinite))
+      .slice(0, 200000).map(([text, x0, y0, x1, y1]) => ({ text: text.slice(0, 80), x0, y0, x1, y1, conf: 99 }));
+  }
+
+  /** Geplakte tekst (Ctrl+A, Ctrl+C op MijnKNLTB) → nepwoorden met posities per regel. */
+  function wordsFromText(text) {
+    // Bij kopiëren komen kolommen vaak op een eigen regel: losse scorecijfers,
+    // "Open", speelduur of ratingverandering. Die horen visueel bij de regel
+    // erboven (rechts ernaast) en worden daar weer aan vastgemaakt.
+    const ATTACH = /^\s*(?:[+\-−–]?\s*0[,.]\d{4}|\d{1,2}\s*[uh]\s*\d{1,2}\s*m(?:in)?|\d{1,2}|open)\s*$/i;
+    const lines = [];
+    for (const raw of String(text || '').replace(/\r/g, '').split('\n')) {
+      const line = raw.replace(/\t/g, '    ').replace(/\s+$/, '');
+      if (!line.trim()) { lines.push(null); continue; }
+      const prev = lines.length && lines[lines.length - 1];
+      if (prev && ATTACH.test(line)) { lines[lines.length - 1] = prev + '      ' + line.trim(); continue; }
+      lines.push(line);
+    }
+    const out = []; let y = 0;
+    for (const line of lines) {
+      if (line === null) { y += 14; continue; }
+      const re = /\S+/g; let m;
+      while ((m = re.exec(line))) out.push({ text: m[0], x0: m.index * 9, x1: (m.index + m[0].length) * 9, y0: y, y1: y + 16, conf: 90 });
+      y += 22;
+    }
+    return out;
+  }
+
+  function recordsFromWords(words, ownName) {
+    const parsed = P.parseWords(words, { ownName, passId: 'tekst', weight: 1 });
+    return P.finalize(P.mergeCandidates(parsed.candidates, { tolerance: Math.max(40, parsed.hMed * 2.5) }));
+  }
+
+  function showImportPanel() {
+    const btn = document.querySelector('[data-page=matches]');
+    if (typeof window.showPage === 'function') window.showPage('matches', btn);
+    const panel = $('knltbImportPanel'); if (panel && panel.scrollIntoView) panel.scrollIntoView({ block: 'start' });
+  }
+
+  function handleWords(words, meta) {
+    const status = $('knltbStatus'), review = $('knltbReview'), ownEl = $('knltbOwnName');
+    const ownName = (ownEl && ownEl.value.trim()) || P.DEFAULT_OWN_NAME;
+    const records = recordsFromWords(words, ownName);
+    window.TennisOSImport.lastText = { records, meta };
+    showImportPanel();
+    if (!records.length) {
+      status.textContent = `Geen wedstrijden met "${ownName}" gevonden in ${meta.label}. Er is niets opgeslagen.`;
+      review.innerHTML = '<p class="small">Open in MijnKNLTB de pagina met je wedstrijdresultaten, scroll tot alle wedstrijden zichtbaar zijn, en probeer het opnieuw. Controleer ook of je naam hierboven goed gespeld is.</p>';
+      return records;
+    }
+    status.textContent = `${records.length} wedstrijd(en) gelezen uit ${meta.label}. Controleer de gegevens hieronder; er is nog niets opgeslagen.`;
+    renderReview(review, records, { ownName, sourceLabel: meta.source, existingMatches: (getData() || {}).matches || [], onSave: saveRecords });
+    return records;
+  }
+
+  function initBridge() {
+    const link = $('knltbBookmarklet'), copyBtn = $('knltbCopyBookmarklet');
+    const code = bookmarkletSource(appUrl());
+    if (link) { link.href = code; link.addEventListener('click', e => { e.preventDefault(); alert('Sleep deze knop naar je bladwijzerbalk. Klik er daarna op terwijl je op je MijnKNLTB-resultatenpagina bent.'); }); }
+    if (copyBtn) copyBtn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(code); copyBtn.textContent = 'Gekopieerd ✓'; }
+      catch (e) { const ta = $('knltbBookmarkletCode'); if (ta) { ta.hidden = false; ta.value = code; ta.select(); } copyBtn.textContent = 'Selecteer en kopieer de code hieronder'; }
+    });
+    window.addEventListener('message', e => {
+      const d = e.data;
+      if (!d || d.type !== 'tennisos-knltb-words') return;
+      let host = '';
+      try { host = new URL(e.origin).hostname; } catch (err) { return; }
+      if (!KNOWN_SOURCE.test(host) && !confirm(`TennisOS heeft gegevens ontvangen van ${host}. Dit is geen KNLTB-site. Toch bekijken? (Er wordt niets opgeslagen zonder jouw controle.)`)) return;
+      handleWords(wordsFromBridge(d.words), { label: `de pagina "${String(d.title || host).slice(0, 80)}"`, source: 'MijnKNLTB-pagina via TennisOS-knop', url: d.url });
+      try { history.replaceState(null, '', location.pathname); } catch (err) { /* niet erg */ }
+    });
+    if (location.hash === '#knltb-bridge' && window.opener) {
+      try { window.opener.postMessage({ type: 'tennisos-ready' }, '*'); } catch (err) { /* opener weg */ }
+      const st = $('knltbStatus'); if (st) st.textContent = 'Gegevens van MijnKNLTB ontvangen…';
+      showImportPanel();
+    }
+    const pasteBtn = $('knltbPasteBtn');
+    if (pasteBtn) pasteBtn.addEventListener('click', () => {
+      const text = ($('knltbPaste') || {}).value || '';
+      if (!text.trim()) { $('knltbStatus').textContent = 'Plak eerst de tekst van je MijnKNLTB-pagina.'; return; }
+      handleWords(wordsFromText(text), { label: 'de geplakte tekst', source: 'Geplakte MijnKNLTB-tekst' });
+    });
+  }
+
   // ───────────────────────── koppeling aan de pagina ─────────────────────────
   function init() {
+    try { initBridge(); } catch (e) { console.error('TennisOS-knop', e); }
     const fileEl = $('knltbImage'), readBtn = $('knltbReadBtn'), status = $('knltbStatus'), review = $('knltbReview');
     if (!fileEl || !readBtn || !status || !review || !P) return;
     const ownEl = $('knltbOwnName');
@@ -2013,7 +2157,7 @@ renderRallyPreview();
     return { added, skipped };
   }
 
-  window.TennisOSImport = { analyseFile, renderReview, saveRecords, last: null };
+  window.TennisOSImport = { analyseFile, renderReview, saveRecords, bookmarkletSource, wordsFromText, wordsFromBridge, recordsFromWords, handleWords, last: null };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 

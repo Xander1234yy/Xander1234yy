@@ -132,6 +132,7 @@ eq(P.interpretScore([{ digits: '11' }], [{ digits: '66' }]).status === 'certain'
   // Naamwoorden mét tussenvoegsels en 't
   const r = parse(card(0, { top: ["Lucas van 't Hof", '(5,5223)', '6 5 10'], bottom: ['Xander Lacroix', '(6,3688)', '1 7 4'] }));
   eq(r[0].fields.opponent, "Lucas van 't Hof", "tussenvoegsel 't in naam");
+  for (const n of ['Olivier van der Meer', 'Daan Park', 'Sem Plaats', 'Anna de Bos']) { const x = parse(card(0, { top: [n, '(7,2161)', '3 6 7'] })); eq(x[0].fields.opponent, n, `achternaam die ook een woord is: ${n}`); }
   eq(r[0].fields.score, '1-6, 7-5, 4-10', 'eigen perspectief: Xander onder, score omgedraaid t.o.v. bovenste rij');
   eq(r[0].fields.result, 'loss', 'verloren via supertiebreak');
 }
