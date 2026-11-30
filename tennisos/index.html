@@ -1,0 +1,970 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TennisOS</title>
+<style>
+:root{--bg:#f5f5f7;--card:#fff;--ink:#171719;--muted:#777980;--line:#e8e8ec;--green:#18794e;--mint:#e5f5ec;--blue:#eaf2ff;--shadow:0 8px 30px #1018280a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px -apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:11px 15px;background:#171719;color:#fff;font-weight:600}button.secondary{background:#f0f0f3;color:#25252a}button.green{background:var(--green)}.app{max-width:1240px;margin:auto;padding:24px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:25px}.brand{display:flex;align-items:center;gap:12px}.logo{height:42px;width:42px;border-radius:14px;background:#174d38;color:white;display:grid;place-items:center;font-size:22px}.brand h1{font-size:22px;margin:0;letter-spacing:-.7px}.brand p{margin:3px 0 0;color:var(--muted);font-size:12px}.header-right{display:flex;gap:8px;align-items:center}.pill{background:#e5f5ec;color:#176744;border-radius:999px;padding:7px 11px;font-size:12px;font-weight:700}
+.layout{display:grid;grid-template-columns:220px 1fr;gap:24px}.nav{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px;height:max-content;position:sticky;top:16px}.nav button{display:flex;width:100%;gap:11px;align-items:center;background:transparent;color:#5d5f66;text-align:left;margin:3px 0;padding:12px;font-weight:600}.nav button.active{background:#edf6f0;color:#176744}.nav .navfoot{border-top:1px solid var(--line);margin-top:12px;padding:14px 10px 5px;color:var(--muted);font-size:12px;line-height:1.5}
+h2{font-size:30px;letter-spacing:-1px;margin:0 0 7px}.subtitle{color:var(--muted);margin:0 0 24px}.page{display:none}.page.active{display:block}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}.stat,.panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:var(--shadow)}.stat .label{color:var(--muted);font-size:12px}.stat .num{font-size:30px;font-weight:700;letter-spacing:-1px;margin:9px 0 4px}.stat .hint{font-size:12px;color:var(--green)}.two{display:grid;grid-template-columns:1.2fr .8fr;gap:16px}.panel h3{margin:0 0 15px;font-size:17px;letter-spacing:-.3px}.empty{padding:25px 10px;text-align:center;color:var(--muted);line-height:1.6}.empty .emoji{font-size:28px;margin-bottom:8px}.list{display:flex;flex-direction:column;gap:10px}.item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border-bottom:0}.item strong{display:block}.item small{display:block;color:var(--muted);margin-top:4px}.result{border-radius:999px;padding:5px 9px;font-size:11px;font-weight:700}.win{background:#e5f5ec;color:#176744}.loss{background:#fff0ee;color:#b53b30}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.toolbar h2{margin:0}.toolbar-actions{display:flex;gap:8px;flex-wrap:wrap}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.field{display:flex;flex-direction:column;gap:7px}.field.full{grid-column:1/-1}.field label{font-size:12px;color:#62646b;font-weight:650}.field input,.field select,.field textarea{border:1px solid #dedee4;border-radius:11px;padding:11px 12px;background:#fff;color:var(--ink);width:100%;outline:none}.field textarea{min-height:84px;resize:vertical}.field input:focus,.field select:focus,.field textarea:focus{border-color:#58a17c;box-shadow:0 0 0 3px #58a17c22}.form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}.notice{background:#f0f7f3;border:1px solid #d8ebdf;color:#295c42;border-radius:14px;padding:13px 15px;font-size:13px;line-height:1.5;margin-bottom:16px}.chart{display:flex;align-items:end;gap:10px;height:150px;padding:10px 0 0}.barwrap{flex:1;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:8px}.bar{width:100%;max-width:42px;min-height:3px;background:#b5dfc7;border-radius:8px 8px 3px 3px}.barlabel{font-size:11px;color:var(--muted)}.videoarea{border:1px dashed #c7c8cf;border-radius:16px;padding:22px;text-align:center;background:#fafafd}.videoarea input{max-width:100%}video{width:100%;max-height:390px;border-radius:14px;background:#111;margin-top:14px}.framegrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}.framegrid canvas{width:100%;border-radius:10px;background:#eee}.small{font-size:12px;color:var(--muted);line-height:1.55}.footer{padding:25px 0 8px;color:var(--muted);font-size:11px;text-align:center}
+
+/* Verfijnde indeling voor tactiek, planning en doelen */
+.section-split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(300px,.95fr);gap:16px;align-items:start}
+.section-stack{display:grid;gap:16px;align-content:start}
+.panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
+.panel-head h3{margin-bottom:5px}
+.rally-card{border:1px solid #dfe9e3;border-radius:18px;background:linear-gradient(180deg,#f7fbf8,#edf6f0);padding:16px;overflow:hidden}
+.rally-card-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:12px}
+.rally-card-top strong{font-size:16px;letter-spacing:-.3px}
+.rally-tag{display:inline-flex;align-items:center;border-radius:999px;background:#e1f1e7;color:#176744;padding:5px 9px;font-size:11px;font-weight:700;white-space:nowrap}
+.rally-svg{display:block;width:100%;max-width:420px;height:auto;margin:0 auto;border-radius:13px}
+.rally-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+.rally-detail{background:#fff;border:1px solid #e5eee8;border-radius:12px;padding:10px;min-width:0}
+.rally-detail span{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
+.rally-detail strong{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.rally-cue{margin-top:10px;background:#fff;border-radius:12px;padding:11px 12px;font-size:13px;line-height:1.5}
+.section-intro{color:var(--muted);font-size:13px;line-height:1.5;margin:-5px 0 16px}
+.goal-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:15px 0;border-bottom:1px solid var(--line)}
+.goal-item:last-child{border-bottom:0}
+.goal-title{font-weight:700;font-size:15px;line-height:1.4}
+.goal-meta{font-size:12px;color:var(--muted);line-height:1.6;margin-top:4px}
+.goal-measure{font-size:13px;line-height:1.5;margin-top:7px}
+.goal-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.coach-note{padding:14px 0;border-bottom:1px solid var(--line)}.coach-note:last-child{border-bottom:0}
+.coach-note-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.coach-note p{margin:8px 0 0;line-height:1.55;white-space:pre-wrap}
+.plan-item{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:13px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}.plan-item:last-child{border-bottom:0}
+.plan-date{background:#f1f5f2;border-radius:12px;padding:8px 5px;text-align:center}.plan-date b{display:block;font-size:20px;line-height:1.1}.plan-date span{font-size:10px;text-transform:uppercase;color:var(--muted);font-weight:700}
+.priority{display:inline-block;padding:4px 8px;border-radius:999px;background:#f0f0f3;color:#555;font-size:10px;font-weight:700;margin-top:6px}.priority.high{background:#fff0df;color:#8b4a00}.priority.low{background:#eaf2ff;color:#315e9c}
+@media(max-width:850px){.section-split{grid-template-columns:1fr}.rally-card{padding:12px}}
+@media(max-width:520px){.rally-details{grid-template-columns:1fr 1fr}.goal-item{grid-template-columns:1fr}.goal-actions{justify-content:flex-start}.plan-item{grid-template-columns:48px minmax(0,1fr) auto;gap:9px}.rally-card-top{flex-direction:column}}
+@media(max-width:850px){.app{padding:14px}.layout{grid-template-columns:1fr}.nav{position:static;display:flex;overflow:auto;padding:7px}.nav button{width:auto;white-space:nowrap;margin:0;padding:10px}.nav .navfoot{display:none}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.header-right .pill{display:none}}
+@media(max-width:520px){h2{font-size:25px}.grid{gap:9px}.stat,.panel{padding:15px;border-radius:16px}.stat .num{font-size:25px}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}.brand p{display:none}.toolbar{align-items:flex-start;flex-direction:column}.framegrid{grid-template-columns:1fr 1fr}}
+
+/* Rebuilt layouts: training, tactics, planner and goals are immediately visible */
+.page-intro{margin-bottom:20px;padding:4px 0 0}.page-kicker{display:inline-block;margin-bottom:8px;color:#18794e;font-size:10px;font-weight:800;letter-spacing:1.5px}.page-intro h2{margin-bottom:7px}.entry-panel{border-top:3px solid #18794e}.history-panel{margin-top:16px}.section-number{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:11px;background:#e5f5ec;color:#176744;font-size:12px;font-weight:800}.page#tactical .section-split>.panel:first-child,.page#planner .section-split>.panel:first-child{border-top:3px solid #18794e}.page#tactical .section-split>.panel:nth-child(2),.page#planner .section-split>.panel:nth-child(2){border-top:3px solid #c9dfd1}.page#tactical #tacticalCard{min-height:390px}.page#tactical .rally-svg{max-width:100%;max-height:390px}.page#goals .goals-split{margin-top:16px}.page#goals #coachNoteForm{padding-top:2px}.page#goals .entry-panel{margin-bottom:16px}.page#planner .plan-item{background:#fff;border:1px solid #e9ece9;border-radius:14px;padding:13px;margin-bottom:9px}.page#planner .plan-item:last-child{margin-bottom:0}.page#tactical #tacticalPatterns .item{padding:14px 4px}.page#training #trainingList .item{padding:15px 4px}
+@media(max-width:850px){.page#tactical .section-split,.page#planner .section-split,.page#goals .section-split{grid-template-columns:minmax(0,1fr)}.page#tactical #tacticalCard{min-height:0}.page#tactical .rally-svg{max-width:340px}}
+
+/* Consistent layout for the three add-on pages */
+.pagehead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:4px 0 22px}
+.pagehead h1{font-size:30px;line-height:1.12;letter-spacing:-1px;margin:0 0 8px;font-weight:750}
+.pagehead .eyebrow{font-size:10px;letter-spacing:1.5px;font-weight:800;color:var(--green);margin:0 0 8px}
+.pagehead .muted{color:var(--muted);margin:0;line-height:1.55;max-width:680px}
+#insights,#match-review-page,#coach-page{min-width:0;width:100%;max-width:100%;padding:2px 0 24px}
+#insights h2,#match-review-page h2,#coach-page h2{font-size:19px;letter-spacing:-.4px;margin:0 0 12px}
+#insights .ins-section{margin-top:18px}
+#insights .ins-card,#match-review-page .mr-card,#coach-page .cp-card{box-shadow:var(--shadow);min-width:0;overflow-wrap:anywhere}
+#insights .ins-grid,#match-review-page .mr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#insights .ins-value,#match-review-page .mr-stat{font-size:clamp(23px,3vw,30px);overflow-wrap:anywhere}
+#insights .ins-row,#match-review-page .mr-row,#coach-page .cp-day{gap:12px;line-height:1.5}
+#match-review-page .mr-card{margin:0 0 14px}
+#match-review-page .mr-grid .mr-card{margin:0}
+#match-review-page .mr-actions{margin-top:14px}
+#match-review-page .mr-actions button{font-size:13px}
+#coach-page .cp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#coach-page .cp-card h2{line-height:1.25}
+#coach-page .cp-card p{line-height:1.55}
+@media(max-width:600px){.pagehead h1{font-size:25px}#insights .ins-grid,#match-review-page .mr-grid,#coach-page .cp-grid{grid-template-columns:1fr}#insights .ins-row{align-items:flex-start}#match-review-page .mr-actions button{flex:1 1 100%}#coach-page .cp-card{padding:14px}}
+
+
+/* TennisOS Premium Sport refresh — styling only; existing feature logic remains intact */
+:root{--bg:#f3f5f4;--card:#fff;--ink:#17211d;--muted:#69756f;--line:#e1e8e3;--green:#08794e;--mint:#e5f5ec;--blue:#e8f1ff;--shadow:0 12px 32px rgba(19,44,31,.055);--sport:#b7ef68}
+body{background:radial-gradient(ellipse at 85% -10%,rgba(183,239,104,.13),transparent 32%),var(--bg);color:var(--ink)}
+.app{max-width:1380px;padding:26px clamp(14px,2.4vw,34px)}
+header{padding:15px 17px;background:rgba(255,255,255,.82);border:1px solid rgba(221,231,224,.9);border-radius:22px;box-shadow:0 8px 28px rgba(19,44,31,.035);backdrop-filter:blur(14px);margin-bottom:22px}
+.logo{background:linear-gradient(145deg,#0b6b46,#123d2b);box-shadow:inset 0 1px 0 #ffffff45,0 6px 14px #0b6b4620}
+.brand h1{font-size:23px;letter-spacing:-.9px}.brand p{font-size:12px;letter-spacing:.1px}
+.layout{grid-template-columns:224px minmax(0,1fr);gap:22px}
+.nav{border-radius:21px;padding:10px;box-shadow:0 10px 30px rgba(19,44,31,.035);border-color:#e1e8e3}
+.nav button{border-radius:13px;min-height:43px;transition:background .18s ease,color .18s ease,transform .18s ease}
+.nav button:hover{background:#f3f8f4;color:#176744}.nav button.active{background:linear-gradient(110deg,#e4f5e9,#f0f8e8);color:#075b3b;box-shadow:inset 3px 0 #08794e}
+.page h2{letter-spacing:-1.15px}.subtitle{line-height:1.55}
+.stat,.panel{border-color:#e3e9e5;box-shadow:0 8px 24px rgba(22,49,34,.035);transition:box-shadow .2s ease,border-color .2s ease}
+.stat{position:relative;overflow:hidden;background:linear-gradient(145deg,#fff,#fbfdfb);padding:21px}
+.stat:before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#08794e,#b7ef68);opacity:.8}
+.stat .label{font-size:12px;font-weight:650;letter-spacing:.1px}.stat .num{font-size:clamp(26px,2.5vw,34px);font-variant-numeric:tabular-nums}.stat .hint{font-weight:550}
+.panel{border-radius:20px}.panel h3{letter-spacing:-.45px}
+button{transition:transform .16s ease,box-shadow .16s ease,background .16s ease}button:hover{box-shadow:0 5px 14px rgba(12,47,29,.12)}button:active{transform:translateY(1px)}button.green{background:linear-gradient(135deg,#08794e,#0b6744)}button.secondary{background:#f0f4f1;color:#2b3830}button.secondary:hover{background:#e5eee8}
+.field input,.field select,.field textarea{border-color:#dce5de;background:#fcfdfc}.field input:focus,.field select:focus,.field textarea:focus{border-color:#21845a;box-shadow:0 0 0 3px #21845a18}
+.notice{background:linear-gradient(110deg,#eff8f1,#f7faee);border-color:#d8e9dc}
+.result.win{background:#e4f6e9;color:#08613e}.result.loss{background:#fff0ed;color:#a9382d}
+/* Integrated dashboard hero and live snapshot */
+.tennis-hero{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(220px,.75fr);gap:22px;align-items:center;margin:2px 0 20px;padding:clamp(21px,3vw,32px);border-radius:24px;color:#f7fff9;background:radial-gradient(circle at 88% 10%,#286c4b 0,transparent 38%),linear-gradient(125deg,#102f23,#164832 58%,#193c2b);box-shadow:0 16px 35px rgba(12,55,34,.15)}
+.tennis-hero:after{content:"";position:absolute;z-index:-1;width:250px;height:250px;right:-65px;bottom:-155px;border:1px solid #d4f4c22c;border-radius:50%;box-shadow:0 0 0 24px #d4f4c20a,0 0 0 50px #d4f4c208}
+.tennis-hero .hero-kicker{display:flex;align-items:center;gap:8px;color:#c9f5b0;font-size:10px;font-weight:850;letter-spacing:1.7px;text-transform:uppercase;margin-bottom:10px}
+.tennis-hero .hero-dot{width:7px;height:7px;border-radius:50%;background:#b7ef68;box-shadow:0 0 0 4px #b7ef681f}
+.tennis-hero h3{font-size:clamp(23px,3vw,34px);letter-spacing:-1.1px;line-height:1.08;margin:0 0 10px;max-width:620px}
+.tennis-hero p{color:#d2e4d8;line-height:1.6;margin:0;max-width:640px;font-size:13px}
+.tennis-hero .hero-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:20px}
+.tennis-hero .hero-actions button{background:#b7ef68;color:#163423;border-radius:12px;padding:11px 14px;font-size:13px}
+.tennis-hero .hero-actions button.hero-ghost{background:#ffffff12;color:#f7fff9;border:1px solid #ffffff35}
+.tennis-hero-side{justify-self:end;width:100%;max-width:290px;padding:17px;border-radius:18px;background:#ffffff0d;border:1px solid #ffffff22;backdrop-filter:blur(8px)}
+.tennis-hero-side .side-label{color:#c5decf;text-transform:uppercase;letter-spacing:1.2px;font-size:10px;font-weight:800}
+.tennis-hero-side .side-value{font-size:20px;font-weight:750;letter-spacing:-.5px;margin:9px 0 6px;color:#fff}
+.tennis-hero-side .side-copy{font-size:12px;color:#d2e4d8;line-height:1.55}
+.tennis-pulse{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px}
+.tennis-pulse-card{background:#fff;border:1px solid #e2e9e4;border-radius:17px;padding:16px;min-width:0}
+.tennis-pulse-card .pulse-label{display:flex;align-items:center;gap:7px;color:#647169;font-size:11px;font-weight:700;margin-bottom:10px}
+.tennis-pulse-card .pulse-icon{display:grid;place-items:center;width:27px;height:27px;border-radius:9px;background:#eaf5ed;color:#126442;font-size:14px}
+.tennis-pulse-card .pulse-value{font-size:24px;font-weight:780;letter-spacing:-.8px;line-height:1.2;font-variant-numeric:tabular-nums}
+.tennis-pulse-card .pulse-note{font-size:11px;line-height:1.45;color:#7a857e;margin-top:6px}
+.tennis-pulse-card .pulse-bar{height:4px;border-radius:999px;background:#edf1ee;margin-top:12px;overflow:hidden}.tennis-pulse-card .pulse-bar span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#08794e,#b7ef68)}
+@media(max-width:850px){.app{padding:14px}.layout{grid-template-columns:minmax(0,1fr);gap:15px}.nav{top:0;z-index:10;box-shadow:0 6px 18px #12321b0b}.tennis-hero{grid-template-columns:1fr}.tennis-hero-side{justify-self:stretch;max-width:none}.tennis-pulse{gap:9px}}
+@media(max-width:520px){header{padding:12px;border-radius:17px;align-items:flex-start}.header-right{flex-wrap:wrap;justify-content:flex-end}.header-right button{font-size:11px;padding:9px 10px}.brand h1{font-size:20px}.layout{gap:12px}.nav{border-radius:15px}.nav button{font-size:12px;padding:9px 10px;min-height:39px}.tennis-hero{padding:21px;border-radius:20px;gap:18px}.tennis-hero h3{font-size:26px}.tennis-hero .hero-actions button{flex:1 1 auto}.tennis-pulse{grid-template-columns:1fr}.tennis-pulse-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:13px}.tennis-pulse-card .pulse-label{margin:0}.tennis-pulse-card .pulse-value{grid-column:2;grid-row:1 / span 2}.tennis-pulse-card .pulse-note{margin:0}.tennis-pulse-card .pulse-bar{grid-column:1/-1;margin-top:7px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;scroll-behavior:auto!important}}
+
+
+/* v27 KNLTB-importcontrole */
+.kr-summary{background:#f0f7f3;border:1px solid #d8ebdf;border-radius:14px;padding:12px 14px;margin:12px 0;line-height:1.5}
+.kr-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.kr-card{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px;background:#fff}
+.kr-card.kr-off{opacity:.6}
+.kr-card>summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:8px;align-items:center;list-style:none}
+.kr-card>summary::-webkit-details-marker{display:none}
+.kr-check{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.kr-title{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.kr-badge{font-size:11px;font-weight:700;border-radius:999px;padding:4px 8px;background:#eef0f3;color:#555}
+.kr-badge.kr-warn{background:#fff4d6;color:#8a5a00}.kr-badge.kr-ok{background:#e4f6e9;color:#08613e}
+.kr-card .formgrid{margin-top:12px}
+.kr-field.kr-uncertain input,.kr-field.kr-uncertain select{border-color:#e3b341;background:#fffaf0}
+.kr-field.kr-empty input,.kr-field.kr-empty select{background:#fafafa}
+.kr-sug{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:#6b5100}
+.kr-sug button{padding:5px 9px;font-size:12px}.kr-sug small{flex-basis:100%;color:var(--muted)}
+.kr-alt{color:var(--muted)}
+.kr-issues{margin:10px 0 4px;padding-left:18px;font-size:12px;color:#7a5200;line-height:1.5}
+.kr-raw pre,.kr-pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;font-size:11px;background:#f7f7f9;padding:8px;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="app">
+<header><div class="brand"><div class="logo">🎾</div><div><h1>TennisOS v27</h1><p>Jouw tennis. Jouw data.</p></div></div><div class="header-right"><span class="pill">PERSOONLIJK DASHBOARD</span><button class="secondary" onclick="document.getElementById('importFile').click()">Importeer backup</button><input id="importFile" type="file" accept="application/json,.json" hidden><button class="secondary" onclick="exportData()">Exporteer data</button></div></header>
+<div class="layout">
+<nav class="nav">
+<button class="active" data-page="dashboard" onclick="showPage('dashboard',this)">◫ <span>Dashboard</span></button>
+<button data-page="matches" onclick="showPage('matches',this)">↔ <span>Wedstrijden</span></button>
+<button data-page="training" onclick="showPage('training',this)">⌁ <span>Training</span></button>
+<button data-page="stats" onclick="showPage('stats',this)">▥ <span>Statistieken</span></button>
+<button data-page="video" onclick="showPage('video',this)">▷ <span>Videoanalyse</span></button>
+<button data-page="tactical" onclick="showPage('tactical',this)">⌖ <span>Tactisch lab</span></button>
+<button data-page="planner" onclick="showPage('planner',this)">▦ <span>Trainingsplanner</span></button>
+<button data-page="goals" onclick="showPage('goals',this)">◎ <span>Doelen & coach</span></button>
+<div class="navfoot">Opgeslagen in deze browser.<br><br>Maak regelmatig een backup van je gegevens.</div>
+</nav>
+<main>
+<section class="page active" id="dashboard">
+<h2>Jouw tenniscentrum.</h2><p class="subtitle">Een helder overzicht van je wedstrijden, trainingen en ontwikkeling.</p>
+<div class="grid">
+<div class="stat"><div class="label">Wedstrijden</div><div class="num" id="statMatches">0</div><div class="hint">geregistreerd</div></div>
+<div class="stat"><div class="label">Winstpercentage</div><div class="num" id="statWin">—</div><div class="hint">van besliste wedstrijden</div></div>
+<div class="stat"><div class="label">Trainingsuren</div><div class="num" id="statHours">0</div><div class="hint">totaal geregistreerd</div></div>
+<div class="stat"><div class="label">Actieve doelen</div><div class="num" id="statGoals">0</div><div class="hint">om aan te werken</div></div>
+</div>
+<div class="two">
+<div class="panel"><div class="toolbar"><h3>Recente wedstrijden</h3><button class="secondary" onclick="showPage('matches',document.querySelector('[data-page=matches]'))">Bekijk alles</button></div><div id="recentMatches" class="empty">Je recente wedstrijden verschijnen hier.</div></div>
+<div class="panel"><div class="toolbar"><h3>Focus deze week</h3><button class="secondary" onclick="showPage('planner',document.querySelector('[data-page=planner]'))">Open planner</button></div><div id="focusText" class="empty">Plan je volgende training om hier je focus te zien.</div></div>
+</div>
+<div class="panel" style="margin-top:16px"><h3>Snelle notitie</h3><p class="small">Wat wil je onthouden van je tennis?</p><div class="field"><textarea id="quickNoteInput" placeholder="Wat wil je onthouden van je tennis?"></textarea></div><div class="form-actions"><button class="green" onclick="saveQuickNote()">Notitie opslaan</button></div><div id="quickNotes" class="list" style="margin-top:12px"><div class="empty">Je opgeslagen notities verschijnen hier.</div></div></div>
+</section>
+<section class="page" id="stats">
+<h2>Jouw cijfers.</h2><p class="subtitle">Ontdek patronen in je wedstrijden, ondergronden en trainingsritme.</p>
+<div class="grid">
+<div class="stat"><div class="label">Besliste wedstrijden</div><div class="num" id="sDecided">0</div><div class="hint">Winst of verlies</div></div>
+<div class="stat"><div class="label">Overwinningen</div><div class="num" id="sWins">0</div><div class="hint">Alle geregistreerde winst</div></div>
+<div class="stat"><div class="label">Verliespartijen</div><div class="num" id="sLosses">0</div><div class="hint">Alle geregistreerde verlies</div></div>
+<div class="stat"><div class="label">Winstreeks</div><div class="num" id="sStreak">0</div><div class="hint">Recente opeenvolgende winst</div></div>
+</div>
+<div class="two">
+<div class="panel"><h3>Resultaten per ondergrond</h3><div id="surfaceStats" class="empty">Voeg uitslagen toe om dit overzicht te vullen.</div></div>
+<div class="panel"><h3>Wedstrijden per maand</h3><div id="monthlyMatches" class="empty">Je maandelijkse trend verschijnt hier.</div></div>
+</div>
+<div class="two" style="margin-top:16px">
+<div class="panel"><h3>Trainingsuren per maand</h3><div id="monthlyTraining" class="empty">Voeg trainingen toe om je ritme te bekijken.</div></div>
+<div class="panel"><h3>Eigen inzichten</h3><div id="insightStats" class="empty">Je inzichten verschijnen zodra je gegevens invoert.</div></div>
+</div>
+<div class="notice" style="margin-top:16px"><strong>Goed om te weten:</strong> deze statistieken zijn gebaseerd op wat jij invult. Ze voorspellen geen officiële KNLTB-rating; die wordt niet automatisch berekend.</div>
+</section>
+<section class="page" id="matches">
+<div class="toolbar"><div><h2>Wedstrijden</h2><p class="subtitle" style="margin:5px 0 0">Leg resultaten en inzichten vast.</p></div><button onclick="toggleForm('matchForm')">＋ Wedstrijd toevoegen</button></div>
+<div class="panel" id="matchForm" style="display:none;margin-bottom:16px"><h3>Nieuwe wedstrijd</h3><form id="matchFormEl"><div class="formgrid">
+<div class="field"><label>Datum</label><input type="date" name="date" required></div><div class="field"><label>Tegenstander</label><input name="opponent" placeholder="Naam tegenstander" required></div>
+<div class="field"><label>Type</label><select name="type"><option>Enkel</option><option>Dubbel</option><option>Trainingwedstrijd</option></select></div><div class="field"><label>Ondergrond</label><select name="surface"><option>Gravel</option><option>Hardcourt</option><option>Gras</option><option>Tapijt</option><option>Onbekend</option></select></div>
+<div class="field"><label>Uitslag</label><select name="result"><option value="win">Gewonnen</option><option value="loss">Verloren</option><option value="unknown">Nog niet bekend</option></select></div><div class="field"><label>Score</label><input name="score" placeholder="Bijv. 6-4, 3-6, 10-7"></div>
+<div class="field"><label>Rating tegenstander 1 (optioneel)</label><input name="opponentRating" type="number" min="1" max="9.99" step="0.0001" placeholder="Bijv. 6.4000"></div><div class="field"><label>Mijn rating op dat moment (optioneel)</label><input name="myRating" type="number" min="1" max="9.99" step="0.0001" placeholder="Bijv. 6.9000"></div>
+<div class="field doubles-only" hidden><label>Naam dubbelpartner</label><input name="partnerName" placeholder="Naam partner"></div><div class="field doubles-only" hidden><label>Rating dubbelpartner (optioneel)</label><input name="partnerRating" type="number" min="1" max="9.99" step="0.0001" placeholder="Bijv. 6.2500"></div><div class="field doubles-only" hidden><label>Naam tegenstander 2</label><input name="opponent2" placeholder="Naam tweede tegenstander"></div><div class="field doubles-only" hidden><label>Rating tegenstander 2 (optioneel)</label><input name="opponent2Rating" type="number" min="1" max="9.99" step="0.0001" placeholder="Bijv. 6.7500"></div><div class="field"><label>Ratingverandering (optioneel)</label><input name="ratingChange" type="number" min="-5" max="5" step="0.0001" placeholder="Bijv. -0.0250"></div><div class="field"><label>Mijn rating na wedstrijd (optioneel)</label><input name="postRating" type="number" min="1" max="9.99" step="0.0001" placeholder="Alleen invullen als bekend"></div>
+<div class="field full"><label>Wat ging goed?</label><textarea name="good" placeholder="Bijv. veel druk met de forehand"></textarea></div><div class="field full"><label>Wat wil je verbeteren?</label><textarea name="improve" placeholder="Bijv. rustiger spelen op belangrijke punten"></textarea></div></div><div class="form-actions"><button type="button" class="secondary" onclick="toggleForm('matchForm')">Annuleren</button><button class="green">Wedstrijd opslaan</button></div></form></div>
+<div class="panel"><div id="matchesList" class="empty"><div class="emoji">🎾</div>Je wedstrijden verschijnen hier.</div></div>
+<div class="panel" id="knltbImportPanel" style="margin-top:16px"><h3>KNLTB-wedstrijden importeren · v27</h3><p class="small">Upload een (lange) screenshot van je wedstrijdresultaten in MijnKNLTB. TennisOS leest de hele afbeelding in delen, leest daarna elke wedstrijdkaart apart en toont alles eerst ter controle. <b>Er wordt niets opgeslagen voordat jij op Opslaan klikt.</b></p><p class="small">Onzekere gegevens (bijv. een slecht leesbare score, een ontbrekend plus/min-teken of een twijfelachtige naam) worden geel gemarkeerd en niet automatisch ingevuld. Een uitslag wordt alleen afgeleid uit een volledige, geldige tennisstand. Wedstrijden die alleen “Open” tonen krijgen geen uitslag. Clubnamen, toernooi- en categorieteksten worden nooit als tegenstander gebruikt.</p><p class="small"><a href="https://mijnknltb.toernooi.nl/" target="_blank" rel="noopener noreferrer">Open MijnKNLTB ↗</a></p><div class="formgrid"><div class="field"><label for="knltbOwnName">Jouw naam zoals in MijnKNLTB</label><input id="knltbOwnName" value="Xander Lacroix" autocomplete="name"></div><div class="field"><label for="knltbImage">Screenshot (PNG, JPG of WebP)</label><input id="knltbImage" type="file" accept="image/*"></div></div><div class="form-actions"><button type="button" id="knltbReadBtn">Lees screenshot</button></div><p id="knltbStatus" class="small" aria-live="polite"></p><div id="knltbReview"></div></div>
+</section>
+<section class="page" id="training">
+<div class="page-intro"><span class="page-kicker">TRAININGSLOGBOEK</span><h2>Training.</h2><p class="subtitle">Registreer trainingssessies en ontdek waar je tijd naartoe gaat.</p></div>
+<div class="panel entry-panel" id="trainingForm" style="margin-bottom:16px"><div class="panel-head"><div><h3>Training toevoegen</h3><p class="section-intro">Leg je sessie vast en schrijf op wat je meeneemt naar de volgende training.</p></div><span class="section-number">01</span></div><form id="trainingFormEl"><div class="formgrid">
+<div class="field"><label>Datum</label><input type="date" name="date" required></div><div class="field"><label>Duur (uur)</label><input type="number" name="hours" min=".25" max="12" step=".25" placeholder="Bijv. 1.5" required></div>
+<div class="field"><label>Type training</label><select name="type"><option>Techniek</option><option>Tactiek</option><option>Conditie</option><option>Wedstrijdtraining</option><option>Vrij spelen</option><option>Les met trainer</option></select></div><div class="field"><label>Intensiteit</label><select name="intensity"><option>Normaal</option><option>Licht</option><option>Intensief</option></select></div>
+<div class="field full"><label>Focus en oefeningen</label><textarea name="focus" placeholder="Waar heb je aan gewerkt? Welke oefeningen deed je?"></textarea></div><div class="field full"><label>Wat neem je mee?</label><textarea name="notes" placeholder="Wat ging goed en wat wil je onthouden voor de volgende training?"></textarea></div></div><div class="form-actions"><button class="green">Training opslaan</button></div></form></div>
+<div class="panel history-panel"><div class="panel-head"><div><h3>Trainingsgeschiedenis</h3><p class="section-intro">Alle opgeslagen sessies, nieuwste bovenaan.</p></div><span class="section-number">02</span></div><div id="trainingList" class="empty">Voeg je eerste training toe.</div></div>
+</section>
+<section class="page" id="tactical"><div class="page-intro"><span class="page-kicker">WEDSTRIJDSTRATEGIE</span><h2>Tactisch lab.</h2><p class="subtitle">Werk aan patronen, wedstrijdplannen en keuzes onder druk.</p></div>
+<div class="section-split"><div class="panel"><div class="panel-head"><div><h3>Patroonbouwer</h3><p class="section-intro">Stel een rallypatroon samen en bekijk meteen de route.</p></div></div><div class="formgrid"><div class="field"><label>Start van de rally</label><select id="tacticStart" onchange="renderRallyPreview()"><option>Service</option><option>Return</option><option>Neutrale rally</option><option>Verdediging</option><option>Korte bal</option></select></div><div class="field"><label>Doel</label><select id="tacticGoal" onchange="renderRallyPreview()"><option>De rally opbouwen</option><option>De tegenstander verplaatsen</option><option>De backhand aanvallen</option><option>Tijd winnen en herstellen</option><option>Het punt afmaken</option></select></div><div class="field"><label>Richting</label><select id="tacticDirection" onchange="renderRallyPreview()"><option>Crosscourt</option><option>Langs de lijn</option><option>Door het midden</option><option>Afwisselend</option></select></div><div class="field"><label>Risico</label><select id="tacticRisk" onchange="renderRallyPreview()"><option>Laag — veel marge</option><option>Gemiddeld — gecontroleerd aanvallen</option><option>Hoog — direct druk zetten</option></select></div><div class="field full"><label>Eigen cue / aandachtspunt</label><textarea id="tacticCue" oninput="renderRallyPreview()" placeholder="Bijv. eerst diep crosscourt, dan pas versnellen."></textarea></div></div><div class="form-actions"><button class="green" onclick="saveTacticalPlan()">Patroon opslaan</button></div><p class="small" id="tacticalSaved" aria-live="polite"></p></div><div class="panel"><div class="panel-head"><div><h3>Rallykaart</h3><p class="section-intro">Visuele schets van je gekozen richting.</p></div><span class="rally-tag">TACTIEK</span></div><div id="tacticalCard" class="rally-card"></div><p class="small" style="margin:12px 0 0">Schematische route, geen exacte balbaan. Pas het patroon aan op de situatie en je positie op de baan.</p></div></div>
+<div class="panel" style="margin-top:16px"><div class="panel-head"><div><h3>Opgeslagen patronen</h3><p class="section-intro">Je eigen patronen om voor of na een wedstrijd terug te bekijken.</p></div></div><div id="tacticalPatterns" class="list"><div class="empty">Bewaar hierboven je eerste patroon.</div></div></div></section>
+<section class="page" id="planner"><div class="page-intro"><span class="page-kicker">WEEKOVERZICHT</span><h2>Trainingsplanner.</h2><p class="subtitle">Maak een haalbare weekplanning met een duidelijke focus.</p></div>
+<div class="section-split"><div class="panel"><div class="panel-head"><div><h3>Training inplannen</h3><p class="section-intro">Maak van je aandachtspunt een concrete trainingssessie.</p></div></div><div class="formgrid"><div class="field"><label>Datum</label><input id="plannerDate" type="date"></div><div class="field"><label>Focus</label><input id="plannerFocus" placeholder="Bijv. service en eerste bal"></div><div class="field"><label>Duur (minuten)</label><input id="plannerDuration" type="number" min="10" max="300" step="5" placeholder="Bijv. 90"></div><div class="field"><label>Prioriteit</label><select id="plannerPriority"><option>Normaal</option><option>Hoog</option><option>Laag</option></select></div><div class="field full"><label>Oefening / doel</label><textarea id="plannerExercise" placeholder="Wat wil je concreet oefenen of meten?"></textarea></div></div><div class="form-actions"><button class="secondary" onclick="makeExampleWeek()">Maak voorbeeldweek</button><button class="green" onclick="savePlannerItem()">Toevoegen aan planning</button></div></div><div class="panel"><div class="panel-head"><div><h3>Planning</h3><p class="section-intro">Aankomende sessies, met datum en prioriteit.</p></div></div><div id="plannerItems" class="list"><div class="empty">Je planning is nog leeg.</div></div></div></div></section>
+<section class="page" id="goals">
+<div class="page-intro"><span class="page-kicker">ONTWIKKELING</span><h2>Doelen & coach.</h2><p class="subtitle">Maak vooruitgang concreet en bewaar coachfeedback op één plek.</p></div>
+<div class="panel entry-panel" id="goalForm" style="margin-bottom:16px"><div class="panel-head"><div><h3>Doel toevoegen</h3><p class="section-intro">Kies een doel dat je concreet kunt volgen.</p></div><span class="section-number">01</span></div><form id="goalFormEl"><div class="formgrid"><div class="field full"><label>Doel</label><input name="title" placeholder="Bijv. constanter serveren" required></div><div class="field"><label>Deadline</label><input type="date" name="deadline"></div><div class="field"><label>Categorie</label><select name="category"><option>Techniek</option><option>Tactiek</option><option>Mentaal</option><option>Conditie</option><option>Wedstrijden</option></select></div><div class="field full"><label>Hoe meet je vooruitgang?</label><textarea name="measure" placeholder="Bijv. 7 van de 10 services in het gekozen doelvak."></textarea></div></div><div class="form-actions"><button class="green">Doel opslaan</button></div></form></div>
+<div class="section-split goals-split"><div class="panel"><div class="panel-head"><div><h3>Mijn doelen</h3><p class="section-intro">Houd bij waar je aan werkt en vink af wat je hebt bereikt.</p></div></div><div id="goalsList" class="empty">Je doelen verschijnen hier.</div></div><div class="panel"><div class="panel-head"><div><h3>Coachnotitie</h3><p class="section-intro">Bewaar feedback en afspraken van je trainer.</p></div></div><form id="coachNoteForm"><div class="formgrid"><div class="field"><label>Datum</label><input type="date" name="date" required></div><div class="field"><label>Onderwerp</label><input name="subject" placeholder="Bijv. service, voetenwerk, wedstrijdplan" required></div><div class="field full"><label>Feedback / afspraak</label><textarea name="feedback" placeholder="Wat heeft je coach gezegd of afgesproken?"></textarea></div></div><div class="form-actions"><button class="green">Notitie opslaan</button></div></form></div></div>
+<div class="panel history-panel" style="margin-top:16px"><div class="panel-head"><div><h3>Coachlogboek</h3><p class="section-intro">Eerdere feedback en afspraken op datum.</p></div></div><div id="coachNotesList" class="list"><div class="empty">Nog geen coachnotities.</div></div></div>
+</section>
+<section class="page" id="video">
+<h2>Videoanalyse</h2><p class="subtitle">Bekijk je video en maak observaties per moment.</p>
+<div class="notice"><strong>Prototype:</strong> deze versie kan video's lokaal openen en stilstaande beelden uit de video vastleggen. Automatische AI-beoordeling van techniek is nog niet aangesloten; daarvoor voegen we later een AI-model toe.</div>
+<div class="panel"><h3>1. Kies een wedstrijdvideo</h3><div class="videoarea"><input type="file" id="videoFile" accept="video/*"><p class="small">De video wordt in je browser bekeken en niet geüpload naar een server.</p><video id="videoPlayer" controls style="display:none"></video></div></div>
+<div class="panel" style="margin-top:16px"><h3>2. Leg een moment vast</h3><p class="small">Pauzeer de video bij een interessant moment en klik op ‘Moment vastleggen’.</p><button class="green" id="captureFrame" disabled>Moment vastleggen</button><div id="frames" class="framegrid"></div></div>
+<div class="panel" style="margin-top:16px"><h3>3. Jouw observaties</h3><div class="field"><label>Wat wil je analyseren?</label><select id="analysisTopic"><option>Forehand</option><option>Backhand</option><option>Service</option><option>Voetenwerk</option><option>Positionering en tactiek</option><option>Keuzes onder druk</option></select></div><div class="field" style="margin-top:12px"><label>Notities</label><textarea id="analysisNotes" placeholder="Beschrijf wat je ziet, bijvoorbeeld je herstelpositie na de slag."></textarea></div><div class="form-actions"><button onclick="saveObservation()">Observatie opslaan</button></div><div id="observations" class="list" style="margin-top:14px"></div></div>
+</section>
+<div class="footer">TennisOS · Jouw tennis. Jouw data.</div>
+</main></div></div>
+<script>
+const KEY='tennisos_v01';
+const EMPTY_DATA={matches:[],trainings:[],goals:[],observations:[],notes:[],planner:[],tacticalPlan:'',tacticalPatterns:[],coachNotes:[]};
+let data;
+try { data=JSON.parse(localStorage.getItem(KEY)||'null')||{}; } catch(e) { data={}; }
+for (const key of ['matches','trainings','goals','observations','notes','planner','tacticalPatterns','coachNotes']) { if (!Array.isArray(data[key])) data[key]=[]; }
+if (typeof data.tacticalPlan!=='string') data.tacticalPlan='';
+function persist(){const serialized=JSON.stringify(data);localStorage.setItem(KEY,serialized);try{localStorage.setItem('tennisos_autobackup_v1',JSON.stringify({savedAt:new Date().toISOString(),data:JSON.parse(serialized)}));}catch(backupError){console.warn('Automatische lokale backup niet bijgewerkt:',backupError);}render();window.dispatchEvent(new Event('tennisos:data-updated'))}
+try{if(localStorage.getItem(KEY)&&!localStorage.getItem('tennisos_autobackup_v1'))localStorage.setItem('tennisos_autobackup_v1',JSON.stringify({savedAt:new Date().toISOString(),data:JSON.parse(localStorage.getItem(KEY))}));}catch(backupInitError){console.warn('Automatische backup kon niet worden gestart:',backupInitError);}
+function showPage(id,btn){const target=document.getElementById(id);if(!target)return;document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p===target));document.querySelectorAll('.nav button[data-page]').forEach(b=>b.classList.toggle('active',b===btn||b.dataset.page===id));}
+function toggleForm(id){const e=document.getElementById(id);e.style.display=e.style.display==='none'?'block':'none';if(e.style.display==='block'){const d=e.querySelector('input[type=date]');if(d&&!d.value)d.value=new Date().toISOString().slice(0,10)}}
+function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmtDate(d){if(!d)return 'Geen datum';return new Date(d+'T12:00:00').toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'})}
+const matchFormEl=document.getElementById('matchFormEl');
+function updateDoublesFields(){const isDoubles=matchFormEl.elements.type.value==='Dubbel';matchFormEl.querySelectorAll('.doubles-only').forEach(el=>{el.hidden=!isDoubles;el.querySelectorAll('input').forEach(input=>{input.disabled=!isDoubles;if(!isDoubles)input.value='';});});}
+matchFormEl.elements.type.addEventListener('change',updateDoublesFields);updateDoublesFields();
+matchFormEl.addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);const match=Object.fromEntries(f);if(!String(match.postRating||'').trim()&&String(match.myRating||'').trim()&&String(match.ratingChange||'').trim()){const calculated=Number(String(match.myRating).replace(',','.'))+Number(String(match.ratingChange).replace(',','.'));if(Number.isFinite(calculated)&&calculated>0)match.postRating=calculated.toFixed(4);}if(match.type!=='Dubbel'){match.partnerName='';match.partnerRating='';match.opponent2='';match.opponent2Rating='';}data.matches.unshift(match);e.target.reset();updateDoublesFields();toggleForm('matchForm');persist()});
+document.getElementById('trainingFormEl').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);data.trainings.unshift(Object.fromEntries(f));e.target.reset();toggleForm('trainingForm');persist()});
+document.getElementById('goalFormEl').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);data.goals.unshift({...Object.fromEntries(f),done:false});e.target.reset();toggleForm('goalForm');persist()});
+document.getElementById('coachNoteForm').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);data.coachNotes.unshift(Object.fromEntries(f));e.target.reset();persist()});
+function removeItem(kind,i){if(confirm('Wil je dit onderdeel verwijderen?')){data[kind].splice(i,1);persist()}}
+function render(){
+const decided=data.matches.filter(m=>m.result==='win'||m.result==='loss'),wins=decided.filter(m=>m.result==='win').length;
+document.getElementById('statMatches').textContent=data.matches.length;document.getElementById('statWin').textContent=decided.length?Math.round(wins/decided.length*100)+'%':'—';document.getElementById('statHours').textContent=data.trainings.reduce((s,t)=>s+Number(t.hours||0),0).toLocaleString('nl-NL',{maximumFractionDigits:1});document.getElementById('statGoals').textContent=data.goals.filter(g=>!g.done).length;
+const matchHTML=(m,i)=>`<div class="item"><div><strong>${esc(m.opponent)} · ${esc(m.type)}</strong><small>${fmtDate(m.date)}${m.score?' · '+esc(m.score):''}</small></div><div style="display:flex;align-items:center;gap:8px"><span class="result ${m.result==='win'?'win':m.result==='loss'?'loss':''}">${m.result==='win'?'Winst':m.result==='loss'?'Verlies':'Open'}</span><button class="secondary" style="padding:6px 9px" onclick="removeItem('matches',${i})">×</button></div></div>`;
+document.getElementById('matchesList').innerHTML=data.matches.length?'<div class="list">'+data.matches.map(matchHTML).join('')+'</div>':'<div class="empty"><div class="emoji">🎾</div>Je wedstrijden verschijnen hier.</div>';
+document.getElementById('recentMatches').innerHTML=data.matches.length?'<div class="list">'+data.matches.slice(0,4).map(matchHTML).join('')+'</div>':'<div class="empty"><div class="emoji">🏆</div>Nog geen wedstrijden toegevoegd.<br>Voeg je eerste resultaat toe om te beginnen.</div>';
+const qn=document.getElementById('quickNotes');if(qn)qn.innerHTML=data.notes.length?data.notes.map((n,i)=>`<div class="item"><div><small>${fmtDate(n.date)}</small><div>${esc(n.text)}</div></div><button class="secondary" onclick="removeQuickNote(${i})">×</button></div>`).join(''):'<div class="empty">Je opgeslagen notities verschijnen hier.</div>';
+const pi=document.getElementById('plannerItems');if(pi)pi.innerHTML=data.planner.length?[...data.planner].sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')).map(x=>({...x,_index:data.planner.indexOf(x)})).map(x=>`<div class="plan-item"><div class="plan-date"><b>${x.date?new Date(x.date+'T12:00:00').getDate():'—'}</b><span>${x.date?new Date(x.date+'T12:00:00').toLocaleDateString('nl-NL',{month:'short'}):'datum'}</span></div><div><strong>${esc(x.focus||'Training')}</strong><div class="small">${x.duration?esc(x.duration)+' min':''}${x.duration&&x.priority?' · ':''}${x.priority?esc(x.priority)+' prioriteit':''}</div>${x.priority?`<span class="priority ${x.priority==='Hoog'?'high':x.priority==='Laag'?'low':''}">${esc(x.priority)} prioriteit</span>`:''}${x.exercise?`<div class="small" style="margin-top:7px">${esc(x.exercise)}</div>`:''}</div><button class="secondary" aria-label="Verwijder planning" onclick="removePlannerItem(${x._index})">×</button></div>`).join(''):'<div class="empty"><div class="emoji">🗓️</div>Je planning is nog leeg.<br>Plan een training of maak een voorbeeldweek.</div>';
+const patterns=document.getElementById('tacticalPatterns');if(patterns)patterns.innerHTML=data.tacticalPatterns.length?data.tacticalPatterns.map((x,i)=>`<div class="item"><div><strong>${esc(x.start)} → ${esc(x.goal)}</strong><small>${esc(x.direction)} · ${esc(x.risk)}</small>${x.cue?`<small>${esc(x.cue)}</small>`:''}</div><button class="secondary" onclick="removeTacticalPattern(${i})">×</button></div>`).join(''):'<div class="empty">Bewaar hierboven je eerste patroon.</div>';
+const tc=document.getElementById('tacticalCard');if(tc){const x=data.tacticalPatterns[0]||{start:document.getElementById('tacticStart').value,goal:document.getElementById('tacticGoal').value,direction:document.getElementById('tacticDirection').value,risk:document.getElementById('tacticRisk').value,cue:document.getElementById('tacticCue').value.trim()};tc.innerHTML=buildRallyCard(x);}
+if(data.planner.length){const nx=data.planner.find(x=>!x.date||x.date>=new Date().toISOString().slice(0,10));if(nx)document.getElementById('focusText').innerHTML=`<strong>${esc(nx.focus)}</strong><p class="small">${fmtDate(nx.date)} · uit je trainingsplanner</p>`;}
+const trainHTML=(t,i)=>`<div class="item"><div><strong>${esc(t.type)} · ${esc(t.hours)} uur</strong><small>${fmtDate(t.date)}${t.focus?' · '+esc(t.focus):''}</small>${t.notes?`<small>${esc(t.notes)}</small>`:''}</div><button class="secondary" style="padding:6px 9px" onclick="removeItem('trainings',${i})">×</button></div>`;
+document.getElementById('trainingList').innerHTML=data.trainings.length?'<div class="list">'+data.trainings.map(trainHTML).join('')+'</div>':'<div class="empty">Je trainingen verschijnen hier.</div>';
+const goalsHTML=(g,i)=>`<div class="goal-item"><div><div class="goal-title">${g.done?'✓ ':''}${esc(g.title)}</div><div class="goal-meta">${esc(g.category||'Algemeen')}${g.deadline?' · deadline '+fmtDate(g.deadline):''}</div>${g.measure?`<div class="goal-measure"><strong>Meetpunt:</strong> ${esc(g.measure)}</div>`:''}</div><div class="goal-actions"><button class="secondary" style="padding:8px 10px" onclick="toggleGoal(${i})">${g.done?'Opnieuw openen':'✓ Behaald'}</button><button class="secondary" style="padding:7px 10px" aria-label="Verwijder doel" onclick="removeItem('goals',${i})">×</button></div></div>`;
+document.getElementById('goalsList').innerHTML=data.goals.length?'<div class="list">'+data.goals.map(goalsHTML).join('')+'</div>':'<div class="empty">Je doelen verschijnen hier.</div>';
+const cn=document.getElementById('coachNotesList');if(cn)cn.innerHTML=data.coachNotes.length?data.coachNotes.map((n,i)=>`<article class="coach-note"><div class="coach-note-head"><div><strong>${esc(n.subject)}</strong><div class="small">${fmtDate(n.date)}</div></div><button class="secondary" aria-label="Verwijder coachnotitie" onclick="removeCoachNote(${i})">×</button></div><p>${esc(n.feedback||'Geen extra feedback ingevuld.')}</p></article>`).join(''):'<div class="empty"><div class="emoji">📝</div>Nog geen coachnotities.<br>Bewaar hier feedback en afspraken.</div>';
+const recentMonth=new Date().toISOString().slice(0,7),hours=data.trainings.filter(t=>(t.date||'').slice(0,7)===recentMonth).reduce((s,t)=>s+Number(t.hours||0),0);
+const trainingChart=document.getElementById('trainingChart');if(trainingChart)trainingChart.innerHTML=data.trainings.length?`<div style="font-size:34px;font-weight:700;letter-spacing:-1px">${hours.toLocaleString('nl-NL',{maximumFractionDigits:1})} u</div><div class="small">Deze maand</div><div class="chart">${[...Array(6)].map((_,idx)=>{let d=new Date();d.setMonth(d.getMonth()-5+idx);let key=d.toISOString().slice(0,7);let h=data.trainings.filter(t=>(t.date||'').slice(0,7)===key).reduce((s,t)=>s+Number(t.hours||0),0);return `<div class="barwrap"><div class="bar" style="height:${Math.max(3,Math.min(100,h/Math.max(1,...[...Array(6)].map((__,j)=>{let dd=new Date();dd.setMonth(dd.getMonth()-5+j);return data.trainings.filter(t=>(t.date||'').slice(0,7)===dd.toISOString().slice(0,7)).reduce((s,t)=>s+Number(t.hours||0),0)}))*100))}%"></div><div class="barlabel">${d.toLocaleDateString('nl-NL',{month:'short'})}</div></div>`}).join('')}</div>`:'<div class="empty">Voeg trainingen toe om je uren te zien.</div>';
+const focus=data.trainings.find(t=>t.focus)?.focus||data.matches.find(m=>m.improve)?.improve;document.getElementById('focusText').innerHTML=focus?`<strong>Laatste aandachtspunt</strong><p>${esc(focus)}</p><span class="small">Gebaseerd op je eigen notities, niet op automatische AI-analyse.</span>`:'Je persoonlijke focus verschijnt hier zodra je je trainingen en wedstrijden registreert.';
+const observationsEl=document.getElementById('observations');if(observationsEl){const observations=Array.isArray(data.observations)?data.observations:[];observationsEl.innerHTML=observations.length?observations.map((o,i)=>`<div class="item"><div><strong>${esc(o.topic||'Observatie')} · ${fmtDate(o.date)}</strong><small>${esc(o.notes||'')}</small>${o.time?`<small>Videomoment: ${esc(o.time)}</small>`:''}</div><button class="secondary" style="padding:6px 9px" onclick="removeItem('observations',${i})">×</button></div>`).join(''):'<div class="small">Nog geen observaties opgeslagen.</div>'; }
+renderStats();
+}
+function saveQuickNote(){const el=document.getElementById('quickNoteInput'),text=el.value.trim();if(!text){alert('Schrijf eerst een notitie.');return}data.notes.unshift({text,date:new Date().toISOString().slice(0,10)});el.value='';persist()}
+function removeQuickNote(i){data.notes.splice(i,1);persist()}
+function buildRallyCard(x){
+ const dir=x.direction||'Crosscourt';
+ let path='M 92 258 Q 115 210 72 160 Q 90 100 144 78', endX=144,endY=78,routeLabel='Crosscourt';
+ if(dir==='Langs de lijn'){path='M 70 258 Q 70 210 76 170 Q 82 115 78 78';endX=78;endY=78;routeLabel='Langs de lijn'}
+ else if(dir==='Door het midden'){path='M 120 258 Q 120 215 120 175 Q 120 120 120 78';endX=120;endY=78;routeLabel='Door het midden'}
+ else if(dir==='Afwisselend'){path='M 160 258 Q 205 220 160 188 Q 72 145 145 112 Q 185 95 165 78';endX=165;endY=78;routeLabel='Afwisselend'}
+ if((x.start||'').includes('Service')){path=dir==='Langs de lijn'?'M 166 258 Q 168 210 160 170 Q 150 120 162 78':dir==='Door het midden'?'M 120 258 Q 120 215 120 175 Q 120 120 120 78':dir==='Afwisselend'?'M 160 258 Q 205 220 160 188 Q 72 145 145 112 Q 185 95 165 78':'M 166 258 Q 150 215 185 175 Q 205 125 85 78';}
+ const goal=esc(x.goal||'De rally opbouwen'),start=esc(x.start||'Neutrale rally'),risk=esc(x.risk||'Gemiddeld'),cue=esc(x.cue||'Kies een duidelijk aandachtspunt om het patroon concreter te maken.');
+ return `<div class="rally-card-top"><div><strong>${start} → ${goal}</strong><div class="small" style="margin-top:4px">Route: ${esc(routeLabel)}</div></div><span class="rally-tag">${risk.split(' — ')[0]}</span></div><svg class="rally-svg" viewBox="0 0 240 330" role="img" aria-label="Schematische tennisbaan met rallyroute"><defs><marker id="rallyArrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#176744"/></marker></defs><rect x="12" y="8" width="216" height="314" rx="8" fill="#3f8c67"/><rect x="30" y="25" width="180" height="280" fill="none" stroke="#fff" stroke-width="2"/><line x1="30" y1="165" x2="210" y2="165" stroke="#fff" stroke-width="2.5"/><line x1="30" y1="88" x2="210" y2="88" stroke="#fff" stroke-width="2"/><line x1="30" y1="242" x2="210" y2="242" stroke="#fff" stroke-width="2"/><line x1="120" y1="88" x2="120" y2="165" stroke="#fff" stroke-width="2"/><line x1="120" y1="165" x2="120" y2="242" stroke="#fff" stroke-width="2"/><line x1="12" y1="165" x2="228" y2="165" stroke="#d9e9df" stroke-width="4"/><text x="120" y="156" text-anchor="middle" fill="#eaf7ef" font-size="8" font-weight="700" letter-spacing="1">NET</text><path d="${path}" fill="none" stroke="#e8ff75" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#rallyArrow)"/><circle cx="${path.includes('M 166')?166:path.includes('M 160')?160:path.includes('M 70')?70:path.includes('M 120')?120:92}" cy="258" r="7" fill="#fff" stroke="#176744" stroke-width="3"/><circle cx="${endX}" cy="${endY}" r="7" fill="#e8ff75" stroke="#fff" stroke-width="2"/><text x="120" y="316" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">JOUW KANT</text><text x="120" y="19" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">TEGENSTANDER</text></svg><div class="rally-details"><div class="rally-detail"><span>Doel</span><strong>${goal}</strong></div><div class="rally-detail"><span>Richting</span><strong>${esc(routeLabel)}</strong></div></div><div class="rally-cue"><strong>Aandachtspunt</strong><br>${cue}</div>`;
+}
+function renderRallyPreview(){const el=document.getElementById('tacticalCard');if(!el)return;el.innerHTML=buildRallyCard({start:document.getElementById('tacticStart').value,goal:document.getElementById('tacticGoal').value,direction:document.getElementById('tacticDirection').value,risk:document.getElementById('tacticRisk').value,cue:document.getElementById('tacticCue').value.trim()});}
+function saveTacticalPlan(){const x={start:document.getElementById('tacticStart').value,goal:document.getElementById('tacticGoal').value,direction:document.getElementById('tacticDirection').value,risk:document.getElementById('tacticRisk').value,cue:document.getElementById('tacticCue').value.trim()};data.tacticalPatterns.unshift(x);data.tacticalPlan=x.cue;document.getElementById('tacticCue').value='';document.getElementById('tacticalSaved').textContent='Patroon opgeslagen.';persist()}
+function removeTacticalPattern(i){data.tacticalPatterns.splice(i,1);persist()}
+function savePlannerItem(){const focus=document.getElementById('plannerFocus').value.trim(),date=document.getElementById('plannerDate').value,duration=document.getElementById('plannerDuration').value,priority=document.getElementById('plannerPriority').value,exercise=document.getElementById('plannerExercise').value.trim();if(!focus){alert('Vul eerst je focus in.');return}data.planner.unshift({focus,date,duration,priority,exercise});document.getElementById('plannerFocus').value='';document.getElementById('plannerDate').value='';document.getElementById('plannerDuration').value='';document.getElementById('plannerPriority').value='Normaal';document.getElementById('plannerExercise').value='';persist()}
+function makeExampleWeek(){const start=new Date();const week=[['Techniek','60','Hoog','Forehand en backhand: 3 × 8 gecontroleerde ballen per richting.'],['Service','45','Normaal','40 services: noteer hoeveel in het gekozen doelvak landen.'],['Voetenwerk','45','Normaal','Split-step, zijwaarts bewegen en terug naar herstelpositie.'],['Tactiek','75','Hoog','Speel punten met één patroon en evalueer de keuze.'],['Herstel','20','Laag','Rustige mobiliteit of volledige rust als je moe bent.']];week.forEach((x,i)=>{const d=new Date(start);d.setDate(start.getDate()+i);data.planner.push({focus:x[0],date:d.toISOString().slice(0,10),duration:x[1],priority:x[2],exercise:x[3]})});persist()}
+function removePlannerItem(i){data.planner.splice(i,1);persist()}
+function removeCoachNote(i){data.coachNotes.splice(i,1);persist()}
+function monthKey(date){return (date||'').slice(0,7)}
+function monthLabel(key){const [y,m]=key.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('nl-NL',{month:'short'})}
+function barChart(values,unit=''){
+ if(!values.length)return '<div class="empty">Nog niet genoeg gegevens.</div>';
+ const max=Math.max(1,...values.map(v=>v.value));
+ return `<div class="chart">${values.map(v=>`<div class="barwrap" title="${esc(v.label)}: ${v.value}${unit}"><div class="bar" style="height:${Math.max(4,v.value/max*100)}%"></div><div class="barlabel">${esc(v.label)}</div></div>`).join('')}</div>`
+}
+function renderStats(){
+ const decided=data.matches.filter(m=>m.result==='win'||m.result==='loss');
+ const wins=decided.filter(m=>m.result==='win'), losses=decided.filter(m=>m.result==='loss');
+ document.getElementById('sDecided').textContent=decided.length;
+ document.getElementById('sWins').textContent=wins.length;
+ document.getElementById('sLosses').textContent=losses.length;
+ let streak=0; for(const m of data.matches){if(m.result==='win')streak++;else if(m.result==='loss')break;}
+ document.getElementById('sStreak').textContent=streak;
+ const surfaces=[...new Set(data.matches.map(m=>m.surface||'Onbekend'))];
+ document.getElementById('surfaceStats').innerHTML=surfaces.length?'<div class="list">'+surfaces.map(surface=>{const all=decided.filter(m=>(m.surface||'Onbekend')===surface),w=all.filter(m=>m.result==='win').length,rate=all.length?Math.round(w/all.length*100):0;return `<div class="item"><div><strong>${esc(surface)}</strong><small>${all.length} besliste ${all.length===1?'wedstrijd':'wedstrijden'} · ${w} winst / ${all.length-w} verlies</small><div style="height:6px;background:#eee;border-radius:99px;margin-top:9px;overflow:hidden"><div style="height:100%;width:${rate}%;background:#58a17c;border-radius:99px"></div></div></div><strong>${all.length?rate+'%':'—'}</strong></div>`}).join('')+'</div>':'<div class="empty">Voeg wedstrijden toe om ondergronden te vergelijken.</div>';
+ const now=new Date(),months=[];for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push({key:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`,label:d.toLocaleDateString('nl-NL',{month:'short'})})}
+ const monthly=months.map(m=>({label:m.label,value:data.matches.filter(x=>monthKey(x.date)===m.key).length}));
+ document.getElementById('monthlyMatches').innerHTML=barChart(monthly);
+ const training=months.map(m=>({label:m.label,value:Math.round(data.trainings.filter(x=>monthKey(x.date)===m.key).reduce((sum,t)=>sum+Number(t.hours||0),0)*10)/10}));
+ document.getElementById('monthlyTraining').innerHTML=barChart(training,' uur');
+ const rated=data.matches.filter(m=>Number(m.opponentRating)>0&&Number(m.myRating)>0);
+ const averageHours=data.trainings.length?data.trainings.reduce((a,t)=>a+Number(t.hours||0),0)/data.trainings.length:0;
+ const winRate=decided.length?Math.round(wins.length/decided.length*100):null;
+ const mostUsed=surfaces.map(surface=>({surface,count:data.matches.filter(m=>(m.surface||'Onbekend')===surface).length})).sort((a,b)=>b.count-a.count)[0];
+ let insight=[];
+ if(winRate!==null)insight.push(`<div class="item"><div><strong>Winstpercentage</strong><small>${wins.length} winst uit ${decided.length} besliste wedstrijden</small></div><strong>${winRate}%</strong></div>`);
+ if(mostUsed)insight.push(`<div class="item"><div><strong>Meest gespeelde ondergrond</strong><small>${esc(mostUsed.surface)} · ${mostUsed.count} wedstrijd(en)</small></div></div>`);
+ if(data.trainings.length)insight.push(`<div class="item"><div><strong>Gemiddelde trainingsduur</strong><small>Over alle geregistreerde trainingen</small></div><strong>${averageHours.toLocaleString('nl-NL',{maximumFractionDigits:1})} u</strong></div>`);
+ if(rated.length)insight.push(`<div class="item"><div><strong>Ratingverschil ingevulde wedstrijden</strong><small>Alleen wedstrijden waar beide ratings zijn ingevuld</small></div><strong>${(rated.reduce((sum,m)=>sum+(Number(m.myRating)-Number(m.opponentRating)),0)/rated.length).toLocaleString('nl-NL',{maximumFractionDigits:1,signDisplay:'always'})}</strong></div>`);
+ document.getElementById('insightStats').innerHTML=insight.length?'<div class="list">'+insight.join('')+'</div>':'<div class="empty">Voeg uitslagen en trainingen toe om persoonlijke inzichten te zien. Ratings zijn optioneel.</div>';
+}
+function toggleGoal(i){data.goals[i].done=!data.goals[i].done;persist()}
+function exportData(){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='tennisos-backup.json';a.click();URL.revokeObjectURL(url)}
+document.getElementById('importFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const imported=JSON.parse(await file.text());if(!imported||!Array.isArray(imported.matches)||!Array.isArray(imported.trainings)||!Array.isArray(imported.goals)||!Array.isArray(imported.observations))throw new Error('Ongeldig bestand');if(!confirm('De huidige gegevens worden vervangen door de backup. Doorgaan?'))return;data=imported;persist();alert('Backup succesvol geïmporteerd.')}catch(err){alert('Deze backup kan niet worden gelezen. Kies een TennisOS JSON-backup.')}finally{e.target.value=''}})
+let videoURL=null;
+document.getElementById('videoFile').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;if(videoURL)URL.revokeObjectURL(videoURL);videoURL=URL.createObjectURL(file);const v=document.getElementById('videoPlayer');v.src=videoURL;v.style.display='block';document.getElementById('captureFrame').disabled=false;document.getElementById('frames').innerHTML=''});
+document.getElementById('captureFrame').addEventListener('click',()=>{const v=document.getElementById('videoPlayer');if(!v.videoWidth){alert('Wacht tot de video geladen is.');return}const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);const wrap=document.createElement('div');const label=document.createElement('div');label.className='small';label.textContent='Moment '+new Date(v.currentTime*1000).toISOString().slice(14,19);wrap.append(c,label);document.getElementById('frames').append(wrap);document.getElementById('analysisNotes').dataset.time=v.currentTime.toFixed(1)});
+function saveObservation(){const notes=document.getElementById('analysisNotes'),text=notes.value.trim();if(!text){alert('Schrijf eerst een observatie op.');return}data.observations.unshift({topic:document.getElementById('analysisTopic').value,notes:text,date:new Date().toISOString().slice(0,10),time:notes.dataset.time||''});notes.value='';delete notes.dataset.time;persist()}
+render();
+renderRallyPreview();
+</script>
+
+<script>
+
+/* TennisOS add-on: insights.js */
+(() => {
+  'use strict';
+  // TennisOS Prestatiecentrum — add-on. Reads existing app data; never clears or overwrites it.
+  const KEY = 'tennisos_v01';
+  const nav = document.querySelector('.nav');
+  const layout = document.querySelector('.layout');
+  if (!nav || !layout || document.getElementById('insights')) return;
+
+  const style = document.createElement('style');
+  style.textContent = `
+    #insights .ins-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:14px 0}
+    #insights .ins-card{background:var(--card,#fff);border:1px solid var(--line,#e5e5ea);border-radius:16px;padding:16px;min-width:0}
+    #insights .ins-label{font-size:12px;color:var(--muted,#73757d);margin-bottom:8px}
+    #insights .ins-value{font-size:26px;font-weight:650;letter-spacing:-.7px;color:var(--ink,#171719)}
+    #insights .ins-sub{font-size:12px;color:var(--muted,#73757d);margin-top:5px}
+    #insights .ins-bar{height:8px;background:var(--line,#e5e5ea);border-radius:99px;overflow:hidden;margin-top:8px}
+    #insights .ins-bar span{display:block;height:100%;background:var(--green,#16734a);border-radius:99px}
+    #insights .ins-row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line,#e5e5ea)}
+    #insights .ins-row:last-child{border-bottom:0}
+    #insights .ins-muted{color:var(--muted,#73757d);font-size:13px}
+    #insights .ins-pill{display:inline-block;border-radius:99px;padding:4px 8px;background:var(--soft,#f2f2f7);font-size:12px}
+    #insights .ins-section{margin-top:20px}
+  `;
+  document.head.appendChild(style);
+
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.textContent = 'Prestatiecentrum'; btn.dataset.page = 'insights';
+  const navFoot = nav.querySelector('.navfoot');
+  if (navFoot) nav.insertBefore(btn, navFoot); else nav.appendChild(btn);
+
+  const page = document.createElement('section');
+  page.id = 'insights'; page.className = 'page';
+  page.innerHTML = `<div class="pagehead"><div><p class="eyebrow">TENNISOS</p><h1>Prestatiecentrum</h1><p class="muted">Je resultaten, patronen en volgende verbeterstappen.</p></div></div>
+    <div class="ins-grid" id="ins-kpis"></div>
+    <div class="ins-section"><h2>Vorm — laatste 10 wedstrijden</h2><div class="ins-card" id="ins-form"></div></div>
+    <div class="ins-section"><h2>Prestaties per ondergrond</h2><div class="ins-card" id="ins-surfaces"></div></div>
+    <div class="ins-section"><h2>Ratingvergelijking</h2><div class="ins-card" id="ins-rating"></div></div>
+    <div class="ins-section"><h2>Trainingsbelasting — laatste 28 dagen</h2><div class="ins-card" id="ins-training"></div></div>
+    <div class="ins-section"><h2>Persoonlijke aandachtspunten</h2><div class="ins-card" id="ins-advice"></div></div>`;
+  (layout.querySelector('main') || layout).appendChild(page);
+
+  function getData() {
+    try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) { return {}; }
+  }
+  function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function num(v) { const n = Number(v); return Number.isFinite(n) ? n : 0; }
+  function dateOf(v) { const d = new Date(v); return Number.isNaN(d.getTime()) ? null : d; }
+  function pct(w, n) { return n ? Math.round(w / n * 100) : 0; }
+  function metric(label, value, sub='') { return `<div class="ins-card"><div class="ins-label">${esc(label)}</div><div class="ins-value">${esc(value)}</div>${sub ? `<div class="ins-sub">${esc(sub)}</div>` : ''}</div>`; }
+  function barRow(label, wins, total) { const p = pct(wins,total); return `<div class="ins-row"><div><strong>${esc(label)}</strong><div class="ins-muted">${wins} winst uit ${total}</div></div><div style="min-width:90px;text-align:right"><strong>${p}%</strong><div class="ins-bar"><span style="width:${p}%"></span></div></div></div>`; }
+  function render() {
+    const d = getData();
+    const matches = Array.isArray(d.matches) ? d.matches.filter(m => m && (m.result === 'win' || m.result === 'loss')) : [];
+    const sorted = matches.slice().sort((a,b) => (dateOf(b.date)?.getTime()||0) - (dateOf(a.date)?.getTime()||0));
+    const wins = matches.filter(m => m.result === 'win').length;
+    const last10 = sorted.slice(0,10), last10wins = last10.filter(m => m.result === 'win').length;
+    const trainings = Array.isArray(d.trainings) ? d.trainings : [];
+    const cutoff = Date.now() - 28*86400000;
+    const recentTrainings = trainings.filter(t => { const dt = dateOf(t.date); return dt && dt.getTime() >= cutoff; });
+    const hours = recentTrainings.reduce((s,t) => s + num(t.hours),0);
+    document.getElementById('ins-kpis').innerHTML = [
+      metric('Winstpercentage totaal', `${pct(wins,matches.length)}%`, `${wins} winst uit ${matches.length} afgeronde wedstrijden`),
+      metric('Laatste 10 wedstrijden', `${pct(last10wins,last10.length)}%`, `${last10wins} winst uit ${last10.length}`),
+      metric('Training laatste 28 dagen', `${Math.round(hours*10)/10} uur`, `${recentTrainings.length} geregistreerde trainingen`),
+      metric('Verbeterdoelen', Array.isArray(d.goals) ? d.goals.length : 0, 'Opgeslagen doelen')
+    ].join('');
+
+    document.getElementById('ins-form').innerHTML = last10.length ? last10.map(m => `<div class="ins-row"><div><strong>${esc(m.opponent || 'Tegenstander onbekend')}</strong><div class="ins-muted">${esc(m.date || 'Geen datum')} · ${esc(m.surface || 'Ondergrond onbekend')}</div></div><span class="ins-pill">${m.result === 'win' ? 'Winst' : 'Verlies'}${m.score ? ' · '+esc(m.score) : ''}</span></div>`).join('') : '<p class="ins-muted">Voeg afgeronde wedstrijden toe om je vorm te zien.</p>';
+
+    const surfaces = [...new Set(matches.map(m => m.surface).filter(Boolean))];
+    document.getElementById('ins-surfaces').innerHTML = surfaces.length ? surfaces.map(s => { const ms=matches.filter(m=>m.surface===s); return barRow(s,ms.filter(m=>m.result==='win').length,ms.length); }).join('') : '<p class="ins-muted">Vul bij je wedstrijden de ondergrond in om oppervlakken te vergelijken.</p>';
+
+    const rated = matches.filter(m => num(m.myRating)>0 && num(m.opponentRating ?? m.oppRating)>0);
+    const groups = [
+      ['Sterkere tegenstander', rated.filter(m=>num(m.opponentRating ?? m.oppRating)<num(m.myRating))],
+      ['Vergelijkbare rating', rated.filter(m=>num(m.opponentRating ?? m.oppRating)===num(m.myRating))],
+      ['Lagere rating', rated.filter(m=>num(m.opponentRating ?? m.oppRating)>num(m.myRating))]
+    ];
+    document.getElementById('ins-rating').innerHTML = groups.some(g=>g[1].length) ? groups.filter(g=>g[1].length).map(([name,ms])=>barRow(name,ms.filter(m=>m.result==='win').length,ms.length)).join('') : '<p class="ins-muted">Vul je eigen rating en de rating van je tegenstander in. Bij KNLTB geldt: een lager getal is sterker.</p>';
+
+    const byType = {};
+    recentTrainings.forEach(t => { const k=t.type || 'Overig'; byType[k]=(byType[k]||0)+num(t.hours); });
+    const typeRows = Object.entries(byType).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="ins-row"><span>${esc(k)}</span><strong>${Math.round(v*10)/10} uur</strong></div>`).join('');
+    document.getElementById('ins-training').innerHTML = `<div class="ins-row"><span>Totaal geregistreerd</span><strong>${Math.round(hours*10)/10} uur</strong></div>${typeRows || '<p class="ins-muted">Registreer trainingen met datum, duur en type voor je overzicht.</p>'}`;
+
+    const notes = matches.flatMap(m => [m.improve, ...(Array.isArray(m.good)?m.good:[])].filter(Boolean));
+    const counts = {}; notes.forEach(n=>{const k=String(n).trim(); if(k) counts[k]=(counts[k]||0)+1;});
+    const repeated = Object.entries(counts).filter(([,n])=>n>1).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    const advice = [];
+    if (last10.length >= 3) advice.push(last10wins/last10.length < .5 ? 'Kies voor je volgende training één patroon dat vaak misgaat en oefen dat gericht.' : 'Je recente resultaten zijn positief. Houd bij welke tactiek in gewonnen wedstrijden goed werkte.');
+    if (surfaces.length > 1) { const rates=surfaces.map(s=>{const ms=matches.filter(m=>m.surface===s);return [s,pct(ms.filter(m=>m.result==='win').length,ms.length),ms.length];}).filter(x=>x[2]>=2).sort((a,b)=>a[1]-b[1]); if(rates.length) advice.push(`Vergelijk je aanpak op ${rates[0][0]}: daar ligt mogelijk een kans om je winstpercentage te verbeteren.`); }
+    if (repeated.length) advice.push(`Terugkerend aandachtspunt: “${repeated[0][0]}” (${repeated[0][1]} keer genoteerd). Maak hiervan een concreet trainingsdoel.`);
+    if (!advice.length) advice.push('Registreer enkele wedstrijden en trainingen; dan kan TennisOS gerichtere inzichten tonen.');
+    document.getElementById('ins-advice').innerHTML = advice.map(x=>`<div class="ins-row"><span>${esc(x)}</span></div>`).join('');
+  }
+
+  function activate() {
+    document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active', p.id==='insights'));
+    document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active', b===btn));
+    render();
+  }
+  btn.addEventListener('click', activate);
+  // Keep existing navigation behavior and refresh insights after the app saves data.
+  const originalShowPage = window.showPage;
+  if (typeof originalShowPage === 'function') {
+    window.showPage = function(id, button) {
+      originalShowPage.apply(this, arguments);
+      if (id === 'insights') render();
+    };
+  }
+  const originalPersist = window.persist;
+  if (typeof originalPersist === 'function') {
+    window.persist = function() { const result = originalPersist.apply(this, arguments); render(); return result; };
+  }
+  render();
+})();
+
+
+/* TennisOS add-on: match-review.js */
+(() => {
+  'use strict';
+  if (document.getElementById('match-review-page')) return;
+  const nav=document.querySelector('.nav'), layout=document.querySelector('.layout');
+  if(!nav||!layout){console.warn('TennisOS Match Review: .nav of .layout ontbreekt');return;}
+  const DATA_KEY='tennisos_v01';
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const button=document.createElement('button');button.type='button';button.textContent='Wedstrijdrapport';button.dataset.page='match-review';
+  const foot=nav.querySelector('.navfoot');foot?nav.insertBefore(button,foot):nav.appendChild(button);
+  const page=document.createElement('section');page.id='match-review-page';page.className='page';
+  page.innerHTML=`<div class="pagehead"><div><p class="eyebrow">TENNISOS · REVIEW LAB</p><h1>Wedstrijdrapport</h1><p class="muted">Eén overzicht van uitslagen, trainingsbelasting en video-notities. Alles blijft lokaal in je browser.</p></div></div>
+  <style>#match-review-page .mr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}#match-review-page .mr-card{background:var(--card,#fff);border:1px solid var(--line,#e5e5ea);border-radius:16px;padding:16px;margin:12px 0}#match-review-page .mr-stat{font-size:28px;font-weight:650;letter-spacing:-.04em}#match-review-page .mr-muted{color:var(--muted,#73757d);font-size:13px}#match-review-page .mr-row{padding:11px 0;border-bottom:1px solid var(--line,#eee)}#match-review-page .mr-row:last-child{border-bottom:0}#match-review-page .mr-actions{display:flex;gap:8px;flex-wrap:wrap}#match-review-page button{border:1px solid var(--line,#ddd);background:var(--card,#fff);color:var(--ink,#171719);padding:10px 14px;border-radius:999px;cursor:pointer}#match-review-page .mr-primary{background:var(--green,#16734a);color:#fff}</style>
+  <div class="mr-grid"><div class="mr-card"><div class="mr-muted">Wedstrijden</div><div class="mr-stat" id="mr-total">—</div><div class="mr-muted">afgerond</div></div><div class="mr-card"><div class="mr-muted">Winstpercentage</div><div class="mr-stat" id="mr-win">—</div><div class="mr-muted">van geregistreerde uitslagen</div></div><div class="mr-card"><div class="mr-muted">Trainingsuren</div><div class="mr-stat" id="mr-hours">—</div><div class="mr-muted">laatste 28 dagen</div></div><div class="mr-card"><div class="mr-muted">Video-momenten</div><div class="mr-stat" id="mr-notes">—</div><div class="mr-muted">opgeslagen observaties</div></div></div>
+  <div class="mr-card"><h2>Review van je recente wedstrijden</h2><div id="mr-matches"></div></div><div class="mr-card"><h2>Terugkerende aandachtspunten</h2><div id="mr-patterns"></div></div><div class="mr-card"><h2>Actieplan voor je volgende training</h2><div id="mr-actions-list"></div><div class="mr-actions"><button class="mr-primary" id="mr-export">Exporteer wedstrijdrapport</button><button id="mr-refresh">Vernieuw rapport</button><button id="mr-print">Print / bewaar als PDF</button></div></div><p class="mr-muted">Dit rapport vat alleen je ingevoerde gegevens samen. Het doet geen automatische AI-slagherkenning en vervangt geen beoordeling van je trainer.</p>`;
+  (layout.querySelector('main') || layout).appendChild(page);const $=id=>document.getElementById(id);
+  const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??f}catch{return f}};
+  const n=v=>Number.isFinite(Number(v))?Number(v):0;
+  const date=v=>{if(!v)return 'Datum onbekend';const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleDateString('nl-NL')};
+  function build(){const d=read(DATA_KEY,{}),matches=(Array.isArray(d.matches)?d.matches:[]).filter(m=>m&&(m.result==='win'||m.result==='loss')).sort((a,b)=>new Date(b.date||0)-new Date(a.date||0)),trainings=Array.isArray(d.trainings)?d.trainings:[],notes=Array.isArray(d.observations)?d.observations:[];const wins=matches.filter(m=>m.result==='win').length,cut=Date.now()-28*86400000,hours=trainings.filter(t=>{const dt=new Date(t.date);return !Number.isNaN(dt.getTime())&&dt.getTime()>=cut}).reduce((s,t)=>s+n(t.hours),0);$('mr-total').textContent=matches.length;$('mr-win').textContent=matches.length?Math.round(wins/matches.length*100)+'%':'—';$('mr-hours').textContent=(Math.round(hours*10)/10).toString();$('mr-notes').textContent=notes.length;
+  $('mr-matches').innerHTML=matches.length?matches.slice(0,8).map(m=>`<div class="mr-row"><strong>${esc(m.result==='win'?'Winst':'Verlies')} · ${esc(m.opponent||'Tegenstander onbekend')}</strong><div class="mr-muted">${esc(date(m.date))} · ${esc(m.score||'Geen score')} · ${esc(m.surface||'Ondergrond onbekend')}</div>${m.improve?`<p>Verbeterpunt: ${esc(m.improve)}</p>`:''}${m.good?`<p>Sterk punt: ${esc(Array.isArray(m.good)?m.good.join(', '):m.good)}</p>`:''}</div>`).join(''):'<p class="mr-muted">Nog geen afgeronde wedstrijden ingevoerd.</p>';
+  const counts={};notes.forEach(x=>{const k=String(x.topic||x.kind||'Anders');counts[k]=(counts[k]||0)+1});Object.entries(counts).sort((a,b)=>b[1]-a[1]);const patterns=Object.entries(counts).sort((a,b)=>b[1]-a[1]);$('mr-patterns').innerHTML=patterns.length?patterns.map(([k,v])=>`<div class="mr-row"><strong>${esc(k)}</strong><div class="mr-muted">${v} gemarkeerd moment${v===1?'':'en'}</div></div>`).join(''):'<p class="mr-muted">Markeer momenten in Videoanalyse om hier patronen te zien.</p>';
+  const latest=matches.slice(0,5),losses=latest.filter(m=>m.result==='loss').length,focus=patterns[0]?.[0]||latest.find(m=>m.improve)?.improve||'Consistentie en herstelpositie';const actions=[`Kies één focus voor de volgende training: ${focus}.`,`Speel 10 minuten met een meetbaar doel en noteer wat lukt.`,`Na de volgende wedstrijd: registreer score, één sterk punt en één verbeterpunt.`];if(losses>=3)actions[1]='Oefen gecontroleerde rally’s met voldoende marge en bouw daarna pas tempo op.';$('mr-actions-list').innerHTML=actions.map((x,i)=>`<div class="mr-row"><strong>${i+1}. </strong>${esc(x)}</div>`).join('');return {createdAt:new Date().toISOString(),summary:{matches:matches.length,wins,winPercentage:matches.length?Math.round(wins/matches.length*100):null,trainingHoursLast28Days:Math.round(hours*10)/10,videoNotes:notes.length},recentMatches:matches.slice(0,8),videoPatterns:patterns,actionPlan:actions};}
+  let report;function activate(){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='match-review-page'));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b===button));report=build();}
+  button.addEventListener('click',activate);$('mr-refresh').addEventListener('click',()=>report=build());$('mr-export').addEventListener('click',()=>{report=build();const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='TennisOS-wedstrijdrapport.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});$('mr-print').addEventListener('click',()=>window.print());const old=window.showPage;if(typeof old==='function')window.showPage=function(id,b){old.apply(this,arguments);if(id==='match-review')activate()};window.addEventListener('storage',()=>{if(page.classList.contains('active'))report=build()});report=build();
+})();
+
+
+/* TennisOS add-on: coach.js */
+(() => {
+  'use strict';
+  if (document.getElementById('coach-page')) return;
+  const nav = document.querySelector('.nav');
+  const layout = document.querySelector('.layout');
+  if (!nav || !layout) { console.warn('TennisOS Coach: .nav of .layout ontbreekt'); return; }
+  const DATA_KEY = 'tennisos_v01';
+  const NOTES_KEY = 'tennisos_video_notes_v1';
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const num = v => Number.isFinite(Number(v)) ? Number(v) : 0;
+  const navBtn = document.createElement('button'); navBtn.type = 'button'; navBtn.textContent = 'Coach & Plan'; navBtn.dataset.page = 'coach';
+  const foot = nav.querySelector('.navfoot'); if (foot) nav.insertBefore(navBtn, foot); else nav.appendChild(navBtn);
+  const page = document.createElement('section'); page.id = 'coach-page'; page.className = 'page';
+  page.innerHTML = `<div class="pagehead"><div><p class="eyebrow">TENNISOS · TRAINING LAB</p><h1>Coach & Plan</h1><p class="muted">Een persoonlijk trainingsvoorstel op basis van je geregistreerde wedstrijden, trainingen en video-notities.</p></div></div>
+  <style>#coach-page .cp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}#coach-page .cp-card{background:var(--card,#fff);border:1px solid var(--line,#e5e5ea);border-radius:16px;padding:17px;margin:12px 0}#coach-page .cp-tag{display:inline-block;font-size:12px;padding:5px 9px;border-radius:99px;background:var(--soft,#f2f2f7);margin-bottom:8px}#coach-page .cp-muted{font-size:13px;color:var(--muted,#73757d)}#coach-page .cp-day{padding:12px 0;border-bottom:1px solid var(--line,#eee)}#coach-page .cp-day:last-child{border-bottom:0}#coach-page .cp-day p{margin:5px 0 0}#coach-page .cp-actions{display:flex;gap:8px;flex-wrap:wrap}#coach-page .cp-actions button{border:1px solid var(--line,#ddd);background:var(--card,#fff);color:var(--ink,#171719);padding:10px 14px;border-radius:999px;cursor:pointer}#coach-page .cp-primary{background:var(--green,#16734a)!important;color:white!important;border-color:transparent!important}</style>
+  <div class="cp-grid"><div class="cp-card"><span class="cp-tag">Jouw profiel</span><h2 id="cp-status">Data verzamelen</h2><p id="cp-summary" class="cp-muted">Registreer wedstrijden en trainingen om het advies persoonlijker te maken.</p></div><div class="cp-card"><span class="cp-tag">Focus van de week</span><h2 id="cp-focus">Consistentie</h2><p id="cp-focus-text">Kies één duidelijk aandachtspunt en werk daar gericht aan.</p></div></div>
+  <div class="cp-card"><h2>Persoonlijk trainingsplan</h2><p class="cp-muted">Voorbeeldweek — pas de duur aan je teamtraining, school en herstel aan.</p><div id="cp-plan"></div><div class="cp-actions"><button class="cp-primary" id="cp-export" type="button">Exporteer trainingsplan</button><button id="cp-refresh" type="button">Vernieuw advies</button></div></div>
+  <div class="cp-card"><h2>Patronen uit video-notities</h2><div id="cp-video-patterns" class="cp-muted">Nog geen opgeslagen video-notities gevonden.</div></div>
+  <div class="cp-card"><h2>Volgende meetbare doelen</h2><div id="cp-goals"></div></div>
+  <p class="cp-muted">Dit is lokale, regelgebaseerde coaching op basis van jouw invoer; geen automatische biomechanische AI-beoordeling. Je gegevens verlaten deze browser niet.</p>`;
+  (layout.querySelector('main') || layout).appendChild(page);
+  const $ = id => document.getElementById(id);
+  function read(key, fallback) { try { const x=JSON.parse(localStorage.getItem(key)||'null'); return x ?? fallback; } catch { return fallback; } }
+  function getState() { const d=read(DATA_KEY,{}); return {matches:Array.isArray(d.matches)?d.matches.filter(m=>m&&(m.result==='win'||m.result==='loss')):[],trainings:Array.isArray(d.trainings)?d.trainings:[],goals:Array.isArray(d.goals)?d.goals:[],notes:Array.isArray(d.observations)?d.observations:[]}; }
+  function pct(a,b){return b?Math.round(a/b*100):0;}
+  function makePlan(focus, hours, notes) {
+    const focusMap = {
+      'Service': ['Service + eerste bal','3 × 10 services naar twee doelen; noteer raakpercentage.','2 × 8 services per kant op routine en plaatsing.'],
+      'Return': ['Return en eerste slag','4 × 8 returns: diep door het midden, daarna gecontroleerd aanvallen.','Speel 3 puntenreeksen die altijd met een return beginnen.'],
+      'Voetenwerk': ['Voetenwerk en herstel','4 × 4 minuten split-step, zijwaarts bewegen en terug naar herstelpositie.','Coöperatieve rally: na elke slag bewust terug naar je basispositie.'],
+      'Tactiek / positionering': ['Tactiek en positionering','Speel crosscourt-rally’s en verander pas richting als je in balans bent.','Speel punten met één tactisch doel: bouw het punt op voordat je versnelt.'],
+      'Forehand': ['Forehand: hoogte en richting','3 × 8 forehands crosscourt en 3 × 8 langs de lijn; focus op marge boven het net.','Speel crosscourt-patronen en herstel na iedere forehand naar de basispositie.'],
+      'Backhand': ['Backhand: diepte en controle','3 × 10 backhands crosscourt met een doelzone diep in het veld.','Rally-oefening: houd de backhand diep en kies bewust wanneer je versnelt.'],
+      'Onnodige fout': ['Foutreductie en rallymarge','Speel rally’s met een doel van 6 gecontroleerde ballen voordat je versnelt.','Oefen punten met een veilige hoge marge; noteer waardoor fouten ontstaan.'],
+      'Tactiek': ['Puntopbouw','Werk met een patroon: diep crosscourt, korte bal herkennen, dan aanvallen.','Speel korte wedstrijdsets en noteer na elk spel het tactische patroon.']
+    };
+    const selected=focusMap[focus]||['Controle en rallymarge','3 × 5 minuten gecontroleerde crosscourt-rally’s met goede balans.','Speel punten met één helder tactisch doel en noteer wat werkt.'];
+    const highLoad=hours>=8;
+    const days=[
+      ['Maandag · Techniek',selected[0],selected[1]],
+      ['Dinsdag · Wedstrijdsituaties','Service/return + eerste twee slagen','3 × 10 services en 3 × 8 returns; speel daarna korte puntenreeksen.'],
+      ['Woensdag · Herstel','Rustig herstel of vrije dag','Wandelen, mobiliteit of rust. Geen extra zware sessie als je moe bent.'],
+      ['Donderdag · Tactiek',selected[0],selected[2]],
+      ['Vrijdag · Wedstrijdprikkel','Korte set of tiebreaks','Speel met een vooraf gekozen tactisch doel en noteer 1 sterk punt en 1 verbeterpunt.'],
+      ['Zaterdag · Wedstrijd / training','Pas aan op je clubprogramma','Gebruik het aandachtspunt tijdens een wedstrijd of reguliere training.'],
+      ['Zondag · Evaluatie','10 minuten terugkijken','Noteer wat beter ging, wat lastig was en welk doel volgende week centraal staat.']
+    ];
+    if(highLoad) days[2][2]='Je hebt al veel trainingsuren geregistreerd. Kies bewust voor rust of een heel lichte herstelsessie.';
+    return days;
+  }
+  let currentPlan=[];
+  function render(){
+    const s=getState(), m=s.matches.slice().sort((a,b)=>new Date(b.date||0)-new Date(a.date||0)), last=m.slice(0,10), wins=m.filter(x=>x.result==='win').length;
+    const cutoff=Date.now()-28*86400000, recent=s.trainings.filter(t=>{const d=new Date(t.date);return !Number.isNaN(d.getTime())&&d.getTime()>=cutoff;}), hours=recent.reduce((a,t)=>a+num(t.hours),0);
+    const noteKinds=s.notes.map(n=>String(n.topic||n.kind||'')).filter(Boolean); const counts={};noteKinds.forEach(k=>counts[k]=(counts[k]||0)+1);const repeated=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+    const matchNotes=m.flatMap(x=>[x.improve,...(Array.isArray(x.good)?x.good:[])].filter(Boolean).map(String));
+    const textCounts={};matchNotes.forEach(t=>textCounts[t]=(textCounts[t]||0)+1);const repeatedText=Object.entries(textCounts).filter(x=>x[1]>1).sort((a,b)=>b[1]-a[1]);
+    let focus='Consistentie'; if(repeated.length)focus=repeated[0][0]; else if(repeatedText.length)focus='Onnodige fout'; else if(last.length&&pct(last.filter(x=>x.result==='win').length,last.length)<50)focus='Tactiek';
+    $('cp-status').textContent=m.length?`${m.length} wedstrijden geregistreerd`:'Start met je eerste wedstrijd';
+    $('cp-summary').textContent=m.length?`Totaal winstpercentage ${pct(wins,m.length)}%. Laatste 10: ${pct(last.filter(x=>x.result==='win').length,last.length)}%. ${Math.round(hours*10)/10} trainingsuren in de afgelopen 28 dagen.`:'Zodra je uitslagen toevoegt, gebruikt dit overzicht ze voor concrete aandachtspunten.';
+    $('cp-focus').textContent=focus; $('cp-focus-text').textContent=repeated.length?`Je video-notities noemen “${repeated[0][0]}” het vaakst (${repeated[0][1]} keer). Maak daar deze week een bewust trainingsdoel van.`:repeatedText.length?`Dit wedstrijdpunt komt vaker terug: “${repeatedText[0][0]}”. Oefen het gericht en kijk na de volgende wedstrijd of het minder voorkomt.`:'Er is nog geen duidelijk terugkerend punt. Werk voorlopig aan rallymarge, balans en herstelpositie.';
+    currentPlan=makePlan(focus,hours,s.notes); $('cp-plan').innerHTML=currentPlan.map(([day,title,desc])=>`<div class="cp-day"><strong>${esc(day)}</strong><p><b>${esc(title)}</b></p><p class="cp-muted">${esc(desc)}</p></div>`).join('');
+    $('cp-video-patterns').innerHTML=noteKinds.length?`<p>${noteKinds.length} videomomenten opgeslagen.</p>`+repeated.map(([k,n])=>`<div class="cp-day"><strong>${esc(k)}</strong><p class="cp-muted">${n} keer gemarkeerd</p></div>`).join(''):'Nog geen video-notities. Gebruik Videoanalyse om momenten te markeren; de terugkerende labels verschijnen hier.';
+    const suggested=[`Gebruik “${focus}” als focus voor 2 trainingen deze week.`,`Noteer na de volgende wedstrijd 1 sterk punt en 1 verbeterpunt.`,`Meet één concreet ding: bijvoorbeeld services in het doelvak of onnodige fouten in een set.`];
+    $('cp-goals').innerHTML=(s.goals.length?s.goals.map(g=>typeof g==='string'?g:(g.title||g.name||g.text||JSON.stringify(g))):suggested).map((g,i)=>`<div class="cp-day"><span class="cp-tag">Doel ${i+1}</span><div>${esc(g)}</div></div>`).join('');
+  }
+  function activate(){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='coach-page'));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b===navBtn));render();}
+  navBtn.addEventListener('click',activate); $('cp-refresh').addEventListener('click',render);
+  $('cp-export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({createdAt:new Date().toISOString(),plan:currentPlan},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='TennisOS-persoonlijk-trainingsplan.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+  const oldShow=window.showPage;if(typeof oldShow==='function'){window.showPage=function(id,button){oldShow.apply(this,arguments);if(id==='coach')activate();};}
+  window.addEventListener('storage',render); window.addEventListener('tennisos:data-updated',render); render();
+})();
+
+
+/* TennisOS AI-videoanalyse: MediaPipe pose tracking */
+/* TennisOS videoanalyse reparatie — laadt MediaPipe Pose Landmarker, werkt met zijaanzicht,
+   gebruikt frames uit de video en meldt model-/browserfouten apart van 'geen lichaam'. */
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const oldPage = $('video-analysis-page') || $('video') || $('videoanalyse') || $('video-analysis');
+  const nav = document.querySelector('.nav') || document.querySelector('nav');
+  const layout = document.querySelector('.layout') || document.querySelector('main') || document.body;
+  let page = oldPage;
+  if (!page) {
+    page = document.createElement('section'); page.id = 'tennisos-ai-video-page'; page.className = 'page';
+    (layout.querySelector('main') || layout).appendChild(page);
+    if (nav) { const b=document.createElement('button'); b.type='button'; b.textContent='Videoanalyse AI'; b.addEventListener('click',()=>{document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));page.classList.add('active');nav.querySelectorAll('button').forEach(x=>x.classList.remove('active'));b.classList.add('active');}); nav.appendChild(b); }
+  }
+  page.innerHTML = `
+  <style>
+  #${page.id} .ai-wrap{max-width:1100px;margin:auto;color:var(--ink,#171719);font-family:inherit}
+  #${page.id} .ai-card{background:var(--card,#fff);border:1px solid var(--line,#e5e5ea);border-radius:18px;padding:17px;margin:14px 0}
+  #${page.id} .ai-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  #${page.id} video{display:block;width:100%;max-height:520px;background:#111;border-radius:12px;margin-top:10px}
+  #${page.id} button,#${page.id} select,#${page.id} input{font:inherit}
+  #${page.id} .ai-btn{border:1px solid var(--line,#ddd);border-radius:999px;padding:10px 14px;background:var(--card,#fff);color:inherit;cursor:pointer;margin:4px 5px 4px 0}
+  #${page.id} .ai-primary{background:#176b48;color:#fff;border-color:#176b48}
+  #${page.id} .ai-status{border-radius:12px;padding:12px;background:#f3f4f6;color:#222;white-space:pre-wrap;line-height:1.5;font-size:13px}
+  #${page.id} .ai-muted{font-size:13px;line-height:1.5;color:var(--muted,#73757d)}
+  #${page.id} .ai-canvas{width:100%;height:auto;border-radius:10px;background:#eee}
+  #${page.id} progress{width:100%;height:12px}
+  #${page.id} table{border-collapse:collapse;width:100%;font-size:13px} #${page.id} td,#${page.id} th{padding:8px;border-bottom:1px solid var(--line,#e5e5ea);text-align:left}
+  </style>
+  <div class="ai-wrap"><p style="letter-spacing:.12em;font-size:11px;font-weight:700;color:#27825a">TENNISOS · VIDEO LAB</p>
+  <h1>AI-videoanalyse</h1><p class="ai-muted">Herkenning van lichaamspunten op stilstaande videoframes, ook bij zijaanzicht. De video blijft lokaal in deze browser. Eerste keer laden vereist internet.</p>
+  <div class="ai-grid"><div class="ai-card"><h2>1. Wedstrijdvideo</h2><input id="tva-file" type="file" accept="video/*"><video id="tva-video" controls playsinline></video><p class="ai-muted">Tip: gebruik een scherp beeld waarop het lichaam grotendeels zichtbaar is. Een zijaanzicht is toegestaan.</p><button class="ai-btn" id="tva-mark">Analyseer huidig moment</button><button class="ai-btn" id="tva-analyse">Analyseer video (max. 90 frames)</button></div>
+  <div class="ai-card"><h2>2. AI-status</h2><div class="ai-status" id="tva-status">Kies een video. Klik daarna op ‘AI-model laden’.</div><button class="ai-btn ai-primary" id="tva-load">AI-model laden</button><progress id="tva-progress" value="0" max="100"></progress><p class="ai-muted" id="tva-progress-label">Nog niet gestart</p><p class="ai-muted">De herkenning telt een pose alleen als er voldoende anatomische punten zichtbaar zijn. De camerahoek op zichzelf wordt niet afgekeurd.</p></div></div>
+  <div class="ai-card"><h2>3. Geselecteerd moment</h2><canvas id="tva-canvas" class="ai-canvas" width="640" height="360"></canvas><p id="tva-moment" class="ai-muted">Nog geen moment geselecteerd.</p><div id="tva-metrics"></div></div>
+  <div class="ai-card"><h2>4. Resultaten video</h2><div id="tva-results" class="ai-muted">Er is nog geen videoanalyse uitgevoerd.</div><button class="ai-btn" id="tva-export">Exporteer pose-data (JSON)</button></div>
+  <div class="ai-card"><h2>5. Aandachtspunten & trainingsadvies</h2><p class="ai-muted">Na een volledige videoanalyse maakt TennisOS concrete oefenpunten en zet die automatisch in je Trainingsplanner. Dit zijn houdingssignalen uit lichaamspunten, geen volledige beoordeling van racket- of balcontact.</p><div id="tva-feedback" class="ai-muted">Analyseer eerst de video om persoonlijke aandachtspunten te krijgen.</div></div>
+  </div>`;
+
+  const video=$('tva-video'), file=$('tva-file'), status=$('tva-status'), canvas=$('tva-canvas'), ctx=canvas.getContext('2d');
+  let url=null, landmarker=null, loading=null, results=[], lastPose=null, legacyPose=null, legacyResult=null, legacyPending=null;
+  const MODEL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+  const CDN_LIST=[
+    'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs',
+    'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs',
+    'https://esm.sh/@mediapipe/tasks-vision@0.10.22'
+  ];
+  const WASM_LIST=[
+    'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm',
+    'https://unpkg.com/@mediapipe/tasks-vision@0.10.22/wasm'
+  ];
+  const LEGACY_LIST=[
+    'https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js',
+    'https://unpkg.com/@mediapipe/pose/pose.js'
+  ];
+  function say(s){status.textContent=s;}
+  function setProgress(v,label){$('tva-progress').value=v;$('tva-progress-label').textContent=label;}
+  async function loadScriptModule(){
+    const errors=[];
+    for(const source of CDN_LIST){try{return await import(source);}catch(e){errors.push(source+': '+(e?.message||e));}}
+    throw new Error('Geen van de AI-bibliotheekbronnen kon worden geladen. Open dit HTML-bestand via http://localhost (niet rechtstreeks als file://), controleer internet/adblocker en probeer opnieuw. '+errors.join(' | '));
+  }
+  function loadClassicScript(source){return new Promise((resolve,reject)=>{const existing=[...document.scripts].find(x=>x.src===source);if(existing){if(window.Pose)return resolve();existing.addEventListener('load',resolve,{once:true});existing.addEventListener('error',()=>reject(new Error('Script niet bereikbaar: '+source)),{once:true});return;}const script=document.createElement('script');script.src=source;script.async=true;script.onload=()=>resolve();script.onerror=()=>reject(new Error('Script niet bereikbaar: '+source));document.head.appendChild(script);});}
+  async function loadLegacyPose(){
+    const errors=[];
+    for(const source of LEGACY_LIST){try{await loadClassicScript(source);if(typeof window.Pose!=='function')throw new Error('Pose-engine ontbreekt na laden van script');legacyPose=new window.Pose({locateFile:(file)=>'https://cdn.jsdelivr.net/npm/@mediapipe/pose/'+file});legacyPose.setOptions({modelComplexity:1,smoothLandmarks:false,enableSegmentation:false,minDetectionConfidence:0.05,minTrackingConfidence:0.05});legacyPose.onResults((r)=>{legacyResult=r;});await legacyPose.initialize();landmarker={legacy:true};return landmarker;}catch(e){errors.push(source+': '+(e?.message||e));}}
+    throw new Error('Ook de alternatieve pose-engine kon niet worden geladen. Controleer internet/adblocker. '+errors.join(' | '));
+  }
+  async function loadModel(){
+    if(landmarker)return landmarker;if(loading)return loading;
+    loading=(async()=>{say('AI-bibliotheek laden…');setProgress(4,'Bibliotheek downloaden');
+      let vision=null;let moduleError='';try{vision=await loadScriptModule();}catch(e){moduleError=e?.message||String(e);}
+      if(vision){say('Pose-model laden…');setProgress(25,'AI-engine en model downloaden');const modelErrors=[];
+        for(const wasm of WASM_LIST){try{const files=await vision.FilesetResolver.forVisionTasks(wasm);landmarker=await vision.PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:MODEL,delegate:'CPU'},runningMode:'IMAGE',numPoses:4,minPoseDetectionConfidence:0.05,minPosePresenceConfidence:0.05,minTrackingConfidence:0.05,outputSegmentationMasks:false});break;}catch(e){landmarker=null;modelErrors.push(wasm+': '+(e?.message||e));}}
+        if(!landmarker)moduleError='Tasks Vision engine startte niet. '+modelErrors.join(' | ');
+      }
+      if(!landmarker){say('Alternatieve AI-engine proberen…');setProgress(18,'Compatibele browser-engine laden');await loadLegacyPose();}
+      say('AI-model is geladen. Je kunt nu een moment of de hele video analyseren.');setProgress(100,'Model klaar');return landmarker;
+    })().catch(e=>{landmarker=null;throw new Error((e?.message||e)+(moduleError?'\nEerste laadpoging: '+moduleError:''));}).finally(()=>{loading=null;});return loading;
+  }
+  function poseScore(lm){
+    if(!Array.isArray(lm)||!lm.length)return -1;
+    // Prefer the pose with the most credible visible landmarks; do not reject side views just because limbs overlap.
+    const core=[11,12,13,14,15,16,23,24,25,26,27,28];
+    const visible=lm.filter(p=>(p.visibility??1)>.08).length;
+    const coreVisible=core.filter(i=>lm[i]&&(lm[i].visibility??1)>.08).length;
+    const confidence=lm.reduce((sum,p)=>sum+(p.visibility??0.5),0)/lm.length;
+    return visible+coreVisible*1.5+confidence*8;
+  }
+  async function detectBestPose(source){
+    if(landmarker?.legacy){legacyResult=null;try{await legacyPose.send({image:source});const lm=legacyResult?.poseLandmarks;if(Array.isArray(lm)&&lm.length)return lm.map(p=>({...p,visibility:p.visibility??0.5}));return null;}catch(e){throw new Error('De alternatieve pose-engine kon dit frame niet analyseren: '+(e?.message||e));}}
+    const attempts=[]; const errors=[];
+    const run=(input)=>{try{const out=landmarker.detect(input);for(const lm of (out.landmarks||[]))attempts.push(lm);}catch(e){errors.push(e?.message||String(e));}};
+    run(source);
+    // Retry different sizes and contrast levels; do not reject a side view based on camera angle.
+    const dims=[[1.35,false],[1.7,false],[1.5,true]];
+    for(const [scale,contrast] of dims){
+      if(attempts.length && poseScore(attempts.sort((a,b)=>poseScore(b)-poseScore(a))[0])>48)break;
+      try{
+        const maxSide=1600, factor=Math.min(scale,maxSide/Math.max(source.width,source.height));
+        const work=document.createElement('canvas');
+        work.width=Math.max(1,Math.round(source.width*factor));work.height=Math.max(1,Math.round(source.height*factor));
+        const wctx=work.getContext('2d',{willReadFrequently:true});
+        wctx.drawImage(source,0,0,work.width,work.height);
+        if(contrast){const image=wctx.getImageData(0,0,work.width,work.height),px=image.data;for(let i=0;i<px.length;i+=4){for(let c=0;c<3;c++)px[i+c]=Math.max(0,Math.min(255,(px[i+c]-128)*1.25+128));}wctx.putImageData(image,0,0);}
+        run(work);
+      }catch(e){errors.push(e?.message||String(e));}
+    }
+    attempts.sort((a,b)=>poseScore(b)-poseScore(a));
+    if(!attempts.length && errors.length) throw new Error('De poseherkenning kon het beeld niet verwerken: '+errors[0]);
+    return attempts[0]||null;
+  }
+  function drawSkeleton(lms){
+    const links=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[29,31],[24,26],[26,28],[28,30],[30,32],[15,17],[15,19],[16,18],[16,20]];
+    ctx.lineWidth=Math.max(2,canvas.width/260);ctx.strokeStyle='#19a66a';ctx.fillStyle='#176b48';
+    for(const [a,b] of links){const A=lms[a],B=lms[b];if(A&&B&&(A.visibility??1)>.08&&(B.visibility??1)>.08){ctx.beginPath();ctx.moveTo(A.x*canvas.width,A.y*canvas.height);ctx.lineTo(B.x*canvas.width,B.y*canvas.height);ctx.stroke();}}
+    lms.forEach(p=>{if((p.visibility??1)>.08){ctx.beginPath();ctx.arc(p.x*canvas.width,p.y*canvas.height,Math.max(2,canvas.width/180),0,Math.PI*2);ctx.fill();}});
+  }
+  async function analyseCurrent(){
+    if(!video.videoWidth||video.readyState<2)throw new Error('De video is nog niet klaar. Start de video even en pauzeer daarna op het gewenste moment.');
+    canvas.width=Math.min(video.videoWidth,960);canvas.height=Math.round(canvas.width*video.videoHeight/video.videoWidth);ctx.drawImage(video,0,0,canvas.width,canvas.height);
+    if(!landmarker)throw new Error('Het AI-model is nog niet geladen. Klik eerst op AI-model laden.');
+    const bestPose=await detectBestPose(canvas);
+    if(!bestPose){lastPose=null;$('tva-moment').textContent=`Moment ${fmt(video.currentTime)} · geen pose gevonden in dit frame.`;$('tva-metrics').innerHTML='<p class="ai-muted">Het model gaf geen pose terug. Dit is geen model-laadfout. Probeer een frame waarop het lichaam groter/scherper in beeld is; controleer ook of het lichaam niet achter het net of een speler verborgen zit.</p>';return {time:video.currentTime,detected:false,visible:0,landmarks:[]};}
+    const lm=bestPose, visible=lm.filter(p=>(p.visibility??1)>.08).length;drawSkeleton(lm);lastPose={time:video.currentTime,landmarks:lm,visible};
+    $('tva-moment').textContent=`Moment ${fmt(video.currentTime)} · pose gevonden · ${visible}/33 punten zichtbaar.`;
+    $('tva-metrics').innerHTML=`<p><strong>${visible}/33</strong> lichaamspunten zichtbaar</p><p class="ai-muted">Zijaanzicht wordt niet apart afgekeurd. Verborgen/verre ledematen kunnen een lagere zichtbaarheidsscore krijgen.</p>`;
+    return {time:video.currentTime,detected:true,visible,landmarks:lm.map((p,i)=>({point:i,x:+p.x.toFixed(5),y:+p.y.toFixed(5),z:+(p.z||0).toFixed(5),visibility:+(p.visibility??1).toFixed(3)}))};
+  }
+  function seekVideoTo(target){
+    return new Promise((resolve,reject)=>{
+      if(!Number.isFinite(target)||target<0||!Number.isFinite(video.duration)){reject(new Error('De gewenste videoframe is ongeldig.'));return;}
+      let finished=false, timeout, waitingForFrame=false;
+      const cleanup=()=>{clearTimeout(timeout);video.removeEventListener('seeked',onSeeked);video.removeEventListener('loadeddata',onLoadedData);video.removeEventListener('canplay',onLoadedData);video.removeEventListener('error',onError);};
+      const finish=(err)=>{if(finished)return;finished=true;cleanup();err?reject(err):resolve();};
+      const frameReady=()=>{if(video.readyState>=2 && !video.seeking)finish();else waitingForFrame=true;};
+      const onSeeked=()=>{if(video.readyState>=2)finish();else waitingForFrame=true;};
+      const onLoadedData=()=>{if(waitingForFrame||!video.seeking)frameReady();};
+      const onError=()=>finish(new Error('De browser kon een videoframe niet lezen. Probeer een MP4-video (H.264) of exporteer de video opnieuw.'));
+      timeout=setTimeout(()=>finish(new Error('Safari leverde geen videoframe op tijd. Speel de video kort af, pauzeer en probeer opnieuw; bij herhaling exporteer als MP4/H.264.')),12000);
+      video.addEventListener('seeked',onSeeked);video.addEventListener('loadeddata',onLoadedData);video.addEventListener('canplay',onLoadedData);video.addEventListener('error',onError);
+      if(Math.abs(video.currentTime-target)<0.015&&!video.seeking){waitingForFrame=true;frameReady();if(finished)return;}
+      try{video.currentTime=target;}catch(e){finish(new Error('Kon niet naar het gewenste videoframe springen: '+(e?.message||e)));}
+    });
+  }
+  function angleAt(a,b,c){
+    const u={x:a.x-b.x,y:a.y-b.y},v={x:c.x-b.x,y:c.y-b.y};
+    const den=Math.hypot(u.x,u.y)*Math.hypot(v.x,v.y);if(!den)return null;
+    return Math.acos(Math.max(-1,Math.min(1,(u.x*v.x+u.y*v.y)/den)))*180/Math.PI;
+  }
+  function coachingForResults(){
+    const good=results.filter(r=>r.detected&&r.landmarks&&r.landmarks.length>=29);
+    const box=$('tva-feedback');
+    if(!good.length){box.innerHTML='<p>Er zijn geen bruikbare lichaamspunten gevonden. Er is daarom geen persoonlijk techniekadvies toegevoegd. Probeer een video waarop je hele lichaam vaker zichtbaar is.</p>';return;}
+    const avg=(vals)=>vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;
+    const knee=[],lean=[];
+    good.forEach(r=>{const p=r.landmarks;const vis=i=>(p[i]?.visibility??0)>.18;
+      [[23,25,27],[24,26,28]].forEach(([hip,kneeId,ankle])=>{if(vis(hip)&&vis(kneeId)&&vis(ankle)){const a=angleAt(p[hip],p[kneeId],p[ankle]);if(a!==null)knee.push(a);}});
+      if([11,12,23,24].every(vis)){const sx=(p[11].x+p[12].x)/2,sy=(p[11].y+p[12].y)/2,hx=(p[23].x+p[24].x)/2,hy=(p[23].y+p[24].y)/2;const dx=hx-sx,dy=hy-sy;if(Math.hypot(dx,dy)>.01)lean.push(Math.abs(Math.atan2(dx,Math.abs(dy))*180/Math.PI));}
+    });
+    const suggestions=[];
+    const k=avg(knee),l=avg(lean);
+    if(k!==null){if(k>158)suggestions.push({focus:'Actieve basishouding en kniebuiging',exercise:'3 sets van 8 split-steps: land licht, buig je knieën comfortabel en vertrek gecontroleerd naar beide kanten. Film 5 herhalingen en vergelijk je houding.',priority:'Hoog',duration:'15'});else if(k<105)suggestions.push({focus:'Balans en gecontroleerde kniebuiging',exercise:'3 sets van 6 rustige zijwaartse verplaatsingen. Houd je romp in balans en gebruik een comfortabele, niet geforceerde kniebuiging.',priority:'Normaal',duration:'12'});}
+    if(l!==null&&l>27)suggestions.push({focus:'Stabiele romp en balans bij de slag',exercise:'3 sets van 8 schaduwslagen zonder bal. Houd hoofd en romp gecontroleerd boven je steunvlak en herstel na elke slag naar je klaarpositie.',priority:'Normaal',duration:'12'});
+    suggestions.push({focus:'Slagmoment en herstelpositie filmen',exercise:'Film 6 forehands en 6 backhands met het hele lichaam in beeld. Pauzeer bij contact en direct erna: controleer afstand tot de bal, balans en terugkeer naar de klaarpositie. Laat een trainer racket- en balcontact mee beoordelen.',priority:'Normaal',duration:'20'});
+    // Avoid repeated auto-added entries when the same video is analysed again.
+    if(typeof data!=='undefined'&&Array.isArray(data.planner)&&typeof persist==='function'){
+      data.planner=data.planner.filter(x=>!x.aiVideoGenerated);
+      const start=new Date();start.setDate(start.getDate()+1);
+      suggestions.forEach((x,i)=>{const d=new Date(start);d.setDate(start.getDate()+i*2);data.planner.push({...x,date:d.toISOString().slice(0,10),aiVideoGenerated:true,source:'AI-videoanalyse'});});
+      persist();
+      box.innerHTML='<p><strong>'+suggestions.length+' aandachtspunten toegevoegd aan Trainingsplanner.</strong></p>'+suggestions.map((x,i)=>`<div style="padding:12px 0;border-top:1px solid var(--line,#e5e5ea)"><strong>${i+1}. ${x.focus}</strong><p class="ai-muted">${x.exercise}</p><p class="ai-muted">${x.duration} min · ${x.priority} prioriteit · toegevoegd aan je planning</p></div>`).join('')+'<p class="ai-muted">'+(k!==null?'Gemiddelde kniehoek: '+Math.round(k)+'°. ':'')+(l!==null?'Gemiddelde romphelling (schatting): '+Math.round(l)+'°. ':'')+'Hoeken zijn ruwe schattingen; perspectief, zichtbare ledematen en camerastand kunnen ze beïnvloeden.</p>';
+    } else {box.innerHTML='<p>Analyse voltooid, maar de Trainingsplanner kon niet worden bijgewerkt.</p>';}
+  }
+  function fmt(s){if(!Number.isFinite(s))return '00:00';return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}`;}
+  file.addEventListener('change',()=>{const f=file.files?.[0];if(!f)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);video.src=url;video.preload='auto';video.load();results=[];$('tva-results').textContent='Video geladen. Klik op AI-model laden.';say(`Video gekozen: ${f.name}\nDuur: laden…`);video.onloadedmetadata=()=>say(`Video geladen: ${f.name}\nResolutie: ${video.videoWidth} × ${video.videoHeight}\nDuur: ${fmt(video.duration)}\nKlik op AI-model laden.`);});
+  $('tva-load').addEventListener('click',async()=>{try{await loadModel();}catch(e){say('MODEL-/NETWERKFOUT\n'+e.message);setProgress(0,'Laden mislukt');}});
+  $('tva-mark').addEventListener('click',async()=>{try{if(!landmarker)await loadModel();const r=await analyseCurrent();results.push(r);say(r.detected?`Pose gevonden op ${fmt(r.time)}: ${r.visible}/33 punten zichtbaar.`:`Geen pose in dit frame (${fmt(r.time)}). Model werkt wel; probeer een ander frame.`);}catch(e){say('ANALYSEFOUT\n'+e.message);}});
+  $('tva-analyse').addEventListener('click',async()=>{try{if(!video.duration||!Number.isFinite(video.duration))throw new Error('Kies eerst een geldige video en wacht tot deze geladen is.');if(!landmarker)await loadModel();results=[];const count=Math.min(90,Math.max(1,Math.floor(video.duration/0.5)+1));const oldTime=video.currentTime;const sampleCount=Math.min(count,90);let done=0;for(let i=0;i<sampleCount;i++){const t=sampleCount===1?0:(video.duration*i/(sampleCount-1));await seekVideoTo(t);const fw=Math.min(video.videoWidth,1280), fh=Math.round(fw*video.videoHeight/video.videoWidth);canvas.width=fw;canvas.height=fh;ctx.drawImage(video,0,0,fw,fh);let lm=null,frameError='';try{lm=await detectBestPose(canvas);}catch(frameErr){frameError=frameErr?.message||String(frameErr);}const visible=lm?lm.filter(p=>(p.visibility??1)>.08).length:0;results.push({time:t,detected:!!lm,visible,error:frameError||undefined,landmarks:lm?lm.map((p,j)=>({point:j,x:+p.x.toFixed(5),y:+p.y.toFixed(5),z:+(p.z||0).toFixed(5),visibility:+(p.visibility??1).toFixed(3)})):[]});done++;setProgress(Math.round(done/sampleCount*100),`Frames geanalyseerd: ${done}/${sampleCount}`);if(i%5===0)await new Promise(r=>setTimeout(r,0));}
+    video.currentTime=oldTime;const found=results.filter(x=>x.detected).length;const avg=found?Math.round(results.filter(x=>x.detected).reduce((s,x)=>s+x.visible,0)/found):0;
+    $('tva-results').innerHTML=`<p><strong>${found} van ${sampleCount} frames</strong> met een herkende pose (${Math.round(found/sampleCount*100)}%).</p><p>Gemiddeld zichtbare punten wanneer pose herkend: ${avg}/33.</p><table><thead><tr><th>Tijd</th><th>Pose</th><th>Zichtbare punten</th></tr></thead><tbody>${results.map(r=>`<tr><td>${fmt(r.time)}</td><td>${r.detected?'Ja':'Nee'}</td><td>${r.detected?r.visible+'/33':'—'}</td></tr>`).join('')}</tbody></table>`;
+    coachingForResults();
+    const frameErrors=results.filter(x=>x.error);say(found?`Analyse klaar: ${found}/${sampleCount} frames bevatten een pose.\nModel geladen en detectie uitgevoerd.${frameErrors.length?' '+frameErrors.length+' frames gaven een technische fout.':''}`:frameErrors.length===sampleCount?`Technische fout in alle ${sampleCount} frames.\n${frameErrors[0].error}`:`Analyse klaar: 0/${sampleCount} poses.\nDe engine draaide, maar gaf geen lichaamspunten terug. Probeer een scherpere video waarop de speler groter in beeld is; controleer ook of de speler niet door het net of andere spelers wordt afgedekt.`);
+    }catch(e){say('VIDEO-ANALYSE GESTOPT\n'+e.message);}}
+  );
+  $('tva-export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),video:file.files?.[0]?.name||null,results},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='TennisOS-pose-analyse.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
+  // Keep the existing app navigation intact where possible.
+  if (page.classList.contains('active')) page.classList.add('active');
+})();
+
+</script>
+<style id="tennisos-full-width-workspaces">
+/* Layout fix: workspace pages occupy the main content area as a single vertical flow. */
+@media(min-width:851px){
+  .app{max-width:1600px;width:100%;padding:22px 28px}
+  .layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:22px;align-items:start}
+  .layout > main{min-width:0;width:100%}
+}
+#insights.page.active,#match-review-page.page.active,#coach-page.page.active{
+  display:block !important; width:100%;max-width:100%;min-width:0;box-sizing:border-box;
+}
+#insights .pagehead,#match-review-page .pagehead,#coach-page .pagehead{display:flex;flex-wrap:wrap;align-items:flex-start;width:100%;}
+#insights .ins-grid,#match-review-page .mr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:100%;}
+#insights .ins-section{display:block;width:100%;margin-top:18px;min-width:0;}
+#coach-page .cp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:100%;}
+#insights .ins-card,#match-review-page .mr-card,#coach-page .cp-card{min-width:0;box-sizing:border-box;overflow-wrap:anywhere;}
+@media(max-width:850px){
+ .app{width:100%;padding:14px}
+ .layout{display:grid;grid-template-columns:minmax(0,1fr);}
+ .layout > main{width:100%;min-width:0}
+ #insights .ins-grid,#match-review-page .mr-grid,#coach-page .cp-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media(max-width:520px){
+ #insights .ins-grid,#match-review-page .mr-grid,#coach-page .cp-grid{grid-template-columns:minmax(0,1fr);}
+ .pagehead h1{font-size:25px;}
+}
+</style>
+
+<script src="knltb-parser.js"></script>
+<script src="knltb-import.js"></script>
+
+
+<script>
+/* TennisOS integrated dashboard: read-only insights based on the existing local data. */
+(() => {
+  'use strict';
+  const KEY = 'tennisos_v01';
+  const dashboard = document.getElementById('dashboard');
+  if (!dashboard || document.getElementById('tennisosHero')) return;
+  const subtitle = dashboard.querySelector('.subtitle');
+  if (!subtitle) return;
+  const hero = document.createElement('section');
+  hero.className = 'tennis-hero'; hero.id = 'tennisosHero';
+  hero.innerHTML = `<div class="tennis-hero-main"><div class="hero-kicker"><span class="hero-dot"></span> TennisOS · Performance hub</div><h3>Train slim. Speel bewust.</h3><p id="tennisosHeroCopy">Jouw wedstrijden, trainingen en doelen op één plek. Registreer je voortgang en gebruik de inzichten om je volgende stap te kiezen.</p><div class="hero-actions"><button type="button" data-go="matches">＋ Wedstrijd vastleggen</button><button type="button" class="hero-ghost" data-go="planner">Bekijk trainingsplan</button></div></div><div class="tennis-hero-side"><div class="side-label">Jouw volgende stap</div><div class="side-value" id="tennisosNextTitle">Bouw je tennislogboek op</div><div class="side-copy" id="tennisosNextCopy">Voeg wedstrijden en trainingen toe voor persoonlijke inzichten.</div></div>`;
+  subtitle.insertAdjacentElement('afterend', hero);
+  const pulse = document.createElement('section'); pulse.className='tennis-pulse'; pulse.id='tennisosPulse'; pulse.setAttribute('aria-label','Tennisvoortgang');
+  pulse.innerHTML = `<div class="tennis-pulse-card"><div class="pulse-label"><span class="pulse-icon">↗</span> Recente wedstrijden</div><div class="pulse-value" id="pulseMatches">—</div><div class="pulse-note" id="pulseMatchesNote">Nog geen wedstrijdgegevens</div><div class="pulse-bar"><span id="pulseMatchesBar" style="width:0%"></span></div></div><div class="tennis-pulse-card"><div class="pulse-label"><span class="pulse-icon">◷</span> Training · 7 dagen</div><div class="pulse-value" id="pulseHours">—</div><div class="pulse-note" id="pulseHoursNote">Geregistreerde uren</div><div class="pulse-bar"><span id="pulseHoursBar" style="width:0%"></span></div></div><div class="tennis-pulse-card"><div class="pulse-label"><span class="pulse-icon">◎</span> Doelen</div><div class="pulse-value" id="pulseGoals">—</div><div class="pulse-note" id="pulseGoalsNote">Actieve doelen</div><div class="pulse-bar"><span id="pulseGoalsBar" style="width:0%"></span></div></div>`;
+  const statGrid = dashboard.querySelector('.grid');
+  if (statGrid) statGrid.insertAdjacentElement('afterend', pulse); else hero.insertAdjacentElement('afterend', pulse);
+  hero.querySelectorAll('[data-go]').forEach(btn => btn.addEventListener('click', () => {
+    const id=btn.dataset.go; const page=document.getElementById(id); const navBtn=document.querySelector(`.nav button[data-page="${id}"]`);
+    if(typeof window.showPage==='function' && page) window.showPage(id,navBtn); else if(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p===page));}
+    if(id==='matches' && typeof window.toggleForm==='function') window.toggleForm('matchForm');
+    if(id==='planner') window.scrollTo({top:0,behavior:'smooth'});
+  }));
+  const el=id=>document.getElementById(id);
+  const set=(id,value)=>{const n=el(id);if(n)n.textContent=value;};
+  const bar=(id,value)=>{const n=el(id);if(n)n.style.width=Math.max(0,Math.min(100,Number(value)||0))+'%';};
+  const parseDate=v=>{if(!v)return null;const d=new Date(String(v).slice(0,10)+'T12:00:00');return Number.isNaN(d.getTime())?null:d;};
+  function refresh(){
+    let d={}; try{d=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(_){d={};}
+    const matches=Array.isArray(d.matches)?d.matches:[], trainings=Array.isArray(d.trainings)?d.trainings:[], goals=Array.isArray(d.goals)?d.goals:[];
+    const recent=[...matches].sort((a,b)=>(String(b.date||'')).localeCompare(String(a.date||''))).slice(0,5);
+    const decided=recent.filter(m=>m.result==='win'||m.result==='loss');
+    const wins=decided.filter(m=>m.result==='win').length;
+    set('pulseMatches',decided.length?`${Math.round(wins/decided.length*100)}%`:'—');
+    set('pulseMatchesNote',recent.length?`${decided.length} besliste van de laatste ${recent.length} wedstrijden`:'Voeg een uitslag toe om je vorm te volgen');
+    bar('pulseMatchesBar',decided.length?wins/decided.length*100:0);
+    const now=new Date();now.setHours(0,0,0,0);const weekStart=new Date(now);weekStart.setDate(weekStart.getDate()-6);
+    const weekTrainings=trainings.filter(t=>{const dt=parseDate(t.date);return dt&&dt>=weekStart&&dt<=now;});
+    const hours=weekTrainings.reduce((sum,t)=>sum+Math.max(0,Number(t.hours)||0),0);
+    set('pulseHours',weekTrainings.length?hours.toLocaleString('nl-NL',{maximumFractionDigits:1})+' u':'0 u');
+    set('pulseHoursNote',weekTrainings.length?`${weekTrainings.length} geregistreerde sessie${weekTrainings.length===1?'':'s'} deze week`:'Nog geen sessies geregistreerd deze week');
+    bar('pulseHoursBar',hours/10*100);
+    const active=goals.filter(g=>!g.done),done=goals.filter(g=>g.done);
+    set('pulseGoals',String(active.length));set('pulseGoalsNote',goals.length?`${done.length} afgerond · ${active.length} actief`:'Voeg een meetbaar doel toe');
+    bar('pulseGoalsBar',goals.length?done.length/goals.length*100:0);
+    const heroTitle=el('tennisosNextTitle'),heroCopy=el('tennisosNextCopy'),heroText=el('tennisosHeroCopy');
+    let title='Bouw je tennislogboek op',copy='Registreer een wedstrijd en training om je eigen patronen zichtbaar te maken.',summary='Jouw wedstrijden, trainingen en doelen op één plek. Registreer je voortgang en gebruik de inzichten om je volgende stap te kiezen.';
+    const lastWithImprove=recent.find(m=>String(m.improve||'').trim());
+    const nextTraining=[...trainings].filter(t=>t.date&&t.date>=now.toISOString().slice(0,10)).sort((a,b)=>String(a.date).localeCompare(String(b.date)))[0];
+    if(active.length){title='Werk aan je doel';copy=String(active[0].title||active[0].name||active[0].goal||'Je actieve doel')+' — bekijk je doelen en plan de volgende stap.';summary=`Je hebt ${active.length} actief doel${active.length===1?'':'en'}. Houd je focus klein en koppel je volgende training aan één concreet aandachtspunt.`;}
+    else if(lastWithImprove){title='Neem één punt mee';copy=String(lastWithImprove.improve).slice(0,180);summary='Gebruik je laatste wedstrijd als startpunt: kies één aandachtspunt en werk daar gericht aan tijdens je volgende training.';}
+    else if(nextTraining){title='Volgende training gepland';copy=`${nextTraining.date}${nextTraining.type?' · '+nextTraining.type:''}${nextTraining.focus?' — '+String(nextTraining.focus).slice(0,100):''}`;summary='Je hebt een training gepland. Bekijk je focus vooraf en noteer achteraf wat je wilt meenemen naar de volgende sessie.';}
+    else if(matches.length||trainings.length){title='Kies je volgende focus';copy='Bekijk je wedstrijdinzichten of plan een training die aansluit op wat je wilt verbeteren.';summary='Je logboek groeit. Gebruik Statistieken en Coach & Plan om je geregistreerde gegevens om te zetten in een concrete trainingsfocus.';}
+    if(heroTitle)heroTitle.textContent=title;if(heroCopy)heroCopy.textContent=copy;if(heroText)heroText.textContent=summary;
+  }
+  refresh();
+  window.addEventListener('tennisos:data-updated',refresh);
+  window.addEventListener('storage',e=>{if(!e.key||e.key===KEY)refresh();});
+})();
+</script>
+
+<script id="tennisosCompleteSuite">
+/* TennisOS Complete Suite: rating history, head-to-head, evidence-based coaching and data-quality checks. */
+(() => {
+  'use strict';
+  const KEY = 'tennisos_v01';
+  const nav = document.querySelector('.nav');
+  const main = document.querySelector('main');
+  if (!nav || !main || document.getElementById('ratingcenter')) return;
+  const style = document.createElement('style');
+  style.textContent = `
+    #ratingcenter .rc-hero{background:linear-gradient(135deg,#102f25,#1c6748);color:#fff;border-radius:22px;padding:24px;margin-bottom:16px;box-shadow:0 12px 28px #123c2a20}
+    #ratingcenter .rc-kicker{font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#bce9c8;margin-bottom:9px}
+    #ratingcenter .rc-hero h2{font-size:clamp(25px,4vw,34px);letter-spacing:-1px;margin:0 0 8px;color:#fff}
+    #ratingcenter .rc-hero p{color:#e0eee5;max-width:680px;margin:0;line-height:1.55}
+    #ratingcenter .rc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+    #ratingcenter .rc-kpi,#ratingcenter .rc-panel{background:var(--card,#fff);border:1px solid var(--line,#e8e8ec);border-radius:17px;padding:17px;min-width:0}
+    #ratingcenter .rc-label{font-size:12px;color:var(--muted,#777980);font-weight:650;margin-bottom:9px}
+    #ratingcenter .rc-value{font-size:27px;font-weight:780;letter-spacing:-.8px;overflow-wrap:anywhere}
+    #ratingcenter .rc-sub{font-size:12px;color:var(--muted,#777980);line-height:1.45;margin-top:6px}
+    #ratingcenter .rc-columns{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;margin-top:14px}
+    #ratingcenter .rc-panel h3{margin:0 0 12px;font-size:16px}
+    #ratingcenter .rc-empty{color:var(--muted,#777980);font-size:13px;line-height:1.55;padding:12px 0}
+    #ratingcenter .rc-chart{width:100%;height:auto;display:block;min-height:120px}
+    #ratingcenter .rc-legend{font-size:11px;color:var(--muted,#777980);display:flex;justify-content:space-between;gap:8px;margin-top:5px}
+    #ratingcenter .rc-tablewrap{overflow-x:auto}
+    #ratingcenter table{width:100%;border-collapse:collapse;font-size:13px;min-width:430px}
+    #ratingcenter th,#ratingcenter td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line,#e8e8ec);vertical-align:top}
+    #ratingcenter th{font-size:11px;color:var(--muted,#777980);font-weight:700}
+    #ratingcenter tr:last-child td{border-bottom:0}
+    #ratingcenter .rc-tag{display:inline-block;border-radius:999px;padding:4px 8px;font-size:11px;font-weight:750;background:#e7f5ec;color:#176744;white-space:nowrap}
+    #ratingcenter .rc-tag.loss{background:#fff0ef;color:#a4312a}
+    #ratingcenter .rc-tag.neutral{background:#f1f2f4;color:#5d6068}
+    #ratingcenter .rc-list{display:grid;gap:9px}
+    #ratingcenter .rc-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line,#e8e8ec)}
+    #ratingcenter .rc-row:last-child{border-bottom:0}
+    #ratingcenter .rc-row strong{font-size:13px}
+    #ratingcenter .rc-row small{display:block;color:var(--muted,#777980);font-size:12px;line-height:1.45;margin-top:4px}
+    #ratingcenter .rc-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+    #ratingcenter .rc-notice{background:#f4f7f4;border:1px solid #e2ebe3;border-radius:13px;padding:12px 14px;font-size:12px;color:#46574b;line-height:1.5;margin-top:13px}
+    @media(max-width:760px){#ratingcenter .rc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#ratingcenter .rc-columns{grid-template-columns:minmax(0,1fr)}#ratingcenter .rc-hero{padding:20px}}
+    @media(max-width:390px){#ratingcenter .rc-grid{gap:8px}#ratingcenter .rc-kpi{padding:12px}#ratingcenter .rc-value{font-size:23px}}
+  `;
+  document.head.appendChild(style);
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.dataset.page = 'ratingcenter'; btn.id = 'tennisosRatingNav'; btn.innerHTML = '↗ <span>Rating & rivalen</span>';
+  const foot = nav.querySelector('.navfoot');
+  if (foot) nav.insertBefore(btn, foot); else nav.appendChild(btn);
+  const page = document.createElement('section');
+  page.className = 'page'; page.id = 'ratingcenter';
+  page.innerHTML = `
+    <div class="rc-hero"><div class="rc-kicker">TennisOS · ontwikkeling</div><h2>Rating & rivalen.</h2><p>Volg je vastgelegde ratinggegevens, bekijk onderlinge wedstrijden en kies een volgende stap op basis van je eigen logboek.</p><div class="rc-actions"><button type="button" id="rcGoMatches">＋ Wedstrijd toevoegen</button><button type="button" class="secondary" id="rcExport">Exporteer backup</button></div></div>
+    <div class="rc-grid" id="rcKpis"></div>
+    <div class="rc-columns"><div class="rc-panel"><h3>Ratingverloop</h3><div class="field"><label for="rcRatingType">Ratingtype</label><select id="rcRatingType"><option value="all">Alle wedstrijden</option><option value="Enkel">Enkel</option><option value="Dubbel">Dubbel</option></select></div><div id="rcRatingChart" class="rc-empty">Voeg een eigen rating en eventueel rating na de wedstrijd toe om je verloop te zien.</div><div class="rc-legend"><span>Gebaseerd op opgeslagen wedstrijdgegevens</span><span>Lagere KNLTB-rating = sterker</span></div></div><div class="rc-panel"><h3>Coachbriefing</h3><div id="rcCoach" class="rc-list"></div></div></div>
+    <div class="rc-columns"><div class="rc-panel"><h3>Onderlinge wedstrijden</h3><p class="rc-sub" style="margin-top:-6px;margin-bottom:10px">Zoek een tegenstander om de geregistreerde ontmoetingen te bekijken.</p><div class="field"><label for="rcOpponentSearch">Tegenstander zoeken</label><input id="rcOpponentSearch" type="search" placeholder="Typ een naam…" autocomplete="off"></div><div id="rcH2H"></div></div><div class="rc-panel"><h3>Gegevenscontrole & back-up</h3><div id="rcDataHealth"></div><div class="rc-actions"><button type="button" class="green" id="rcHealthExport">Download backup</button><button type="button" class="secondary" id="rcRestoreAuto">Herstel automatische backup</button><button type="button" class="secondary" id="rcGoMatches2">Controleer wedstrijden</button></div><p id="rcAutoBackupStatus" class="rc-sub" aria-live="polite">Automatische reservekopie wordt lokaal bijgehouden.</p><div class="rc-notice">TennisOS bewaart gegevens in deze browser. Een exportbestand is je eigen reservekopie; bewaar die ook op een andere veilige plek. Er wordt niets automatisch naar KNLTB verstuurd.</div></div></div>
+    <div class="rc-panel" style="margin-top:14px"><h3>Ratinglogboek</h3><div id="rcRatingLog"></div></div>
+  `;
+  main.appendChild(page);
+  const $ = id => document.getElementById(id);
+  const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const num = value => { if(value===null||value===undefined||String(value).trim()==='') return null; const n=Number(String(value).replace(',','.')); return Number.isFinite(n)?n:null; };
+  const readData = () => { try { const d=JSON.parse(localStorage.getItem(KEY)||'{}')||{}; return {matches:Array.isArray(d.matches)?d.matches:[],trainings:Array.isArray(d.trainings)?d.trainings:[],goals:Array.isArray(d.goals)?d.goals:[],observations:Array.isArray(d.observations)?d.observations:[],notes:Array.isArray(d.notes)?d.notes:[],planner:Array.isArray(d.planner)?d.planner:[],coachNotes:Array.isArray(d.coachNotes)?d.coachNotes:[],tacticalPatterns:Array.isArray(d.tacticalPatterns)?d.tacticalPatterns:[]}; } catch(_) { return {matches:[],trainings:[],goals:[],observations:[],notes:[],planner:[],coachNotes:[],tacticalPatterns:[]}; } };
+  const dateText = value => { if(!value)return 'Geen datum'; const d=new Date(String(value).slice(0,10)+'T12:00:00'); return Number.isNaN(d.getTime())?'Geen datum':d.toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'}); };
+  const normal = s => String(s||'').trim().toLocaleLowerCase('nl-NL').replace(/\s+/g,' ');
+  function metric(label,value,sub){return `<div class="rc-kpi"><div class="rc-label">${esc(label)}</div><div class="rc-value">${esc(value)}</div><div class="rc-sub">${esc(sub)}</div></div>`;}
+  function showPage(){ if(typeof window.showPage==='function')window.showPage('ratingcenter',btn); else {document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p===page));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b===btn));} refresh(); }
+  btn.addEventListener('click',showPage);
+  $('rcGoMatches').addEventListener('click',()=>{if(typeof window.showPage==='function')window.showPage('matches',document.querySelector('[data-page="matches"]'));if(typeof window.toggleForm==='function')window.toggleForm('matchForm');});
+  $('rcGoMatches2').addEventListener('click',()=>{if(typeof window.showPage==='function')window.showPage('matches',document.querySelector('[data-page="matches"]'));});
+  function exportBackup(){ const raw=localStorage.getItem(KEY)||'{}';const blob=new Blob([JSON.stringify(JSON.parse(raw),null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='tennisos-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500); }
+  $('rcRestoreAuto').addEventListener('click',()=>{try{const backup=JSON.parse(localStorage.getItem('tennisos_autobackup_v1')||'null');if(!backup||!backup.data){alert('Er is nog geen automatische backup beschikbaar.');return;}if(!confirm('Herstel de laatst automatisch opgeslagen reservekopie? De huidige gegevens worden vervangen. Download eerst een backup als je beide wilt bewaren.'))return;localStorage.setItem(KEY,JSON.stringify(backup.data));location.reload();}catch(e){alert('De automatische backup kon niet worden gelezen. Download of importeer een losse backup als je die hebt.');}});
+  $('rcExport').addEventListener('click',exportBackup);$('rcHealthExport').addEventListener('click',exportBackup);
+  $('rcOpponentSearch').addEventListener('input',()=>renderH2H(readData()));
+  $('rcRatingType').addEventListener('change',()=>{const d=readData();const rating=renderRating(d);renderCoach(d,rating);});
+  function renderH2H(d){
+    const box=$('rcH2H'); if(!box)return;
+    const q=normal($('rcOpponentSearch').value);
+    const map=new Map();
+    d.matches.forEach(m=>{const name=String(m.opponent||'').trim();if(!name)return;const key=normal(name);if(!key.includes(q))return;if(!map.has(key))map.set(key,{name,matches:[]});map.get(key).matches.push(m);});
+    const rows=[...map.values()].sort((a,b)=>b.matches.length-a.matches.length||a.name.localeCompare(b.name,'nl'));
+    if(!rows.length){box.innerHTML='<div class="rc-empty">Geen tegenstanders gevonden. Voeg een wedstrijd toe of pas je zoekterm aan.</div>';return;}
+    box.innerHTML='<div class="rc-list">'+rows.slice(0,12).map(entry=>{const sorted=entry.matches.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));const decided=entry.matches.filter(m=>m.result==='win'||m.result==='loss');const wins=decided.filter(m=>m.result==='win').length;const latest=sorted[0];const ratingValues=entry.matches.map(m=>num(m.opponentRating??m.oppRating)).filter(v=>v!==null&&v>0);const rating=ratingValues.length?(ratingValues[ratingValues.length-1]).toLocaleString('nl-NL',{maximumFractionDigits:3}):'niet ingevuld';return `<div class="rc-row"><div><strong>${esc(entry.name)}</strong><small>${entry.matches.length} ontmoeting(en) · laatste: ${dateText(latest.date)}${latest.score?' · '+esc(latest.score):''}<br>Tegenstanderrating laatst bekend: ${rating}</small></div><span class="rc-tag ${decided.length&&wins===0?'loss':!decided.length?'neutral':''}">${wins}W–${decided.length-wins}V</span></div>`;}).join('')+'</div>'+(rows.length>12?`<div class="rc-sub">Eerste 12 van ${rows.length} gevonden tegenstanders weergegeven.</div>`:'');
+  }
+  function renderRating(d){
+    const selectedType=$('rcRatingType')?.value||'all';
+    const ratingMatches=selectedType==='all'?d.matches:d.matches.filter(m=>String(m.type||'Enkel').toLowerCase()===selectedType.toLowerCase());
+    const points=ratingMatches.map((m,i)=>{const post=num(m.postRating),start=num(m.myRating);const val=post!==null&&post>0?post:(start!==null&&start>0?start:null);return val!==null?{date:String(m.date||''),value:val,opponent:String(m.opponent||'Onbekend'),result:m.result||'unknown',score:String(m.score||''),ratingChange:num(m.ratingChange),index:i,source:post!==null?'na wedstrijd':'opgegeven rating'}:null;}).filter(Boolean).sort((a,b)=>a.date.localeCompare(b.date)||a.index-b.index);
+    const chart=$('rcRatingChart'),log=$('rcRatingLog');
+    if(!points.length){chart.innerHTML='<div class="rc-empty">Nog geen bruikbare ratingpunten. Vul bij een wedstrijd je rating in. Als je ook de ratingverandering vastlegt, wordt de rating na de wedstrijd berekend en apart getoond.</div>';log.innerHTML='<div class="rc-empty">Je ratinglogboek verschijnt zodra er ratinggegevens zijn opgeslagen.</div>';return {points,latest:null,first:null};}
+    const width=640,height=220,pad={l:38,r:16,t:18,b:34};const vals=points.map(p=>p.value),min=Math.min(...vals),max=Math.max(...vals),range=max-min||0.1;
+    const x=i=>pad.l+(points.length===1?(width-pad.l-pad.r)/2:i/(points.length-1)*(width-pad.l-pad.r));
+    // Lower rating values indicate a stronger rating; the chart keeps a normal numeric axis and labels this explicitly.
+    const y=v=>pad.t+(max-v)/range*(height-pad.t-pad.b);
+    const line=points.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p.value).toFixed(1)).join(' ');
+    const circles=points.map((p,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="4" fill="#16734a" stroke="#fff" stroke-width="2"><title>${esc(dateText(p.date))}: ${esc(p.value)} (${esc(p.opponent)})</title></circle>`).join('');
+    const labels=[...new Set([0,Math.floor((points.length-1)/2),points.length-1])].map(i=>`<text x="${x(i).toFixed(1)}" y="${height-10}" text-anchor="${i===0?'start':i===points.length-1?'end':'middle'}" font-size="10" fill="#777980">${esc(points[i].date?points[i].date.slice(5):'')}</text>`).join('');
+    chart.innerHTML=`<svg class="rc-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Ratingverloop op basis van opgeslagen wedstrijden"><line x1="${pad.l}" y1="${pad.t}" x2="${width-pad.r}" y2="${pad.t}" stroke="#e8e8ec"/><line x1="${pad.l}" y1="${height-pad.b}" x2="${width-pad.r}" y2="${height-pad.b}" stroke="#e8e8ec"/><text x="${pad.l-7}" y="${pad.t+4}" text-anchor="end" font-size="10" fill="#777980">${max.toLocaleString('nl-NL',{maximumFractionDigits:3})}</text><text x="${pad.l-7}" y="${height-pad.b+3}" text-anchor="end" font-size="10" fill="#777980">${min.toLocaleString('nl-NL',{maximumFractionDigits:3})}</text><path d="${line}" fill="none" stroke="#16734a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${circles}${labels}</svg><div class="rc-sub">${points.length} ratingpunt(en) · eerste ${min===max?'en laatste rating gelijk':`range ${min.toLocaleString('nl-NL',{maximumFractionDigits:3})}–${max.toLocaleString('nl-NL',{maximumFractionDigits:3})}`}. Alleen ingevulde waarden; geen officiële KNLTB-ratingvoorspelling.</div>`;
+    const latest=points[points.length-1],first=points[0];
+    log.innerHTML='<div class="rc-tablewrap"><table><thead><tr><th>Datum</th><th>Wedstrijd</th><th>Rating</th><th>Bron</th><th>Resultaat</th></tr></thead><tbody>'+points.slice().reverse().slice(0,20).map(p=>`<tr><td>${esc(dateText(p.date))}</td><td>${esc(p.opponent)}${p.score?`<div class="rc-sub">${esc(p.score)}</div>`:''}</td><td><strong>${p.value.toLocaleString('nl-NL',{maximumFractionDigits:4})}</strong>${p.ratingChange!==null?`<div class="rc-sub">Verandering ${p.ratingChange>0?'+':''}${p.ratingChange.toLocaleString('nl-NL',{maximumFractionDigits:4})}</div>`:''}</td><td>${esc(p.source)}</td><td><span class="rc-tag ${p.result==='loss'?'loss':p.result==='win'?'':'neutral'}">${p.result==='win'?'Winst':p.result==='loss'?'Verlies':'Onbekend'}</span></td></tr>`).join('')+'</tbody></table></div>'+(points.length>20?'<div class="rc-sub">De nieuwste 20 ratingpunten worden getoond.</div>':'');
+    return {points,latest,first};
+  }
+  function renderCoach(d, rating){
+    const out=[];const decided=d.matches.filter(m=>m.result==='win'||m.result==='loss');const recent=decided.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,8);const wins=recent.filter(m=>m.result==='win').length;
+    if(recent.length>=3)out.push({title:'Recente wedstrijdvorm',text:`${wins} winst uit ${recent.length} besliste wedstrijden in je meest recente geregistreerde resultaten. ${wins/recent.length<.5?'Kies één concreet verbeterpunt uit je wedstrijdnotities voor je volgende training.':'Noteer welke tactiek je in je gewonnen wedstrijden wilt blijven gebruiken.'}`});
+    const repeated={};d.matches.forEach(m=>{const text=String(m.improve||'').trim();if(text)repeated[text]=(repeated[text]||0)+1;});const repeat=Object.entries(repeated).sort((a,b)=>b[1]-a[1])[0];if(repeat&&repeat[1]>=2)out.push({title:'Terugkerend aandachtspunt',text:`“${repeat[0]}” staat ${repeat[1]} keer in je wedstrijdnotities. Maak er één meetbare oefening van en evalueer na je volgende wedstrijd.`});
+    const ratingMatches=d.matches.filter(m=>num(m.myRating)!==null&&num(m.myRating)>0&&num(m.opponentRating??m.oppRating)!==null&&num(m.opponentRating??m.oppRating)>0);if(ratingMatches.length<3)out.push({title:'Maak je ratinginzichten sterker',text:'Vul bij toekomstige wedstrijden je eigen rating en de rating van je tegenstander in. Dan kan TennisOS je resultaten per ratingverschil vergelijken.'});
+    const noScore=d.matches.filter(m=>(m.result==='win'||m.result==='loss')&&!String(m.score||'').trim()).length;if(noScore)out.push({title:'Vul scores aan waar je ze zeker weet',text:`Bij ${noScore} besliste wedstrijd(en) ontbreekt nog een score. Vul alleen scores in die je kunt controleren; de uitslag wordt niet automatisch geraden.`});
+    const active=d.goals.filter(g=>!g.done);if(active.length)out.push({title:'Volgende stap',text:`Je hebt ${active.length} actief doel/doelen. Koppel je eerstvolgende training aan één doel en noteer na afloop wat je hebt bereikt.`});
+    if(rating.latest&&rating.first&&rating.points.length>1){const delta=rating.latest.value-rating.first.value;out.push({title:'Ratinglogboek',text:`Tussen je eerste en laatste opgeslagen ratingpunt is het verschil ${delta>0?'+':''}${delta.toLocaleString('nl-NL',{maximumFractionDigits:4})}. Dit vergelijkt alleen de waarden in je logboek en is geen voorspelling of officiële berekening.`});}
+    if(!out.length)out.push({title:'Begin met je eigen gegevens',text:'Registreer enkele wedstrijden en trainingen. TennisOS toont dan concrete inzichten zonder ontbrekende gegevens te verzinnen.'});
+    $('rcCoach').innerHTML=out.slice(0,4).map(x=>`<div class="rc-row"><div><strong>${esc(x.title)}</strong><small>${esc(x.text)}</small></div></div>`).join('');
+  }
+  function renderHealth(d){
+    const total=d.matches.length,missingDate=d.matches.filter(m=>!m.date).length,missingOpponent=d.matches.filter(m=>!String(m.opponent||'').trim()).length,unknownResult=d.matches.filter(m=>!['win','loss'].includes(m.result)).length,missingScore=d.matches.filter(m=>!String(m.score||'').trim()).length,ratingCount=d.matches.filter(m=>num(m.myRating)!==null||num(m.postRating)!==null).length;
+    const items=[['Wedstrijden',String(total),'Totaal opgeslagen'],['Datum ontbreekt',String(missingDate),missingDate?'Controleer deze records':'Geen ontbrekende datums'],['Tegenstander ontbreekt',String(missingOpponent),missingOpponent?'Controleer deze records':'Alle wedstrijden hebben een naam'],['Uitslag nog onbekend',String(unknownResult),unknownResult?'Alleen invullen als je het resultaat zeker weet':'Alle uitslagen zijn beslist'],['Score ontbreekt',String(missingScore),'Een lege score verandert je resultaat niet'],['Wedstrijden met ratingdata',String(ratingCount),'Eigen rating of rating na wedstrijd']];
+    $('rcDataHealth').innerHTML='<div class="rc-list">'+items.map(([label,value,note])=>`<div class="rc-row"><div><strong>${esc(label)}</strong><small>${esc(note)}</small></div><span class="rc-tag ${Number(value)>0&&/ontbreekt|onbekend/i.test(label)?'neutral':''}">${esc(value)}</span></div>`).join('')+'</div>';
+  }
+  function refresh(){const autoBackup=(()=>{try{return JSON.parse(localStorage.getItem('tennisos_autobackup_v1')||'null')}catch(_){return null}})();const backupStatus=$('rcAutoBackupStatus');if(backupStatus)backupStatus.textContent=autoBackup?.savedAt?'Automatische reservekopie op dit apparaat: '+new Date(autoBackup.savedAt).toLocaleString('nl-NL')+'. Download daarnaast regelmatig een bestand voor bewaring buiten deze browser.':'Automatische reservekopie wordt aangemaakt zodra je gegevens opslaat.';const d=readData();const decided=d.matches.filter(m=>m.result==='win'||m.result==='loss');const wins=decided.filter(m=>m.result==='win').length;const rating=renderRating(d);const active=d.goals.filter(g=>!g.done).length;const rated=d.matches.filter(m=>num(m.myRating)!==null&&num(m.myRating)>0&&num(m.opponentRating??m.oppRating)!==null&&num(m.opponentRating??m.oppRating)>0).length;
+    $('rcKpis').innerHTML=[metric('Enkel/dubbelwedstrijden',d.matches.length,'Alle opgeslagen wedstrijdrecords'),metric('Winstpercentage',decided.length?Math.round(wins/decided.length*100)+'%':'—',`${wins} winst uit ${decided.length} besliste wedstrijden`),metric('Ratingpunten',rating.points.length,'Eigen rating of rating na wedstrijd'),metric('Actieve doelen',active,'Doelen die nog openstaan')].join('');
+    renderCoach(d,rating);renderH2H(d);renderHealth(d);
+  }
+  window.addEventListener('tennisos:data-updated',refresh);
+  window.addEventListener('storage',e=>{if(!e.key||e.key===KEY)refresh();});
+  // Refresh the additional analysis page after existing app actions navigate to it.
+  const oldShow=window.showPage;
+  if(typeof oldShow==='function')window.showPage=function(id,button){const result=oldShow.apply(this,arguments);if(id==='ratingcenter')refresh();return result;};
+  refresh();
+})();
+</script>
+</body></html>

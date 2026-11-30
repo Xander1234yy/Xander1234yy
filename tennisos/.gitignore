@@ -1,0 +1,3 @@
+node_modules/
+tests/.tessdata/
+tests/out/
