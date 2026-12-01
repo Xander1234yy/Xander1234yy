@@ -2,6 +2,8 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b6b46"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TennisOS"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>TennisOS</title>
 <style>
 :root{--bg:#f5f5f7;--card:#fff;--ink:#171719;--muted:#777980;--line:#e8e8ec;--green:#18794e;--mint:#e5f5ec;--blue:#eaf2ff;--shadow:0 8px 30px #1018280a}
@@ -2352,5 +2354,497 @@ renderRallyPreview();
   if(typeof oldShow==='function')window.showPage=function(id,button){const result=oldShow.apply(this,arguments);if(id==='ratingcenter')refresh();return result;};
   refresh();
 })();
+</script>
+<script>
+/* tennisos-extra.js */
+/*
+ * TennisOS v27 · extra's
+ *  1. Opschonen: dubbele wedstrijden, labels als tegenstander, uitslag die niet
+ *     bij de score past, oude imports. Niets wordt verwijderd zonder jouw keuze;
+ *     vooraf wordt een herstelpunt bewaard.
+ *  2. Wedstrijdvoorbereiding: alles wat je over een tegenstander hebt vastgelegd.
+ *  3. Ratingschatting: wat een winst of verlies ongeveer met je rating doet,
+ *     berekend uit je EIGEN eerdere wedstrijden (geen officiële KNLTB-formule).
+ *  4. Enkel en dubbel apart in de statistieken.
+ */
+(function () {
+  'use strict';
+  const P = window.KNLTBParser;
+  // eslint-disable-next-line no-undef
+  const getData = () => (typeof data !== 'undefined' ? data : window.data);
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = v => { if (v === null || v === undefined || String(v).trim() === '') return null; const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+  const norm = s => (P ? P.norm(s) : String(s || '').toLowerCase().trim());
+  const fmtDate = d => { if (!d) return 'geen datum'; const x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return Number.isNaN(x.getTime()) ? 'geen datum' : x.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }); };
+  const fmtR = v => (v === null || v === undefined ? '—' : Number(v).toLocaleString('nl-NL', { minimumFractionDigits: 4, maximumFractionDigits: 4 }));
+  const fmtSigned = v => (v > 0 ? '+' : v < 0 ? '−' : '') + fmtR(Math.abs(v));
+  const typeOf = m => (String(m.type || 'Enkel') === 'Dubbel' ? 'Dubbel' : 'Enkel');
+  const byDate = (a, b) => String(a.date || '').localeCompare(String(b.date || ''));
+
+  // ───────────────────────── 1. opschonen ─────────────────────────
+  function filled(m) { return ['date', 'opponent', 'score', 'myRating', 'opponentRating', 'ratingChange', 'tournament', 'title', 'good', 'improve'].filter(k => String(m[k] || '').trim()).length + (m.result === 'win' || m.result === 'loss' ? 1 : 0); }
+  const isImport = m => /OCR|import|KNLTB/i.test(String(m.source || '')) || /^(OCR|Import)/.test(String(m.importStatus || ''));
+  const isOldImport = m => isImport(m) && !/v27/.test(String(m.source || ''));
+  function labelLike(name) {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return false;
+    const words = P ? P.NON_NAME_WORDS : new Set();
+    return parts.some(p => words.has(p.toLowerCase().replace(/[.,:;]+$/, ''))) || /\d/.test(name);
+  }
+
+  /** Zoek problemen. Geeft [{index, kind, severity, text, action}] — severity 'fout' wordt standaard aangevinkt. */
+  function findIssues(matches) {
+    const issues = [];
+    const groups = new Map();
+    matches.forEach((m, i) => {
+      if (!m || !m.date || !String(m.opponent || '').trim()) return;
+      const k = `${m.date}|${norm(m.opponent)}|${typeOf(m)}`;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(i);
+    });
+    for (const idxs of groups.values()) {
+      if (idxs.length < 2) continue;
+      // Bewaar de meest volledige; handmatig ingevoerd gaat voor op import.
+      const keep = idxs.slice().sort((a, b) => (isImport(matches[a]) - isImport(matches[b])) || filled(matches[b]) - filled(matches[a]) || a - b)[0];
+      for (const i of idxs) if (i !== keep) issues.push({ index: i, kind: 'dubbel', severity: 'fout', action: 'verwijder', text: `Dubbele wedstrijd: dezelfde datum, tegenstander en type als een andere wedstrijd (die minder complete kopie wordt verwijderd, de meest volledige blijft staan).` });
+    }
+    matches.forEach((m, i) => {
+      if (!m) return;
+      const opp = String(m.opponent || '').trim();
+      if (opp && labelLike(opp)) issues.push({ index: i, kind: 'label', severity: isImport(m) ? 'fout' : 'controle', action: 'verwijder', text: `Tegenstander "${opp}" lijkt een club-, toernooi- of categorienaam, geen speler.` });
+      const derived = P ? P.resultFromScore(m.score) : 'unknown';
+      if (derived !== 'unknown' && (m.result === 'win' || m.result === 'loss') && derived !== m.result) issues.push({ index: i, kind: 'uitslag', severity: 'fout', action: 'herstel-uitslag', fix: { result: derived }, text: `Uitslag "${m.result === 'win' ? 'gewonnen' : 'verloren'}" past niet bij score ${m.score} (die geeft ${derived === 'win' ? 'gewonnen' : 'verloren'}).` });
+      if (derived !== 'unknown' && m.result !== derived && !(m.result === 'win' || m.result === 'loss')) issues.push({ index: i, kind: 'uitslag-leeg', severity: 'controle', action: 'herstel-uitslag', fix: { result: derived }, text: `Uitslag staat op onbekend, maar score ${m.score} is een volledige stand (${derived === 'win' ? 'gewonnen' : 'verloren'}).` });
+      const my = num(m.myRating), ch = num(m.ratingChange), post = num(m.postRating);
+      if (my !== null && ch !== null && post !== null && Math.abs(my + ch - post) > 0.00015) issues.push({ index: i, kind: 'rating', severity: 'controle', action: 'herstel-rating', fix: { postRating: (my + ch).toFixed(4) }, text: `Rating erna (${fmtR(post)}) is niet gelijk aan rating vooraf + verandering (${fmtR(my + ch)}).` });
+      if (isOldImport(m) && Array.isArray(m.importMissingFields) && m.importMissingFields.length) issues.push({ index: i, kind: 'oud', severity: 'controle', action: 'geen', text: `Oude import (v26 of eerder) met ontbrekende gegevens: ${m.importMissingFields.join(', ')}. Controleer of importeer opnieuw met de knop "Naar TennisOS".` });
+    });
+    const order = { fout: 0, controle: 1 };
+    return issues.sort((a, b) => order[a.severity] - order[b.severity] || a.index - b.index);
+  }
+
+  function applyCleanup(matches, chosen) {
+    const del = new Set(chosen.filter(c => c.action === 'verwijder').map(c => c.index));
+    for (const c of chosen) if (c.fix && !del.has(c.index)) Object.assign(matches[c.index], c.fix);
+    return matches.filter((_, i) => !del.has(i));
+  }
+
+  function renderCleanup() {
+    const box = $('toCleanup'); if (!box) return;
+    const d = getData(); if (!d) return;
+    const issues = findIssues(d.matches);
+    let undo = null; try { undo = JSON.parse(localStorage.getItem('tennisos_precleanup_backup') || 'null'); } catch (e) { undo = null; }
+    const undoBtn = undo ? `<button type="button" class="secondary" id="toUndo">Opschonen ongedaan maken (${esc(new Date(undo.savedAt).toLocaleString('nl-NL'))})</button>` : '';
+    if (!issues.length) { box.innerHTML = `<p class="small">Geen problemen gevonden in ${d.matches.length} wedstrijd(en).</p>${undoBtn}`; bindUndo(); return; }
+    const label = { verwijder: 'verwijderen', 'herstel-uitslag': 'uitslag herstellen', 'herstel-rating': 'rating erna herstellen', geen: 'alleen melding' };
+    box.innerHTML = `<p class="small">${issues.length} punt(en) gevonden. Rood = waarschijnlijk fout (standaard aangevinkt), geel = controleren. Er gebeurt niets tot je op de knop klikt; vooraf wordt een herstelpunt bewaard.</p>
+      <div class="to-list">${issues.map((x, k) => { const m = d.matches[x.index]; return `<label class="to-issue to-${x.severity}"><input type="checkbox" data-issue="${k}" ${x.severity === 'fout' && x.action !== 'geen' ? 'checked' : ''} ${x.action === 'geen' ? 'disabled' : ''}><span><b>${esc(fmtDate(m.date))} · ${esc(m.opponent || 'geen tegenstander')}</b>${m.score ? ' · ' + esc(m.score) : ''} <small>${esc(m.source || 'handmatig')}</small><br>${esc(x.text)} <i>→ ${esc(label[x.action])}</i></span></label>`; }).join('')}</div>
+      <div class="form-actions" style="justify-content:flex-start;flex-wrap:wrap"><button type="button" class="green" id="toApply">Voer aangevinkte acties uit</button>${undoBtn}</div>`;
+    $('toApply').onclick = () => {
+      const chosen = [...box.querySelectorAll('[data-issue]:checked')].map(cb => issues[+cb.dataset.issue]);
+      if (!chosen.length) { alert('Er is niets aangevinkt.'); return; }
+      const nDel = new Set(chosen.filter(c => c.action === 'verwijder').map(c => c.index)).size, nFix = chosen.filter(c => c.fix).length;
+      if (!confirm(`${nDel} wedstrijd(en) verwijderen en ${nFix} correctie(s) uitvoeren? Je kunt dit daarna ongedaan maken.`)) return;
+      localStorage.setItem('tennisos_precleanup_backup', JSON.stringify({ savedAt: new Date().toISOString(), matches: JSON.parse(JSON.stringify(d.matches)) }));
+      d.matches = applyCleanup(d.matches, chosen);
+      if (typeof window.persist === 'function') window.persist();
+      renderCleanup();
+    };
+    bindUndo();
+  }
+  function bindUndo() {
+    const b = $('toUndo'); if (!b) return;
+    b.onclick = () => {
+      let undo = null; try { undo = JSON.parse(localStorage.getItem('tennisos_precleanup_backup') || 'null'); } catch (e) { undo = null; }
+      if (!undo || !confirm('Alle wedstrijden terugzetten naar de toestand van vóór het opschonen? Wijzigingen sindsdien gaan verloren.')) return;
+      getData().matches = undo.matches; localStorage.removeItem('tennisos_precleanup_backup');
+      if (typeof window.persist === 'function') window.persist();
+      renderCleanup();
+    };
+  }
+
+  // ───────────────────────── 2+3. voorbereiding en ratingschatting ─────────────────────────
+  function currentRating(matches, type) {
+    const rated = matches.filter(m => typeOf(m) === type && (num(m.postRating) || num(m.myRating)));
+    if (!rated.length) return null;
+    const lastDate = rated.map(m => String(m.date || '')).sort().pop();
+    const sameDay = rated.filter(m => String(m.date || '') === lastDate);
+    // Meerdere wedstrijden op dezelfde dag: de laatste is die waarvan de rating
+    // erna niet de rating vooraf van een andere wedstrijd die dag is (ratingketen).
+    const pre = new Set(sameDay.map(m => num(m.myRating)).filter(Boolean).map(v => v.toFixed(4)));
+    const ends = sameDay.filter(m => num(m.postRating) === null || !pre.has(num(m.postRating).toFixed(4)));
+    const last = { m: (ends.length === 1 ? ends[0] : sameDay[0]) };
+    const v = num(last.m.postRating) ?? num(last.m.myRating);
+    return { value: v, date: last.m.date, after: num(last.m.postRating) !== null };
+  }
+
+  function opponentProfile(matches, query) {
+    const q = norm(query);
+    if (!q) return null;
+    const as = { opponent: [], partner: [] };
+    for (const m of matches) {
+      if (norm(m.opponent) === q || norm(m.opponent2) === q) as.opponent.push(m);
+      else if (norm(m.partnerName) === q) as.partner.push(m);
+    }
+    const ratings = [];
+    for (const m of as.opponent.concat(as.partner)) {
+      const r = norm(m.opponent) === q ? num(m.opponentRating) : norm(m.opponent2) === q ? num(m.opponent2Rating) : num(m.partnerRating);
+      if (r) ratings.push({ value: r, date: m.date, type: typeOf(m) });
+    }
+    ratings.sort(byDate);
+    const decided = as.opponent.filter(m => m.result === 'win' || m.result === 'loss');
+    return { opponent: as.opponent.sort(byDate).reverse(), partner: as.partner.sort(byDate).reverse(), wins: decided.filter(m => m.result === 'win').length, losses: decided.filter(m => m.result === 'loss').length, lastRating: ratings[ratings.length - 1] || null };
+  }
+
+  /** Lineaire regressie y = a + b·x met spreiding; null bij te weinig punten. */
+  function fit(points) {
+    const n = points.length;
+    if (n < 2) return null;
+    const mx = points.reduce((s, p) => s + p.x, 0) / n, my = points.reduce((s, p) => s + p.y, 0) / n;
+    const sxx = points.reduce((s, p) => s + (p.x - mx) ** 2, 0);
+    let a = my, b = 0;
+    if (n >= 4 && sxx > 0.05) { b = points.reduce((s, p) => s + (p.x - mx) * (p.y - my), 0) / sxx; a = my - b * mx; }
+    const resid = points.map(p => p.y - (a + b * p.x));
+    const sd = Math.sqrt(resid.reduce((s, r) => s + r * r, 0) / Math.max(1, n - (b ? 2 : 1)));
+    return { a, b, sd, n, linear: !!b, xmin: Math.min(...points.map(p => p.x)), xmax: Math.max(...points.map(p => p.x)) };
+  }
+
+  /**
+   * Schat de ratingverandering bij winst en verlies tegen een tegenstander met
+   * rating oppRating, op basis van je eigen eerdere wedstrijden van hetzelfde
+   * type (verschil = rating tegenstander − jouw rating vooraf).
+   */
+  function forecast(matches, type, myRating, oppRating) {
+    const hist = matches.filter(m => typeOf(m) === type && num(m.myRating) && num(m.opponentRating) && num(m.ratingChange) !== null && (m.result === 'win' || m.result === 'loss'));
+    const diff = oppRating - myRating;
+    const out = { diff, type, n: hist.length };
+    for (const res of ['win', 'loss']) {
+      const pts = hist.filter(m => m.result === res).map(m => ({ x: num(m.opponentRating) - num(m.myRating), y: num(m.ratingChange) }));
+      const f = fit(pts);
+      if (!f) { out[res] = { n: pts.length }; continue; }
+      const est = f.a + f.b * diff;
+      out[res] = { n: f.n, estimate: est, low: est - f.sd, high: est + f.sd, linear: f.linear, extrapolated: f.linear && (diff < f.xmin - 0.3 || diff > f.xmax + 0.3) };
+    }
+    return out;
+  }
+
+  function renderPrep() {
+    const box = $('prepResult'); if (!box) return;
+    const d = getData(); if (!d) return;
+    const name = $('prepName').value.trim();
+    const type = $('prepType').value;
+    const cur = currentRating(d.matches, type);
+    const prof = name ? opponentProfile(d.matches, name) : null;
+    const oppInput = $('prepOppRating');
+    if (prof && prof.lastRating && !oppInput.dataset.touched) oppInput.value = prof.lastRating.value.toFixed(4).replace('.', ',');
+    const myInput = $('prepMyRating');
+    if (cur && !myInput.dataset.touched) myInput.value = cur.value.toFixed(4).replace('.', ',');
+    const my = num(myInput.value), opp = num(oppInput.value);
+    const html = [];
+    if (name && prof) {
+      const matchRow = m => `<div class="rc-row"><div><strong>${esc(fmtDate(m.date))} · ${esc(typeOf(m))}${m.tournament ? ' · ' + esc(m.tournament) : ''}</strong><small>${m.score ? 'Score ' + esc(m.score) + ' · ' : ''}${m.title ? esc(m.title) : ''}${m.good ? '<br>Ging goed: ' + esc(m.good) : ''}${m.improve ? '<br>Verbeteren: ' + esc(m.improve) : ''}</small></div><span class="result ${m.result === 'win' ? 'win' : m.result === 'loss' ? 'loss' : ''}">${m.result === 'win' ? 'Winst' : m.result === 'loss' ? 'Verlies' : 'Open'}</span></div>`;
+      html.push(`<div class="prep-head"><div><span class="small">Tegen ${esc(name)}</span><b>${prof.wins}W – ${prof.losses}V</b><span class="small">${prof.opponent.length} ontmoeting(en)${prof.partner.length ? ` · ${prof.partner.length}× je dubbelpartner` : ''}</span></div>${prof.lastRating ? `<div><span class="small">Laatst bekende rating</span><b>${fmtR(prof.lastRating.value)}</b><span class="small">${esc(fmtDate(prof.lastRating.date))} (${esc(prof.lastRating.type)})</span></div>` : '<div><span class="small">Rating</span><b>onbekend</b></div>'}${cur && prof.lastRating ? `<div><span class="small">Verschil met jou</span><b>${fmtSigned(prof.lastRating.value - cur.value)}</b><span class="small">${prof.lastRating.value > cur.value ? 'jij bent volgens rating sterker' : prof.lastRating.value < cur.value ? 'tegenstander is volgens rating sterker' : 'gelijk'} (lager = sterker)</span></div>` : ''}</div>`);
+      if (prof.opponent.length) html.push(`<h4>Eerdere wedstrijden</h4><div class="rc-list">${prof.opponent.map(matchRow).join('')}</div>`);
+      if (prof.partner.length) html.push(`<h4>Samen gespeeld (dubbel)</h4><div class="rc-list">${prof.partner.map(matchRow).join('')}</div>`);
+      if (!prof.opponent.length && !prof.partner.length) html.push('<p class="small">Je hebt nog geen wedstrijden tegen of met deze speler opgeslagen.</p>');
+    }
+    if (my && opp) {
+      const f = forecast(d.matches, type, my, opp);
+      const line = (res, label) => { const r = f[res]; if (!r || r.estimate === undefined) return `<div class="prep-fc"><span>${label}</span><b>te weinig gegevens</b><small>${r ? r.n : 0} eerdere ${label.toLowerCase()} met ratings; minstens 2 nodig.</small></div>`; return `<div class="prep-fc ${res}"><span>${label}</span><b>${fmtSigned(r.estimate)}</b><small>≈ ${fmtR(my + r.estimate)} daarna · bandbreedte ${fmtSigned(r.low)} tot ${fmtSigned(r.high)} · uit ${r.n} eigen ${res === 'win' ? 'winstpartijen' : 'verliespartijen'}${r.linear ? '' : ' (gemiddelde)'}${r.extrapolated ? ' · let op: ratingverschil buiten je eerdere wedstrijden' : ''}</small></div>`; };
+      html.push(`<h4>Ratingschatting (${esc(type.toLowerCase())})</h4><div class="prep-fcs">${line('win', 'Bij winst')}${line('loss', 'Bij verlies')}</div><p class="small">Een schatting op basis van je eigen eerdere wedstrijden met hetzelfde ratingverschil (tegenstander ${fmtSigned(opp - my)} t.o.v. jou). Geen officiële KNLTB-berekening: de echte formule is niet openbaar en de uitkomst kan afwijken. Lager is sterker, dus een negatieve verandering is goed.</p>`);
+    } else if (!name) html.push('<p class="small">Typ de naam van je volgende tegenstander. Je ziet dan je eerdere resultaten, zijn of haar laatst bekende rating en een ratingschatting.</p>');
+    else html.push('<p class="small">Vul je eigen rating en die van de tegenstander in voor een ratingschatting.</p>');
+    box.innerHTML = html.join('');
+  }
+
+  function knownPlayers(matches) {
+    const set = new Map();
+    for (const m of matches) for (const k of ['opponent', 'opponent2', 'partnerName']) { const n = String(m[k] || '').trim(); if (n && !set.has(norm(n))) set.set(norm(n), n); }
+    return [...set.values()].sort((a, b) => a.localeCompare(b, 'nl'));
+  }
+
+  // ───────────────────────── 4. enkel en dubbel ─────────────────────────
+  function typeStats(matches) {
+    const out = {};
+    for (const type of ['Enkel', 'Dubbel']) {
+      const ms = matches.filter(m => typeOf(m) === type);
+      const decided = ms.filter(m => m.result === 'win' || m.result === 'loss');
+      const wins = decided.filter(m => m.result === 'win').length;
+      const oppR = ms.map(m => num(m.opponentRating)).filter(Boolean);
+      const changes = ms.filter(m => num(m.ratingChange) !== null).sort(byDate);
+      const last10 = changes.slice(-10).reduce((s, m) => s + num(m.ratingChange), 0);
+      const sets = ms.map(m => (P ? P.parseScoreText(m.score) : null)).filter(Boolean);
+      const tiebreaks = sets.filter(p => p.length === 3);
+      const tbWins = tiebreaks.filter(p => p[2][0] > p[2][1]).length;
+      out[type] = { matches: ms.length, decided: decided.length, wins, losses: decided.length - wins, winPct: decided.length ? Math.round(wins / decided.length * 100) : null, rating: currentRating(matches, type), avgOpp: oppR.length ? oppR.reduce((a, b) => a + b, 0) / oppR.length : null, last10: changes.length ? last10 : null, last10n: Math.min(10, changes.length), deciders: tiebreaks.length, deciderWins: tbWins };
+    }
+    return out;
+  }
+
+  function renderTypeStats() {
+    const box = $('typeStats'); if (!box) return;
+    const d = getData(); if (!d) return;
+    const s = typeStats(d.matches);
+    const col = (type, x) => `<div class="ts-col"><h4>${type}</h4>${x.matches ? `
+      <div class="ts-row"><span>Wedstrijden</span><b>${x.matches}</b></div>
+      <div class="ts-row"><span>Winst / verlies</span><b>${x.wins} – ${x.losses}</b></div>
+      <div class="ts-row"><span>Winstpercentage</span><b>${x.winPct === null ? '—' : x.winPct + '%'}</b></div>
+      <div class="ts-row"><span>Huidige rating</span><b>${x.rating ? fmtR(x.rating.value) : '—'}</b></div>
+      <div class="ts-row"><span>Gem. rating tegenstander</span><b>${x.avgOpp ? fmtR(x.avgOpp) : '—'}</b></div>
+      <div class="ts-row"><span>Ratingverandering laatste ${x.last10n}</span><b>${x.last10 === null ? '—' : fmtSigned(x.last10)}</b></div>
+      <div class="ts-row"><span>Beslissende 3e set / tiebreak</span><b>${x.deciders ? `${x.deciderWins} van ${x.deciders} gewonnen` : '—'}</b></div>` : '<p class="small">Nog geen wedstrijden.</p>'}</div>`;
+    box.innerHTML = `<div class="ts-grid">${col('Enkel', s.Enkel)}${col('Dubbel', s.Dubbel)}</div><p class="small">Lagere rating = sterker; een negatieve ratingverandering is dus vooruitgang. Alleen wedstrijden met ingevulde gegevens tellen mee.</p>`;
+  }
+
+  // ───────────────────────── pagina's toevoegen ─────────────────────────
+  function init() {
+    const css = document.createElement('style');
+    css.textContent = `
+      .to-list{display:grid;gap:8px;margin:10px 0}.to-issue{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-left-width:4px;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45;background:#fff}
+      .to-issue.to-fout{border-left-color:#c0392b}.to-issue.to-controle{border-left-color:#e3b341}.to-issue small{color:var(--muted)}.to-issue i{color:#176744;font-style:normal;font-weight:650}
+      .prep-head{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}.prep-head>div{background:#f4f8f5;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:3px}.prep-head b{font-size:22px;letter-spacing:-.5px}
+      #prep h4,#typeStats h4{margin:16px 0 8px;font-size:15px}
+      #prep .rc-list{display:grid;gap:0}#prep .rc-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}#prep .rc-row:last-child{border-bottom:0}#prep .rc-row strong{display:block;font-size:13px;line-height:1.4}#prep .rc-row small{display:block;color:var(--muted);font-size:12px;line-height:1.45;margin-top:4px}#prep .rc-row .result{flex:0 0 auto}
+      .prep-fcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.prep-fc{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:4px}.prep-fc b{font-size:24px}.prep-fc.win b{color:#08613e}.prep-fc.loss b{color:#a9382d}.prep-fc small{color:var(--muted);line-height:1.45}
+      .ts-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.ts-col h4{margin-top:0}.ts-row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}.ts-row:last-child{border-bottom:0}
+      @media(max-width:520px){.ts-grid{grid-template-columns:1fr}}`;
+    document.head.appendChild(css);
+
+    // Opschonen onder de wedstrijdlijst
+    const importPanel = $('knltbImportPanel');
+    if (importPanel && !$('toCleanupPanel')) {
+      const p = document.createElement('div');
+      p.className = 'panel'; p.id = 'toCleanupPanel'; p.style.marginTop = '16px';
+      p.innerHTML = '<h3>Wedstrijden opschonen</h3><p class="small">Zoekt naar dubbele wedstrijden, club- of toernooinamen die als tegenstander zijn opgeslagen, uitslagen die niet bij de score passen en oude imports met ontbrekende gegevens.</p><div class="form-actions" style="justify-content:flex-start"><button type="button" class="secondary" id="toScan">Zoek problemen</button></div><div id="toCleanup"></div>';
+      importPanel.after(p);
+      $('toScan').addEventListener('click', renderCleanup);
+    }
+
+    // Enkel/dubbel op de statistiekenpagina
+    const stats = $('stats');
+    if (stats && !$('typeStats')) {
+      const p = document.createElement('div');
+      p.className = 'panel'; p.style.marginTop = '16px';
+      p.innerHTML = '<h3>Enkel en dubbel apart</h3><div id="typeStats"></div>';
+      const notice = stats.querySelector('.notice');
+      if (notice) stats.insertBefore(p, notice); else stats.appendChild(p);
+    }
+
+    // Wedstrijdvoorbereiding als eigen pagina
+    const nav = document.querySelector('.nav'), main = document.querySelector('main');
+    if (nav && main && !$('prep')) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.dataset.page = 'prep'; btn.innerHTML = '⚑ <span>Voorbereiding</span>';
+      const foot = nav.querySelector('.navfoot'); if (foot) nav.insertBefore(btn, foot); else nav.appendChild(btn);
+      btn.addEventListener('click', () => { if (typeof window.showPage === 'function') window.showPage('prep', btn); renderPrep(); });
+      const page = document.createElement('section');
+      page.className = 'page'; page.id = 'prep';
+      page.innerHTML = `<div class="page-intro"><span class="page-kicker">VOLGENDE WEDSTRIJD</span><h2>Voorbereiding.</h2><p class="subtitle">Alles wat je over je tegenstander hebt vastgelegd, plus wat de wedstrijd ongeveer met je rating doet.</p></div>
+        <div class="panel"><div class="formgrid"><div class="field full"><label for="prepName">Tegenstander</label><input id="prepName" list="prepNames" placeholder="Typ een naam…" autocomplete="off"><datalist id="prepNames"></datalist></div>
+        <div class="field"><label for="prepType">Type</label><select id="prepType"><option>Enkel</option><option>Dubbel</option></select></div>
+        <div class="field"><label for="prepMyRating">Jouw rating nu</label><input id="prepMyRating" inputmode="decimal" placeholder="bijv. 6,8862"></div>
+        <div class="field"><label for="prepOppRating">Rating tegenstander</label><input id="prepOppRating" inputmode="decimal" placeholder="bijv. 7,4126"></div></div>
+        <div id="prepResult" style="margin-top:8px"></div></div>`;
+      main.appendChild(page);
+      for (const id of ['prepName', 'prepType', 'prepMyRating', 'prepOppRating']) $(id).addEventListener('input', e => { if (id === 'prepMyRating' || id === 'prepOppRating') e.target.dataset.touched = '1'; if (id === 'prepName') delete $('prepOppRating').dataset.touched; if (id === 'prepType') delete $('prepMyRating').dataset.touched; renderPrep(); });
+    }
+    refresh();
+    window.addEventListener('tennisos:data-updated', refresh);
+  }
+  function refresh() {
+    const d = getData(); if (!d) return;
+    const dl = $('prepNames'); if (dl) dl.innerHTML = knownPlayers(d.matches).map(n => `<option value="${esc(n)}">`).join('');
+    renderTypeStats();
+    if ($('prep') && $('prep').classList.contains('active')) renderPrep();
+    if ($('toCleanup') && $('toCleanup').innerHTML) renderCleanup();
+  }
+
+  window.TennisOSExtra = { findIssues, applyCleanup, opponentProfile, forecast, typeStats, currentRating, knownPlayers, fit };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
+</script>
+<script>window.TENNISOS_CLOUD = window.TENNISOS_CLOUD || { url: '', key: '' };</script>
+<script>
+/* tennisos-sync.js */
+/*
+ * TennisOS v27 · cloud-synchronisatie (Supabase)
+ *
+ * Inloggen met je e-mailadres en een 6-cijferige code (geen wachtwoord).
+ * Al je TennisOS-gegevens worden als één document in jouw eigen rij van de
+ * database bewaard; databaseregels (Row Level Security) zorgen dat alleen jij
+ * die rij kunt lezen of wijzigen. Werkt ook zonder internet: wijzigingen
+ * worden verstuurd zodra er weer verbinding is.
+ *
+ * Samenvoegen: als op twee apparaten tegelijk iets is gewijzigd, worden de
+ * gegevens samengevoegd (niets gaat verloren; een op het andere apparaat
+ * verwijderd item kan dan terugkomen).
+ */
+(function () {
+  'use strict';
+  // Publieke projectgegevens (de publishable key mag in de browser staan; de
+  // beveiliging zit in de databaseregels). Leeg = cloud nog niet ingesteld.
+  const CLOUD = window.TENNISOS_CLOUD || { url: '', key: '' };
+  const KEY = 'tennisos_v01', SESSION = 'tennisos_cloud_session', META = 'tennisos_cloud_meta';
+  const COLLECTIONS = ['matches', 'trainings', 'goals', 'observations', 'notes', 'planner', 'tacticalPatterns', 'coachNotes'];
+  const $ = id => document.getElementById(id);
+  // eslint-disable-next-line no-undef
+  const getData = () => (typeof data !== 'undefined' ? data : window.data);
+  // eslint-disable-next-line no-undef
+  const setData = d => { try { data = d; } catch (e) { window.data = d; } }; // `data` is met let gedeclareerd in index.html
+  const load = (k, f) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? f; } catch (e) { return f; } };
+  const save = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* vol of geblokkeerd */ } };
+  const device = () => (/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone/iPad' : /Mac/.test(navigator.userAgent) ? 'Mac' : /Android/.test(navigator.userAgent) ? 'Android' : 'computer');
+  let suppress = false, timer = null, busy = false;
+
+  // ───────── samenvoegen ─────────
+  const idOf = (coll, x) => coll === 'matches' ? `${x.date}|${String(x.opponent || '').trim().toLowerCase()}|${x.type || 'Enkel'}` : JSON.stringify(x);
+  const filled = x => Object.values(x || {}).filter(v => v !== '' && v !== null && v !== undefined && v !== 'unknown').length;
+  function merge(local, remote) {
+    const out = { ...remote, ...local };
+    for (const c of COLLECTIONS) {
+      const map = new Map();
+      for (const x of (remote[c] || [])) map.set(idOf(c, x), x);
+      for (const x of (local[c] || [])) { const k = idOf(c, x); const r = map.get(k); map.set(k, !r || filled(x) >= filled(r) ? x : r); }
+      out[c] = [...map.values()];
+    }
+    if (out.matches) out.matches.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    return out;
+  }
+  const isEmpty = d => !d || COLLECTIONS.every(c => !(d[c] || []).length);
+
+  // ───────── Supabase via fetch (geen extra bibliotheek nodig) ─────────
+  async function api(path, opts = {}, auth = true) {
+    const headers = { apikey: CLOUD.key, 'Content-Type': 'application/json', ...(opts.headers || {}) };
+    if (auth) { const s = await session(); if (!s) throw new Error('Niet ingelogd.'); headers.Authorization = `Bearer ${s.access_token}`; }
+    const res = await fetch(CLOUD.url + path, { ...opts, headers });
+    const text = await res.text();
+    let body = null; try { body = text ? JSON.parse(text) : null; } catch (e) { body = text; }
+    if (!res.ok) { const msg = (body && (body.msg || body.message || body.error_description || body.error)) || `HTTP ${res.status}`; const err = new Error(msg); err.status = res.status; throw err; }
+    return body;
+  }
+  async function session() {
+    let s = load(SESSION, null);
+    if (!s) return null;
+    if (Date.now() > (s.expires_at || 0) - 60000) {
+      try {
+        const r = await api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: s.refresh_token }) }, false);
+        s = keepSession(r);
+      } catch (e) { if (e.status === 400 || e.status === 401) { save(SESSION, null); return null; } throw e; }
+    }
+    return s;
+  }
+  function keepSession(r) { const s = { access_token: r.access_token, refresh_token: r.refresh_token, expires_at: Date.now() + (r.expires_in || 3600) * 1000, email: r.user && r.user.email, user_id: r.user && r.user.id }; save(SESSION, s); return s; }
+
+  async function sendCode(email) { await api('/auth/v1/otp', { method: 'POST', body: JSON.stringify({ email, create_user: true }) }, false); }
+  async function verify(email, token) { keepSession(await api('/auth/v1/verify', { method: 'POST', body: JSON.stringify({ type: 'email', email, token }) }, false)); }
+  async function pullRemote() { const rows = await api('/rest/v1/tennisos_data?select=data,updated_at,device'); return rows && rows[0] ? rows[0] : null; }
+  async function pushRemote(d) {
+    const s = await session();
+    const rows = await api('/rest/v1/tennisos_data?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify({ user_id: s.user_id, data: d, updated_at: new Date().toISOString(), device: device() }) });
+    return rows && rows[0];
+  }
+
+  function applyLocal(d) {
+    suppress = true;
+    try {
+      setData(d);
+      localStorage.setItem(KEY, JSON.stringify(d));
+      if (typeof window.render === 'function') window.render();
+      window.dispatchEvent(new Event('tennisos:data-updated'));
+    } finally { suppress = false; }
+  }
+
+  /** Hoofdroutine: haal op, voeg samen indien nodig, verstuur. */
+  async function sync(reason) {
+    if (!configured() || busy) return;
+    if (!load(SESSION, null)) { status(); return; }
+    if (!navigator.onLine) { status('Offline: wijzigingen worden verstuurd zodra er verbinding is.'); return; }
+    busy = true; status('Synchroniseren…');
+    try {
+      const meta = load(META, {});
+      const local = getData();
+      const remote = await pullRemote();
+      const remoteChanged = remote && remote.updated_at !== meta.remoteAt;
+      let result = local, note = '';
+      if (!remote) { if (!isEmpty(local)) { const r = await pushRemote(local); meta.remoteAt = r.updated_at; note = 'Je gegevens staan nu ook in de cloud.'; } }
+      else if (!meta.remoteAt && !isEmpty(local) && !isEmpty(remote.data) && JSON.stringify(local) !== JSON.stringify(remote.data)) {
+        // Eerste koppeling van een apparaat dat al gegevens had: samenvoegen.
+        result = merge(local, remote.data); applyLocal(result);
+        const r = await pushRemote(result); meta.remoteAt = r.updated_at; note = 'Gegevens van dit apparaat en de cloud zijn samengevoegd.';
+      } else if (remoteChanged && !meta.dirty) { result = remote.data; applyLocal(result); meta.remoteAt = remote.updated_at; note = `Bijgewerkt met wijzigingen van ${remote.device || 'een ander apparaat'}.`; }
+      else if (remoteChanged && meta.dirty) { result = merge(local, remote.data); applyLocal(result); const r = await pushRemote(result); meta.remoteAt = r.updated_at; note = 'Wijzigingen van twee apparaten samengevoegd.'; }
+      else if (meta.dirty) { const r = await pushRemote(local); meta.remoteAt = r.updated_at; }
+      meta.dirty = false; meta.lastSync = new Date().toISOString(); save(META, meta);
+      status(note);
+    } catch (e) {
+      status(`Synchroniseren mislukt: ${e.message}. Je gegevens staan veilig op dit apparaat; TennisOS probeert het later opnieuw.`);
+    } finally { busy = false; }
+  }
+
+  function configured() { return !!(CLOUD.url && CLOUD.key); }
+
+  // ───────── scherm ─────────
+  function status(extra) {
+    const st = $('cloudStatus'), pill = $('cloudPill'); if (!st) return;
+    const s = load(SESSION, null), meta = load(META, {});
+    const loggedIn = !!s;
+    $('cloudLogin').hidden = loggedIn || !configured();
+    $('cloudLogged').hidden = !loggedIn;
+    if (!configured()) st.textContent = 'De cloud is nog niet ingesteld in deze versie.';
+    else if (loggedIn) st.textContent = `Ingelogd als ${s.email || 'onbekend'}.${meta.lastSync ? ' Laatste synchronisatie: ' + new Date(meta.lastSync).toLocaleString('nl-NL') + '.' : ''}${meta.dirty ? ' Nog niet verstuurde wijzigingen.' : ''}${extra ? ' ' + extra : ''}`;
+    else st.textContent = extra || 'Niet ingelogd: je gegevens staan alleen op dit apparaat.';
+    if (pill) { pill.textContent = loggedIn ? (meta.dirty ? '☁ wacht…' : '☁ gesynchroniseerd') : '☁ alleen dit apparaat'; pill.title = st.textContent; }
+  }
+
+  function init() {
+    const dash = $('dashboard');
+    if (!dash || $('cloudPanel')) return;
+    const p = document.createElement('div');
+    p.className = 'panel'; p.id = 'cloudPanel'; p.style.marginTop = '16px';
+    p.innerHTML = `<h3>Je gegevens op al je apparaten</h3>
+      <p class="small">Log in met je e-mailadres om je wedstrijden, trainingen en doelen veilig in de cloud te bewaren en op je iPhone én MacBook hetzelfde te zien. Je krijgt een code per e-mail; een wachtwoord is niet nodig. Alleen jij kunt je gegevens zien.</p>
+      <div id="cloudLogin"><div class="formgrid"><div class="field"><label for="cloudEmail">E-mailadres</label><input id="cloudEmail" type="email" autocomplete="email" inputmode="email" placeholder="jij@voorbeeld.nl"></div>
+      <div class="field" id="cloudCodeField" hidden><label for="cloudCode">Code uit de e-mail</label><input id="cloudCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></div></div>
+      <div class="form-actions" style="justify-content:flex-start"><button type="button" class="green" id="cloudSend">Stuur code</button><button type="button" id="cloudVerify" hidden>Inloggen</button></div></div>
+      <div id="cloudLogged" hidden><div class="form-actions" style="justify-content:flex-start"><button type="button" class="green" id="cloudSyncNow">Nu synchroniseren</button><button type="button" class="secondary" id="cloudLogout">Uitloggen op dit apparaat</button></div></div>
+      <p class="small" id="cloudStatus" aria-live="polite"></p>`;
+    dash.appendChild(p);
+    const hr = document.querySelector('.header-right');
+    if (hr && !$('cloudPill')) { const pill = document.createElement('button'); pill.type = 'button'; pill.className = 'secondary'; pill.id = 'cloudPill'; pill.onclick = () => { if (typeof window.showPage === 'function') window.showPage('dashboard', document.querySelector('[data-page=dashboard]')); p.scrollIntoView({ block: 'start' }); }; hr.prepend(pill); }
+    $('cloudSend').onclick = async () => {
+      const email = $('cloudEmail').value.trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { status('Vul een geldig e-mailadres in.'); return; }
+      $('cloudSend').disabled = true;
+      try { await sendCode(email); $('cloudCodeField').hidden = false; $('cloudVerify').hidden = false; $('cloudSend').textContent = 'Stuur nieuwe code'; status(`Code verstuurd naar ${email}. Kijk ook in je spammap.`); $('cloudCode').focus(); }
+      catch (e) { status(`Code versturen mislukt: ${e.message}`); }
+      finally { $('cloudSend').disabled = false; }
+    };
+    $('cloudVerify').onclick = async () => {
+      try { await verify($('cloudEmail').value.trim(), $('cloudCode').value.replace(/\D/g, '')); status('Ingelogd.'); await sync('login'); }
+      catch (e) { status(`Inloggen mislukt: ${e.message}. Controleer de code of vraag een nieuwe aan.`); }
+    };
+    $('cloudSyncNow').onclick = () => sync('knop');
+    $('cloudLogout').onclick = () => { if (!confirm('Uitloggen op dit apparaat? Je gegevens blijven op dit apparaat en in de cloud staan.')) return; save(SESSION, null); save(META, null); status(); };
+    window.addEventListener('tennisos:data-updated', () => {
+      if (suppress || !load(SESSION, null)) return;
+      const meta = load(META, {}); meta.dirty = true; save(META, meta); status();
+      clearTimeout(timer); timer = setTimeout(() => sync('wijziging'), 2500);
+    });
+    window.addEventListener('online', () => sync('online'));
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync('zichtbaar'); });
+    status();
+    sync('start');
+  }
+
+  window.TennisOSSync = { merge, sync, configured, _status: status };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
+</script>
+<script>
+/* App-installatie: service worker alleen via https (niet als los bestand). */
+if ('serviceWorker' in navigator && location.protocol === 'https:') window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('Service worker niet geregistreerd:', e)));
 </script>
 </body></html>

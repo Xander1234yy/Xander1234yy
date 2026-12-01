@@ -8,7 +8,11 @@
     "test:ui": "node tests/ui.test.mjs",
     "test:ocr": "node tests/ocr-e2e.mjs all",
     "check": "node tools/check-syntax.mjs",
-    "build": "node tools/build-single.mjs"
+    "build": "node tools/build-single.mjs",
+    "test:extra": "node tests/extra.test.mjs",
+    "test:sync": "node tests/sync.test.mjs",
+    "test:bridge": "node tests/bridge.test.mjs",
+    "icons": "node tools/make-icons.mjs"
   },
   "devDependencies": {
     "tesseract.js": "5.1.1",

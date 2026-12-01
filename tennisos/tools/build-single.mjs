@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-for (const f of ['knltb-parser.js', 'knltb-import.js']) {
+for (const f of ['knltb-parser.js', 'knltb-import.js', 'tennisos-extra.js', 'tennisos-sync.js']) {
   const tag = `<script src="${f}"></script>`;
   if (!html.includes(tag)) throw new Error(`script-tag voor ${f} niet gevonden`);
   const code = fs.readFileSync(path.join(root, f), 'utf8').replace(/<\/script/gi, '<\\/script');
