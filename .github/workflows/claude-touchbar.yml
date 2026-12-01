@@ -1,0 +1,15 @@
+name: Claude Touch Bar
+on:
+  push:
+    paths: ["claude-touchbar/**", ".github/workflows/claude-touchbar.yml"]
+  pull_request:
+    paths: ["claude-touchbar/**"]
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests van het helper-script
+        run: python3 -m unittest discover -s claude-touchbar/tests -v
+      - name: App bouwen
+        run: ./claude-touchbar/build.sh
