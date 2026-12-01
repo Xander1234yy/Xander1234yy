@@ -10,6 +10,9 @@ van wedstrijden uit MijnKNLTB-screenshots via OCR in de browser.
 | `index.html` | De app (basis: v26). Laadt de twee scripts hieronder. |
 | `knltb-parser.js` | Parser zonder DOM: van OCR-woorden naar wedstrijdkandidaten, samenvoegen van scans, ratingketen. Werkt in browser en Node. |
 | `knltb-import.js` | Browserdeel: beeldbewerking, lange screenshots in tegels, OCR (tesseract.js 5.1.1), controlescherm vóór opslaan. |
+| `tennisos-extra.js` | Opschonen, wedstrijdvoorbereiding, ratingschatting, enkel/dubbel-statistieken. |
+| `tennisos-sync.js` | Cloud-synchronisatie via Supabase (inloggen met e-mailcode, tabel `tennisos_data` met rijbeveiliging). |
+| `manifest.webmanifest`, `sw.js`, `icons/` | Installeerbaar als app (beginscherm iPhone), opent ook offline. |
 | `dist/TennisOS_v27.html` | Alles in één bestand, zoals eerdere versies (`npm run build`). |
 | `tests/` | Unittests, UI-test en end-to-end OCR-test met synthetische screenshots. |
 
@@ -52,6 +55,9 @@ npm install                       # tesseract.js 5.1.1 + taaldata (alleen voor t
 npm test                          # parser-unittests (snel, geen OCR)
 NODE_PATH=$(npm root -g) node tests/ui.test.mjs        # controlescherm, JS-fouten, mobiel
 NODE_PATH=$(npm root -g) node tests/ocr-e2e.mjs all    # echte OCR op synthetische screenshots
+NODE_PATH=$(npm root -g) node tests/bridge.test.mjs    # knop 'Naar TennisOS' en plak-tekst
+NODE_PATH=$(npm root -g) node tests/extra.test.mjs     # opschonen, voorbereiding, schatting, enkel/dubbel, app
+NODE_PATH=$(npm root -g) node tests/sync.test.mjs      # cloud-sync tegen nagebootste Supabase
 node tools/check-syntax.mjs       # syntax van alle scriptblokken
 npm run build                     # dist/TennisOS_v27.html
 ```

@@ -95,6 +95,18 @@ await login(C, 'iemand@anders.nl'); await C.page.waitForFunction(() => JSON.pars
 await C.page.evaluate(() => window.TennisOSSync.sync('test')); await C.page.waitForTimeout(500);
 eq(await stored(C.page), [], 'ander account krijgt geen gegevens van Xander');
 
+// Inloggen via de link in de e-mail (tokens in de URL)
+{
+  const D = await device('link', []);
+  const t = 'tok-link', r = 'ref-link'; tokens.set(t, uid); tokens.set(r, uid);
+  const payload = Buffer.from(JSON.stringify({ sub: uid, email: 'xander@voorbeeld.nl' })).toString('base64url');
+  tokens.set(`h.${payload}.s`, uid);
+  await D.page.goto(`${url}/?van=mail#access_token=h.${payload}.s&refresh_token=${r}&expires_in=3600&token_type=bearer&type=magiclink`);
+  await D.page.evaluate(() => window.TennisOSSync.sync('test'));
+  await D.page.waitForFunction(() => JSON.parse(localStorage.getItem('tennisos_v01') || '{"matches":[]}').matches.length > 0, null, { timeout: 15000 });
+  eq((await stored(D.page)).includes('2026-09-12 Bram Visser'), true, 'inloggen via e-maillink haalt de cloudgegevens op');
+  eq(await D.page.evaluate(() => location.hash), '', 'tokens worden direct uit de adresbalk verwijderd');
+}
 // Uitloggen laat lokale data staan
 await A.page.click('#cloudLogout');
 eq((await stored(A.page)).length > 0, true, 'uitloggen laat de gegevens op het apparaat staan');

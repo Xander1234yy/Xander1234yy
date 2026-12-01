@@ -2665,7 +2665,8 @@ renderRallyPreview();
 })();
 
 </script>
-<script>window.TENNISOS_CLOUD = window.TENNISOS_CLOUD || { url: '', key: '' };</script>
+<script>/* Publieke Supabase-gegevens; beveiliging zit in de databaseregels (alleen je eigen rij). */
+window.TENNISOS_CLOUD = window.TENNISOS_CLOUD || { url: 'https://erwrwqjqywrdljtvqgdu.supabase.co', key: 'sb_publishable_Zz1uFtbh_u-8-pGjvBking_E3Y4NMEY' };</script>
 <script>
 /* tennisos-sync.js */
 /*
@@ -2737,7 +2738,7 @@ renderRallyPreview();
   }
   function keepSession(r) { const s = { access_token: r.access_token, refresh_token: r.refresh_token, expires_at: Date.now() + (r.expires_in || 3600) * 1000, email: r.user && r.user.email, user_id: r.user && r.user.id }; save(SESSION, s); return s; }
 
-  async function sendCode(email) { await api('/auth/v1/otp', { method: 'POST', body: JSON.stringify({ email, create_user: true }) }, false); }
+  async function sendCode(email) { await api('/auth/v1/otp?redirect_to=' + encodeURIComponent(location.origin + location.pathname), { method: 'POST', body: JSON.stringify({ email, create_user: true }) }, false); }
   async function verify(email, token) { keepSession(await api('/auth/v1/verify', { method: 'POST', body: JSON.stringify({ type: 'email', email, token }) }, false)); }
   async function pullRemote() { const rows = await api('/rest/v1/tennisos_data?select=data,updated_at,device'); return rows && rows[0] ? rows[0] : null; }
   async function pushRemote(d) {
@@ -2798,7 +2799,20 @@ renderRallyPreview();
     if (pill) { pill.textContent = loggedIn ? (meta.dirty ? '☁ wacht…' : '☁ gesynchroniseerd') : '☁ alleen dit apparaat'; pill.title = st.textContent; }
   }
 
+  /** Inloggen via de link in de e-mail: Supabase stuurt je terug met tokens in de URL. */
+  function sessionFromLink() {
+    const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+    if (h.get('error_description')) { const msg = h.get('error_description'); history.replaceState(null, '', location.pathname); return 'Inloggen via de link mislukt: ' + msg + '. Vraag een nieuwe code aan.'; }
+    if (!h.get('access_token') || !h.get('refresh_token')) return '';
+    let user = {};
+    try { const part = h.get('access_token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); const j = JSON.parse(decodeURIComponent(escape(atob(part)))); user = { id: j.sub, email: j.email }; } catch (e) { user = {}; }
+    keepSession({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_in: Number(h.get('expires_in')) || 3600, user });
+    history.replaceState(null, '', location.pathname);
+    return 'Ingelogd via de link in je e-mail.';
+  }
+
   function init() {
+    const linkNote = sessionFromLink();
     const dash = $('dashboard');
     if (!dash || $('cloudPanel')) return;
     const p = document.createElement('div');
@@ -2834,7 +2848,7 @@ renderRallyPreview();
     });
     window.addEventListener('online', () => sync('online'));
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync('zichtbaar'); });
-    status();
+    status(linkNote);
     sync('start');
   }
 
