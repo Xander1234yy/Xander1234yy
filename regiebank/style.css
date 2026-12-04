@@ -176,3 +176,125 @@ input.secret{-webkit-text-security:disc}
 .adm b{width:16px;font-size:11px;color:var(--dim)}
 .adm i{display:block;height:6px;background:var(--green);border-radius:1px;transition:width .1s}
 .adm.on b{color:var(--red)}
+
+/* ===================== hardware-front: verlichte rubbertoetsen ===================== */
+:root{
+  --silk:#c9c9c9;--silk-dim:#8b8b8b;
+  --cap:#3a3a3d;--cap-top:#4a4a4e;--cap-bot:#2a2a2c;
+  --lit-red:#ff2b20;--lit-green:#1fd660;--lit-amber:#ffb21a;--lit-white:#f2f2ea;
+  --sc:"Barlow Semi Condensed","IBM Plex Sans Condensed",sans-serif;
+}
+body{background:#070707}
+/* chassis: mat zwart met fijne structuur */
+.panel,.side,.top{
+  background:
+    repeating-linear-gradient(0deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px),
+    linear-gradient(180deg,#1b1b1d,#121214);
+}
+.panel{border:1px solid #000;border-radius:6px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset 0 -1px 0 rgba(0,0,0,.6),0 4px 18px rgba(0,0,0,.6);padding:14px 14px 12px}
+.side{border:1px solid #000;border-radius:6px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.top{border-bottom:1px solid #000;box-shadow:inset 0 -1px 0 rgba(255,255,255,.04)}
+.mv-wrap{border:1px solid #000;border-radius:4px;overflow:hidden;box-shadow:0 0 0 3px #111,0 4px 16px rgba(0,0,0,.7)}
+
+/* opdruk (silkscreen) */
+.bus-label{width:64px;font:600 10px var(--sc);letter-spacing:.14em;color:var(--silk-dim);text-transform:uppercase;align-self:flex-start;padding-top:14px}
+.buses{gap:12px}
+.bus-row,.keys-row{align-items:flex-start}
+.brand b{font:700 15px var(--sc);letter-spacing:.22em;color:var(--silk)}
+.clock{font:500 15px "IBM Plex Mono",monospace;color:#ff9a3c;background:#0a0603;padding:2px 8px;border-radius:2px;box-shadow:inset 0 1px 3px #000;text-shadow:0 0 6px rgba(255,140,40,.45)}
+
+/* basistoets */
+.bk .cap,.key,.seg button,.big,.sbtn,.tbtn,.rec,.tab,.start{
+  position:relative;border:1px solid #050505;border-radius:4px;color:#d8d8d8;
+  background:linear-gradient(180deg,var(--cap-top) 0%,var(--cap) 45%,var(--cap-bot) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -2px 3px rgba(0,0,0,.45),0 2px 0 #000,0 3px 5px rgba(0,0,0,.5);
+  font-family:var(--sc);font-weight:600;letter-spacing:.04em;text-transform:uppercase;
+  transition:background .06s,box-shadow .06s,transform .06s,color .06s;
+}
+.bk:active .cap,.key:active,.seg button:active,.big:active,.sbtn:active,.tbtn:active,.rec:active,.tab:active,.start:active{
+  transform:translateY(1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 -1px 2px rgba(0,0,0,.5),0 1px 0 #000;
+}
+/* verlicht */
+.bk.pgm .cap,.key.on,.big.lit,.ftb.blink,.sbtn.red.on,.rec.on{
+  color:#fff;border-color:#4a0705;
+  background:radial-gradient(ellipse at 50% 40%,#ff7a6e 0%,var(--lit-red) 45%,#b80f08 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -2px 3px rgba(80,0,0,.5),0 2px 0 #000,0 0 14px rgba(255,43,32,.55);
+  text-shadow:0 0 4px rgba(120,0,0,.6);
+}
+.bk.pvw .cap{
+  color:#fff;border-color:#03401a;
+  background:radial-gradient(ellipse at 50% 40%,#8af5ad 0%,var(--lit-green) 45%,#0b8f3c 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -2px 3px rgba(0,60,20,.5),0 2px 0 #000,0 0 14px rgba(31,214,96,.5);
+  text-shadow:0 0 4px rgba(0,70,20,.6);
+}
+.seg button.on,.sbtn.on,.tab.on{
+  color:#2a1a00;border-color:#5a3a00;
+  background:radial-gradient(ellipse at 50% 40%,#ffe39a 0%,var(--lit-amber) 50%,#c77c00 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -2px 3px rgba(90,50,0,.5),0 2px 0 #000,0 0 12px rgba(255,178,26,.45);
+}
+/* witte transitietoetsen (CUT/AUTO), onverlicht licht */
+.big{font-size:17px;letter-spacing:.08em;color:#1a1a1a;border-color:#202020;
+  background:linear-gradient(180deg,#f4f4ee 0%,#d9d9d2 50%,#bcbcb4 100%);
+  box-shadow:inset 0 1px 0 #fff,inset 0 -2px 3px rgba(0,0,0,.25),0 2px 0 #000,0 3px 6px rgba(0,0,0,.6)}
+.big:active{background:linear-gradient(180deg,#fff,#e6e6df)}
+.ftb{color:#1a1a1a}
+.tgrid{width:92px;gap:8px}
+
+/* bus: toets met opdruk eronder */
+.bus{gap:6px 6px}
+.bk{height:auto;padding:0;border:0;background:none;box-shadow:none;gap:5px}
+.bk:active{background:none}
+.bk .cap{display:grid;place-items:center;width:100%;height:42px;font-size:16px}
+.bk small{font:600 9.5px var(--sc);letter-spacing:.08em;color:var(--silk);text-transform:uppercase;line-height:1}
+.bk.pgm small,.bk.pvw small{color:var(--silk)}
+.key{height:40px;min-width:56px;font-size:12.5px}
+.seg button{height:40px;font-size:12.5px}
+.seg button.empty{color:#6a6a6a}
+.sep{height:40px;width:1px;background:linear-gradient(#0000,#3a3a3a,#0000);margin:0 4px}
+
+/* T-bar: metalen hendel in een gleuf */
+.tbar{width:62px;border-radius:4px;border:1px solid #000;background:linear-gradient(90deg,#0b0b0c,#18181a 50%,#0b0b0c);box-shadow:inset 0 2px 6px #000}
+.tfill{left:28px;right:28px;top:14px;bottom:14px;background:#000;border-radius:3px;box-shadow:inset 0 0 3px #000,0 0 0 1px #2a2a2a}
+.thandle{left:2px;right:2px;height:34px;border-radius:4px;border:1px solid #111;
+  background:repeating-linear-gradient(180deg,rgba(0,0,0,.18) 0 1px,transparent 1px 4px),linear-gradient(180deg,#e9e9e9,#a9a9a9 55%,#7d7d7d);
+  box-shadow:inset 0 1px 0 #fff,0 3px 4px rgba(0,0,0,.8)}
+.tbar::before,.tbar::after{content:"";position:absolute;left:8px;right:8px;height:1px;background:#3a3a3a}
+.tbar::before{top:6px}.tbar::after{bottom:6px}
+
+/* kopbalk: indicatielampjes */
+.onair{font:700 11px var(--sc);letter-spacing:.14em;border-radius:3px;border:1px solid #000;background:#2a1212;color:#6a3a3a;box-shadow:inset 0 1px 2px rgba(0,0,0,.8)}
+.onair.live{background:radial-gradient(ellipse at 50% 40%,#ff7a6e,var(--lit-red) 50%,#b80f08);color:#fff;box-shadow:0 0 14px rgba(255,43,32,.6),inset 0 1px 0 rgba(255,255,255,.35)}
+.onair.auto{background:radial-gradient(ellipse at 50% 40%,#ffe39a,var(--lit-amber) 55%,#c77c00);color:#2a1a00;box-shadow:0 0 12px rgba(255,178,26,.5)}
+.net{font:700 10px var(--sc);letter-spacing:.12em;border:1px solid #000}
+.net.online{background:#0d2a17;color:var(--lit-green);text-shadow:0 0 6px rgba(31,214,96,.6)}
+.tbtn,.rec{font-size:12px;height:32px}
+.rec i{box-shadow:inset 0 1px 2px #000}
+.rec.on i{background:#fff;box-shadow:0 0 6px #fff}
+
+/* zijpaneel als bedieningsmenu */
+.tabs{gap:4px;padding:6px;background:transparent;border-bottom:1px solid #000;box-shadow:0 1px 0 rgba(255,255,255,.04)}
+.tab{height:32px;font-size:11.5px;color:#cfcfcf}
+.tab.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 2px 0 #000,0 0 10px rgba(255,178,26,.4)}
+.card h3{font:700 11px var(--sc);letter-spacing:.14em;text-transform:uppercase;color:var(--silk)}
+.card{border-bottom:1px solid #000;box-shadow:0 1px 0 rgba(255,255,255,.035)}
+.row label{font:600 10.5px var(--sc);letter-spacing:.08em;text-transform:uppercase;color:var(--silk-dim)}
+.sbtn{height:32px;font-size:11.5px}
+.sbtn.x{color:#bbb}
+.row input[type=text],.row select,.mname-in,#sceneName{background:#0a0a0b;border:1px solid #000;box-shadow:inset 0 1px 3px #000,0 1px 0 rgba(255,255,255,.05);border-radius:3px}
+.row input[type=range]{accent-color:#d0d0d0}
+.card h3 .num{border:1px solid #000;background:linear-gradient(180deg,var(--cap-top),var(--cap-bot));font-family:var(--sc)}
+.card h3 .num.pgm{background:var(--lit-red);box-shadow:0 0 8px rgba(255,43,32,.5)}
+.card h3 .num.pvw{background:var(--lit-green);box-shadow:0 0 8px rgba(31,214,96,.5)}
+.meter{height:5px;border-radius:1px;box-shadow:inset 0 1px 2px #000}
+.splash{background:#070707}
+.splash-card b{font:700 18px var(--sc);letter-spacing:.3em;color:var(--silk)}
+.start{color:#1a1a1a;background:linear-gradient(180deg,#f4f4ee,#c9c9c2)}
+@media (max-width:700px){.bus-label{width:100%;padding-top:0}}
+.bk.pgm,.bk.pvw,.bk.pgm:active,.bk.pvw:active{background:none;color:inherit}
+.bus-label{width:56px;letter-spacing:.1em}
+.seg{gap:4px}
+.seg button{min-width:38px;padding:0 6px}
+.keys-row{gap:6px}
+.sep{margin:0 1px}
+.onair{display:inline-grid;place-items:center;line-height:1;height:32px}
+.onair[hidden]{display:none}

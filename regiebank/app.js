@@ -1412,7 +1412,7 @@ function renderBuses() {
   for (const [id, cur] of [['pgmBus', S.pgm], ['pvwBus', S.pvw]]) {
     $('#' + id).innerHTML = busSrcs().map((s) => {
       const [a, b] = busName(s);
-      return `<button class="bk ${s === cur ? (id === 'pgmBus' ? 'pgm' : 'pvw') : ''}" data-s="${s}">${esc(a)}<small>${esc(b)}</small></button>`;
+      return `<button class="bk ${s === cur ? (id === 'pgmBus' ? 'pgm' : 'pvw') : ''}" data-s="${s}"><span class="cap">${esc(a)}</span><small>${esc(b)}</small></button>`;
     }).join('');
   }
   $('#onAir').classList.toggle('live', S.pgm !== 'black' && S.ftb.a < 1);

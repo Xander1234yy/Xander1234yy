@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#161616" />
 <title>Regiebank – afstandsbediening</title>
 <link rel="icon" href="icon.svg" />
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet" />
 <style>
 :root{color-scheme:dark;--red:#e0201b;--green:#14a84b;--amber:#f08c00}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -33,6 +34,15 @@ button.empty{opacity:.4}
 .wait b{display:block;letter-spacing:.12em;color:#9a9a9a;margin-bottom:16px}
 .wait button{min-width:180px;background:#cfcfcf;color:#111}
 .wait p{color:#777;font-size:13px;max-width:320px;margin:16px auto 0}
+body{background:repeating-linear-gradient(0deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px),linear-gradient(180deg,#1b1b1d,#121214)}
+h2,header b{font-family:"Barlow Semi Condensed",-apple-system,sans-serif;letter-spacing:.16em}
+button{border:1px solid #050505;border-radius:5px;font-family:"Barlow Semi Condensed",-apple-system,sans-serif;letter-spacing:.04em;text-transform:uppercase;
+  background:linear-gradient(180deg,#4a4a4e,#3a3a3d 45%,#2a2a2c);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -2px 3px rgba(0,0,0,.45),0 2px 0 #000}
+button:active{transform:translateY(1px);filter:none}
+button.pgm{background:radial-gradient(ellipse at 50% 40%,#ff7a6e,#ff2b20 45%,#b80f08);box-shadow:0 2px 0 #000,0 0 14px rgba(255,43,32,.55)}
+button.pvw{background:radial-gradient(ellipse at 50% 40%,#8af5ad,#1fd660 45%,#0b8f3c);box-shadow:0 2px 0 #000,0 0 14px rgba(31,214,96,.5)}
+button.on{background:radial-gradient(ellipse at 50% 40%,#ffe39a,#ffb21a 50%,#c77c00);color:#2a1a00;box-shadow:0 2px 0 #000,0 0 12px rgba(255,178,26,.45)}
+button.big[data-a="cut"],button.big[data-a="auto"]{background:linear-gradient(180deg,#f4f4ee,#d9d9d2 50%,#bcbcb4);color:#1a1a1a}
 </style>
 </head>
 <body>
