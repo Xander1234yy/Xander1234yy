@@ -325,17 +325,33 @@ async function startTv2(m) {
   ensureAudio();
   const stream = view === 'mv' ? mv.captureStream(25) : programStream();
   const pc = new RTCPeerConnection({ iceServers: iceServers() });
+  const q = tvQ();
+  stream.getVideoTracks().forEach((t) => { try { t.contentHint = q === 'scherp' ? 'detail' : 'motion'; } catch (e) { /* */ } });
   stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+  /* H.264 eerst: Apple-apparaten coderen en decoderen dat in hardware, veel sneller dan VP8 */
+  try {
+    const caps = RTCRtpSender.getCapabilities && RTCRtpSender.getCapabilities('video');
+    const tr = pc.getTransceivers().find((x) => x.sender.track && x.sender.track.kind === 'video');
+    if (caps && tr && tr.setCodecPreferences) {
+      const h = caps.codecs.filter((c) => /h264/i.test(c.mimeType)), rest = caps.codecs.filter((c) => !/h264/i.test(c.mimeType));
+      if (h.length) tr.setCodecPreferences([...h.sort((a, b) => (/42e01f/.test(b.sdpFmtpLine || '') ? 1 : 0) - (/42e01f/.test(a.sdpFmtpLine || '') ? 1 : 0)), ...rest]);
+    }
+  } catch (e) { /* standaardvolgorde */ }
   try {
     const vs = pc.getSenders().find((x) => x.track && x.track.kind === 'video');
     const p = vs.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
-    p.encodings[0].maxBitrate = S.res === '1080' ? 8e6 : 5e6; await vs.setParameters(p).catch(() => {});
+    const big = view === 'pgm' && H > 720;
+    Object.assign(p.encodings[0], q === 'scherp'
+      ? { maxBitrate: big ? 8e6 : 5e6, maxFramerate: 30 }
+      : { maxBitrate: 2.5e6, maxFramerate: 30, scaleResolutionDownBy: big ? H / 720 : 1 });
+    p.degradationPreference = q === 'scherp' ? 'maintain-resolution' : 'maintain-framerate';
+    await vs.setParameters(p).catch(() => {});
   } catch (e) { /* standaard */ }
   const tv = { pc, view, name: String(m.name || 'Tv').slice(0, 30), stream, pending: [], ready: false, state: 'Verbinden…', t: Date.now(), oid: RBSignal.rid(6), me: {}, them: {}, ans: 'nee' };
   tv.diagT = setInterval(() => {
     if (live.tvs[m.from] !== tv) return clearInterval(tv.diagT);
-    if (pc.connectionState === 'connected') return;
-    tv.state = `Verbinden… ice:${pc.iceConnectionState} · antwoord:${tv.ans} · regie ${RBSignal.fmt(tv.me)} · tv ${RBSignal.fmt(tv.them)}`; renderOut();
+    if (pc.connectionState === 'connected') { tvStats(tv); return; }
+    tv.state = `Verbinden… ice:${pc.iceConnectionState} · antwoord:${tv.ans} · regie ${RBSignal.fmt(tv.me)} · tv ${RBSignal.fmt(tv.them)}`; tvStateShow(m.from);
   }, 1000);
   pc.addEventListener('icecandidate', (e) => { if (e.candidate) RBSignal.count(e.candidate, tv.me); });
   live.tvs[m.from] = tv;
@@ -355,6 +371,27 @@ async function startTv2(m) {
   if (live.tvs[m.from] !== tv) return;
   live.sig.send({ type: 'tvoffer', to: m.from, oid: tv.oid, sdp: pc.localDescription.sdp });
   renderOut();
+}
+function tvQ() { try { return localStorage.getItem('regiebank-tvq') || 'snel'; } catch (e) { return 'snel'; } }
+function tvStateShow(id) {
+  const t = live.tvs[id], el = document.querySelector(`[data-tvst="${CSS.escape(id)}"]`);
+  if (t && el) el.textContent = t.state; else if (t && !el) renderOut();
+}
+async function tvStats(tv) {
+  const now = Date.now(); if (now - (tv.stT || 0) < 2000) return;
+  try {
+    const r = await tv.pc.getStats(); let o = null, pair = null;
+    r.forEach((s) => { if (s.type === 'outbound-rtp' && (s.kind || s.mediaType) === 'video') o = s; if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') pair = s; });
+    if (!o) return;
+    const dt = (o.timestamp - (tv.lastTs || o.timestamp)) / 1000, db = o.bytesSent - (tv.lastB || o.bytesSent);
+    tv.lastTs = o.timestamp; tv.lastB = o.bytesSent; tv.stT = now;
+    const mbit = dt > 0 ? (db * 8 / dt / 1e6).toFixed(1) : '…';
+    const rtt = pair && pair.currentRoundTripTime != null ? ` · ${Math.round(pair.currentRoundTripTime * 1000)} ms` : '';
+    const lim = o.qualityLimitationReason && o.qualityLimitationReason !== 'none' ? ` · beperkt door ${o.qualityLimitationReason === 'bandwidth' ? 'wifi' : o.qualityLimitationReason === 'cpu' ? 'rekenkracht' : o.qualityLimitationReason}` : '';
+    const id = Object.keys(live.tvs).find((k) => live.tvs[k] === tv);
+    tv.state = `Verbonden · ${o.frameHeight || '?'}p ${Math.round(o.framesPerSecond || 0)} fps · ${mbit} Mbit/s${rtt}${lim}`;
+    if (id) tvStateShow(id);
+  } catch (e) { /* */ }
 }
 function stopTv(id, silent) {
   const t = live.tvs[id]; if (!t) return;
@@ -2026,7 +2063,8 @@ function renderOut() {
     <div class="remote"><div class="qr">${qrSvg(tvLink('pgm'))}</div><div class="rinfo">
       <div class="row"><button class="sbtn" data-o="copytv">Link programma</button><button class="sbtn" data-o="copytvmv">Link multiview</button></div>
       <p class="note">Multiview is handig als regiemonitor naast je.</p></div></div>
-    ${Object.entries(live.tvs).map(([id, t]) => `<div class="row mrow"><span class="mk">${t.view === 'mv' ? 'MV' : 'PGM'}</span><span class="mname">${esc(t.name)}</span><span class="note">${esc(t.state)}</span><button class="sbtn x" data-tvstop="${esc(id)}">Stop</button></div>`).join('') || '<p class="note">Nog geen tv verbonden.</p>'}
+    <div class="row"><span class="note">Tv-kwaliteit</span><button class="sbtn ${tvQ() === 'snel' ? 'on' : ''}" data-tvq="snel">Vloeiend (720p)</button><button class="sbtn ${tvQ() === 'scherp' ? 'on' : ''}" data-tvq="scherp">Scherp (volle resolutie)</button></div>
+    ${Object.entries(live.tvs).map(([id, t]) => `<div class="row mrow"><span class="mk">${t.view === 'mv' ? 'MV' : 'PGM'}</span><span class="mname">${esc(t.name)}</span><span class="note" data-tvst="${esc(id)}">${esc(t.state)}</span><button class="sbtn x" data-tvstop="${esc(id)}">Stop</button></div>`).join('') || '<p class="note">Nog geen tv verbonden.</p>'}
     ${Object.keys(live.tvs).length > 2 ? '<p class="note warn">Elke tv kost rekenkracht. Meer dan 3 tegelijk kan de iPad warm en traag maken; gebruik dan een laptop als regie.</p>' : ''}
   </div>
   <div class="card"><h3>Opnemen</h3>
@@ -2077,6 +2115,7 @@ $('#outForm').addEventListener('click', async (e) => {
   if (b.dataset.share) return shareRec(live.recs[+b.dataset.share]);
   if (b.dataset.dl) return downloadRec(live.recs[+b.dataset.dl]);
   if (b.dataset.delrec) { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Zeker?'; return; } return deleteRec(live.recs[+b.dataset.delrec]); }
+  if (b.dataset.tvq) { try { localStorage.setItem('regiebank-tvq', b.dataset.tvq); } catch (err) { /* */ } Object.keys(live.tvs).forEach((id) => { const t = live.tvs[id]; startTv({ from: id, view: t.view, name: t.name }); }); renderOut(); return; }
   if (b.dataset.revoke) { const a = approved.splice(+b.dataset.revoke, 1)[0]; if (a && live.tvs[a.id]) stopTv(a.id); saveApproved(); renderOut(); return; }
   if (b.dataset.tvstop) { live.sig?.send({ type: 'deny', to: b.dataset.tvstop }); stopTv(b.dataset.tvstop); return; }
   if (b.dataset.res) {

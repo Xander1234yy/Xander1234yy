@@ -71,7 +71,9 @@ body.live{cursor:none}
     hintT = setTimeout(() => { if (!pc || pc.connectionState !== 'connected') st($('#st').textContent.replace(/ · Lukt.*$/, '') + ' · Lukt het niet? Zelfde wifi? Anders TURN-server invullen op de regie (Uitvoer).', true); }, 15000);
     pc = new RTCPeerConnection({ iceServers: ice });
     const me = pc;
-    pc.ontrack = (e) => { const v = $('#v'); const s = e.streams[0] || new MediaStream([e.track]); if (v.srcObject !== s) { v.srcObject = s; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); } };
+    pc.ontrack = (e) => {
+      /* zo min mogelijk buffer: beeld direct tonen */
+      try { if ('jitterBufferTarget' in e.receiver) e.receiver.jitterBufferTarget = 0; e.receiver.playoutDelayHint = 0; } catch (err) {} const v = $('#v'); const s = e.streams[0] || new MediaStream([e.track]); if (v.srcObject !== s) { v.srcObject = s; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); } };
     pc.onicecandidate = (e) => { if (e.candidate && me === pc) sig.send({ type: 'tvice', to: 'mixer', from: cid, oid: m.oid, cand: e.candidate.toJSON() }); };
     const mine = {}, theirs = {};
     RBSignal.countSdp(m.sdp, theirs); regieK = theirs;
