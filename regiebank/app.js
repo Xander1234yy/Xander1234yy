@@ -951,19 +951,48 @@ function loadPdfJs() {
     document.head.appendChild(sc);
   }));
 }
+const loadScript = (src) => new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)?.dataset.ok) return res(); const sc = document.createElement('script'); sc.src = src; sc.onload = () => { sc.dataset.ok = '1'; res(); }; sc.onerror = () => { sc.remove(); rej(new Error('kon de PowerPoint-lezer niet laden (eerst één keer met internet openen)')); }; document.head.appendChild(sc); });
+const PPTX_JS = 'https://cdn.jsdelivr.net/npm/pptx-preview@1.0.7/dist/pptx-preview.umd.js', H2I_JS = 'https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js';
+/* PowerPoint (.pptx) direct in de browser: dia's opbouwen en daarna als beeld vastleggen */
+async function pptxSlides(file, tw, onProg) {
+  await loadScript(PPTX_JS); await loadScript(H2I_JS);
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:-100000px;top:0;pointer-events:none';
+  document.body.appendChild(box);
+  try {
+    const v = window.pptxPreview.init(box, { width: tw, height: Math.round(tw * 9 / 16), mode: 'list' });
+    await v.preview(await file.arrayBuffer());
+    await new Promise((r) => setTimeout(r, 300));
+    if (document.fonts?.ready) await document.fonts.ready;
+    const wrap = box.querySelector('.pptx-preview-wrapper'); if (wrap) { wrap.style.height = 'auto'; wrap.style.overflow = 'visible'; }
+    const els = [...box.querySelectorAll('.pptx-preview-slide-wrapper')], out = [];
+    for (const [k, el] of els.entries()) {
+      onProg(k + 1, els.length);
+      const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight), opt = { width: w, height: h, pixelRatio: 1, backgroundColor: '#ffffff', style: { margin: '0' } };
+      let c = await window.htmlToImage.toCanvas(el, opt);
+      if (RBSignal.webkit) c = await window.htmlToImage.toCanvas(el, opt); // Safari tekent plaatjes pas bij de tweede keer
+      out.push({ blob: await toJpeg(c) }); c.width = c.height = 0;
+    }
+    try { v.destroy(); } catch (e) { /* */ }
+    return out;
+  } finally { box.remove(); }
+}
 const toJpeg = (c) => new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92));
 async function loadPresFiles(files) {
   files = [...files]; if (!files.length) return;
-  if (files.some((f) => /\.(pptx?|key|odp)$/i.test(f.name))) {
+  if (files.some((f) => /\.(ppt|key|odp)$/i.test(f.name))) {
     live.presMsg = 'ppt'; renderKeysPane();
-    if (files.every((f) => /\.(pptx?|key|odp)$/i.test(f.name))) return;
+    if (files.every((f) => /\.(ppt|key|odp)$/i.test(f.name))) return;
   }
   live.presMsg = '';
   const slides = [], tw = Math.min(Math.max(W, 1920), 3840);
   let name = files[0].name.replace(/\.[^.]+$/, '');
   try {
     for (const f of files.sort((a, b) => a.name.localeCompare(b.name, 'nl', { numeric: true }))) {
-      if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
+      if (/\.pptx$/i.test(f.name)) {
+        live.presMsg = 'PowerPoint openen…'; renderKeysPane();
+        slides.push(...await pptxSlides(f, tw, (k, n) => { live.presMsg = `Dia ${k} van ${n} klaarzetten…`; renderKeysPane(); }));
+      } else if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
         const lib = await loadPdfJs();
         const doc = await lib.getDocument({ data: await f.arrayBuffer() }).promise;
         for (let p = 1; p <= doc.numPages; p++) {
@@ -1920,10 +1949,11 @@ function renderKeysPane() {
   const nBox = SS_LAYOUTS[ss.layout].length;
   $('#keyForm').innerHTML = `
   <div class="card" data-g="pres"><h3>Presentatie ${onBtn('pres')}</h3>
-    <div class="row"><span class="sbtn file on">Presentatie laden<input type="file" accept=".pdf,application/pdf,image/*,.ppt,.pptx,.key,.odp" multiple data-f="presfile"></span><span class="note">${live.slides.length ? `${esc(pr.name || 'Presentatie')} · dia ${pr.idx + 1} van ${live.slides.length}` : 'Nog niets geladen'}</span></div>
-    ${live.presMsg === 'ppt' ? `<p class="note warn">Een PowerPoint-bestand kan een browser niet zelf openen. Zet hem in 10 seconden om: <b>PowerPoint › Bestand › Exporteren › PDF</b> (Keynote: Archief › Exporteer naar › PDF, Google Slides: Bestand › Downloaden › PDF) en laad die PDF hier. Alle dia's komen er dan scherp in. Wil je animaties en video's uit je PowerPoint? Zet bij Ingangen een ingang op <b>Scherm / venster</b> en kies het PowerPoint-venster.</p>` : live.presMsg ? `<p class="note">${esc(live.presMsg)}</p>` : ''}
+    <div class="row"><span class="sbtn file on">Presentatie laden<input type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pdf,application/pdf,image/*,.ppt,.key,.odp" multiple data-f="presfile"></span><span class="note">${live.slides.length ? `${esc(pr.name || 'Presentatie')} · dia ${pr.idx + 1} van ${live.slides.length}` : 'Nog niets geladen'}</span></div>
+    ${live.presMsg === 'ppt' ? `<p class="note warn">Dit is een oud PowerPoint-bestand (.ppt) of Keynote. Bewaar hem als <b>.pptx</b> (PowerPoint: Bestand › Bewaar als › PowerPoint-presentatie; Keynote: Archief › Exporteer naar › PowerPoint) of als PDF, en laad hem opnieuw.</p>` : live.presMsg ? `<p class="note">${esc(live.presMsg)}</p>` : ''}
     ${live.slides.length ? `<div class="row"><button class="sbtn big2" data-pgo="prev">◀ Vorige</button><button class="sbtn big2" data-pgo="next">Volgende ▶</button></div>
-    <div class="slides">${live.slides.map((sl, k) => `<button class="slide ${k === pr.idx ? 'on' : ''}" data-pgo="${k}" title="Dia ${k + 1}"><img alt="" src="${sl.url || (sl.url = URL.createObjectURL(sl.blob))}"><span>${k + 1}</span></button>`).join('')}</div>` : '<p class="note">Kies een PDF (exporteer je PowerPoint of Keynote als PDF) of een reeks afbeeldingen. Bladeren kan met de knoppen, de pijltjestoetsen, [ en ], of een presentatieclicker.</p>'}
+    <div class="slides">${live.slides.map((sl, k) => `<button class="slide ${k === pr.idx ? 'on' : ''}" data-pgo="${k}" title="Dia ${k + 1}"><img alt="" src="${sl.url || (sl.url = URL.createObjectURL(sl.blob))}"><span>${k + 1}</span></button>`).join('')}</div>
+    <p class="note">Ziet een dia er anders uit dan in PowerPoint (lettertype, effect)? Laad dan de PDF-versie (Bestand › Exporteren › PDF) voor een exacte kopie, of zet een ingang op <b>Scherm / venster</b> voor PowerPoint live met animaties.</p>` : '<p class="note">Kies je PowerPoint (.pptx), een PDF of een reeks afbeeldingen. Bladeren kan met de knoppen, de pijltjestoetsen, [ en ], of een presentatieclicker.</p>'}
     <div class="row"><label>Plaats</label><button class="sbtn ${pr.mode === 'full' ? 'on' : ''}" data-pmode="full">Volledig beeld</button><button class="sbtn ${pr.mode === 'side' ? 'on' : ''}" data-pmode="side">Groot rechts</button><button class="sbtn ${pr.mode === 'pip' ? 'on' : ''}" data-pmode="pip">Klein</button></div>
   </div>
   <div class="card" data-g="key"><h3>Key 1 ${onBtn('key')}</h3>
