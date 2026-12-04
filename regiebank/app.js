@@ -41,7 +41,7 @@ const S = {
   macros: defMacros(),
   iso: false, res: '720', gpu: true,
   replay: { src: 'pgm', speed: 0.5, len: 8, auto: true },
-  fps: 30, lite: false,
+  fps: 30, lite: false, macCam: false,
   autodir: { on: false, cams: [0, 1], wide: '', hold: 4, sens: -45, style: 'cut' },
   stream: { url: '', token: '' },
   turn: { url: '', user: '', cred: '' },
@@ -89,7 +89,7 @@ function save() {
     try {
       localStorage.setItem('regiebank', JSON.stringify(snapshot()));
       localStorage.setItem('regiebank-macros', JSON.stringify(S.macros));
-      localStorage.setItem('regiebank-misc', JSON.stringify({ iso: S.iso, stream: S.stream, turn: S.turn, res: S.res, gpu: S.gpu, fps: S.fps, lite: S.lite, replay: S.replay, autodir: S.autodir }));
+      localStorage.setItem('regiebank-misc', JSON.stringify({ iso: S.iso, stream: S.stream, turn: S.turn, res: S.res, gpu: S.gpu, fps: S.fps, lite: S.lite, macCam: S.macCam, replay: S.replay, autodir: S.autodir }));
     } catch (e) { /* opslag vol of uit */ }
   }, 150);
 }
@@ -138,7 +138,7 @@ async function importShow(file) {
     /* oude wachtwoorden op dit apparaat bewaren */
     /* wachtwoorden én apparaat-instellingen (resolutie, beelden/sec, lichte modus, grafische chip) van dít apparaat houden:
        een Mac kan 4K/8K aan, een iPad niet */
-    let keep = {}; try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); keep = { token: m.stream?.token || '', cred: m.turn?.cred || '', res: m.res || '1080', fps: m.fps || 30, lite: !!m.lite, gpu: m.gpu !== false }; } catch (e) { keep = { res: '1080', fps: 30, lite: false, gpu: true }; }
+    let keep = {}; try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); keep = { token: m.stream?.token || '', cred: m.turn?.cred || '', res: m.res || '1080', fps: m.fps || 30, lite: !!m.lite, gpu: m.gpu !== false, macCam: !!m.macCam }; } catch (e) { keep = { res: '1080', fps: 30, lite: false, gpu: true }; }
     for (const r of await DB.all('media').catch(() => [])) await DB.del('media', r.id).catch(() => {});
     for (const m of head.media || []) {
       const { off, size, type, ...meta } = m;
@@ -148,7 +148,7 @@ async function importShow(file) {
       await DB.put('media', { ...meta, blob: new Blob([bytes], { type: type || '' }) });
     }
     for (const k of SHOW_KEYS) { try { if (head.ls[k] != null) localStorage.setItem(k, head.ls[k]); else localStorage.removeItem(k); } catch (e) { /* */ } }
-    try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); if (m.stream && !m.stream.token) m.stream.token = keep.token; if (m.turn && !m.turn.cred) m.turn.cred = keep.cred; Object.assign(m, { res: keep.res, fps: keep.fps, lite: keep.lite, gpu: keep.gpu }); localStorage.setItem('regiebank-misc', JSON.stringify(m)); } catch (e) { /* */ }
+    try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); if (m.stream && !m.stream.token) m.stream.token = keep.token; if (m.turn && !m.turn.cred) m.turn.cred = keep.cred; Object.assign(m, { res: keep.res, fps: keep.fps, lite: keep.lite, gpu: keep.gpu, macCam: !!keep.macCam }); localStorage.setItem('regiebank-misc', JSON.stringify(m)); } catch (e) { /* */ }
     clearTimeout(saveT); window.__rbNoSave = true;
     location.reload();
   } catch (e) { toast('Openen mislukt: ' + (e.message || e)); }
@@ -160,7 +160,7 @@ function load() {
     const m = JSON.parse(localStorage.getItem('regiebank-macros') || 'null');
     if (Array.isArray(m)) m.forEach((x, i) => { if (S.macros[i]) S.macros[i] = { name: x.name, steps: x.steps || [] }; });
     const misc = JSON.parse(localStorage.getItem('regiebank-misc') || 'null');
-    if (misc) { S.iso = !!misc.iso; Object.assign(S.stream, misc.stream); Object.assign(S.turn, misc.turn); S.res = misc.res || '720'; S.gpu = misc.gpu !== false; S.fps = [25, 30, 60].includes(misc.fps) ? misc.fps : 30; S.lite = !!misc.lite; Object.assign(S.replay, misc.replay); Object.assign(S.autodir, misc.autodir); }
+    if (misc) { S.iso = !!misc.iso; Object.assign(S.stream, misc.stream); Object.assign(S.turn, misc.turn); S.res = misc.res || '720'; S.gpu = misc.gpu !== false; S.fps = [25, 30, 60].includes(misc.fps) ? misc.fps : 30; S.lite = !!misc.lite; S.macCam = !!misc.macCam; Object.assign(S.replay, misc.replay); Object.assign(S.autodir, misc.autodir); }
   } catch (e) { /* negeren */ }
 }
 
@@ -292,10 +292,25 @@ async function startScreen(i) {
   }
   renderInputs();
 }
+/* ingebouwde laptopcamera (FaceTime HD e.d.): staat standaard uit, die kost de Mac veel rekenkracht */
+const isBuiltinCam = (d) => !!d && /facetime|built-?in|ingebouwd|isight|integrated|interne/i.test(d.label || '') && !/iphone|continuity|desk view/i.test(d.label || '');
+const skipBuiltin = () => !IS_TABLET && !S.macCam;
 async function startCamera(i) {
   stopSource(i);
   const inp = S.inputs[i], video = newVideo(true);
   live.src[i] = { el: video, status: 'Camera starten…' };
+  if (skipBuiltin()) {
+    if (!live.devices?.some((d) => d.kind === 'videoinput' && d.label)) await listDevices();
+    const cams = (live.devices || []).filter((d) => d.kind === 'videoinput');
+    const cur = cams.find((d) => d.deviceId === inp.deviceId);
+    if (!cur || isBuiltinCam(cur)) {
+      const others = cams.filter((d) => d.label && !isBuiltinCam(d));
+      const used = new Set(S.inputs.filter((x, k) => k !== i && x.type === 'camera').map((x) => x.deviceId));
+      const pick = others.find((d) => !used.has(d.deviceId));
+      if (!pick) { live.src[i] = { status: cams.length && !cams.some((d) => d.label) ? 'Klik bij Ingangen op Alle camera\'s' : 'Mac-camera staat uit · sluit een camera aan' }; renderInputs(); return; }
+      inp.deviceId = pick.deviceId; save();
+    }
+  }
   try {
     const vc = { width: { ideal: Math.min(W, 3840) }, height: { ideal: Math.min(H, 2160) }, frameRate: { ideal: 30 } };
     if (inp.deviceId) vc.deviceId = { exact: inp.deviceId }; else vc.facingMode = 'user';
@@ -611,6 +626,7 @@ function remoteSet(k, v) {
   else if (k === 'res' && RES[v]) { if (live.recorder || live.whip) toast('Stop eerst opname/stream'); else setRes(v); }
   else if (k === 'fps' && [25, 30, 60].includes(+v)) { if (!(live.recorder || live.whip)) { S.fps = +v; perfWarned = false; } }
   else if (k === 'lite') { S.lite = !!v; perfWarned = true; }
+  else if (k === 'macCam') { S.macCam = !!v; S.inputs.forEach((x, i) => { if (x.type === 'camera') startCamera(i); }); }
   else if (k === 'tvq' && ['snel', 'scherp'].includes(v)) {
     try { localStorage.setItem('regiebank-tvq2', v); } catch (e) { /* */ }
     Object.keys(live.tvs).forEach((id) => { const t = live.tvs[id]; startTv({ from: id, view: t.view, name: t.name }); });
@@ -672,7 +688,7 @@ function sendTally(force) {
     cfg: {
       pos: S.dsk1.pos, ticker: S.ticker.text, speed: S.ticker.speed, corner: S.dsk2.corner, size: S.dsk2.size,
       ctLabel: S.count.label, mins: S.count.mins, brbT: S.brb.title, brbS: S.brb.sub,
-      res: S.res, fps: S.fps, lite: S.lite, tvq: tvQ(), gpu: !!live.gl, tablet: IS_TABLET,
+      res: S.res, fps: S.fps, lite: S.lite, macCam: S.macCam, tvq: tvQ(), gpu: !!live.gl, tablet: IS_TABLET,
     },
   };
   const k = JSON.stringify(msg);
@@ -1958,7 +1974,7 @@ function inputCard(inp, i) {
   let extra = '';
   if (inp.type === 'camera') {
     const cams = live.devices.filter((d) => d.kind === 'videoinput');
-    extra = `<div class="row"><label>Apparaat</label><select data-f="deviceId"><option value="">Voorcamera (standaard)</option>${cams.map((d, k) => `<option value="${esc(d.deviceId)}" ${inp.deviceId === d.deviceId ? 'selected' : ''}>${esc(d.label || 'Camera ' + (k + 1))}</option>`).join('')}</select></div>
+    extra = `<div class="row"><label>Apparaat</label><select data-f="deviceId"><option value="">Voorcamera (standaard)</option>${cams.map((d, k) => `<option value="${esc(d.deviceId)}" ${inp.deviceId === d.deviceId ? 'selected' : ''}>${esc(d.label || 'Camera ' + (k + 1))}${skipBuiltin() && isBuiltinCam(d) ? ' (uit)' : ''}</option>`).join('')}</select></div>
       <div class="row"><label>Beeld</label>${fitSel(inp)}<button class="sbtn ${inp.mirror ? 'on' : ''}" data-act="mirror">Spiegel</button><button class="sbtn" data-act="restart">Herstart</button></div>`;
   } else if (inp.type === 'remote') {
     const link = camLink(i), connected = s?.stream && !s.status;
@@ -2006,8 +2022,8 @@ const camLabel = (d, k) => (d.label || `Camera ${k + 1}`).replace(/\s*\([0-9a-f]
 async function addAllCams() {
   try { const s = await navigator.mediaDevices.getUserMedia({ video: true }); s.getTracks().forEach((t) => t.stop()); } catch (e) { toast('Geen toegang tot de camera\'s: sta camera toe in de browser'); return; }
   await listDevices();
-  const cams = live.devices.filter((d) => d.kind === 'videoinput');
-  if (!cams.length) { toast('Geen camera\'s gevonden: sluit ze aan met een kabel'); return; }
+  const cams = live.devices.filter((d) => d.kind === 'videoinput' && !(skipBuiltin() && isBuiltinCam(d)));
+  if (!cams.length) { toast(skipBuiltin() ? 'Geen kabel-camera\'s gevonden (de Mac-camera staat uit): sluit ze aan met een kabel' : 'Geen camera\'s gevonden: sluit ze aan met een kabel'); return; }
   S.inputs.forEach((x) => { if (x.type === 'camera' && !x.deviceId) x.deviceId = cams[0].deviceId; });
   const used = new Set(S.inputs.filter((x) => x.type === 'camera').map((x) => x.deviceId));
   const added = [];
@@ -2513,6 +2529,7 @@ function renderOut() {
   <div class="card"><h3>Beeld</h3>
     <div class="row"><label>Resolutie</label><button class="sbtn ${S.res === '720' ? 'on' : ''}" data-res="720">720p</button><button class="sbtn ${S.res === '1080' ? 'on' : ''}" data-res="1080">1080p</button><button class="sbtn ${S.res === '2160' ? 'on' : ''}" data-res="2160">4K</button><button class="sbtn ${S.res === '4320' ? 'on' : ''}" data-res="4320">8K</button></div>
     <div class="row"><label>Beelden/sec</label>${[25, 30, 60].map((f) => `<button class="sbtn ${S.fps === f ? 'on' : ''}" data-fps="${f}">${f}</button>`).join('')}<span class="note">${live.perfMs ? `regie gebruikt ${Math.round(live.perfMs / (10 / S.fps))}% van de tijd per beeld` : ''}</span></div>
+    <div class="row"><label>Mac-camera</label><button class="sbtn ${S.macCam ? 'on' : ''}" data-maccam="1">${S.macCam ? 'Aan' : 'Uit'}</button><span class="note">De ingebouwde camera van de laptop. Uit = sneller; gebruik een kabel- of iPhone-camera.</span></div>
     <div class="row"><label>Lichte modus</label><button class="sbtn ${S.lite ? 'on' : ''}" data-lite="1">${S.lite ? 'Aan' : 'Uit'}</button><span class="note">Multiview en replay-geheugen op halve snelheid; programma en tv blijven vloeiend.</span></div>
     ${H > 1080 ? `<p class="note">${resName(S.res)}: ${W}×${H}. Haal het scherpste beeld via de kabel-uitgang (HDMI) op een ${resName(S.res)}-tv. Camera's leveren meestal 1080p of 4K; dat wordt netjes opgeschaald, graphics en tekst zijn wél echt ${resName(S.res)}. Vraagt veel van de Mac: wordt hij warm of schokkerig, kies dan 4K of 1080p.</p>` : ''}
     <div class="row"><label>Rekenen</label><button class="sbtn ${S.gpu ? 'on' : ''}" data-o="gpu">Grafische chip</button><span class="note">${live.gl ? 'Actief (GPU)' : S.gpu ? 'Niet beschikbaar, processor wordt gebruikt' : 'Processor (CPU)'}</span></div>
@@ -2568,6 +2585,16 @@ $('#outForm').addEventListener('click', async (e) => {
   if (b.dataset.revoke) { const a = approved.splice(+b.dataset.revoke, 1)[0]; if (a && live.tvs[a.id]) stopTv(a.id); saveApproved(); renderOut(); return; }
   if (b.dataset.tvstop) { live.sig?.send({ type: 'deny', to: b.dataset.tvstop }); stopTv(b.dataset.tvstop); return; }
   if (b.dataset.fps) { if (live.recorder || live.whip) { toast('Stop eerst opname/stream'); return; } S.fps = +b.dataset.fps; perfWarned = false; save(); renderOut(); return; }
+  if (b.dataset.maccam) {
+    S.macCam = !S.macCam; save(); renderOut();
+    S.inputs.forEach((x, i) => {
+      if (x.type !== 'camera') return;
+      const d = (live.devices || []).find((z) => z.deviceId === live.src[i]?.stream?.getVideoTracks()[0]?.getSettings().deviceId || z.deviceId === x.deviceId);
+      if (!S.macCam ? isBuiltinCam(d) || !live.src[i]?.stream : !live.src[i]?.stream) startCamera(i);
+    });
+    toast(S.macCam ? 'Mac-camera mag weer gebruikt worden' : 'Mac-camera staat uit');
+    return;
+  }
   if (b.dataset.lite) { S.lite = !S.lite; perfWarned = true; save(); renderOut(); return; }
   if (b.dataset.res) {
     if (live.recorder || live.whip) { toast('Stop eerst opname/stream'); return; }

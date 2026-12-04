@@ -108,6 +108,7 @@ nav.views button{height:44px}
     <div class="card"><h2>BEELD</h2>
       <div class="f"><label>Resolutie</label><button data-set="res" data-val="720">720p</button><button data-set="res" data-val="1080">1080p</button><button data-set="res" data-val="2160">4K</button><button data-set="res" data-val="4320">8K</button></div>
       <div class="f"><label>Beelden/sec</label><button data-set="fps" data-val="25">25</button><button data-set="fps" data-val="30">30</button><button data-set="fps" data-val="60">60</button></div>
+      <div class="f"><label>Mac-camera</label><button data-set="macCam" data-val="1">Aan</button><button data-set="macCam" data-val="0">Uit</button></div>
       <div class="f"><label>Lichte modus</label><button data-set="lite" data-val="1">Aan</button><button data-set="lite" data-val="0">Uit</button></div>
       <div class="f"><label>Tv-kwaliteit</label><button data-set="tvq" data-val="snel">Vloeiend</button><button data-set="tvq" data-val="scherp">Scherp</button></div>
       <p class="hint">Dit verandert de instellingen op de regie (de Mac). Camera's kiezen, bestanden laden en tv's koppelen doe je op de regie zelf.</p></div>
@@ -196,7 +197,7 @@ nav.views button{height:44px}
     document.querySelectorAll('#vSet [data-v]').forEach((el) => { const v = c[el.dataset.v]; el.textContent = el.dataset.v === 'size' ? Math.round(v * 100) + '%' : v; });
     document.querySelectorAll('#vSet [data-set]').forEach((b) => {
       const k = b.dataset.set, v = b.dataset.val;
-      b.classList.toggle('on', k === 'lite' ? (v === '1') === !!c.lite : String(c[k]) === v);
+      b.classList.toggle('on', k === 'lite' || k === 'macCam' ? (v === '1') === !!c[k] : String(c[k]) === v);
       if (k === 'res') b.disabled = (+v > 1080 && !c.gpu) || (v === '4320' && c.tablet);
     });
   }
@@ -248,7 +249,7 @@ nav.views button{height:44px}
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.id === 'go' || b.id === 'pAdd' || b.closest('nav.views')) return;
     const d = b.dataset;
-    if (d.set) { setV(d.set, d.set === 'lite' ? d.val === '1' : d.set === 'fps' ? +d.val : d.val); return; }
+    if (d.set) { setV(d.set, d.set === 'lite' || d.set === 'macCam' ? d.val === '1' : d.set === 'fps' ? +d.val : d.val); return; }
     if (d.pdel !== undefined) { if (people && people.length > 1) { people.splice(+d.pdel, 1); sendPeople(); renderSet(); } return; }
     if (d.bus) send(d.bus, /^\d$/.test(d.s) ? +d.s : d.s);
     else if (d.a) send(d.a);
