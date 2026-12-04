@@ -1,6 +1,6 @@
 /* Regiebank – offline: eerst netwerk, anders uit de cache */
-const CACHE = 'regiebank-v5';
-const CORE = ['./', 'index.html', 'style.css', 'app.js', 'gl.js', 'sig.js', 'camera.html', 'remote.html', 'output.html', 'manifest.webmanifest', 'icon.svg',
+const CACHE = 'regiebank-v6';
+const CORE = ['./', 'index.html', 'style.css', 'app.js', 'gl.js', 'sig.js', 'camera.html', 'remote.html', 'tv.html', 'output.html', 'manifest.webmanifest', 'icon.svg',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
   'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'];
 self.addEventListener('install', (e) => {

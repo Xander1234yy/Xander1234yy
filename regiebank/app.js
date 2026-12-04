@@ -14,7 +14,7 @@ const FONT = '"IBM Plex Sans Condensed", sans-serif';
 const sc = (w) => w / 1280;
 
 /* ================= state ================= */
-const TYPES = { none: 'Leeg', camera: 'Camera (iPad)', remote: 'iPhone-camera', video: 'Videobestand', playlist: 'Afspeellijst', image: 'Afbeelding', color: 'Kleur', bars: 'Testbeeld', demo: 'Klok' };
+const TYPES = { none: 'Leeg', camera: 'Camera (iPad)', remote: 'iPhone / laptop', video: 'Videobestand', playlist: 'Afspeellijst', image: 'Afbeelding', color: 'Kleur', bars: 'Testbeeld', demo: 'Klok' };
 const MEDIA_TYPES = ['image', 'camera', 'remote', 'video', 'playlist'];
 const defInputs = () => [
   { name: 'CAM 1', type: 'camera' }, { name: 'CAM 2', type: 'remote' }, { name: 'Bars', type: 'bars' },
@@ -46,7 +46,7 @@ const S = {
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'score', 'count', 'brb'];
-const live = { zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
+const live = { tvs: {}, zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
 let room = '';
 try { room = localStorage.getItem('regiebank-room') || ''; } catch (e) { /* */ }
 if (!room) { room = window.RBSignal ? RBSignal.rid(8) : 'LOCAL'; try { localStorage.setItem('regiebank-room', room); } catch (e) { /* */ } }
@@ -310,33 +310,72 @@ function requestRemote(slot) { live.sig?.send({ type: 'request', slot }); }
 function welcome(m) {
   live.sig.send({ type: 'go', to: m.from, ice: iceServers() });
   sendTally(true);
+  if (m.kind === 'tv') startTv(m);
 }
+/* ---------- tv-uitgangen via het netwerk ---------- */
+async function startTv(m) {
+  stopTv(m.from, true);
+  const view = m.view === 'mv' ? 'mv' : 'pgm';
+  ensureAudio();
+  const stream = view === 'mv' ? mv.captureStream(25) : programStream();
+  const pc = new RTCPeerConnection({ iceServers: iceServers() });
+  stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+  try {
+    const vs = pc.getSenders().find((x) => x.track && x.track.kind === 'video');
+    const p = vs.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
+    p.encodings[0].maxBitrate = S.res === '1080' ? 8e6 : 5e6; await vs.setParameters(p).catch(() => {});
+  } catch (e) { /* standaard */ }
+  const tv = { pc, view, name: String(m.name || 'Tv').slice(0, 30), stream, pending: [], ready: false, state: 'Verbinden…' };
+  live.tvs[m.from] = tv;
+  pc.onicecandidate = (e) => { if (e.candidate) live.sig.send({ type: 'tvice', to: m.from, cand: e.candidate.toJSON() }); };
+  pc.onconnectionstatechange = () => {
+    if (live.tvs[m.from] !== tv) return;
+    const st = pc.connectionState;
+    tv.state = st === 'connected' ? 'Verbonden' : st === 'failed' ? 'Mislukt' : st === 'disconnected' ? 'Onderbroken…' : 'Verbinden…';
+    if (st === 'failed' || st === 'closed') stopTv(m.from);
+    if (st === 'connected') logEv(`Tv "${tv.name}" verbonden`);
+    renderOut();
+  };
+  await pc.setLocalDescription(await pc.createOffer());
+  live.sig.send({ type: 'tvoffer', to: m.from, sdp: pc.localDescription.sdp });
+  renderOut();
+}
+function stopTv(id, silent) {
+  const t = live.tvs[id]; if (!t) return;
+  delete live.tvs[id];
+  try { t.pc.close(); } catch (e) { /* */ }
+  t.stream.getVideoTracks().forEach((tr) => tr.stop());
+  if (!silent) renderOut();
+}
+const tvLink = (view) => `${baseUrl()}tv.html#${room}${view === 'mv' ? '-mv' : ''}`;
 function askNext() {
   const box = $('#ask'), m = live.ask[0];
   if (!m) { box.hidden = true; return; }
   $('#askText').textContent = m.kind === 'ctl'
     ? `${m.name || 'Een apparaat'} wil de regie bedienen als afstandsbediening.`
+    : m.kind === 'tv' ? `${m.name || 'Een scherm'} wil het ${m.view === 'mv' ? 'multiview-beeld' : 'programmabeeld'} tonen (tv-uitgang).`
     : `${m.name || 'Een iPhone'} wil verbinden als camera op ingang ${m.slot + 1}.`;
   box.hidden = false;
 }
 $('#askYes').addEventListener('click', () => {
   const m = live.ask.shift(); if (!m) return;
   approved = approved.filter((a) => a.id !== m.from);
-  approved.push({ id: m.from, kind: m.kind, name: m.name || (m.kind === 'ctl' ? 'Afstandsbediening' : 'iPhone'), at: Date.now() });
+  approved.push({ id: m.from, kind: m.kind, name: m.name || (m.kind === 'ctl' ? 'Afstandsbediening' : m.kind === 'tv' ? 'Tv' : 'iPhone'), at: Date.now() });
   saveApproved(); welcome(m); askNext(); renderOut();
 });
 $('#askNo').addEventListener('click', () => { const m = live.ask.shift(); if (m) live.sig.send({ type: 'deny', to: m.from }); askNext(); });
 async function onSig(m) {
   if (m.type === 'hello') {
-    const kind = m.kind === 'ctl' ? 'ctl' : 'cam';
+    const kind = m.kind === 'ctl' ? 'ctl' : m.kind === 'tv' ? 'tv' : 'cam';
     if (kind === 'cam' && !(m.slot >= 0 && m.slot < N)) return;
     m.kind = kind;
+    if (kind === 'cam') live.camNames = { ...live.camNames, [m.from]: String(m.name || '') };
     if (isApproved(m.from, kind)) welcome(m);
     else if (!live.ask.some((a) => a.from === m.from)) { live.ask.push(m); askNext(); }
   } else if (m.type === 'offer') {
     const i = m.slot;
     if (!(i >= 0 && i < N) || !isApproved(m.from, 'cam')) return;
-    if (S.inputs[i].type === 'none') { S.inputs[i].type = 'remote'; if (/^In \d$/.test(S.inputs[i].name)) S.inputs[i].name = `CAM ${i + 1}`; renderAll(); save(); }
+    if (S.inputs[i].type === 'none') { S.inputs[i].type = 'remote'; if (/^In \d$/.test(S.inputs[i].name)) S.inputs[i].name = /Laptop/.test(live.camNames?.[m.from] || '') ? `LAPTOP ${i + 1}` : `CAM ${i + 1}`; renderAll(); save(); }
     if (S.inputs[i].type !== 'remote') return;
     stopSource(i);
     live.sig.send({ type: 'kick', slot: i, keep: m.from });
@@ -344,7 +383,7 @@ async function onSig(m) {
     const entry = { pc, cid: m.from, pending: [], ready: false };
     live.pcs[i] = entry;
     const video = newVideo(true);
-    live.src[i] = { el: video, status: 'iPhone verbinden…' };
+    live.src[i] = { el: video, status: 'Verbinden…' };
     pc.ontrack = (e) => {
       const stream = e.streams[0] || new MediaStream([e.track]);
       if (video.srcObject !== stream) { video.srcObject = stream; video.play().catch(() => {}); }
@@ -369,6 +408,15 @@ async function onSig(m) {
     if (!e || e.cid !== m.from) return;
     if (e.ready) { try { await e.pc.addIceCandidate(m.cand); } catch (err) { /* */ } } else e.pending.push(m.cand);
   } else if (m.type === 'ctl' && isApproved(m.from, 'ctl')) handleCtl(m);
+  else if (m.type === 'tvanswer' && live.tvs[m.from]) {
+    const tv = live.tvs[m.from];
+    try { await tv.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); } catch (e) { return; }
+    tv.ready = true;
+    for (const c of tv.pending) { try { await tv.pc.addIceCandidate(c); } catch (e) { /* */ } }
+  } else if (m.type === 'tvice' && m.to === 'mixer' && live.tvs[m.from]) {
+    const tv = live.tvs[m.from];
+    if (tv.ready) { try { await tv.pc.addIceCandidate(m.cand); } catch (e) { /* */ } } else tv.pending.push(m.cand);
+  } else if (m.type === 'bye' && live.tvs[m.from]) stopTv(m.from);
   else if (m.type === 'reply' && isApproved(m.from, 'cam') && m.slot >= 0 && m.slot < N) {
     const text = String(m.text || '').slice(0, 40);
     live.replies[m.slot] = { text, t: Date.now() };
@@ -1494,8 +1542,9 @@ function inputCard(inp, i) {
   } else if (inp.type === 'remote') {
     const link = camLink(i), connected = s?.stream && !s.status;
     extra = `<div class="remote"><div class="qr">${qrSvg(link)}</div><div class="rinfo">
-      <p class="note">${connected ? '<span class="ok">● Verbonden</span>' : 'Scan met de iPhone-camera. Je krijgt hier de vraag om hem toe te staan.'}</p>
+      <p class="note">${connected ? '<span class="ok">● Verbonden</span>' : 'iPhone: scan de QR-code. Laptop: open de link hieronder en kies Camera of Deel scherm. Je krijgt hier de vraag om hem toe te staan.'}</p>
       <p class="note mono">Regie ${esc(room)} · ingang ${i + 1}</p>
+      ${connected ? '' : `<p class="note mono linktxt">${esc(link)}</p>`}
       <div class="row"><button class="sbtn" data-act="copy">Kopieer link</button><button class="sbtn" data-act="reconnect">Opnieuw</button></div></div></div>
       <div class="row"><label>Beeld</label>${fitSel(inp)}<button class="sbtn ${inp.mirror ? 'on' : ''}" data-act="mirror">Spiegel</button></div>`;
   } else if (inp.type === 'video') {
@@ -1945,6 +1994,15 @@ function renderOut() {
   if (!paneOn('out') || typing('#outForm')) return;
   const mime = pickMime();
   $('#outForm').innerHTML = `
+  <div class="card"><h3>Tv's via netwerk</h3>
+    <p class="note">Open op een smart-tv, Fire TV, laptop of computer aan de tv dit adres. Vul de regiecode in en tik op Start. Je krijgt hier de vraag om het scherm toe te staan.</p>
+    <div class="tvcode"><span class="mono">${esc(baseUrl().replace(/^https?:\/\//, ''))}tv.html</span><b class="mono">${esc(room)}</b></div>
+    <div class="remote"><div class="qr">${qrSvg(tvLink('pgm'))}</div><div class="rinfo">
+      <div class="row"><button class="sbtn" data-o="copytv">Link programma</button><button class="sbtn" data-o="copytvmv">Link multiview</button></div>
+      <p class="note">Multiview is handig als regiemonitor naast je.</p></div></div>
+    ${Object.entries(live.tvs).map(([id, t]) => `<div class="row mrow"><span class="mk">${t.view === 'mv' ? 'MV' : 'PGM'}</span><span class="mname">${esc(t.name)}</span><span class="note">${esc(t.state)}</span><button class="sbtn x" data-tvstop="${esc(id)}">Stop</button></div>`).join('') || '<p class="note">Nog geen tv verbonden.</p>'}
+    ${Object.keys(live.tvs).length > 2 ? '<p class="note warn">Elke tv kost rekenkracht. Meer dan 3 tegelijk kan de iPad warm en traag maken; gebruik dan een laptop als regie.</p>' : ''}
+  </div>
   <div class="card"><h3>Opnemen</h3>
     <div class="row"><button class="sbtn red ${live.recorder ? 'on' : ''}" data-o="rec">${live.recorder ? 'Stop opname' : 'Start opname'}</button><span class="note">${mime ? esc(mime.split(';')[0]) + `, ${S.res}p` : 'Niet ondersteund'}</span></div>
     <div class="row"><button class="sbtn ${S.iso ? 'on' : ''}" data-o="iso">ISO per camera</button><span class="note">Neemt camera's ook los op</span></div>
@@ -1961,7 +2019,7 @@ function renderOut() {
     <div class="row"><button class="sbtn red ${live.whip ? 'on' : ''}" data-o="stream">${live.whip ? 'Stop stream' : 'Start stream'}</button><span class="note" id="streamState">${esc(streamState)}</span></div>
     <p class="note">Werkt met diensten die WHIP ondersteunen, zoals Cloudflare Stream. Die kan het weer doorsturen naar YouTube of Twitch.</p>
   </div>
-  <div class="card"><h3>Tv / beamer</h3>
+  <div class="card"><h3>Tv / beamer via kabel</h3>
     <div class="row"><button class="sbtn" data-o="win">Uitvoervenster</button><button class="sbtn" data-o="fs">Schermvullend</button><button class="sbtn" data-o="still">Still</button></div>
   </div>
   <div class="card"><h3>Afstandsbediening</h3>
@@ -1970,7 +2028,7 @@ function renderOut() {
   </div>
   <div class="card"><h3>Apparaten</h3>
     <p class="note mono">Regie ${esc(room)}</p>
-    ${approved.map((a, k) => `<div class="row mrow"><span class="mk">${a.kind === 'ctl' ? 'AFST' : 'CAM'}</span><span class="mname">${esc(a.name)}</span><button class="sbtn x" data-revoke="${k}">Intrekken</button></div>`).join('') || '<p class="note">Nog geen toegestane apparaten.</p>'}
+    ${approved.map((a, k) => `<div class="row mrow"><span class="mk">${a.kind === 'ctl' ? 'AFST' : a.kind === 'tv' ? 'TV' : 'CAM'}</span><span class="mname">${esc(a.name)}</span><button class="sbtn x" data-revoke="${k}">Intrekken</button></div>`).join('') || '<p class="note">Nog geen toegestane apparaten.</p>'}
     <div class="row"><button class="sbtn" data-o="newroom">Nieuwe regiecode</button></div>
   </div>
   <div class="card" data-g="turn"><h3>Camera via 4G / ander netwerk (TURN)</h3>
@@ -1993,7 +2051,8 @@ $('#outForm').addEventListener('click', async (e) => {
   if (b.dataset.share) return shareRec(live.recs[+b.dataset.share]);
   if (b.dataset.dl) return downloadRec(live.recs[+b.dataset.dl]);
   if (b.dataset.delrec) { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Zeker?'; return; } return deleteRec(live.recs[+b.dataset.delrec]); }
-  if (b.dataset.revoke) { approved.splice(+b.dataset.revoke, 1); saveApproved(); renderOut(); return; }
+  if (b.dataset.revoke) { const a = approved.splice(+b.dataset.revoke, 1)[0]; if (a && live.tvs[a.id]) stopTv(a.id); saveApproved(); renderOut(); return; }
+  if (b.dataset.tvstop) { live.sig?.send({ type: 'deny', to: b.dataset.tvstop }); stopTv(b.dataset.tvstop); return; }
   if (b.dataset.res) {
     if (live.recorder || live.whip) { toast('Stop eerst opname/stream'); return; }
     setRes(b.dataset.res); save(); renderOut(); return;
@@ -2006,6 +2065,7 @@ $('#outForm').addEventListener('click', async (e) => {
   if (o === 'fs') openFs();
   if (o === 'win') openWin();
   if (o === 'still') still();
+  if (o === 'copytv' || o === 'copytvmv') { const l = tvLink(o === 'copytvmv' ? 'mv' : 'pgm'); try { await navigator.clipboard.writeText(l); toast('Link gekopieerd'); } catch (err) { toast(l); } }
   if (o === 'copyctl') { try { await navigator.clipboard.writeText(ctlLink()); toast('Link gekopieerd'); } catch (err) { toast(ctlLink()); } }
   if (o === 'newroom') {
     room = RBSignal.rid(8); try { localStorage.setItem('regiebank-room', room); } catch (err) { /* */ }

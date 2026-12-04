@@ -32,6 +32,8 @@ Een productie-switcher in de browser: open hem in Safari op je iPad en je hebt e
 - **Digitale zoom per ingang** met 4 presets en vloeiende beweging, ook vanuit macro's
 - **Berichten aan cameramensen** ("Inzoomen", eigen tekst). De iPhone toont ze groot en de cameraman antwoordt met OK of Probleem
 - **Logboek** van alles wat live ging, met **YouTube-hoofdstukken** om te kopiëren
+- **Laptop als ingang**: open de link van een ingang op een laptop en kies **Camera** (webcam) of **Deel scherm** (presentatie, video, game)
+- **Tv-uitgangen via het netwerk** (`tv.html`): elk scherm met een browser (smart-tv, Fire TV, laptop aan een tv) toont het programma of de multiview. Vul de regiecode in en sta het scherm toe op de iPad
 - **Toetsenbord**: 1–8 preview, Shift = live, 9 SSRC, spatie cut, Enter auto, F, K, T, L, R, P replay, Option+1–4 macro
 
 ## Gebruik

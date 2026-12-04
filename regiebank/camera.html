@@ -25,6 +25,9 @@ button.on{background:#f08c00;color:#1a1000}
 .start b{display:block;letter-spacing:.12em;color:#9a9a9a;margin-bottom:18px}
 .start button{height:52px;min-width:180px;background:#cfcfcf;color:#111;font-weight:600}
 .start[hidden]{display:none}
+.start button.alt2{display:block;margin:12px auto 0;background:#3a3a3d;color:#ddd}
+.start button.alt2[hidden]{display:none}
+.screen #flip,.screen #hq{display:none}
 .start p{color:#777;font-size:13px;max-width:320px;margin:18px auto 0}
 .hide-ui .bar,.hide-ui .ctl{opacity:0}
 .msg{position:fixed;left:12px;right:12px;top:30%;z-index:6;background:#f08c00;color:#1a1000;border-radius:4px;padding:18px 16px 14px;text-align:center;box-shadow:0 8px 40px #000a}
@@ -48,6 +51,7 @@ button.on{background:#f08c00;color:#1a1000}
 <div id="start" class="start"><div>
   <b>REGIEBANK · CAMERA</b>
   <button id="go">Start camera</button>
+  <button id="share" class="alt2" hidden>Deel scherm</button>
   <p id="info"></p>
 </div></div>
 
@@ -62,14 +66,26 @@ button.on{background:#f08c00;color:#1a1000}
   let cid = '';
   try { cid = localStorage.getItem('regiebank-cid') || ''; } catch (e) {}
   if (!cid) { cid = RBSignal.rid(10); try { localStorage.setItem('regiebank-cid', cid); } catch (e) {} }
-  const devName = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android-telefoon' : 'Camera';
+  const mobile = /iPhone|iPad|Android/.test(navigator.userAgent);
+  let devName = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android-telefoon' : 'Laptop';
+  let screenMode = false;
+  if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && !mobile) $('#share').hidden = false;
   let stream = null, pc = null, sig = null, facing = 'environment', hq = false, wake = null, ice = RBSignal.ICE, allowed = false;
   const st = (t) => { $('#st').textContent = t; };
   $('#tag').textContent = `CAM ${slot + 1}`;
   if (!room || !(slot >= 0 && slot < 8)) $('#info').textContent = 'Ongeldige link. Scan de QR-code in de regie opnieuw.';
   else $('#info').textContent = `Regie ${room}, ingang ${slot + 1}. Bij voorkeur op hetzelfde wifi-netwerk als de iPad.`;
 
+  async function getScreen() {
+    let s;
+    try { s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: true }); }
+    catch (e) { s = await navigator.mediaDevices.getDisplayMedia({ video: true }); }
+    const vt = s.getVideoTracks()[0];
+    if (vt) { try { vt.contentHint = 'motion'; } catch (e) {} vt.addEventListener('ended', () => { st('Scherm delen gestopt'); if (pc) pc.close(); pc = null; $('#start').hidden = false; }); }
+    return s;
+  }
   async function getMedia() {
+    if (screenMode) return getScreen();
     const v = { facingMode: facing, width: { ideal: hq ? 1920 : 1280 }, height: { ideal: hq ? 1080 : 720 }, frameRate: { ideal: 30 } };
     const s = await navigator.mediaDevices.getUserMedia({ video: v, audio: { echoCancellation: false, noiseSuppression: true } });
     const micOn = $('#mic').classList.contains('on');
@@ -129,13 +145,16 @@ button.on{background:#f08c00;color:#1a1000}
   async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {} }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); if (!pc || pc.connectionState !== 'connected') hello(); } });
 
-  $('#go').addEventListener('click', async () => {
+  $('#share').addEventListener('click', () => { screenMode = true; devName = 'Laptop-scherm'; document.body.classList.add('screen'); $('#v').style.transform = ''; begin(); });
+  $('#go').addEventListener('click', () => { screenMode = false; document.body.classList.remove('screen'); begin(); });
+  async function begin() {
     if (!room) return;
-    try { stream = await getMedia(); } catch (e) { $('#info').textContent = 'Geen toegang tot camera of microfoon. Sta het toe in Instellingen › Safari.'; return; }
+    try { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = await getMedia(); } catch (e) { $('#info').textContent = screenMode ? 'Scherm delen geweigerd of niet mogelijk in deze browser.' : 'Geen toegang tot camera of microfoon. Sta het toe in de instellingen van je browser.'; return; }
     $('#v').srcObject = stream; $('#start').hidden = true; keepAwake();
+    if (sig) { if (allowed) offer(); else hello(); return; }
     sig = RBSignal.connect(room, onMsg, (s) => { if (s === 'online') hello(); else if (s === 'error') st('Geen verbinding met internet'); });
     if (!sig) st('Signaalserver niet bereikbaar');
-  });
+  }
   async function swapTracks() {
     const old = stream; stream = await getMedia(); $('#v').srcObject = stream;
     if (pc) for (const s of pc.getSenders()) { const t = stream.getTracks().find((x) => x.kind === s.track?.kind); if (t) await s.replaceTrack(t); }
