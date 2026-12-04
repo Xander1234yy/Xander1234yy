@@ -21,5 +21,20 @@ window.RBSignal = (() => {
     crypto.getRandomValues(b);
     return [...b].map((v) => a[v % a.length]).join('');
   };
-  return { connect, ICE, rid };
+  /* Safari (Mac, iPad, iPhone) verbergt het lokale wifi-adres zolang de pagina geen camera/microfoon-toestemming heeft.
+     Zonder dat adres kunnen twee Apple-apparaten op hetzelfde netwerk elkaar vaak niet vinden.
+     Een korte microfoontoestemming (direct weer uit, er wordt niets opgenomen) geeft het adres vrij. */
+  const webkit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome\/|Chromium|Edg\/|Android/.test(navigator.userAgent);
+  let unlocked = !webkit, unlocking = null;
+  function unlockIce() {
+    if (unlocked) return Promise.resolve(true);
+    if (unlocking) return unlocking;
+    const md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) return Promise.resolve(false);
+    unlocking = md.getUserMedia({ audio: true }).then((s) => { s.getTracks().forEach((t) => t.stop()); unlocked = true; return true; })
+      .catch(() => false).finally(() => { unlocking = null; });
+    return unlocking;
+  }
+  const ipUnlocked = () => unlocked;
+  return { connect, ICE, rid, unlockIce, ipUnlocked, webkit };
 })();

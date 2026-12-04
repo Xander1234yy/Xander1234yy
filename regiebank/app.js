@@ -316,7 +316,11 @@ function welcome(m) {
 }
 /* ---------- tv-uitgangen via het netwerk ---------- */
 async function startTv(m) {
+  try { await startTv2(m); } catch (e) { const t = live.tvs[m.from]; if (t) { t.state = `Fout: ${e.message || e}`; renderOut(); } console.error(e); }
+}
+async function startTv2(m) {
   stopTv(m.from, true);
+  await RBSignal.unlockIce();
   const view = m.view === 'mv' ? 'mv' : 'pgm';
   ensureAudio();
   const stream = view === 'mv' ? mv.captureStream(25) : programStream();
@@ -333,6 +337,7 @@ async function startTv(m) {
   pc.onicecandidate = (e) => { if (e.candidate) live.sig.send({ type: 'tvice', to: m.from, cand: e.candidate.toJSON() }); };
   pc.onconnectionstatechange = () => {
     if (live.tvs[m.from] !== tv) return;
+    if (pc.connectionState === 'failed' && !RBSignal.ipUnlocked()) toast('Tv mislukt: sta microfoon toe in Safari (alleen nodig om het wifi-adres te vinden)');
     const st = pc.connectionState;
     tv.state = st === 'connected' ? 'Verbonden' : st === 'failed' ? 'Mislukt' : st === 'disconnected' ? 'Onderbroken…' : 'Verbinden…';
     if (st === 'failed' || st === 'closed') stopTv(m.from);
@@ -364,6 +369,7 @@ function askNext() {
 }
 $('#askYes').addEventListener('click', () => {
   const m = live.ask.shift(); if (!m) return;
+  if (m.kind === 'tv') RBSignal.unlockIce();
   approved = approved.filter((a) => a.id !== m.from);
   approved.push({ id: m.from, kind: m.kind, name: m.name || (m.kind === 'ctl' ? 'Afstandsbediening' : m.kind === 'tv' ? 'Tv' : 'iPhone'), at: Date.now() });
   saveApproved(); welcome(m); askNext(); renderOut();
