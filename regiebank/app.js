@@ -620,6 +620,21 @@ function remoteSet(k, v) {
   if (paneOn('keys')) renderKeysPane();
   if (paneOn('out')) renderOut();
 }
+/* bedieningspaneel op dezelfde Mac (apart venster, bv. naar de iPad gesleept via Sidecar met een USB-C-kabel):
+   praat rechtstreeks met de regie, zonder internet */
+try {
+  live.bc = new BroadcastChannel('regiebank-local');
+  live.bc.onmessage = (e) => {
+    const m = e.data || {};
+    if (m.type === 'hello' && m.kind === 'ctl') { live.bc.postMessage({ type: 'go', to: m.from }); sendTally(true); }
+    else if (m.type === 'ctl') handleCtl(m);
+  };
+} catch (e) { live.bc = null; }
+const panelLink = () => `${baseUrl()}remote.html#local`;
+function openPanel() {
+  const w = window.open(panelLink(), 'rbpanel', 'popup,width=1180,height=820');
+  if (!w) toast('Venster geblokkeerd: sta pop-ups toe');
+}
 function handleCtl(m) {
   const { a, v } = m;
   if (['pvw', 'pgm'].includes(a)) act(a, typeof v === 'string' && /^\d$/.test(v) ? +v : v);
@@ -644,7 +659,7 @@ function handleCtl(m) {
 }
 let lastTally = '';
 function sendTally(force) {
-  if (!live.sig) return;
+  if (!live.sig && !live.bc) return;
   const pgm = [], pvw = [];
   for (let i = 0; i < N; i++) { if (onAirWeight(i) > 0) pgm.push(i); else if (involves(S.pvw, i)) pvw.push(i); }
   const msg = {
@@ -661,7 +676,7 @@ function sendTally(force) {
     },
   };
   const k = JSON.stringify(msg);
-  if (force || k !== lastTally) { lastTally = k; live.sig.send(msg); }
+  if (force || k !== lastTally) { lastTally = k; live.sig?.send(msg); try { live.bc?.postMessage(msg); } catch (e) { /* */ } }
 }
 setInterval(() => sendTally(true), 3000);
 const baseUrl = () => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}`;
@@ -1892,6 +1907,7 @@ $('#setBtn').addEventListener('click', () => {
   if (on && !$('.tab.on[data-tab="out"]') && !live.drawerUsed) $('.tab[data-tab="out"]').click();
   live.drawerUsed = true;
 });
+$('#mvPanelWin').addEventListener('click', openPanel);
 $('#mvHintClose').addEventListener('click', () => { live.ctlSeen = true; $('#mvHint').hidden = true; });
 try { if (localStorage.getItem('regiebank-view') === 'mv') setTimeout(() => setMvOnly(true), 0); } catch (e) { /* */ }
 $('#rplBtn').addEventListener('click', () => act('replay'));
@@ -2519,7 +2535,8 @@ function renderOut() {
   </div>
   <div class="card"><h3>Afstandsbediening</h3>
     <div class="remote"><div class="qr">${qrSvg(ctlLink())}</div><div class="rinfo"><p class="note">Scan met een telefoon om de regie op afstand te bedienen: schakelen, graphics, presentatie en macro's.</p>
-    <div class="row"><button class="sbtn" data-o="copyctl">Kopieer link</button></div></div></div>
+    <div class="row"><button class="sbtn" data-o="copyctl">Kopieer link</button><button class="sbtn" data-o="panelwin">Paneel-venster (kabel)</button></div>
+    <p class="note">Met een USB-C-kabel: zet de iPad als tweede scherm (Sidecar), klik op Paneel-venster en sleep dat venster naar de iPad. Werkt zonder internet.</p></div></div>
   </div>
   <div class="card"><h3>Apparaten</h3>
     <p class="note mono">Regie ${esc(room)}</p>
@@ -2567,6 +2584,7 @@ $('#outForm').addEventListener('click', async (e) => {
   if (o === 'showexp') exportShow();
   if (o === 'still') still();
   if (o === 'copytv' || o === 'copytvmv') { const l = tvLink(o === 'copytvmv' ? 'mv' : 'pgm'); try { await navigator.clipboard.writeText(l); toast('Link gekopieerd'); } catch (err) { toast(l); } }
+  if (o === 'panelwin') { openPanel(); return; }
   if (o === 'copyctl') { try { await navigator.clipboard.writeText(ctlLink()); toast('Link gekopieerd'); } catch (err) { toast(ctlLink()); } }
   if (o === 'newroom') {
     room = RBSignal.rid(8); try { localStorage.setItem('regiebank-room', room); } catch (err) { /* */ }

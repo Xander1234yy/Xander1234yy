@@ -147,7 +147,8 @@ nav.views button{height:44px}
 {
   const $ = (s) => document.querySelector(s);
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const room = decodeURIComponent(location.hash.slice(1)).split('-')[0];
+  const LOCAL = location.hash === '#local';
+  const room = LOCAL ? 'local' : decodeURIComponent(location.hash.slice(1)).split('-')[0];
   let cid = '';
   try { cid = localStorage.getItem('regiebank-cid') || ''; } catch (e) {}
   if (!cid) { cid = RBSignal.rid(10); try { localStorage.setItem('regiebank-cid', cid); } catch (e) {} }
@@ -239,7 +240,7 @@ nav.views button{height:44px}
     $('#score').textContent = T.pres && T.pres.n ? `${T.pres.name || 'Presentatie'} · dia ${T.pres.idx + 1} van ${T.pres.n}` : 'Geen presentatie geladen (laad hem op de regie bij Graphics)';
   }
   function onMsg(m) {
-    if (m.type === 'go' && m.to === cid) { allowed = true; $('#wait').hidden = true; st(`Regie ${room} · verbonden`); }
+    if (m.type === 'go' && m.to === cid) { allowed = true; $('#wait').hidden = true; st(LOCAL ? 'Zelfde computer · verbonden (via kabel/geen internet nodig)' : `Regie ${room} · verbonden`); }
     else if (m.type === 'deny' && m.to === cid) { allowed = false; $('#wait').hidden = false; $('#info').textContent = 'Geweigerd door de regie.'; }
     else if (m.type === 'request' && m.slot === 'all') hello();
     else if (m.type === 'tally' && m.bus) { T = m; if (allowed) render(); }
@@ -261,7 +262,17 @@ nav.views button{height:44px}
     else if (d.pl) send('person', +d.pl, { live: true });
     else if (d.sc !== undefined) send('scene', d.sc);
   });
+  function goLocal() {
+    /* zelfde computer (apart venster, bv. via Sidecar op de iPad): rechtstreeks met de regie, geen internet nodig */
+    const bc = new BroadcastChannel('regiebank-local');
+    bc.onmessage = (e) => onMsg(e.data || {});
+    sig = { send: (m) => bc.postMessage(m) };
+    st('Zelfde computer · verbinden…'); hello();
+    setInterval(() => { if (!allowed) hello(); }, 1500);
+  }
+  if (LOCAL) { $('#info').textContent = 'Verbinden met de regie op deze computer…'; goLocal(); }
   $('#go').addEventListener('click', () => {
+    if (LOCAL) { goLocal(); return; }
     if (!room) return;
     $('#info').textContent = 'Wacht op toestemming van de regie…';
     sig = RBSignal.connect(room, onMsg, (s) => { if (s === 'online') hello(); else if (s === 'error') st('Geen verbinding met internet'); });
