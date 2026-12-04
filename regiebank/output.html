@@ -20,7 +20,10 @@ p{position:fixed;inset:auto 0 40%;margin:0;text-align:center;color:#666;font:15p
   function frame() {
     let src = null;
     try { src = window.opener && !window.opener.closed ? (location.hash === '#mv' ? window.opener.regiebankMV : window.opener.regiebankOutput) : null; } catch (e) { src = null; }
-    if (src) { if (c.width !== src.width || c.height !== src.height) { c.width = src.width; c.height = src.height; } x.drawImage(src, 0, 0, c.width, c.height); m.hidden = true; }
+    if (src) {
+      /* tekenen op de echte resolutie van het scherm waar dit venster staat (bijv. 4K/8K-tv), nooit groter dan de bron */
+      const dpr = window.devicePixelRatio || 1, sw = Math.round(Math.min(src.width, Math.max(innerWidth * dpr, 640))), sh = Math.round(sw * src.height / src.width);
+      if (c.width !== sw || c.height !== sh) { c.width = sw; c.height = sh; x.imageSmoothingQuality = 'high'; } x.drawImage(src, 0, 0, c.width, c.height); m.hidden = true; }
     else { x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); m.hidden = false; }
     requestAnimationFrame(frame);
   }

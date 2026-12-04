@@ -164,10 +164,20 @@ pgmC.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0
 document.body.appendChild(pgmC);
 const gen = {};
 let curT = 0, frameNo = 0;
+const RES = { 720: 1280, 1080: 1920, 2160: 3840, 4320: 7680 };
+const resName = (r) => (r === '4320' ? '8K' : r === '2160' ? '4K' : r + 'p');
+let maxTex = 0;
+function gpuMax() {
+  if (maxTex) return maxTex;
+  try { const g = document.createElement('canvas').getContext('webgl'); maxTex = Math.min(g.getParameter(g.MAX_TEXTURE_SIZE), g.getParameter(g.MAX_RENDERBUFFER_SIZE), g.getParameter(g.MAX_VIEWPORT_DIMS)[0]); } catch (e) { maxTex = 4096; }
+  return maxTex;
+}
 function setRes(r) {
   if (live.recorder || live.whip) { toast('Stop eerst opname/stream'); return; }
-  S.res = r === '1080' ? '1080' : '720';
-  W = S.res === '1080' ? 1920 : 1280; H = W * 9 / 16;
+  r = String(r); if (!RES[r]) r = '720';
+  if (RES[r] > 1920 && (!live.gl || RES[r] > gpuMax())) { toast(live.gl ? `Deze grafische chip kan maximaal ${gpuMax()} pixels breed` : 'Zet eerst Rekenen op Grafische chip voor 4K/8K'); if (S.res === r) r = '1080'; else return; }
+  S.res = r;
+  W = RES[r]; H = W * 9 / 16;
   pgmC.width = W; pgmC.height = H; fsC.width = W; fsC.height = H; ovC.width = W; ovC.height = H;
   glC.width = W; glC.height = H + PH;
   Object.keys(gen).forEach((k) => delete gen[k]);
@@ -199,7 +209,7 @@ async function startCamera(i) {
   const inp = S.inputs[i], video = newVideo(true);
   live.src[i] = { el: video, status: 'Camera starten…' };
   try {
-    const vc = { width: { ideal: S.res === '1080' ? 1920 : 1280 }, height: { ideal: S.res === '1080' ? 1080 : 720 }, frameRate: { ideal: 30 } };
+    const vc = { width: { ideal: Math.min(W, 3840) }, height: { ideal: Math.min(H, 2160) }, frameRate: { ideal: 30 } };
     if (inp.deviceId) vc.deviceId = { exact: inp.deviceId }; else vc.facingMode = 'user';
     const stream = await navigator.mediaDevices.getUserMedia({ video: vc, audio: false });
     if (S.inputs[i].type !== 'camera') { stream.getTracks().forEach((t) => t.stop()); return; }
@@ -333,8 +343,9 @@ async function startTv2(m) {
     const vs = pc.getSenders().find((x) => x.track && x.track.kind === 'video');
     const p = vs.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
     const big = view === 'pgm' && H > 720;
+    /* via wifi maximaal 4K (8K past niet door een draadloos netwerk); 8K gaat via de kabel-uitgang */
     Object.assign(p.encodings[0], q === 'scherp'
-      ? { maxBitrate: big ? 14e6 : 8e6, maxFramerate: 30, priority: 'high', networkPriority: 'high' }
+      ? { maxBitrate: H >= 2160 ? 25e6 : big ? 14e6 : 8e6, maxFramerate: 30, priority: 'high', networkPriority: 'high', scaleResolutionDownBy: view === 'pgm' && H > 2160 ? H / 2160 : 1 }
       : { maxBitrate: 5e6, maxFramerate: 30, scaleResolutionDownBy: big ? H / 720 : 1 });
     p.degradationPreference = q === 'scherp' ? 'maintain-resolution' : 'maintain-framerate';
     await vs.setParameters(p).catch(() => {});
@@ -1325,8 +1336,8 @@ function toggleRec() {
   if (live.recorder) { live.recorder.stop(); live.isoRecs.forEach((r) => r.stop()); live.isoRecs = []; return; }
   if (!window.MediaRecorder || !pgmC.captureStream) { toast('Opnemen niet ondersteund'); return; }
   ensureAudio();
-  const rec = startRecorder(programStream(), 'pgm', S.res === '1080' ? 10e6 : 6e6, () => toast('Opname opgeslagen'));
-  if (!rec) { toast('Opname kon niet starten'); return; }
+  const rec = startRecorder(programStream(), 'pgm', H >= 4320 ? 100e6 : H >= 2160 ? 45e6 : H >= 1080 ? 12e6 : 6e6, () => toast('Opname opgeslagen'));
+  if (!rec) { toast(H > 1080 ? `Opnemen in ${resName(S.res)} lukt niet in deze browser: zet de resolutie lager` : 'Opname kon niet starten'); return; }
   rec.addEventListener('stop', () => { logEv('Opname gestopt'); live.recorder = null; $('#recBtn').classList.remove('on'); $('#recTime').textContent = 'REC'; sendTally(true); });
   live.recorder = rec; live.recStart = Date.now(); live.lastRecStart = live.recStart; logEv('Opname gestart'); live.lastLogged = null; logPgm();
   $('#recBtn').classList.add('on');
@@ -1385,7 +1396,7 @@ async function startStream() {
     const vt = pc.getTransceivers().find((t) => t.sender.track?.kind === 'video');
     const caps = RTCRtpSender.getCapabilities?.('video');
     if (vt && caps && vt.setCodecPreferences) vt.setCodecPreferences([...caps.codecs.filter((c) => /h264/i.test(c.mimeType)), ...caps.codecs.filter((c) => !/h264/i.test(c.mimeType))]);
-    const p = vt.sender.getParameters(); p.encodings = p.encodings?.length ? p.encodings : [{}]; p.encodings[0].maxBitrate = S.res === '1080' ? 6e6 : 4.5e6; await vt.sender.setParameters(p).catch(() => {});
+    const p = vt.sender.getParameters(); p.encodings = p.encodings?.length ? p.encodings : [{}]; p.encodings[0].maxBitrate = H >= 2160 ? 20e6 : H >= 1080 ? 6e6 : 4.5e6; if (H > 2160) p.encodings[0].scaleResolutionDownBy = H / 2160; await vt.sender.setParameters(p).catch(() => {});
   } catch (e) { /* standaard codec */ }
   live.whip = { pc, location: null };
   pc.onconnectionstatechange = () => {
@@ -2073,13 +2084,14 @@ function renderOut() {
     ${Object.keys(live.tvs).length > 2 ? '<p class="note warn">Elke tv kost rekenkracht. Meer dan 3 tegelijk kan de iPad warm en traag maken; gebruik dan een laptop als regie.</p>' : ''}
   </div>
   <div class="card"><h3>Opnemen</h3>
-    <div class="row"><button class="sbtn red ${live.recorder ? 'on' : ''}" data-o="rec">${live.recorder ? 'Stop opname' : 'Start opname'}</button><span class="note">${mime ? esc(mime.split(';')[0]) + `, ${S.res}p` : 'Niet ondersteund'}</span></div>
+    <div class="row"><button class="sbtn red ${live.recorder ? 'on' : ''}" data-o="rec">${live.recorder ? 'Stop opname' : 'Start opname'}</button><span class="note">${mime ? esc(mime.split(';')[0]) + `, ${resName(S.res)}` : 'Niet ondersteund'}</span></div>
     <div class="row"><button class="sbtn ${S.iso ? 'on' : ''}" data-o="iso">ISO per camera</button><span class="note">Neemt camera's ook los op</span></div>
     <p class="note">Wordt elke seconde opgeslagen. Valt de iPad uit, dan blijft de opname tot dat moment bewaard. ${esc(storageTxt)}</p>
     <div class="recs">${live.recs.map((r, k) => `<div class="row rec-row"><span class="note" style="flex:1 1 100%">${esc(r.name)} · ${r.dur ? Math.round(r.dur) + ' s' : '—'} · ${mb(r.size || r.blob?.size || 0)}${r.done ? '' : ' · <span class="warn">bezig</span>'}</span>${r.done ? `<button class="sbtn" data-share="${k}">Bewaar / deel</button><button class="sbtn" data-dl="${k}">Download</button><button class="sbtn x" data-delrec="${k}">Verwijder</button>` : ''}</div>`).join('') || '<p class="note">Nog geen opnames.</p>'}</div>
   </div>
   <div class="card"><h3>Beeld</h3>
-    <div class="row"><label>Resolutie</label><button class="sbtn ${S.res === '720' ? 'on' : ''}" data-res="720">720p</button><button class="sbtn ${S.res === '1080' ? 'on' : ''}" data-res="1080">1080p</button></div>
+    <div class="row"><label>Resolutie</label><button class="sbtn ${S.res === '720' ? 'on' : ''}" data-res="720">720p</button><button class="sbtn ${S.res === '1080' ? 'on' : ''}" data-res="1080">1080p</button><button class="sbtn ${S.res === '2160' ? 'on' : ''}" data-res="2160">4K</button><button class="sbtn ${S.res === '4320' ? 'on' : ''}" data-res="4320">8K</button></div>
+    ${H > 1080 ? `<p class="note">${resName(S.res)}: ${W}×${H}. Haal het scherpste beeld via de kabel-uitgang (HDMI) op een ${resName(S.res)}-tv. Camera's leveren meestal 1080p of 4K; dat wordt netjes opgeschaald, graphics en tekst zijn wél echt ${resName(S.res)}. Vraagt veel van de Mac: wordt hij warm of schokkerig, kies dan 4K of 1080p.</p>` : ''}
     <div class="row"><label>Rekenen</label><button class="sbtn ${S.gpu ? 'on' : ''}" data-o="gpu">Grafische chip</button><span class="note">${live.gl ? 'Actief (GPU)' : S.gpu ? 'Niet beschikbaar, processor wordt gebruikt' : 'Processor (CPU)'}</span></div>
   </div>
   <div class="card"><h3>Livestream (WHIP)</h3>
@@ -2332,8 +2344,8 @@ function frame(now) {
 
 /* ================= start ================= */
 load();
-setRes(S.res);
 initGL();
+setRes(S.res);
 S.count.remain = S.count.mins * 60;
 renderAll();
 renderAutoSt();
