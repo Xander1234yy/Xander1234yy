@@ -343,3 +343,4 @@ body.mvonly #padBtn{display:inline-flex;align-items:center}
 /* GPU-beeld direct onder de multiview (geen kopie); multiview-canvas erboven is doorzichtig */
 .glview{position:absolute;pointer-events:none;display:block}
 #mv.over{position:relative;z-index:1;background:transparent}
+.mv-wrap.drop{outline:3px dashed var(--amber);outline-offset:-3px}

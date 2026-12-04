@@ -80,6 +80,22 @@ nav.views button{height:44px}
 .prow button{height:44px}
 .hint{font-size:12px;color:#777;margin:4px 0}
 [hidden]{display:none!important}
+.trans{display:grid;grid-template-columns:1fr 96px;gap:10px;align-items:stretch}
+.trans .tbtn{grid-template-columns:1fr 1fr}.trans .tbtn button{height:76px}
+.tbarv{position:relative;min-height:158px;background:linear-gradient(90deg,#0a0a0b,#171719 50%,#0a0a0b);border:1px solid #000;border-radius:6px;touch-action:none;box-shadow:inset 0 2px 6px rgba(0,0,0,.8)}
+.tgroove{position:absolute;left:50%;top:10px;bottom:10px;width:6px;margin-left:-3px;background:#000;border-radius:3px}
+.tfill{position:absolute;left:50%;width:6px;margin-left:-3px;background:#ff2b20;border-radius:3px;box-shadow:0 0 8px #ff2b20}
+.th{position:absolute;left:8px;right:8px;height:46px;border-radius:5px;background:linear-gradient(180deg,#f6f6f0,#d4d4cc 45%,#a9a9a1);box-shadow:0 3px 0 #000,inset 0 1px 0 #fff;display:grid;place-items:center}
+.th i{display:block;width:60%;height:4px;background:#555;border-radius:2px}
+.ctrow{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.cttime{font:600 26px ui-monospace,Menlo,monospace;color:#ffb21a;min-width:96px}
+.ctrow input{flex:1;height:44px;accent-color:#ffb21a}.ctv{width:64px;text-align:right;color:#aaa;font-size:13px}
+.vrow{display:grid;grid-template-columns:1fr 70px 70px 70px 62px;gap:6px;align-items:center;margin-bottom:6px}
+.vrow b{font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.vrow b small{color:#999;font-weight:400;margin-left:6px}
+.vrow button{height:48px}
+.vassign{display:grid;grid-template-columns:1fr 110px 150px;gap:6px;margin-top:6px}
+.vassign select{height:48px;background:#0d0d0e;color:#eee;border:1px solid #333;border-radius:4px;padding:0 8px;font:15px -apple-system,system-ui;min-width:0}
+.vassign button{height:48px}
 @media (min-width:900px){.set{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}}
 </style>
 </head>
@@ -119,8 +135,8 @@ nav.views button{height:44px}
 <h2>PROGRAMMA</h2><div id="pgm" class="grid bus"></div>
 <h2>PREVIEW</h2><div id="pvw" class="grid bus"></div>
 <h2>OVERGANG</h2>
-<div class="grid"><button class="big" data-a="cut">CUT</button><button class="big" data-a="auto">AUTO</button><button class="big" data-a="ftb" id="ftb">FTB</button><button class="big" data-a="rec" id="recBtn">REC</button></div>
-<div class="tb"><span>T-BAR</span><input type="range" id="tbar" min="0" max="100" value="0" aria-label="Overgangshendel"></div>
+<div class="trans"><div class="grid tbtn"><button class="big" data-a="cut">CUT</button><button class="big" data-a="auto">AUTO</button><button class="big" data-a="ftb" id="ftb">FTB</button><button class="big" data-a="rec" id="recBtn">REC</button></div>
+<div id="tbarv" class="tbarv" role="slider" aria-label="T-bar: schuif om over te gaan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="tgroove"></div><div class="tfill"></div><div class="th"><i></i></div></div></div>
 <h2>STIJL</h2><div id="styles" class="grid c5"></div>
 <h2>DUUR</h2><div id="rates" class="grid c3"></div>
 <div class="grid" style="grid-template-columns:1fr;margin-top:10px"><button class="big" data-a="replay" style="color:#ff8a85">REPLAY</button></div>
@@ -131,7 +147,11 @@ nav.views button{height:44px}
 <div id="score" class="score">Geen presentatie geladen</div>
 <div class="grid" style="grid-template-columns:1fr 1fr"><button class="big" data-pr="prev">◀ VORIGE</button><button class="big" data-pr="next">VOLGENDE ▶</button></div>
 <h2>AFTELKLOK</h2>
+<div class="ctrow"><span id="ctTime" class="cttime">05:00</span><input type="range" id="ctMins" min="1" max="120" step="1" aria-label="Minuten aftelklok"><span id="ctMinsV" class="ctv">5 min</span></div>
 <div class="grid" style="grid-template-columns:repeat(3,1fr)"><button data-ct="start" id="ctStart">Start</button><button data-ct="pause">Pauze</button><button data-ct="reset">Reset</button></div>
+<h2>VIDEO'S</h2><div id="vids"></div>
+<div class="vassign"><select id="vMedia" aria-label="Video uit de media pool"></select><select id="vIn" aria-label="Ingang"></select><button id="vGo">ZET OP INGANG</button></div>
+<p class="hint">Nieuwe video's zet je erbij op de Mac: sleep het bestand op een vakje van de multiview.</p>
 <h2>MACRO'S</h2><div id="macros" class="grid"></div>
 <h2>SCÈNES</h2><div id="scenes" class="grid"></div>
 </div></div></div>
@@ -165,15 +185,35 @@ nav.views button{height:44px}
     if (a !== 'tbar' && navigator.vibrate) navigator.vibrate(10);
   }
   const STYLES = [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH'], ['sting', 'STING']], RATES = [0.5, 1, 2];
-  let tbDrag = false, tbLast = 0, tbT = null;
-  const tb = document.getElementById('tbar');
-  tb.addEventListener('input', () => {
-    tbDrag = true; clearTimeout(tbT);
-    const now = Date.now(), v = +tb.value / 100;
-    const go = () => { tbLast = Date.now(); send('tbar', v); if (v >= 0.999) { tb.value = 0; tbDrag = false; } };
-    if (now - tbLast > 50 || v >= 0.999) go(); else tbT = setTimeout(go, 50);
+  /* T-bar zoals op een echte regietafel: omhoog of omlaag schuiven, na een volledige overgang begin je aan de andere kant */
+  const tbv = document.getElementById('tbarv'), th = tbv.querySelector('.th'), tfill = tbv.querySelector('.tfill');
+  let tbDrag = null, tbLast = 0, tbT = null, tTop = true, tP = 0, tbHold = 0;
+  function tbDraw() {
+    const pos = tTop ? tP : 1 - tP, range = tbv.clientHeight - th.offsetHeight;
+    th.style.top = `${pos * range}px`;
+    const a = (tTop ? 0 : 1) * range + th.offsetHeight / 2, b = pos * range + th.offsetHeight / 2;
+    tfill.style.top = `${Math.min(a, b)}px`; tfill.style.height = `${Math.abs(b - a)}px`;
+    tbv.setAttribute('aria-valuenow', Math.round(tP * 100));
+  }
+  const tbSend = (final) => { clearTimeout(tbT); const now = Date.now(); if (final || now - tbLast > 45) { tbLast = now; send('tbar', tP); } else tbT = setTimeout(() => { tbLast = Date.now(); send('tbar', tP); }, 45); };
+  tbv.addEventListener('pointerdown', (e) => { if (!allowed) return; tbv.setPointerCapture(e.pointerId); tbDrag = { y: e.clientY, pos: tTop ? tP : 1 - tP }; });
+  tbv.addEventListener('pointermove', (e) => {
+    if (!tbDrag) return;
+    const range = tbv.clientHeight - th.offsetHeight, pos = Math.max(0, Math.min(1, tbDrag.pos + (e.clientY - tbDrag.y) / range));
+    tP = tTop ? pos : 1 - pos;
+    if (tP >= 0.995) { tP = 1; tbSend(true); tbDrag = null; tTop = !tTop; tP = 0; tbHold = Date.now(); if (navigator.vibrate) navigator.vibrate(20); }
+    else tbSend(false);
+    tbDraw();
   });
-  tb.addEventListener('change', () => { setTimeout(() => { tbDrag = false; }, 300); });
+  const tbEnd = () => { if (tbDrag) { tbDrag = null; tbHold = Date.now(); } };
+  tbv.addEventListener('pointerup', tbEnd); tbv.addEventListener('pointercancel', tbEnd);
+  window.addEventListener('resize', tbDraw);
+  /* aftelklok-schuif */
+  const ctm = document.getElementById('ctMins'); let ctT = null, ctHold = 0;
+  ctm.addEventListener('input', () => { ctHold = Date.now(); $('#ctMinsV').textContent = ctm.value + ' min'; clearTimeout(ctT); ctT = setTimeout(() => send('set', +ctm.value, { k: 'mins' }), 150); });
+  const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  /* video's */
+  $('#vGo').addEventListener('click', () => { const id = $('#vMedia').value, i = +$('#vIn').value; if (id && i >= 0) send('assign', [i, id]); });
   function hello() { if (sig) sig.send({ type: 'hello', from: cid, kind: 'ctl', name: /iPhone/.test(navigator.userAgent) ? 'iPhone (afstandsbediening)' : /iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0 ? 'iPad (bedieningspaneel)' : 'Tablet/telefoon (afstandsbediening)' }); }
   function busBtns(id, cur, cls) {
     const srcs = [0, 1, 2, 3, 4, 5, 6, 7, 'ss', 'rpl', 'black'];
@@ -235,7 +275,18 @@ nav.views button{height:44px}
     $('#people').innerHTML = ppl.length ? ppl.map(([n, f], i) => `<div class="person"><button data-p="${i}" class="${i === T.pcur ? 'on' : ''}">${i + 1}  ${esc(n || '(leeg)')}<small>${esc(f || '')}</small></button><button class="lv ${i === T.pcur && T.keyers.dsk1 ? 'live' : ''}" data-pl="${i}">LIVE</button></div>`).join('') : '<div class="none">Voeg presentatoren toe op de regie bij Graphics › Naambalk</div>';
     const sc = T.scenes || [];
     $('#scenes').innerHTML = sc.length ? sc.map((n) => `<button data-sc="${esc(n)}">${esc(n)}</button>`).join('') : '<div class="none" style="grid-column:1/-1">Nog geen scènes</div>';
-    if (!tbDrag) tb.value = Math.round((T.prog || 0) * 100);
+    if (!tbDrag && Date.now() - tbHold > 600) { tTop = T.tTop !== false; tP = T.prog || 0; tbDraw(); }
+    $('#ctTime').textContent = mmss(T.ct || 0);
+    if (Date.now() - ctHold > 1500 && T.ctMins) { ctm.value = T.ctMins; $('#ctMinsV').textContent = T.ctMins + ' min'; }
+    const vids = T.vids || [];
+    $('#vids').innerHTML = vids.length ? vids.map(([i, n, pl, rem]) => `<div class="vrow"><b>${i + 1} ${esc(n)}<small>${rem ? '-' + mmss(rem) : ''}</small></b><button data-vi="${i}" data-vc="${pl ? 'pause' : 'play'}" class="${pl ? 'on' : ''}">${pl ? 'PAUZE' : '▶ SPEEL'}</button><button data-vi="${i}" data-vc="rewind">⏮ BEGIN</button><button data-vi="${i}" data-vc="loop">HERHAAL</button><button data-bus="pvw" data-s="${i}">PVW</button></div>`).join('') : '<div class="none">Nog geen video-ingang. Kies hieronder een video en een ingang.</div>';
+    const med = T.media || [], selM = $('#vMedia'), selI = $('#vIn');
+    if (document.activeElement !== selM && document.activeElement !== selI) {
+      const keepM = selM.value, keepI = selI.value;
+      selM.innerHTML = med.length ? med.map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('') : '<option value="">Geen video\'s op de Mac</option>';
+      selI.innerHTML = (T.names || []).map((n, i) => `<option value="${i}">${i + 1} ${esc(n)}</option>`).join('');
+      if (keepM) selM.value = keepM; if (keepI) selI.value = keepI;
+    }
     $('#ftb').classList.toggle('on', !!T.ftb);
     $('#recBtn').classList.toggle('on', !!T.rec); $('#rec').classList.toggle('on', !!T.rec);
     $('#ctStart').classList.toggle('on', !!T.count);
@@ -248,7 +299,7 @@ nav.views button{height:44px}
     else if (m.type === 'tally' && m.bus) { T = m; if (allowed) render(); }
   }
   document.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b || b.id === 'go' || b.id === 'pAdd' || b.closest('nav.views')) return;
+    const b = e.target.closest('button'); if (!b || b.id === 'go' || b.id === 'pAdd' || b.id === 'vGo' || b.closest('nav.views')) return;
     const d = b.dataset;
     if (d.set) { setV(d.set, d.set === 'lite' || d.set === 'macCam' ? d.val === '1' : d.set === 'fps' ? +d.val : d.val); return; }
     if (d.pdel !== undefined) { if (people && people.length > 1) { people.splice(+d.pdel, 1); sendPeople(); renderSet(); } return; }
@@ -258,6 +309,7 @@ nav.views button{height:44px}
     else if (d.m) send('macro', +d.m);
     else if (d.pr) send('pres', d.pr);
     else if (d.ct) send('count', d.ct);
+    else if (d.vi !== undefined) send('vid', [+d.vi, d.vc]);
     else if (d.st) send('style', d.st);
     else if (d.r) send('rate', +d.r);
     else if (d.p) send('person', +d.p);

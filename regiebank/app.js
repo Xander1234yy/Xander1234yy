@@ -682,6 +682,14 @@ function handleCtl(m) {
   else if (a === 'person') { act('person', +v); if (m.live && !S.dsk1.on) act('on', 'dsk1'); }
   else if (a === 'scene' && typeof v === 'string') act('scene', v);
   else if (a === 'set') remoteSet(m.k, v);
+  else if (a === 'vid' && Array.isArray(v) && S.inputs[v[0]]) {
+    const i = v[0], el = live.src[i]?.el;
+    if (v[1] === 'play') el?.play?.().catch(() => {}); else if (v[1] === 'pause') el?.pause?.(); else if (v[1] === 'rewind' && el) el.currentTime = 0;
+    else if (v[1] === 'loop') { S.inputs[i].loop = !S.inputs[i].loop; if (el) el.loop = S.inputs[i].loop; save(); }
+  }
+  else if (a === 'assign' && Array.isArray(v) && S.inputs[v[0]] && (live.media || []).some((m) => m.id === v[1])) {
+    const i = v[0]; S.inputs[i].type = 'video'; attachMedia(i, v[1]).then(() => { renderAll(); sendTally(true); }); save(); renderAll();
+  }
   else if (a === 'tbar' && !S.stingRun) {
     const p = clamp(+v || 0, 0, 1);
     if (S.prog === 0 && p > 0) onAirStart(S.pvw);
@@ -701,7 +709,14 @@ function sendTally(force) {
     bus: { pgm: S.pgm, pvw: S.pvw }, keyers: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
     ftb: S.ftb.on, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
-    style: S.trans.style, rate: S.trans.rate, prog: Math.round(S.prog * 100) / 100,
+    style: S.trans.style, rate: S.trans.rate, prog: Math.round(S.prog * 100) / 100, tTop: S.tFromTop,
+    ct: Math.ceil(countRemain()), ctMins: S.count.mins,
+    vids: S.inputs.map((x, i) => {
+      if (x.type !== 'video' && x.type !== 'playlist') return null;
+      const el = live.src[i]?.el, d = el && isFinite(el.duration) ? el.duration : 0;
+      return [i, x.name, !!(el && !el.paused), d ? Math.ceil(d - el.currentTime) : 0, x.mediaId || ''];
+    }).filter(Boolean),
+    media: (live.media || []).filter((m) => m.kind === 'video').slice(0, 40).map((m) => [m.id, m.name]),
     people: (fixPeople(), S.dsk1.people.map((p) => [p.name, p.sub])), pcur: S.dsk1.cur, scenes: scenes.map((x) => x.name),
     cfg: {
       pos: S.dsk1.pos, ticker: S.ticker.text, speed: S.ticker.speed, corner: S.dsk2.corner, size: S.dsk2.size,
@@ -713,6 +728,7 @@ function sendTally(force) {
   if (force || k !== lastTally) { lastTally = k; live.sig?.send(msg); try { live.bc?.postMessage(msg); } catch (e) { /* */ } }
 }
 setInterval(() => sendTally(true), 3000);
+setInterval(() => { if (S.count.running || S.inputs.some((x, i) => (x.type === 'video' || x.type === 'playlist') && live.src[i]?.el && !live.src[i].el.paused)) sendTally(); }, 1000);
 const baseUrl = () => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}`;
 const camLink = (i) => `${baseUrl()}camera.html#${room}-${i + 1}`;
 const ctlLink = () => `${baseUrl()}remote.html#${room}`;
@@ -1398,6 +1414,29 @@ function drawMv(t, gpu) {
   }
   if (live.recorder) { x.fillStyle = '#e0201b'; x.beginPath(); x.arc(w - ls * 1.5, ls * 1.5, ls * 0.6, 0, 7); x.fill(); }
 }
+/* video of afbeelding op een vakje van de multiview slepen = die ingang speelt hem af */
+const mvWrap = mv.parentNode;
+mvWrap.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.items || [])].some((it) => it.kind === 'file')) { e.preventDefault(); mvWrap.classList.add('drop'); } });
+mvWrap.addEventListener('dragleave', () => mvWrap.classList.remove('drop'));
+mvWrap.addEventListener('drop', async (e) => {
+  e.preventDefault(); mvWrap.classList.remove('drop');
+  const files = [...(e.dataTransfer?.files || [])].filter((f) => /^(video|image)\//.test(f.type));
+  if (!files.length) { toast('Sleep een video of afbeelding'); return; }
+  const r = mv.getBoundingClientRect(), sx = mv.width / r.width;
+  const px = (e.clientX - r.left) * sx, py = (e.clientY - r.top) * sx;
+  let c = mvLayout.find((c) => typeof c.id === 'number' && px >= c.x && px < c.x + c.w && py >= c.y && py < c.y + c.h);
+  let i = c ? c.id : S.inputs.findIndex((x) => x.type === 'none');
+  if (i < 0) { toast('Sleep de video op een van de 8 vakjes'); return; }
+  for (const f of files) {
+    const m = await addMedia(f);
+    if (!m?.id) continue;
+    S.inputs[i].type = m.kind; S.inputs[i].name = f.name.replace(/\.[^.]+$/, '').slice(0, 16);
+    await attachMedia(i, m.id);
+    toast(`${f.name} staat nu op ingang ${i + 1}`);
+    i = S.inputs.findIndex((x) => x.type === 'none'); if (i < 0) break;
+  }
+  save(); renderAll(); sendTally(true);
+});
 mv.addEventListener('click', (e) => {
   const r = mv.getBoundingClientRect(), sx = mv.width / r.width;
   const px = (e.clientX - r.left) * sx, py = (e.clientY - r.top) * sx;
@@ -2269,7 +2308,7 @@ function renderKeysPane() {
     <div class="row"><label>Accent</label><input type="color" data-f="bg" value="${esc(tk.bg)}"></div>
   </div>
   <div class="card" data-g="count"><h3>Aftelklok ${onBtn('count')}</h3>
-    ${txt('label', 'Tekst', ct.label, 40)}${rng('mins', 'Minuten', 1, 60, 1, ct.mins, 'raw')}
+    ${txt('label', 'Tekst', ct.label, 40)}${rng('mins', 'Minuten', 1, 120, 1, ct.mins, 'raw')}
     <div class="row"><button class="sbtn ${ct.running ? 'on' : ''}" data-ct="start">Start</button><button class="sbtn" data-ct="pause">Pauze</button><button class="sbtn" data-ct="reset">Reset</button><span class="val mono" id="ctView" style="width:auto;margin-left:auto"></span></div>
   </div>
   <div class="card" data-g="brb"><h3>Pauzescherm ${onBtn('brb')}</h3>
