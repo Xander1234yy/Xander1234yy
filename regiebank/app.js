@@ -331,23 +331,29 @@ async function startTv2(m) {
     const p = vs.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
     p.encodings[0].maxBitrate = S.res === '1080' ? 8e6 : 5e6; await vs.setParameters(p).catch(() => {});
   } catch (e) { /* standaard */ }
-  const tv = { pc, view, name: String(m.name || 'Tv').slice(0, 30), stream, pending: [], ready: false, state: 'Verbinden…', t: Date.now() };
-  pc.oniceconnectionstatechange = () => { if (live.tvs[m.from] === tv && pc.connectionState !== 'connected') { tv.state = `Verbinden… (${pc.iceConnectionState})`; renderOut(); } };
+  const tv = { pc, view, name: String(m.name || 'Tv').slice(0, 30), stream, pending: [], ready: false, state: 'Verbinden…', t: Date.now(), oid: RBSignal.rid(6), me: {}, them: {}, ans: 'nee' };
+  tv.diagT = setInterval(() => {
+    if (live.tvs[m.from] !== tv) return clearInterval(tv.diagT);
+    if (pc.connectionState === 'connected') return;
+    tv.state = `Verbinden… ice:${pc.iceConnectionState} · antwoord:${tv.ans} · regie ${RBSignal.fmt(tv.me)} · tv ${RBSignal.fmt(tv.them)}`; renderOut();
+  }, 1000);
+  pc.addEventListener('icecandidate', (e) => { if (e.candidate) RBSignal.count(e.candidate, tv.me); });
   live.tvs[m.from] = tv;
-  pc.onicecandidate = (e) => { if (e.candidate) live.sig.send({ type: 'tvice', to: m.from, cand: e.candidate.toJSON() }); };
+  pc.onicecandidate = (e) => { if (e.candidate) live.sig.send({ type: 'tvice', to: m.from, oid: tv.oid, cand: e.candidate.toJSON() }); };
   pc.onconnectionstatechange = () => {
     if (live.tvs[m.from] !== tv) return;
     if (pc.connectionState === 'failed' && !RBSignal.ipUnlocked()) toast('Tv mislukt: sta microfoon toe in Safari (alleen nodig om het wifi-adres te vinden)');
     const st = pc.connectionState;
-    tv.state = st === 'connected' ? 'Verbonden' : st === 'failed' ? 'Mislukt' : st === 'disconnected' ? 'Onderbroken…' : 'Verbinden…';
-    if (st === 'failed' || st === 'closed') stopTv(m.from);
+    tv.state = st === 'connected' ? 'Verbonden' : st === 'failed' ? `Mislukt · regie ${RBSignal.fmt(tv.me)} · tv ${RBSignal.fmt(tv.them)}` : st === 'disconnected' ? 'Onderbroken…' : tv.state;
+    if (st === 'closed') stopTv(m.from);
+    if (st === 'failed') setTimeout(() => { if (live.tvs[m.from] === tv) stopTv(m.from); }, 20000);
     if (st === 'connected') logEv(`Tv "${tv.name}" verbonden`);
     renderOut();
   };
   await pc.setLocalDescription(await pc.createOffer());
   await gather(pc, 2500);
   if (live.tvs[m.from] !== tv) return;
-  live.sig.send({ type: 'tvoffer', to: m.from, sdp: pc.localDescription.sdp });
+  live.sig.send({ type: 'tvoffer', to: m.from, oid: tv.oid, sdp: pc.localDescription.sdp });
   renderOut();
 }
 function stopTv(id, silent) {
@@ -355,6 +361,7 @@ function stopTv(id, silent) {
   delete live.tvs[id];
   try { t.pc.close(); } catch (e) { /* */ }
   t.stream.getVideoTracks().forEach((tr) => tr.stop());
+  clearInterval(t.diagT);
   if (!silent) renderOut();
 }
 const tvLink = (view) => `${baseUrl()}tv.html#${room}${view === 'mv' ? '-mv' : ''}`;
@@ -425,11 +432,16 @@ async function onSig(m) {
   } else if (m.type === 'ctl' && isApproved(m.from, 'ctl')) handleCtl(m);
   else if (m.type === 'tvanswer' && live.tvs[m.from]) {
     const tv = live.tvs[m.from];
-    try { await tv.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); } catch (e) { return; }
+    if (m.oid && m.oid !== tv.oid) return;
+    if (tv.ready) return;
+    RBSignal.countSdp(m.sdp, tv.them);
+    try { await tv.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); tv.ans = 'ja'; } catch (e) { tv.ans = 'fout ' + (e.name || ''); return; }
     tv.ready = true;
     for (const c of tv.pending) { try { await tv.pc.addIceCandidate(c); } catch (e) { /* */ } }
   } else if (m.type === 'tvice' && m.to === 'mixer' && live.tvs[m.from]) {
     const tv = live.tvs[m.from];
+    if (m.oid && m.oid !== tv.oid) return;
+    RBSignal.count(m.cand, tv.them);
     if (tv.ready) { try { await tv.pc.addIceCandidate(m.cand); } catch (e) { /* */ } } else tv.pending.push(m.cand);
   } else if (m.type === 'bye' && live.tvs[m.from]) stopTv(m.from);
   else if (m.type === 'reply' && isApproved(m.from, 'cam') && m.slot >= 0 && m.slot < N) {

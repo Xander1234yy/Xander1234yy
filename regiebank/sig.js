@@ -36,5 +36,15 @@ window.RBSignal = (() => {
     return unlocking;
   }
   const ipUnlocked = () => unlocked;
-  return { connect, ICE, rid, unlockIce, ipUnlocked, webkit };
+  /* telt netwerkadressen: L = lokaal ip, M = lokaal verborgen (.local), I = via internet, T = turn */
+  function count(c, k) {
+    const s = typeof c === 'string' ? c : (c && c.candidate) || '';
+    const t = (s.match(/ typ (\w+)/) || [])[1]; if (!t) return;
+    const a = s.split(' ')[4] || '';
+    const key = t === 'host' ? (/\.local$/.test(a) ? 'M' : 'L') : t === 'srflx' || t === 'prflx' ? 'I' : t === 'relay' ? 'T' : '';
+    if (key) k[key] = (k[key] || 0) + 1;
+  }
+  const countSdp = (sdp, k) => (sdp || '').split(/\r?\n/).forEach((l) => { if (l.startsWith('a=candidate:')) count(l.slice(2), k); });
+  const fmt = (k) => `L${k.L || 0} M${k.M || 0} I${k.I || 0}${k.T ? ' T' + k.T : ''}`;
+  return { connect, ICE, rid, unlockIce, ipUnlocked, webkit, count, countSdp, fmt };
 })();

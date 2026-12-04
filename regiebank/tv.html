@@ -60,22 +60,29 @@ body.live{cursor:none}
   };
   function hello() { if (sig) sig.send({ type: 'hello', from: cid, kind: 'tv', view, name: $('#name').value.trim() || 'Tv' }); }
   function later() { clearTimeout(retry); retry = setTimeout(hello, 2500); }
-  let hintT = null;
+  let hintT = null, diagT = null, regieK = {}, curOid = '';
   const gather = (p, ms) => new Promise((res) => { if (p.iceGatheringState === 'complete') return res(); const t = setTimeout(res, ms); p.addEventListener('icegatheringstatechange', () => { if (p.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
   async function onOffer(m) {
     if (pc) { try { pc.close(); } catch (e) {} }
-    if (!Array.isArray(pending)) pending = [];
+    if (!Array.isArray(pending) || (curOid && m.oid !== curOid)) pending = [];
+    curOid = m.oid || '';
     st('Beeld ontvangen, verbinden…', true);
     clearTimeout(hintT);
     hintT = setTimeout(() => { if (!pc || pc.connectionState !== 'connected') st($('#st').textContent.replace(/ · Lukt.*$/, '') + ' · Lukt het niet? Zelfde wifi? Anders TURN-server invullen op de regie (Uitvoer).', true); }, 15000);
     pc = new RTCPeerConnection({ iceServers: ice });
     const me = pc;
     pc.ontrack = (e) => { const v = $('#v'); const s = e.streams[0] || new MediaStream([e.track]); if (v.srcObject !== s) { v.srcObject = s; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); } };
-    pc.onicecandidate = (e) => { if (e.candidate && me === pc) sig.send({ type: 'tvice', to: 'mixer', from: cid, cand: e.candidate.toJSON() }); };
-    const kinds = { host: 0, srflx: 0, relay: 0 };
-    const diag = () => `Verbinden… (${pc.iceConnectionState}) · eigen adressen: lokaal ${kinds.host}, internet ${kinds.srflx}${kinds.relay ? ', turn ' + kinds.relay : ''} · regie: lokaal ${(m.sdp.match(/typ host/g) || []).length}`;
-    pc.addEventListener('icecandidate', (e) => { if (e.candidate) { const t = (e.candidate.candidate.match(/typ (\w+)/) || [])[1]; if (t in kinds) kinds[t]++; } });
-    pc.oniceconnectionstatechange = () => { if (me === pc && pc.connectionState !== 'connected' && pc.iceConnectionState !== 'connected') st(diag(), true); };
+    pc.onicecandidate = (e) => { if (e.candidate && me === pc) sig.send({ type: 'tvice', to: 'mixer', from: cid, oid: m.oid, cand: e.candidate.toJSON() }); };
+    const mine = {}, theirs = {};
+    RBSignal.countSdp(m.sdp, theirs); regieK = theirs;
+    pc.addEventListener('icecandidate', (e) => { if (e.candidate) RBSignal.count(e.candidate, mine); });
+    clearInterval(diagT);
+    diagT = setInterval(() => {
+      if (me !== pc) return clearInterval(diagT);
+      if (pc.connectionState === 'connected') return;
+      const tail = $('#st').textContent.includes('Lukt het niet') ? ' · Lukt het niet? Zelfde wifi? Anders TURN-server op de regie (Uitvoer).' : '';
+      st(`Verbinden… ice:${pc.iceConnectionState} verzamelen:${pc.iceGatheringState} · tv ${RBSignal.fmt(mine)} · regie ${RBSignal.fmt(theirs)} · mic:${RBSignal.ipUnlocked() ? 'ja' : 'nee'}${tail}`, true);
+    }, 1000);
     pc.onconnectionstatechange = () => {
       if (me !== pc) return;
       const s = pc.connectionState;
@@ -88,13 +95,13 @@ body.live{cursor:none}
     await pc.setLocalDescription(await pc.createAnswer());
     await gather(pc, 2000);
     if (me !== pc) return;
-    sig.send({ type: 'tvanswer', from: cid, sdp: pc.localDescription.sdp });
+    sig.send({ type: 'tvanswer', from: cid, oid: m.oid, sdp: pc.localDescription.sdp });
   }
   function onMsg(m) {
     if (m.type === 'go' && m.to === cid) { if (m.ice && m.ice.length) ice = m.ice; st('Toegestaan, beeld laden…', true); }
     else if (m.type === 'deny' && m.to === cid) { st('Gestopt door de regie', true); if (pc) pc.close(); pc = null; $('#v').srcObject = null; document.body.classList.remove('live'); }
     else if (m.type === 'tvoffer' && m.to === cid) onOffer(m).catch(() => later());
-    else if (m.type === 'tvice' && m.to === cid) { if (pc && pending === null) pc.addIceCandidate(m.cand).catch(() => {}); else if (pending) pending.push(m.cand); }
+    else if (m.type === 'tvice' && m.to === cid) { if (m.oid && curOid && m.oid !== curOid) { if (pending) pending.push(m.cand); return; } RBSignal.count(m.cand, regieK); if (pc && pending === null) pc.addIceCandidate(m.cand).catch(() => {}); else if (pending) pending.push(m.cand); }
     else if (m.type === 'request' && m.slot === 'all' && (!pc || pc.connectionState !== 'connected')) hello();
   }
   $('#f').addEventListener('submit', (e) => {
