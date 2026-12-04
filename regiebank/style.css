@@ -302,3 +302,12 @@ body{background:#070707}
 .tvcode{display:flex;flex-direction:column;gap:2px;background:#0a0603;border:1px solid #000;border-radius:3px;padding:8px 10px;margin:6px 0;box-shadow:inset 0 1px 3px #000}
 .tvcode span{font-size:12px;color:#c98a4a;word-break:break-all}
 .tvcode b{font-size:26px;letter-spacing:.18em;color:#ff9a3c;text-shadow:0 0 8px rgba(255,140,40,.45)}
+/* toetsenbord: opdruk van de sneltoets op de knop */
+[data-kb]{position:relative}
+[data-kb]::after{content:attr(data-kb);position:absolute;top:2px;right:3px;font:600 8.5px/1 "IBM Plex Mono",monospace;letter-spacing:0;color:rgba(255,255,255,.42);text-shadow:none;pointer-events:none;text-transform:none}
+.big[data-kb]::after,.seg button.on[data-kb]::after,.key.on[data-kb]::after{color:rgba(0,0,0,.45)}
+.key.on[data-kb]::after,.bk.pgm .cap[data-kb]::after,.bk.pvw .cap[data-kb]::after{color:rgba(255,255,255,.6)}
+.kpress{transform:translateY(1px);filter:brightness(1.35)}
+.kbrow{gap:6px}
+.kbrow .mname{flex:1 1 120px}
+.kcap{font:600 11px "IBM Plex Mono",monospace;padding:4px 7px;border-radius:3px;border:1px solid #000;background:linear-gradient(180deg,#4a4a4e,#2a2a2c);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 0 #000;color:#e6e6e6}

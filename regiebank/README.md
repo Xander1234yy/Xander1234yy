@@ -34,7 +34,7 @@ Een productie-switcher in de browser: open hem in Safari op je iPad en je hebt e
 - **Logboek** van alles wat live ging, met **YouTube-hoofdstukken** om te kopiëren
 - **Laptop als ingang**: open de link van een ingang op een laptop en kies **Camera** (webcam) of **Deel scherm** (presentatie, video, game)
 - **Tv-uitgangen via het netwerk** (`tv.html`): elk scherm met een browser (smart-tv, Fire TV, laptop aan een tv) toont het programma of de multiview. Vul de regiecode in en sta het scherm toe op de iPad
-- **Toetsenbord**: 1–8 preview, Shift = live, 9 SSRC, spatie cut, Enter auto, F, K, T, L, R, P replay, Option+1–4 macro
+- **Toetsenbord**: elke knop heeft een sneltoets (staat klein op de knop) en is in te stellen in het tabblad Toetsen. Standaard: 1–8 preview, Shift+1–8 program, 9 SSRC, 0 zwart, spatie CUT, Enter AUTO, F FTB, ↑↓ T-bar, Q/W/E/A/D overgang, Z/X/V duur, K/N/L/T/S/C/B keys, Option+1–8 macro, P replay, R opname, numpad werkt ook
 
 ## Gebruik
 

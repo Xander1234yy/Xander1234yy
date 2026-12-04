@@ -1091,12 +1091,6 @@ tbar.addEventListener('pointerdown', (e) => { if (S.stingRun) return; tbar.setPo
 tbar.addEventListener('pointermove', (e) => { if (tbDrag) tbarMove(e); });
 tbar.addEventListener('pointerup', () => { tbDrag = null; });
 tbar.addEventListener('pointercancel', () => { tbDrag = null; });
-tbar.addEventListener('keydown', (e) => {
-  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-  e.preventDefault();
-  const d = (e.key === 'ArrowDown') === S.tFromTop ? 0.1 : -0.1;
-  S.prog = clamp(S.prog + d, 0, 1); if (S.prog >= 0.999) finishTrans(); else updateTbar();
-});
 const tbRO = new ResizeObserver(updateTbar); tbRO.observe(tbar);
 
 /* ================= audio ================= */
@@ -1466,7 +1460,10 @@ function renderBuses() {
   $('#onAir').classList.toggle('live', S.pgm !== 'black' && S.ftb.a < 1);
   $$('#inputList .num').forEach((n) => { const i = +n.dataset.i; n.className = `num ${onAirWeight(i) > 0 ? 'pgm' : involves(S.pvw, i) ? 'pvw' : ''}`; });
   sendTally();
+  keyHintsSoon();
 }
+let khT = 0;
+function keyHintsSoon() { if (khT) return; khT = requestAnimationFrame(() => { khT = 0; if (typeof keyHints === 'function') keyHints(); }); }
 const parseSrc = (v) => (/^\d$/.test(v) ? +v : v);
 $('#pgmBus').addEventListener('click', (e) => { const b = e.target.closest('.bk'); if (b) act('pgm', parseSrc(b.dataset.s)); });
 $('#pvwBus').addEventListener('click', (e) => { const b = e.target.closest('.bk'); if (b) act('pvw', parseSrc(b.dataset.s)); });
@@ -1475,9 +1472,11 @@ const RATES = [0.5, 1, 2];
 function renderTransSel() {
   $('#styles').innerHTML = STYLES.map(([k, n]) => `<button data-st="${k}" class="${S.trans.style === k ? 'on' : ''}">${n}</button>`).join('');
   $('#rates').innerHTML = RATES.map((r) => `<button data-r="${r}" class="${S.trans.rate === r ? 'on' : ''}">${String(r).replace('.', ',')}s</button>`).join('');
+  keyHintsSoon();
 }
 function renderMacroBtns() {
   $('#macroBtns').innerHTML = [0, 1, 2, 3].map((i) => `<button data-m="${i}" class="${live.macro?.i === i ? 'on' : ''} ${S.macros[i].steps.length ? '' : 'empty'}" title="${esc(S.macros[i].name)}">M${i + 1}</button>`).join('');
+  keyHintsSoon();
 }
 $('#styles').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act('style', b.dataset.st); });
 $('#rates').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act('rate', +b.dataset.r); });
@@ -1498,7 +1497,7 @@ const paneOn = (id) => $('#pane-' + id).classList.contains('on');
 $$('.tab').forEach((t) => t.addEventListener('click', () => {
   $$('.tab').forEach((x) => x.classList.toggle('on', x === t));
   $$('.pane').forEach((p) => p.classList.toggle('on', p.id === 'pane-' + t.dataset.tab));
-  ({ audio: renderAudio, out: renderOut, macros: renderMacros, scenes: renderScenes, keys: renderKeysPane, dir: renderDir })[t.dataset.tab]?.();
+  ({ audio: renderAudio, out: renderOut, macros: renderMacros, scenes: renderScenes, keys: renderKeysPane, dir: renderDir, kb: renderKbPane })[t.dataset.tab]?.();
 }));
 const typing = (sel) => document.activeElement?.closest?.(sel) && document.activeElement.matches('input[type=text], input:not([type])');
 
@@ -1774,7 +1773,7 @@ function renderKeysPane() {
       <div class="row"><button class="sbtn ${S.sting.luma ? 'on' : ''}" data-sluma>Zwart doorzichtig</button><span class="note">${live.sting?.ready ? 'Klaar' : S.sting.mediaId ? 'Laden…' : 'Geen video gekozen'}</span></div>
       <p class="note">Gebruik een video met een doorzichtige achtergrond, of met een zwarte achtergrond en "Zwart doorzichtig". Start met AUTO.</p>` : ''}
     ${['mix', 'push'].includes(tr.style) ? '<p class="note">Geen extra instellingen.</p>' : ''}
-    <p class="note kbd">1–8 preview · ⇧1–8 live · 9 SSRC · spatie cut · ↵ auto · F ftb · K key · T naam · L logo · R rec · P replay · ⌥1–4 macro</p>
+    <p class="note">Sneltoetsen: zie het tabblad Toetsen.</p>
   </div>`;
 }
 const keyForm = $('#keyForm');
@@ -2081,25 +2080,124 @@ $('#outForm').addEventListener('click', async (e) => {
   }
 });
 
-/* ================= keyboard ================= */
+/* ================= toetsenbord (instelbaar) ================= */
+const KB_ACTIONS = (() => {
+  const L = [];
+  for (let i = 0; i < N; i++) L.push([`pvw:${i}`, `Preview ${i + 1}`, 'Preview']);
+  [['ss', 'SSRC'], ['rpl', 'RPL'], ['black', 'BLK'], ['bars', 'BARS']].forEach(([v, n]) => L.push([`pvw:${v}`, `Preview ${n}`, 'Preview']));
+  for (let i = 0; i < N; i++) L.push([`pgm:${i}`, `Program ${i + 1}`, 'Program']);
+  [['ss', 'SSRC'], ['rpl', 'RPL'], ['black', 'BLK'], ['bars', 'BARS']].forEach(([v, n]) => L.push([`pgm:${v}`, `Program ${n}`, 'Program']));
+  L.push(['cut', 'CUT', 'Overgang'], ['auto', 'AUTO', 'Overgang'], ['ftb', 'FTB', 'Overgang'], ['tbar:+', 'T-bar omlaag', 'Overgang'], ['tbar:-', 'T-bar omhoog', 'Overgang']);
+  [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH'], ['sting', 'STING']].forEach(([v, n]) => L.push([`style:${v}`, n, 'Overgang']));
+  [0.5, 1, 2].forEach((r) => L.push([`rate:${r}`, `Duur ${String(r).replace('.', ',')} s`, 'Overgang']));
+  [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['score', 'SCORE'], ['count', 'KLOK'], ['brb', 'PAUZE']].forEach(([v, n]) => L.push([`tog:${v}`, n, 'Keys']));
+  for (let i = 0; i < 8; i++) L.push([`macro:${i}`, `Macro ${i + 1}`, "Macro's"]);
+  L.push(['replay', 'REPLAY', 'Overig'], ['rec', 'Opname start/stop', 'Overig'], ['still', 'Still maken', 'Overig'], ['fs', 'Schermvullend', 'Overig'], ['score:p0', 'Punt speler 1', 'Overig'], ['score:p1', 'Punt speler 2', 'Overig'], ['score:undo', 'Score terug', 'Overig']);
+  return L;
+})();
+const KB_DEFAULT = (() => {
+  const m = {};
+  for (let i = 0; i < N; i++) { m[`Digit${i + 1}`] = `pvw:${i}`; m[`Shift+Digit${i + 1}`] = `pgm:${i}`; m[`Numpad${i + 1}`] = `pvw:${i}`; }
+  Object.assign(m, {
+    Digit9: 'pvw:ss', 'Shift+Digit9': 'pgm:ss', Digit0: 'pvw:black', 'Shift+Digit0': 'pgm:black', Minus: 'pvw:rpl', 'Shift+Minus': 'pgm:rpl',
+    Space: 'cut', Enter: 'auto', NumpadEnter: 'auto', Numpad0: 'cut', KeyF: 'ftb', ArrowDown: 'tbar:+', ArrowUp: 'tbar:-',
+    KeyQ: 'style:mix', KeyW: 'style:dip', KeyE: 'style:wipe', KeyA: 'style:push', KeyD: 'style:sting',
+    KeyZ: 'rate:0.5', KeyX: 'rate:1', KeyV: 'rate:2',
+    KeyK: 'tog:key', KeyN: 'tog:dsk1', KeyL: 'tog:dsk2', KeyT: 'tog:ticker', KeyS: 'tog:score', KeyC: 'tog:count', KeyB: 'tog:brb',
+    'Alt+Digit1': 'macro:0', 'Alt+Digit2': 'macro:1', 'Alt+Digit3': 'macro:2', 'Alt+Digit4': 'macro:3', 'Alt+Digit5': 'macro:4', 'Alt+Digit6': 'macro:5', 'Alt+Digit7': 'macro:6', 'Alt+Digit8': 'macro:7',
+    KeyP: 'replay', KeyR: 'rec', KeyG: 'still', KeyO: 'fs', BracketLeft: 'score:p0', BracketRight: 'score:p1', Backspace: 'score:undo',
+  });
+  return m;
+})();
+let kbMap = { ...KB_DEFAULT }, kbShow = true, kbLearn = null;
+try { const k = JSON.parse(localStorage.getItem('regiebank-keys') || 'null'); if (k && k.map) { kbMap = k.map; kbShow = k.show !== false; } } catch (e) { /* */ }
+const kbSave = () => { try { localStorage.setItem('regiebank-keys', JSON.stringify({ map: kbMap, show: kbShow })); } catch (e) { /* */ } };
+const kbCombo = (e) => `${e.ctrlKey ? 'Ctrl+' : ''}${e.metaKey ? 'Cmd+' : ''}${e.altKey ? 'Alt+' : ''}${e.shiftKey ? 'Shift+' : ''}${e.code}`;
+const KB_NAMES = { Space: 'Spatie', Enter: '↵', NumpadEnter: 'Num↵', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backspace: '⌫', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`', Escape: 'Esc', Tab: 'Tab' };
+function kbPretty(c) {
+  const parts = c.split('+'), code = parts.pop();
+  const mod = parts.map((x) => ({ Ctrl: '⌃', Cmd: '⌘', Alt: '⌥', Shift: '⇧' }[x] || x)).join('');
+  const k = KB_NAMES[code] || code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num').replace(/^F(\d+)$/, 'F$1');
+  return mod + k;
+}
+const kbFor = (id) => Object.keys(kbMap).filter((c) => kbMap[c] === id);
+function kbEl(id) {
+  const [a, v] = id.split(':');
+  if (a === 'pvw' || a === 'pgm') return $(`#${a}Bus .bk[data-s="${v}"] .cap`);
+  if (a === 'tog') return $(`.key[data-k="${v}"]`);
+  if (a === 'style') return $(`#styles [data-st="${v}"]`);
+  if (a === 'rate') return $(`#rates [data-r="${v}"]`);
+  if (a === 'macro') return $(`#macroBtns [data-m="${v}"]`);
+  if (a === 'tbar') return $('#tbar .thandle');
+  return { cut: $('#cutBtn'), auto: $('#autoBtn'), ftb: $('#ftbBtn'), replay: $('#rplBtn'), rec: $('#recBtn'), fs: $('#fullBtn') }[a] || null;
+}
+function keyHints() {
+  $$('[data-kb]').forEach((el) => el.removeAttribute('data-kb'));
+  if (!kbShow) return;
+  for (const [id] of KB_ACTIONS) {
+    const el = kbEl(id), c = kbFor(id).find((x) => !x.startsWith('Numpad')) || kbFor(id)[0];
+    if (el && c && el.tagName !== 'DIV') el.dataset.kb = kbPretty(c);
+  }
+}
+function kbRun(id) {
+  const [a, v] = id.split(':');
+  if (a === 'pvw' || a === 'pgm') act(a, parseSrc(v));
+  else if (['cut', 'auto', 'ftb', 'rec', 'replay'].includes(a)) act(a);
+  else if (a === 'tog') act(S[v].on ? 'off' : 'on', v);
+  else if (a === 'style') act('style', v);
+  else if (a === 'rate') act('rate', +v);
+  else if (a === 'macro') runMacro(+v);
+  else if (a === 'tbar') {
+    if (S.stingRun) return;
+    const dpos = v === '+' ? 0.1 : -0.1, dp = S.tFromTop ? dpos : -dpos;
+    if (S.prog === 0 && dp > 0) onAirStart(S.pvw);
+    S.auto = false; S.prog = clamp(S.prog + dp, 0, 1);
+    if (S.prog >= 0.999) finishTrans(); else updateTbar();
+  }
+  else if (a === 'still') still();
+  else if (a === 'fs') { if ($('#fs').hidden) openFs(); else closeFs(); }
+  else if (a === 'score') { if (v === 'undo') scoreUndo(); else scorePoint(v === 'p0' ? 0 : 1); sendTally(); if (paneOn('keys')) renderKeysPane(); save(); }
+  const el = kbEl(id);
+  if (el) { el.classList.add('kpress'); setTimeout(() => el.classList.remove('kpress'), 140); }
+}
 document.addEventListener('keydown', (e) => {
+  if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) return;
+  if (kbLearn) {
+    e.preventDefault(); e.stopPropagation();
+    const id = kbLearn; kbLearn = null;
+    if (e.code === 'Escape') { renderKbPane(); return; }
+    if (e.code === 'Backspace' && !e.shiftKey) { kbFor(id).forEach((c) => delete kbMap[c]); }
+    else { const c = kbCombo(e); kbFor(id).forEach((x) => delete kbMap[x]); kbMap[c] = id; toast(`${KB_ACTIONS.find((x) => x[0] === id)?.[1]}: ${kbPretty(c)}`); }
+    kbSave(); keyHints(); renderKbPane(); return;
+  }
   if (e.target.matches('input, select, textarea')) return;
-  if (e.target.matches('button') && (e.code === 'Space' || e.key === 'Enter')) return;
-  const n = parseInt(e.code.replace('Digit', ''), 10);
-  if (e.code.startsWith('Digit') && e.altKey && n >= 1 && n <= 4) { e.preventDefault(); runMacro(n - 1); return; }
-  if (e.code.startsWith('Digit') && n >= 1 && n <= N) { e.preventDefault(); act(e.shiftKey ? 'pgm' : 'pvw', n - 1); return; }
-  if (e.code === 'Digit9') { e.preventDefault(); act(e.shiftKey ? 'pgm' : 'pvw', 'ss'); return; }
-  const k = e.key.toLowerCase();
-  const tog = (kk) => act(S[kk].on ? 'off' : 'on', kk);
-  if (e.code === 'Space') { e.preventDefault(); act('cut'); }
-  else if (e.key === 'Enter') { e.preventDefault(); act('auto'); }
-  else if (k === 'f') act('ftb');
-  else if (k === 'k') tog('key');
-  else if (k === 't') tog('dsk1');
-  else if (k === 'l') tog('dsk2');
-  else if (k === 'r') act('rec');
-  else if (k === 'p') act('replay');
-  else if (e.key === 'Escape') closeFs();
+  if (e.key === 'Escape' && !$('#fs').hidden) { closeFs(); return; }
+  const id = kbMap[kbCombo(e)];
+  if (!id) return;
+  e.preventDefault();
+  if (e.repeat && !id.startsWith('tbar')) return;
+  kbRun(id);
+}, true);
+function renderKbPane() {
+  if (!paneOn('kb')) return;
+  const groups = [...new Set(KB_ACTIONS.map((x) => x[2]))];
+  $('#kbForm').innerHTML = `<div class="card"><h3>Toetsenbord</h3>
+    <p class="note">Werkt met elk toetsenbord: van een laptop, een Bluetooth-toetsenbord bij de iPad, een losse numpad of een knoppenpaneel dat toetsen verstuurt (zoals een Stream Deck). Tik op een toets hieronder en druk daarna op de knop die je wilt gebruiken.</p>
+    <div class="row"><button class="sbtn ${kbShow ? 'on' : ''}" data-kbo="show">Toetsen op knoppen tonen</button><button class="sbtn" data-kbo="reset">Standaard herstellen</button></div></div>
+    ${groups.map((g) => `<div class="card"><h3>${esc(g)}</h3>${KB_ACTIONS.filter((x) => x[2] === g).map(([id, n]) => {
+      const cs = kbFor(id), learning = kbLearn === id;
+      return `<div class="row kbrow"><span class="mname">${esc(n)}</span>${cs.map((c) => `<span class="kcap">${esc(kbPretty(c))}</span>`).join('')}<button class="sbtn ${learning ? 'on' : ''}" data-kbl="${esc(id)}">${learning ? 'Druk op een toets…' : cs.length ? 'Wijzig' : 'Kies'}</button></div>`;
+    }).join('')}</div>`).join('')}
+    <p class="note">Tijdens het kiezen: Esc = annuleren, ⌫ = toets wissen.</p>`;
+}
+$('#kbForm').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.kbl) { kbLearn = kbLearn === b.dataset.kbl ? null : b.dataset.kbl; b.blur(); renderKbPane(); return; }
+  if (b.dataset.kbo === 'show') { kbShow = !kbShow; kbSave(); keyHints(); renderKbPane(); }
+  if (b.dataset.kbo === 'reset') {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Zeker weten?'; return; }
+    kbMap = { ...KB_DEFAULT }; kbSave(); keyHints(); renderKbPane(); toast('Standaard toetsen hersteld');
+  }
 });
 
 /* ================= misc ================= */
