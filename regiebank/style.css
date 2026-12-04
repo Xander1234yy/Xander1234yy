@@ -316,3 +316,8 @@ body{background:#070707}
 .slide img{width:100%;height:100%;object-fit:contain;display:block}
 .slide span{position:absolute;left:3px;bottom:2px;font:600 10px var(--sc,sans-serif);color:#fff;background:#000a;padding:0 4px;border-radius:2px}
 .slide.on{border-color:var(--lit-red,#ff2b20);box-shadow:0 0 10px rgba(255,43,32,.5)}
+/* naambalk: meerdere presentatoren */
+.people{display:flex;flex-direction:column;gap:2px}
+.person input{min-width:0;flex:1 1 0}
+.person.cur input{border-color:var(--amber)}
+.sbtn.live{background:#c8141a;color:#fff}

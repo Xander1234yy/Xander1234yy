@@ -31,7 +31,7 @@ const S = {
   ftb: { on: false, a: 0 },
   key: { on: false, a: 0, src: 0, mode: 'pip', size: 0.33, x: 0.62, y: -0.55, border: 4, bcolor: '#ffffff', kcolor: '#00ff00', sim: 0.18, smooth: 0.10, spill: 0.5 },
   ss: { layout: '2', boxes: [0, 1, 2, 3], bg: '#101010', border: 3, bcolor: '#ffffff' },
-  dsk1: { on: false, a: 0, name: 'Jan Jansen', sub: 'Presentator', accent: '#e0201b', pos: 'left' },
+  dsk1: { on: false, a: 0, name: 'Jan Jansen', sub: 'Presentator', accent: '#e0201b', pos: 'left', people: null, cur: 0 },
   dsk2: { on: false, a: 0, corner: 'tr', size: 0.14, opacity: 0.9, mediaId: '' },
   ticker: { on: false, a: 0, text: 'Welkom bij de uitzending  •  Volg ons online', speed: 120, bg: '#e0201b' },
   pres: { on: false, a: 0, mode: 'full', idx: 0, name: '', src: 'file' },
@@ -64,7 +64,7 @@ function snapshot() {
     pgm: S.pgm, pvw: S.pvw, trans: S.trans, sting: S.sting,
     key: keep(S.key, ['src', 'mode', 'size', 'x', 'y', 'border', 'bcolor', 'kcolor', 'sim', 'smooth', 'spill']),
     ss: S.ss,
-    dsk1: keep(S.dsk1, ['name', 'sub', 'accent', 'pos']), dsk2: keep(S.dsk2, ['corner', 'size', 'opacity', 'mediaId']),
+    dsk1: keep(S.dsk1, ['name', 'sub', 'accent', 'pos', 'people', 'cur']), dsk2: keep(S.dsk2, ['corner', 'size', 'opacity', 'mediaId']),
     ticker: keep(S.ticker, ['text', 'speed', 'bg']), pres: keep(S.pres, ['mode', 'idx', 'name', 'src']),
     count: keep(S.count, ['label', 'mins']), brb: keep(S.brb, ['title', 'sub', 'bg']),
     onAir: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
@@ -1335,9 +1335,22 @@ function setKeyer(k, on) { if (S[k].on !== on) logEv(`${KEYER_NAMES[k]} ${on ? '
 const ACTIONS = {
   pvw: { n: 'Preview', v: 'src' }, pgm: { n: 'Programma', v: 'src' }, cut: { n: 'Cut' }, auto: { n: 'Auto' }, ftb: { n: 'Fade to black' },
   on: { n: 'Keyer aan', v: 'keyer' }, off: { n: 'Keyer uit', v: 'keyer' }, style: { n: 'Overgang', v: 'style' }, rate: { n: 'Duur (s)', v: 'num' },
-  replay: { n: 'Replay op programma' }, ptz: { n: 'Zoom-preset', v: 'ptz' },
+  replay: { n: 'Replay op programma' }, ptz: { n: 'Zoom-preset', v: 'ptz' }, person: { n: 'Presentator kiezen', v: 'person' },
   wait: { n: 'Wacht (s)', v: 'num' }, rec: { n: 'Opname start/stop' }, scene: { n: 'Scène laden', v: 'scene' },
 };
+/* naambalk: lijst met presentatoren; de gekozen persoon staat in beeld */
+function fixPeople() {
+  const d = S.dsk1;
+  if (!Array.isArray(d.people) || !d.people.length) d.people = [{ name: d.name || '', sub: d.sub || '' }];
+  d.cur = clamp(+d.cur || 0, 0, d.people.length - 1);
+}
+function pickPerson(i) {
+  fixPeople();
+  const d = S.dsk1, p = d.people[i];
+  if (!p) return;
+  d.cur = i; d.name = p.name; d.sub = p.sub;
+  logEv(`Naambalk: ${p.name || '(leeg)'}`); sendTally(); save();
+}
 function exec(a, v) {
   switch (a) {
     case 'pvw': setPvw(v); break;
@@ -1353,6 +1366,7 @@ function exec(a, v) {
     case 'scene': recallScene(v); break;
     case 'replay': replayStart(true); break;
     case 'ptz': ptzGo(v); break;
+    case 'person': pickPerson(+v); if (paneOn('keys')) renderKeysPane(); break;
     default: break;
   }
 }
@@ -2110,7 +2124,14 @@ function renderKeysPane() {
     <div class="row"><label>Kleuren</label><input type="color" data-f="bg" value="${esc(ss.bg)}" aria-label="Achtergrond"><input type="color" data-f="bcolor" value="${esc(ss.bcolor)}" aria-label="Rand"></div>
   </div>
   <div class="card" data-g="dsk1"><h3>Naambalk ${onBtn('dsk1')}</h3>
-    ${txt('name', 'Naam', d1.name, 40)}${txt('sub', 'Functie', d1.sub)}
+    <div class="people">${(fixPeople(), d1.people).map((p, i) => `<div class="row person ${i === d1.cur ? 'cur' : ''}">
+      <button class="sbtn ${i === d1.cur ? 'on' : ''}" data-person="${i}" title="Deze presentator kiezen">${i + 1}</button>
+      <input type="text" data-pp="${i}" data-pk="name" maxlength="40" value="${esc(p.name)}" placeholder="Naam" aria-label="Naam ${i + 1}">
+      <input type="text" data-pp="${i}" data-pk="sub" maxlength="60" value="${esc(p.sub)}" placeholder="Functie" aria-label="Functie ${i + 1}">
+      <button class="sbtn ${i === d1.cur && d1.on ? 'live' : ''}" data-plive="${i}" title="Kiezen en meteen in beeld">LIVE</button>
+      ${d1.people.length > 1 ? `<button class="sbtn" data-pdel="${i}" title="Verwijderen" aria-label="Presentator ${i + 1} verwijderen">×</button>` : ''}
+    </div>`).join('')}</div>
+    <div class="row"><button class="sbtn" data-padd>+ Presentator</button></div>
     <div class="row"><label>Plaats</label>${[['left', 'Links'], ['center', 'Midden'], ['right', 'Rechts']].map(([v, n]) => `<button class="sbtn ${d1.pos === v ? 'on' : ''}" data-tpos="${v}">${n}</button>`).join('')}<input type="color" data-f="accent" value="${esc(d1.accent)}" aria-label="Accentkleur"></div>
   </div>
   <div class="card" data-g="dsk2"><h3>Logo ${onBtn('dsk2')}</h3>
@@ -2145,6 +2166,12 @@ const keyForm = $('#keyForm');
 const grp = (e) => e.target.closest('.card')?.dataset.g;
 const grpObj = (g) => (g === 'trans' ? S.trans : S[g]);
 keyForm.addEventListener('input', (e) => {
+  if (e.target.dataset.pp !== undefined) {
+    fixPeople();
+    const i = +e.target.dataset.pp, k = e.target.dataset.pk, p = S.dsk1.people[i];
+    if (p) { p[k] = e.target.value; if (i === S.dsk1.cur) S.dsk1[k] = e.target.value; save(); }
+    return;
+  }
   if (e.target.dataset.sf === 'cut') { S.sting.cut = +e.target.value; e.target.nextElementSibling.textContent = `${Math.round(S.sting.cut * 100)}%`; save(); return; }
   const g = grp(e), f = e.target.dataset.f; if (!g || !f || ['logo', 'logomedia', 'sting'].includes(f)) return;
   if (e.target.tagName === 'SELECT') return;
@@ -2183,6 +2210,18 @@ keyForm.addEventListener('click', (e) => {
   else if (ds.kc) S.key.kcolor = ds.kc;
   else if (ds.ssl) { S.ss.layout = ds.ssl; renderBuses(); }
   else if (ds.tpos) S.dsk1.pos = ds.tpos;
+  else if (ds.person !== undefined) act('person', +ds.person);
+  else if (ds.plive !== undefined) { act('person', +ds.plive); if (!S.dsk1.on) act('on', 'dsk1'); }
+  else if (ds.pdel !== undefined) {
+    fixPeople(); const d = S.dsk1, i = +ds.pdel;
+    if (d.people.length > 1) { d.people.splice(i, 1); if (d.cur > i || d.cur >= d.people.length) d.cur = Math.max(0, d.cur - 1); pickPerson(d.cur); }
+  }
+  else if (ds.padd !== undefined) {
+    fixPeople(); S.dsk1.people.push({ name: '', sub: '' });
+    renderKeysPane(); save();
+    const ins = $('#keyForm').querySelectorAll('[data-pk="name"]'); ins[ins.length - 1]?.focus();
+    return;
+  }
   else if (ds.corner) S.dsk2.corner = ds.corner;
   else if (ds.wipe) S.trans.wipe = ds.wipe;
   else if (ds.sluma !== undefined) S.sting.luma = !S.sting.luma;
@@ -2210,6 +2249,7 @@ function valueField(a, v) {
   if (A.v === 'keyer') return `<select data-mv>${KEYERS.map((k) => `<option value="${k}" ${v === k ? 'selected' : ''}>${KEYER_NAMES[k]}</option>`).join('')}</select>`;
   if (A.v === 'style') return `<select data-mv>${STYLES.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>`;
   if (A.v === 'ptz') return `<select data-mv>${S.inputs.map((x, i) => [0, 1, 2, 3, -1].map((k) => `<option value="${i}:${k}">${i + 1} ${esc(x.name)} · ${k < 0 ? 'reset' : 'P' + (k + 1)}</option>`).join('')).join('')}</select>`;
+  if (A.v === 'person') { fixPeople(); return `<select data-mv>${S.dsk1.people.map((p, i) => `<option value="${i}">${i + 1} ${esc(p.name || '(leeg)')}</option>`).join('')}</select>`; }
   if (A.v === 'scene') return `<select data-mv>${scenes.length ? scenes.map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('') : '<option value="">Geen scènes</option>'}</select>`;
   return `<input type="text" inputmode="decimal" data-mv value="1" style="flex:0 1 70px">`;
 }
@@ -2691,6 +2731,7 @@ function frame2(now) {
 
 /* ================= start ================= */
 load();
+fixPeople();
 initGL();
 setRes(S.res);
 restorePres().then(() => { if (paneOn('keys')) renderKeysPane(); });
