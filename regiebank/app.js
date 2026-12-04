@@ -1427,7 +1427,19 @@ function setStreamState(s) { streamState = s; const el = $('#streamState'); if (
 
 /* ================= output window / fullscreen / scherm wakker ================= */
 window.regiebankOutput = pgmC;
-function openWin() { const w = window.open('output.html', 'regiebank-uit', 'popup,width=1280,height=720'); if (!w) toast('Venster geblokkeerd'); }
+window.regiebankMV = mv;
+/* kabel-uitgang: venster voor een tv/beamer via HDMI/USB-C of een iPad via Sidecar. Werkt zonder wifi of internet. */
+function openWin(kind) {
+  const mvw = kind === 'mv';
+  const w = window.open(mvw ? 'output.html#mv' : 'output.html', mvw ? 'regiebank-uit-mv' : 'regiebank-uit', 'popup,width=1280,height=720');
+  if (!w) { toast('Venster geblokkeerd: sta pop-ups toe voor deze site'); return; }
+  toast('Sleep het venster naar de tv en klik erin voor schermvullend');
+  /* Chrome/Edge: direct naar het tweede scherm verplaatsen */
+  if (window.getScreenDetails) window.getScreenDetails().then((d) => {
+    const ext = d.screens.find((x) => x !== d.currentScreen);
+    if (ext) { try { w.moveTo(ext.availLeft, ext.availTop); w.resizeTo(ext.availWidth, ext.availHeight); } catch (e) { /* */ } }
+  }).catch(() => {});
+}
 function openFs() {
   const fs = $('#fs'); fs.hidden = false;
   const req = fs.requestFullscreen || fs.webkitRequestFullscreen;
@@ -2083,8 +2095,11 @@ function renderOut() {
     <div class="row"><button class="sbtn red ${live.whip ? 'on' : ''}" data-o="stream">${live.whip ? 'Stop stream' : 'Start stream'}</button><span class="note" id="streamState">${esc(streamState)}</span></div>
     <p class="note">Werkt met diensten die WHIP ondersteunen, zoals Cloudflare Stream. Die kan het weer doorsturen naar YouTube of Twitch.</p>
   </div>
-  <div class="card"><h3>Tv / beamer via kabel</h3>
-    <div class="row"><button class="sbtn" data-o="win">Uitvoervenster</button><button class="sbtn" data-o="fs">Schermvullend</button><button class="sbtn" data-o="still">Still</button></div>
+  <div class="card"><h3>Tv / beamer via kabel (geen wifi nodig)</h3>
+    <div class="row"><button class="sbtn" data-o="win">Kabel-uitgang programma</button><button class="sbtn" data-o="winmv">Kabel-uitgang multiview</button></div>
+    <div class="row"><button class="sbtn" data-o="fs">Schermvullend hier</button><button class="sbtn" data-o="still">Still</button></div>
+    <p class="note">Sluit de tv aan met HDMI of USB-C, open een kabel-uitgang, sleep het venster naar de tv en klik erin voor schermvullend. Een iPad kan ook als tv: zet hem via Sidecar (Mac › Beeldscherm) met een kabel als tweede scherm.</p>
+    <p class="note">Camera's zonder wifi: een USB-webcam, een HDMI-naar-USB-capturestick of een iPhone met kabel (Continuity Camera) verschijnen bij Ingangen › Camera. De regie werkt na één keer openen ook zonder internet.</p>
   </div>
   <div class="card"><h3>Afstandsbediening</h3>
     <div class="remote"><div class="qr">${qrSvg(ctlLink())}</div><div class="rinfo"><p class="note">Scan met een telefoon om de regie op afstand te bedienen: schakelen, graphics, score en macro's.</p>
@@ -2129,6 +2144,7 @@ $('#outForm').addEventListener('click', async (e) => {
   if (o === 'stream') { if (live.whip) stopStream(); else startStream(); }
   if (o === 'fs') openFs();
   if (o === 'win') openWin();
+  if (o === 'winmv') openWin('mv');
   if (o === 'still') still();
   if (o === 'copytv' || o === 'copytvmv') { const l = tvLink(o === 'copytvmv' ? 'mv' : 'pgm'); try { await navigator.clipboard.writeText(l); toast('Link gekopieerd'); } catch (err) { toast(l); } }
   if (o === 'copyctl') { try { await navigator.clipboard.writeText(ctlLink()); toast('Link gekopieerd'); } catch (err) { toast(ctlLink()); } }

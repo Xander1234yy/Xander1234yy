@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Regiebank – uitvoer</title>
+<title>Regiebank – kabel-uitgang</title>
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;object-fit:contain}
@@ -18,8 +18,8 @@ p{position:fixed;inset:auto 0 40%;margin:0;text-align:center;color:#666;font:15p
   const c = document.getElementById('c'), x = c.getContext('2d'), m = document.getElementById('m');
   function frame() {
     let src = null;
-    try { src = window.opener && !window.opener.closed ? window.opener.regiebankOutput : null; } catch (e) { src = null; }
-    if (src) { x.drawImage(src, 0, 0, c.width, c.height); m.hidden = true; }
+    try { src = window.opener && !window.opener.closed ? (location.hash === '#mv' ? window.opener.regiebankMV : window.opener.regiebankOutput) : null; } catch (e) { src = null; }
+    if (src) { if (c.width !== src.width || c.height !== src.height) { c.width = src.width; c.height = src.height; } x.drawImage(src, 0, 0, c.width, c.height); m.hidden = true; }
     else { x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); m.hidden = false; }
     requestAnimationFrame(frame);
   }
