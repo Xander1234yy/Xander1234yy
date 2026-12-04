@@ -47,17 +47,21 @@ button.on{background:#f08c00;color:#1a1000}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="sig.js"></script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 <script>
 {
   const $ = (s) => document.querySelector(s);
   const [room, slotStr] = decodeURIComponent(location.hash.slice(1)).split('-');
   const slot = parseInt(slotStr, 10) - 1;
-  const cid = RBSignal.rid(8);
-  let stream = null, pc = null, sig = null, facing = 'environment', hq = false, wake = null;
+  let cid = '';
+  try { cid = localStorage.getItem('regiebank-cid') || ''; } catch (e) {}
+  if (!cid) { cid = RBSignal.rid(10); try { localStorage.setItem('regiebank-cid', cid); } catch (e) {} }
+  const devName = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android-telefoon' : 'Camera';
+  let stream = null, pc = null, sig = null, facing = 'environment', hq = false, wake = null, ice = RBSignal.ICE, allowed = false;
   const st = (t) => { $('#st').textContent = t; };
   $('#tag').textContent = `CAM ${slot + 1}`;
   if (!room || !(slot >= 0 && slot < 8)) $('#info').textContent = 'Ongeldige link. Scan de QR-code in de regie opnieuw.';
-  else $('#info').textContent = `Regie ${room}, ingang ${slot + 1}. Zorg dat iPhone en iPad op hetzelfde wifi-netwerk zitten.`;
+  else $('#info').textContent = `Regie ${room}, ingang ${slot + 1}. Bij voorkeur op hetzelfde wifi-netwerk als de iPad.`;
 
   async function getMedia() {
     const v = { facingMode: facing, width: { ideal: hq ? 1920 : 1280 }, height: { ideal: hq ? 1080 : 720 }, frameRate: { ideal: 30 } };
@@ -69,7 +73,7 @@ button.on{background:#f08c00;color:#1a1000}
   async function offer() {
     if (!stream || !sig) return;
     if (pc) { try { pc.close(); } catch (e) {} }
-    pc = new RTCPeerConnection({ iceServers: RBSignal.ICE });
+    pc = new RTCPeerConnection({ iceServers: ice });
     stream.getTracks().forEach((t) => pc.addTrack(t, stream));
     try {
       const vs = pc.getSenders().find((s) => s.track && s.track.kind === 'video');
@@ -83,14 +87,16 @@ button.on{background:#f08c00;color:#1a1000}
       if (me !== pc) return;
       const s = pc.connectionState;
       st(s === 'connected' ? 'Verbonden met de regie' : s === 'failed' ? 'Verbinding mislukt, opnieuw…' : s === 'disconnected' ? 'Verbinding weg…' : 'Verbinden…');
-      if (s === 'failed') setTimeout(offer, 1500);
+      if (s === 'failed') setTimeout(hello, 1500);
     };
     const o = await pc.createOffer();
     await pc.setLocalDescription(o);
     sig.send({ type: 'offer', from: cid, slot, sdp: pc.localDescription.sdp });
   }
   async function onMsg(m) {
-    if (m.type === 'request' && (m.slot === slot || m.slot === 'all')) offer();
+    if (m.type === 'request' && (m.slot === slot || m.slot === 'all')) hello();
+    else if (m.type === 'go' && m.to === cid) { allowed = true; if (m.ice && m.ice.length) ice = m.ice; st('Toegestaan, verbinden…'); offer(); }
+    else if (m.type === 'deny' && m.to === cid) { allowed = false; st('Geweigerd door de regie'); if (pc) pc.close(); pc = null; }
     else if (m.type === 'answer' && m.to === cid && pc) await pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
     else if (m.type === 'ice' && m.to === cid && pc) { try { await pc.addIceCandidate(m.cand); } catch (e) {} }
     else if (m.type === 'tally') {
@@ -100,14 +106,19 @@ button.on{background:#f08c00;color:#1a1000}
       $('#tag').textContent = `${slot + 1} ${nm || 'CAM'}${s === 'pgm' ? ' · LIVE' : s === 'pvw' ? ' · PREVIEW' : ''}`;
     } else if (m.type === 'kick' && m.slot === slot && m.keep !== cid) { st('Andere camera nam deze ingang over'); if (pc) pc.close(); pc = null; }
   }
+  function hello() {
+    if (!sig || !stream) return;
+    if (!allowed) st('Wacht op toestemming van de regie…');
+    sig.send({ type: 'hello', from: cid, slot, kind: 'cam', name: `${devName} (ingang ${slot + 1})` });
+  }
   async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {} }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); if (!pc || pc.connectionState !== 'connected') offer(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); if (!pc || pc.connectionState !== 'connected') hello(); } });
 
   $('#go').addEventListener('click', async () => {
     if (!room) return;
     try { stream = await getMedia(); } catch (e) { $('#info').textContent = 'Geen toegang tot camera of microfoon. Sta het toe in Instellingen › Safari.'; return; }
     $('#v').srcObject = stream; $('#start').hidden = true; keepAwake();
-    sig = RBSignal.connect(room, onMsg, (s) => { if (s === 'online') { st('Wacht op regie…'); offer(); } else if (s === 'error') st('Geen verbinding met internet'); });
+    sig = RBSignal.connect(room, onMsg, (s) => { if (s === 'online') hello(); else if (s === 'error') st('Geen verbinding met internet'); });
     if (!sig) st('Signaalserver niet bereikbaar');
   });
   async function swapTracks() {

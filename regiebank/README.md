@@ -18,6 +18,15 @@ Een productie-switcher in de browser: open hem in Safari op je iPad en je hebt e
 - **Opnemen** van het programmabeeld (MP4) plus optionele **ISO-opnames** per camera
 - **Livestream via WHIP** (bijvoorbeeld Cloudflare Stream, die het kan doorsturen naar YouTube of Twitch)
 - **Uitvoervenster** voor een tweede scherm en schermvullende uitvoer
+- **Toestemming**: een nieuwe iPhone of afstandsbediening moet eerst op de iPad worden toegestaan. Toegestane apparaten beheer je onder Uitvoer › Apparaten
+- **Afstandsbediening** (`remote.html`): een tweede telefoon kan schakelen en graphics, score, aftelklok en macro's bedienen
+- **Afspeellijst** als ingang, met resterende tijd op de multiview
+- **Stinger-overgang**: een video met alfakanaal of zwarte achtergrond ("zwart doorzichtig"), met instelbaar wisselpunt
+- **GPU-weergave** (WebGL, `gl.js`) voor chroma key op volle resolutie en minder warmte. Er is een automatische terugval op de processor
+- **720p of 1080p** uitvoer
+- **Audiovertraging** per kanaal (0–500 ms) om het geluid van iPhones gelijk te zetten met het beeld
+- **Veilige opnames**: elke seconde naar opslag (IndexedDB). Na een crash wordt de opname hersteld
+- **Scherm blijft aan** (wake lock) en de app **werkt offline** via een service worker (`sw.js`)
 - **Toetsenbord**: 1–8 preview, Shift = live, 9 SSRC, spatie cut, Enter auto, F, K, T, L, R, Option+1–4 macro
 
 ## Gebruik
@@ -33,7 +42,8 @@ Zet de map op Vercel, Netlify of GitHub Pages en open het adres op je iPad. Via 
 ## Beperkingen
 
 - iPadOS laat maar **één eigen camera tegelijk** draaien. Extra camera's komen van iPhones.
-- iPhone en iPad moeten op **hetzelfde wifi-netwerk** zitten. Er is geen TURN-server.
+- Zitten iPhone en iPad **niet op hetzelfde wifi**, bijvoorbeeld bij 4G, dan heb je een TURN-server nodig. Vul die in onder Uitvoer › TURN (bijvoorbeeld van Cloudflare of Metered).
+- Opnames zijn MP4 in Safari en WebM in Chrome.
 - Rechtstreeks RTMP naar YouTube of Twitch kan niet vanuit een browser. Gebruik WHIP.
 
 ## Tv of beamer via HDMI

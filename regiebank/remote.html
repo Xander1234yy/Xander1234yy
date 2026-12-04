@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#161616" />
+<title>Regiebank – afstandsbediening</title>
+<link rel="icon" href="icon.svg" />
+<style>
+:root{color-scheme:dark;--red:#e0201b;--green:#14a84b;--amber:#f08c00}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#141414;color:#ddd;font:15px/1.35 -apple-system,system-ui,sans-serif}
+body{padding:calc(8px + env(safe-area-inset-top)) 10px calc(16px + env(safe-area-inset-bottom));-webkit-user-select:none;user-select:none}
+header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+header b{letter-spacing:.12em;font-size:13px;color:#9a9a9a}
+#st{flex:1;font-size:12px;color:#888;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec{display:inline-block;width:10px;height:10px;border-radius:50%;background:#333}.rec.on{background:var(--red)}
+h2{font:600 11px -apple-system,system-ui;letter-spacing:.12em;color:#777;margin:14px 0 6px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.grid.k{grid-template-columns:repeat(4,1fr)}
+button{height:52px;border:1px solid #000;border-radius:3px;background:#2a2a2a;color:#ddd;font:600 14px -apple-system,system-ui;padding:0 4px;touch-action:manipulation}
+button small{display:block;font-weight:400;font-size:10px;color:#999;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+button.pgm{background:var(--red);color:#fff}button.pgm small{color:#fde}
+button.pvw{background:var(--green);color:#fff}button.pvw small{color:#dfe}
+button.on{background:var(--amber);color:#1a1000}
+button.big{height:64px;font-size:17px}
+button:active{filter:brightness(1.3)}
+button.empty{opacity:.4}
+.score{font:500 15px ui-monospace,Menlo,monospace;background:#0c0c0c;padding:8px 10px;border-radius:2px;margin-bottom:6px;white-space:pre}
+.wait{position:fixed;inset:0;display:grid;place-items:center;background:#0c0c0c;text-align:center;padding:24px;z-index:5}
+.wait[hidden]{display:none}
+.wait b{display:block;letter-spacing:.12em;color:#9a9a9a;margin-bottom:16px}
+.wait button{min-width:180px;background:#cfcfcf;color:#111}
+.wait p{color:#777;font-size:13px;max-width:320px;margin:16px auto 0}
+</style>
+</head>
+<body>
+<header><b>REGIEBANK</b><span id="rec" class="rec"></span><span id="st">Verbinden…</span></header>
+<h2>PROGRAMMA</h2><div id="pgm" class="grid"></div>
+<h2>PREVIEW</h2><div id="pvw" class="grid"></div>
+<h2>OVERGANG</h2>
+<div class="grid"><button class="big" data-a="cut">CUT</button><button class="big" data-a="auto">AUTO</button><button class="big" data-a="ftb" id="ftb">FTB</button><button class="big" data-a="rec" id="recBtn">REC</button></div>
+<h2>GRAPHICS</h2><div id="keys" class="grid k"></div>
+<h2>SCORE</h2>
+<div id="score" class="score"></div>
+<div class="grid" style="grid-template-columns:1fr 1fr 80px"><button data-sc="p0" id="sc0">+ 1</button><button data-sc="p1" id="sc1">+ 2</button><button data-sc="undo">Terug</button></div>
+<h2>AFTELKLOK</h2>
+<div class="grid" style="grid-template-columns:repeat(3,1fr)"><button data-ct="start" id="ctStart">Start</button><button data-ct="pause">Pauze</button><button data-ct="reset">Reset</button></div>
+<h2>MACRO'S</h2><div id="macros" class="grid"></div>
+
+<div id="wait" class="wait"><div>
+  <b>REGIEBANK · AFSTANDSBEDIENING</b>
+  <button id="go">Verbinden</button>
+  <p id="info"></p>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="sig.js"></script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+<script>
+{
+  const $ = (s) => document.querySelector(s);
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const room = decodeURIComponent(location.hash.slice(1)).split('-')[0];
+  let cid = '';
+  try { cid = localStorage.getItem('regiebank-cid') || ''; } catch (e) {}
+  if (!cid) { cid = RBSignal.rid(10); try { localStorage.setItem('regiebank-cid', cid); } catch (e) {} }
+  let sig = null, allowed = false, T = null;
+  const st = (t) => { $('#st').textContent = t; };
+  const KEYS = [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['score', 'SCORE'], ['count', 'KLOK'], ['brb', 'PAUZE']];
+  $('#info').textContent = room ? `Regie ${room}. De regie krijgt de vraag om deze telefoon toe te staan.` : 'Ongeldige link. Scan de QR-code in de regie (Uitvoer) opnieuw.';
+
+  function send(a, v) {
+    if (!allowed || !sig) return;
+    sig.send({ type: 'ctl', from: cid, a, v });
+    if (navigator.vibrate) navigator.vibrate(10);
+  }
+  function hello() { if (sig) sig.send({ type: 'hello', from: cid, kind: 'ctl', name: /iPhone/.test(navigator.userAgent) ? 'iPhone (afstandsbediening)' : 'Telefoon (afstandsbediening)' }); }
+  function busBtns(id, cur, cls) {
+    const srcs = [0, 1, 2, 3, 4, 5, 6, 7, 'ss', 'black'];
+    $('#' + id).innerHTML = srcs.map((s) => {
+      const n = s === 'ss' ? ['SSRC', 'Super'] : s === 'black' ? ['BLK', 'Zwart'] : [String(s + 1), (T.names || [])[s] || ''];
+      return `<button data-bus="${id}" data-s="${s}" class="${s === cur ? cls : ''}">${n[0]}<small>${esc(n[1])}</small></button>`;
+    }).join('');
+  }
+  function render() {
+    if (!T) return;
+    busBtns('pgm', T.bus.pgm, 'pgm'); busBtns('pvw', T.bus.pvw, 'pvw');
+    $('#keys').innerHTML = KEYS.map(([k, n]) => `<button data-k="${k}" class="${T.keyers[k] ? 'on' : ''}">${n}</button>`).join('');
+    $('#macros').innerHTML = (T.macros || []).map((m, i) => `<button data-m="${i}" class="${m ? '' : 'empty'}">M${i + 1}<small>${esc(m || 'leeg')}</small></button>`).join('');
+    $('#ftb').classList.toggle('on', !!T.ftb);
+    $('#recBtn').classList.toggle('on', !!T.rec); $('#rec').classList.toggle('on', !!T.rec);
+    $('#ctStart').classList.toggle('on', !!T.count);
+    $('#score').textContent = (T.score || []).map((r) => r.join('  ')).join('\n');
+    $('#sc0').textContent = `+ ${(T.p || [])[0] || 'Speler 1'}`; $('#sc1').textContent = `+ ${(T.p || [])[1] || 'Speler 2'}`;
+  }
+  function onMsg(m) {
+    if (m.type === 'go' && m.to === cid) { allowed = true; $('#wait').hidden = true; st(`Regie ${room} · verbonden`); }
+    else if (m.type === 'deny' && m.to === cid) { allowed = false; $('#wait').hidden = false; $('#info').textContent = 'Geweigerd door de regie.'; }
+    else if (m.type === 'request' && m.slot === 'all') hello();
+    else if (m.type === 'tally' && m.bus) { T = m; if (allowed) render(); }
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || b.id === 'go') return;
+    const d = b.dataset;
+    if (d.bus) send(d.bus, /^\d$/.test(d.s) ? +d.s : d.s);
+    else if (d.a) send(d.a);
+    else if (d.k) send(T && T.keyers[d.k] ? 'off' : 'on', d.k);
+    else if (d.m) send('macro', +d.m);
+    else if (d.sc) send('score', d.sc);
+    else if (d.ct) send('count', d.ct);
+  });
+  $('#go').addEventListener('click', () => {
+    if (!room) return;
+    $('#info').textContent = 'Wacht op toestemming van de regie…';
+    sig = RBSignal.connect(room, onMsg, (s) => { if (s === 'online') hello(); else if (s === 'error') st('Geen verbinding met internet'); });
+    if (!sig) st('Signaalserver niet bereikbaar');
+    try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
+  });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && sig) hello(); });
+}
+</script>
+</body>
+</html>

@@ -155,3 +155,12 @@ input.secret{-webkit-text-security:disc}
   .tbtn#fullBtn{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.ask{position:fixed;inset:0;display:grid;place-items:center;background:#000b;z-index:80;padding:20px}
+.ask[hidden]{display:none}
+.ask-card{background:#1c1c1c;border:1px solid #333;border-top:3px solid var(--amber);padding:18px 20px;max-width:380px;width:100%}
+.ask-card b{letter-spacing:.12em;color:var(--amber);font-size:13px}
+.ask-card p{margin:10px 0 14px;font-size:15px}
+.ask-card .row{justify-content:flex-end}
+.ask-card .sbtn{min-width:110px;height:44px}
+.plist li.cur span:first-child{color:var(--green);font-weight:600}
+.plist li span:last-child{display:flex;gap:4px}
