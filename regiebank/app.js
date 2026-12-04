@@ -34,7 +34,7 @@ const S = {
   dsk1: { on: false, a: 0, name: 'Jan Jansen', sub: 'Presentator', accent: '#e0201b', pos: 'left' },
   dsk2: { on: false, a: 0, corner: 'tr', size: 0.14, opacity: 0.9, mediaId: '' },
   ticker: { on: false, a: 0, text: 'Welkom bij de uitzending  •  Volg ons online', speed: 120, bg: '#e0201b' },
-  pres: { on: false, a: 0, mode: 'full', idx: 0, name: '' },
+  pres: { on: false, a: 0, mode: 'full', idx: 0, name: '', src: 'file' },
   count: { on: false, a: 0, label: 'We beginnen over', mins: 5, remain: 300, end: 0, running: false },
   brb: { on: false, a: 0, title: 'Zo terug', sub: 'De uitzending gaat zo verder', bg: '#101010' },
   audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
@@ -64,7 +64,7 @@ function snapshot() {
     key: keep(S.key, ['src', 'mode', 'size', 'x', 'y', 'border', 'bcolor', 'kcolor', 'sim', 'smooth', 'spill']),
     ss: S.ss,
     dsk1: keep(S.dsk1, ['name', 'sub', 'accent', 'pos']), dsk2: keep(S.dsk2, ['corner', 'size', 'opacity', 'mediaId']),
-    ticker: keep(S.ticker, ['text', 'speed', 'bg']), pres: keep(S.pres, ['mode', 'idx', 'name']),
+    ticker: keep(S.ticker, ['text', 'speed', 'bg']), pres: keep(S.pres, ['mode', 'idx', 'name', 'src']),
     count: keep(S.count, ['label', 'mins']), brb: keep(S.brb, ['title', 'sub', 'bg']),
     onAir: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
     audio: { master: S.audio.master, monitor: S.audio.monitor, limiter: S.audio.limiter, mic: { ...S.audio.mic, on: false }, ch: S.audio.ch },
@@ -915,13 +915,21 @@ function presImg(k) {
 }
 let presLast = null;
 function drawPres(x, w, h, a) {
-  if (a <= 0 || !live.slides.length) return;
-  const k = S.pres.idx; presImg(k + 1); presImg(k - 1);
-  const img = presImg(k) || presLast; if (!img) return;
-  presLast = img;
+  if (a <= 0) return;
+  let img, iw, ih;
+  if (typeof S.pres.src === 'number') {
+    /* PowerPoint live: het gedeelde PowerPoint-venster, exact en met animaties */
+    const el = live.src[S.pres.src]?.el; if (!el || !el.videoWidth) return;
+    img = el; iw = el.videoWidth; ih = el.videoHeight;
+  } else {
+    if (!live.slides.length) return;
+    const k = S.pres.idx; presImg(k + 1); presImg(k - 1);
+    img = presImg(k) || presLast; if (!img) return;
+    presLast = img; iw = img.width; ih = img.height;
+  }
   const s = sc(w), m = S.pres.mode;
   let bw, bh, bx, by;
-  const fit = (mw, mh) => { const r = Math.min(mw / img.width, mh / img.height); return [img.width * r, img.height * r]; };
+  const fit = (mw, mh) => { const r = Math.min(mw / iw, mh / ih); return [iw * r, ih * r]; };
   if (m === 'side') { [bw, bh] = fit(w * 0.66, h * 0.86); bx = w - bw - 40 * s; by = (h - bh) / 2; }
   else if (m === 'pip') { [bw, bh] = fit(w * 0.32, h * 0.32); bx = w - bw - 40 * s; by = h - bh - 40 * s; }
   else { [bw, bh] = fit(w, h); bx = (w - bw) / 2; by = (h - bh) / 2; }
@@ -1949,11 +1957,16 @@ function renderKeysPane() {
   const nBox = SS_LAYOUTS[ss.layout].length;
   $('#keyForm').innerHTML = `
   <div class="card" data-g="pres"><h3>Presentatie ${onBtn('pres')}</h3>
+    <div class="row"><label>Bron</label><button class="sbtn ${pr.src === 'file' ? 'on' : ''}" data-psrc="file">Bestand</button><button class="sbtn ${typeof pr.src === 'number' ? 'on' : ''}" data-psrc="live">PowerPoint live (exact)</button></div>
+    ${typeof pr.src === 'number' ? `<p class="note">${live.src[pr.src]?.stream ? '<span class="ok">● PowerPoint-venster verbonden</span> (ingang ' + (pr.src + 1) + ')' : 'Nog geen venster gekozen'}. Dit is je echte PowerPoint: lettertypes, animaties, overgangen en video's precies zoals jij ze gemaakt hebt.</p>
+    <p class="note"><b>Zo doe je het:</b> open je .pptx in PowerPoint, kies <b>Diavoorstelling › Diavoorstelling instellen › Bladeren door een persoon (venster)</b> en start de voorstelling. Klik hier op <b>Kies venster</b> en kies het PowerPoint-venster. Bladeren doe je in PowerPoint (klik erin, of gebruik je clicker).</p>
+    <div class="row"><button class="sbtn on" data-psrc="pick">${live.src[pr.src]?.stream ? 'Ander venster' : 'Kies venster'}</button></div>` : `
     <div class="row"><span class="sbtn file on">Presentatie laden<input type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pdf,application/pdf,image/*,.ppt,.key,.odp" multiple data-f="presfile"></span><span class="note">${live.slides.length ? `${esc(pr.name || 'Presentatie')} · dia ${pr.idx + 1} van ${live.slides.length}` : 'Nog niets geladen'}</span></div>
     ${live.presMsg === 'ppt' ? `<p class="note warn">Dit is een oud PowerPoint-bestand (.ppt) of Keynote. Bewaar hem als <b>.pptx</b> (PowerPoint: Bestand › Bewaar als › PowerPoint-presentatie; Keynote: Archief › Exporteer naar › PowerPoint) of als PDF, en laad hem opnieuw.</p>` : live.presMsg ? `<p class="note">${esc(live.presMsg)}</p>` : ''}
     ${live.slides.length ? `<div class="row"><button class="sbtn big2" data-pgo="prev">◀ Vorige</button><button class="sbtn big2" data-pgo="next">Volgende ▶</button></div>
     <div class="slides">${live.slides.map((sl, k) => `<button class="slide ${k === pr.idx ? 'on' : ''}" data-pgo="${k}" title="Dia ${k + 1}"><img alt="" src="${sl.url || (sl.url = URL.createObjectURL(sl.blob))}"><span>${k + 1}</span></button>`).join('')}</div>
     <p class="note">Ziet een dia er anders uit dan in PowerPoint (lettertype, effect)? Laad dan de PDF-versie (Bestand › Exporteren › PDF) voor een exacte kopie, of zet een ingang op <b>Scherm / venster</b> voor PowerPoint live met animaties.</p>` : '<p class="note">Kies je PowerPoint (.pptx), een PDF of een reeks afbeeldingen. Bladeren kan met de knoppen, de pijltjestoetsen, [ en ], of een presentatieclicker.</p>'}
+    `}
     <div class="row"><label>Plaats</label><button class="sbtn ${pr.mode === 'full' ? 'on' : ''}" data-pmode="full">Volledig beeld</button><button class="sbtn ${pr.mode === 'side' ? 'on' : ''}" data-pmode="side">Groot rechts</button><button class="sbtn ${pr.mode === 'pip' ? 'on' : ''}" data-pmode="pip">Klein</button></div>
   </div>
   <div class="card" data-g="key"><h3>Key 1 ${onBtn('key')}</h3>
@@ -2047,6 +2060,15 @@ keyForm.addEventListener('click', (e) => {
   else if (ds.wipe) S.trans.wipe = ds.wipe;
   else if (ds.sluma !== undefined) S.sting.luma = !S.sting.luma;
   else if (ds.pmode) S.pres.mode = ds.pmode;
+  else if (ds.psrc === 'file') S.pres.src = 'file';
+  else if (ds.psrc === 'live' || ds.psrc === 'pick') {
+    let i = typeof S.pres.src === 'number' && S.inputs[S.pres.src]?.type === 'screen' ? S.pres.src : S.inputs.findIndex((x) => x.type === 'screen');
+    if (i < 0) i = S.inputs.findIndex((x) => x.type === 'none');
+    if (i < 0) { toast('Geen vrije ingang: maak er een leeg bij Ingangen'); return; }
+    const inp = S.inputs[i]; inp.type = 'screen'; inp.name = 'PowerPoint'; inp.mediaId = ''; S.pres.src = i;
+    if (ds.psrc === 'pick' || !live.src[i]?.stream) startScreen(i).then(() => { renderKeysPane(); renderAll(); });
+    renderAll();
+  }
   else if (ds.pgo !== undefined) { presGo(ds.pgo); return; }
   else if (ds.ct) { if (ds.ct === 'start') countStart(); else if (ds.ct === 'pause') countPause(); else countReset(); }
   else return;
