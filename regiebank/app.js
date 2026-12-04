@@ -584,7 +584,7 @@ function ptzGo(v) {
 }
 
 /* ================= replay (herhaling met slow-motion) ================= */
-const RW = 1280, RH = 720; // replay in 720p
+const RW = 960, RH = 540; // replay-geheugen (lichter voor de Mac, scherp genoeg voor herhalingen)
 const rpC = mk(RW, RH), rpX = rpC.getContext('2d');
 const rpOut = mk(RW, RH), rpOX = rpOut.getContext('2d');
 rpOX.fillStyle = '#000'; rpOX.fillRect(0, 0, RW, RH);
@@ -598,7 +598,7 @@ let rpFmt = 'image/jpeg';
 })();
 function rpCapture(now) {
   const r = live.rp, src = S.replay.src;
-  if (now - r.last < 40 || r.busy > 2) return;
+  if (now - r.last < 40 || r.busy > 1) return;
   if (src === 'pgm' ? (S.pgm === 'rpl' || (S.prog > 0 && S.pvw === 'rpl')) : typeof src !== 'number') return;
   r.last = now;
   if (src === 'pgm') rpX.drawImage(pgmC, 0, 0, RW, RH); else drawSrc(rpX, src, RW, RH, curT);
@@ -608,7 +608,7 @@ function rpCapture(now) {
     if (!b) return;
     r.frames.push({ t: now, b });
     while (r.frames.length && r.frames[0].t < now - 30000) r.frames.shift();
-  }, rpFmt, 0.85);
+  }, rpFmt, 0.8);
 }
 const rpSeconds = () => { const f = live.rp.frames; return f.length > 1 ? (f[f.length - 1].t - f[0].t) / 1000 : 0; };
 function replayStart(onAir) {
@@ -1147,7 +1147,7 @@ function composeGL(isPgm) {
 /* ================= multiview ================= */
 let mvLayout = [];
 function sizeMv() {
-  const r = mv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const r = mv.getBoundingClientRect(), dpr = Math.min(live.outs?.length ? 1 : 1.5, window.devicePixelRatio || 1);
   mv.width = Math.round(r.width * dpr); mv.height = Math.round(r.height * dpr);
   const w = mv.width, bh = w / 2 * 9 / 16, sw = w / 4, sh = sw * 9 / 16;
   mvLayout = [{ id: 'pvw', x: 0, y: 0, w: w / 2, h: bh }, { id: 'pgm', x: w / 2, y: 0, w: w / 2, h: bh }];
@@ -1569,12 +1569,31 @@ function openWin(kind) {
   const mvw = kind === 'mv';
   const w = window.open(mvw ? 'output.html#mv' : 'output.html', mvw ? 'regiebank-uit-mv' : 'regiebank-uit', 'popup,width=1280,height=720');
   if (!w) { toast('Venster geblokkeerd: sta pop-ups toe voor deze site'); return; }
+  live.outs = (live.outs || []).filter((o) => o.win !== w && !o.win.closed);
+  live.outs.push({ win: w, mv: mvw, x: null });
+  setTimeout(sizeMv, 50);
   toast('Sleep het venster naar de tv en klik erin voor schermvullend');
   /* Chrome/Edge: direct naar het tweede scherm verplaatsen */
   if (window.getScreenDetails) window.getScreenDetails().then((d) => {
     const ext = d.screens.find((x) => x !== d.currentScreen);
     if (ext) { try { w.moveTo(ext.availLeft, ext.availTop); w.resizeTo(ext.availWidth, ext.availHeight); } catch (e) { /* */ } }
   }).catch(() => {});
+}
+/* kabel-uitgang: elk nieuw beeld direct in het venster op de tv zetten, in hetzelfde ritme als de regie (geen haperingen door twee klokken) */
+function pushOuts() {
+  if (!live.outs?.length) return;
+  live.outs = live.outs.filter((o) => {
+    try {
+      if (o.win.closed) return false;
+      if (!o.x) { const c = o.win.document.getElementById('c'); if (!c) return true; o.c = c; o.x = c.getContext('2d', { alpha: false }); }
+      const src = o.mv ? mv : pgmC;
+      if (o.c.width !== src.width || o.c.height !== src.height) { o.c.width = src.width; o.c.height = src.height; }
+      o.x.drawImage(src, 0, 0);
+      o.win.rbLast = Date.now();
+      return true;
+    } catch (e) { o.x = null; return !o.win.closed; }
+  });
+  if (!live.outs.length) sizeMv();
 }
 function openFs() {
   const fs = $('#fs'); fs.hidden = false;
@@ -2272,7 +2291,7 @@ function renderOut() {
   <div class="card"><h3>Tv / beamer via kabel (geen wifi nodig)</h3>
     <div class="row"><button class="sbtn" data-o="win">Kabel-uitgang programma</button><button class="sbtn" data-o="winmv">Kabel-uitgang multiview</button></div>
     <div class="row"><button class="sbtn" data-o="fs">Schermvullend hier</button><button class="sbtn" data-o="still">Still</button></div>
-    <p class="note">Sluit de tv aan met HDMI of USB-C, open een kabel-uitgang, sleep het venster naar de tv en klik erin voor schermvullend. Een iPad kan ook als tv: zet hem via Sidecar (Mac › Beeldscherm) met een kabel als tweede scherm.</p>
+    <p class="note">Sluit de tv aan met HDMI of USB-C, open een kabel-uitgang, sleep het venster naar de tv en klik erin voor schermvullend. <b>Belangrijk voor vloeiend beeld:</b> zet de tv als <b>uitgebreid scherm</b>, niet als spiegel (Systeeminstellingen › Beeldschermen › Gebruik als: Uitgebreid scherm). Spiegelen laat de Mac het hele regiescherm in tv-resolutie tekenen en maakt alles schokkerig. Een iPad kan ook als tv: zet hem via Sidecar (Mac › Beeldscherm) met een kabel als tweede scherm.</p>
     <p class="note">Camera's zonder wifi: een USB-webcam, een HDMI-naar-USB-capturestick of een iPhone met kabel (Continuity Camera) verschijnen bij Ingangen › Camera. De regie werkt na één keer openen ook zonder internet.</p>
   </div>
   <div class="card"><h3>Afstandsbediening</h3>
@@ -2503,6 +2522,7 @@ function frame(now) {
   rpCapture(now);
   if (paneOn('dir') && frameNo % 6 === 0) updateDirLive();
   if (!$('#fs').hidden) fsX.drawImage(pgmC, 0, 0);
+  pushOuts();
   applyAudio();
   if (paneOn('audio')) updateMeters();
   const cv = $('#ctView'); if (cv) cv.textContent = mmss(countRemain());
