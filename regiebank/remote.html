@@ -79,6 +79,7 @@ nav.views button{height:44px}
 .prow b{color:#888;text-align:center}.prow.cur input{border-color:#ffb21a}
 .prow button{height:44px}
 .hint{font-size:12px;color:#777;margin:4px 0}
+[hidden]{display:none!important}
 @media (min-width:900px){.set{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}}
 </style>
 </head>
@@ -241,7 +242,7 @@ nav.views button{height:44px}
     $('#score').textContent = T.pres && T.pres.n ? `${T.pres.name || 'Presentatie'} · dia ${T.pres.idx + 1} van ${T.pres.n}` : 'Geen presentatie geladen (laad hem op de regie bij Graphics)';
   }
   function onMsg(m) {
-    if (m.type === 'go' && m.to === cid) { allowed = true; $('#wait').hidden = true; st(LOCAL ? 'Zelfde computer · verbonden (via kabel/geen internet nodig)' : `Regie ${room} · verbonden`); }
+    if (m.type === 'go' && m.to === cid) { allowed = true; $('#wait').hidden = true; st(LOCAL ? (navigator.maxTouchPoints > 0 ? 'Let op: verbonden met de regie op DEZE iPad, niet met de Mac. Scan de QR-code op de Mac.' : 'Zelfde computer · verbonden (via kabel, geen internet nodig)') : `Regie ${room} · verbonden`); }
     else if (m.type === 'deny' && m.to === cid) { allowed = false; $('#wait').hidden = false; $('#info').textContent = 'Geweigerd door de regie.'; }
     else if (m.type === 'request' && m.slot === 'all') hello();
     else if (m.type === 'tally' && m.bus) { T = m; if (allowed) render(); }

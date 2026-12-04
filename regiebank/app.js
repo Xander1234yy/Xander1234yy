@@ -648,6 +648,7 @@ try {
 } catch (e) { live.bc = null; }
 const panelLink = () => `${baseUrl()}remote.html#local`;
 function openPanel() {
+  if (IS_TABLET) { toast('Het paneel-venster is voor de Mac. Op de iPad: scan de QR-code die op de Mac staat.'); return; }
   const w = window.open(panelLink(), 'rbpanel', 'popup,width=1180,height=820');
   if (!w) toast('Venster geblokkeerd: sta pop-ups toe');
 }
