@@ -1840,6 +1840,7 @@ $('#fullBtn').addEventListener('click', openFs);
 /* alleen beeld: de Mac toont alleen de multiview, bedienen doe je op de iPad (afstandsbediening) */
 function setMvOnly(on) {
   document.body.classList.toggle('mvonly', on);
+  if (!on) { document.body.classList.remove('drawer'); $('#setBtn').classList.remove('on'); }
   $('#mvOnlyBtn').classList.toggle('on', on);
   try { localStorage.setItem('regiebank-view', on ? 'mv' : ''); } catch (e) { /* */ }
   const card = $('#mvHint');
@@ -1848,6 +1849,13 @@ function setMvOnly(on) {
   requestAnimationFrame(() => { sizeMv(); updateTbar(); });
 }
 $('#mvOnlyBtn').addEventListener('click', () => setMvOnly(!document.body.classList.contains('mvonly')));
+/* in 'alleen beeld': instellingen als uitschuifpaneel rechts (standaard op Uitvoer) */
+$('#setBtn').addEventListener('click', () => {
+  const on = !document.body.classList.contains('drawer');
+  document.body.classList.toggle('drawer', on); $('#setBtn').classList.toggle('on', on);
+  if (on && !$('.tab.on[data-tab="out"]') && !live.drawerUsed) $('.tab[data-tab="out"]').click();
+  live.drawerUsed = true;
+});
 $('#mvHintClose').addEventListener('click', () => { live.ctlSeen = true; $('#mvHint').hidden = true; });
 try { if (localStorage.getItem('regiebank-view') === 'mv') setTimeout(() => setMvOnly(true), 0); } catch (e) { /* */ }
 $('#rplBtn').addEventListener('click', () => act('replay'));
