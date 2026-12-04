@@ -344,3 +344,8 @@ body.mvonly #padBtn{display:inline-flex;align-items:center}
 .glview{position:absolute;pointer-events:none;display:block}
 #mv.over{position:relative;z-index:1;background:transparent}
 .mv-wrap.drop{outline:3px dashed var(--amber);outline-offset:-3px}
+.vidgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.vidgrid .sbtn{height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.vidgrid .sbtn b{font-size:18px;color:inherit;letter-spacing:0}
+.vidgrid .sbtn small{font-size:10px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#vidBtn{background:linear-gradient(180deg,#2f6fd6,#1f4fa0);color:#fff}

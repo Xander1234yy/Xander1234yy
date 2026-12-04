@@ -24,6 +24,7 @@
       <span id="streamSt" class="onair live" hidden>STREAM</span>
       <span id="autoSt" class="onair auto" hidden>AUTO-REGIE</span>
       <button id="recBtn" class="rec" title="Opnemen (R)"><i></i><span id="recTime">REC</span></button>
+      <button id="vidBtn" class="tbtn" title="Video of afbeelding importeren en op een ingang zetten">Video importeren</button><input type="file" id="vidFile" accept="video/*,image/*" hidden>
       <button id="padBtn" class="tbtn" title="QR-code om de iPad als bedieningspaneel te koppelen">iPad koppelen</button>
       <button id="setBtn" class="tbtn" title="Instellingen (uitvoer, tv, opnemen, ingangen, graphics) openen naast het beeld">Instellingen</button>
       <button id="winBtn" class="tbtn" title="Programmabeeld in een apart venster, om naar de tv (HDMI) te slepen">Tv-venster</button>
@@ -117,6 +118,11 @@
     <div><b>IPAD ALS BEDIENINGSPANEEL</b><p>Scan deze code met de iPad (of open de link) en tik op Verbinden. Sta de iPad daarna hier toe.</p><code></code>
     <p><b>MET USB-C-KABEL (ZONDER INTERNET)</b><br>Sluit de iPad aan, kies op de Mac bij Bediening­scentrum › Scherm­synchronisatie de iPad (Sidecar), klik op Paneel-venster en sleep dat venster naar de iPad.</p>
     <div class="row"><button id="mvPanelWin" class="sbtn">Paneel-venster</button><button id="mvHintClose" class="sbtn">Verbergen</button></div></div>
+  </div>
+  <div id="vidAsk" class="ask" hidden>
+    <div class="ask-card"><b>OP WELKE INGANG?</b><p id="vidAskName"></p>
+      <div id="vidAskBtns" class="vidgrid"></div>
+      <div class="row"><button id="vidAskNo" class="sbtn">Annuleren</button></div></div>
   </div>
   <div id="toast" class="toast" role="status" hidden></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>

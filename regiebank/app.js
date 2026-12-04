@@ -1437,6 +1437,27 @@ mvWrap.addEventListener('drop', async (e) => {
   }
   save(); renderAll(); sendTally(true);
 });
+/* knop 'Video importeren': bestand kiezen, dan kiezen op welke ingang (1-8) */
+let vidPending = null;
+$('#vidBtn').addEventListener('click', () => { $('#vidFile').value = ''; $('#vidFile').click(); });
+$('#vidFile').addEventListener('change', () => {
+  const f = $('#vidFile').files[0]; if (!f) return;
+  vidPending = f;
+  $('#vidAskName').textContent = f.name;
+  $('#vidAskBtns').innerHTML = S.inputs.map((x, i) => `<button class="sbtn ${x.type === 'none' ? 'on' : ''}" data-vin="${i}"><b>${i + 1}</b><small>${esc(x.name)}</small></button>`).join('');
+  $('#vidAsk').hidden = false;
+});
+$('#vidAskNo').addEventListener('click', () => { vidPending = null; $('#vidAsk').hidden = true; });
+$('#vidAskBtns').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-vin]'); if (!b || !vidPending) return;
+  const i = +b.dataset.vin, f = vidPending; vidPending = null; $('#vidAsk').hidden = true;
+  toast('Importeren…');
+  const m = await addMedia(f); if (!m) return;
+  S.inputs[i].type = m.kind; S.inputs[i].name = f.name.replace(/\.[^.]+$/, '').slice(0, 16);
+  if (m.id) await attachMedia(i, m.id); else if (m.kind === 'video') useVideoBlob(i, f, f.name); else useImageBlob(i, f, f.name);
+  save(); renderAll(); sendTally(true);
+  toast(`${f.name} staat op ingang ${i + 1}. Kies hem bij Preview of op de iPad bij Video's.`);
+});
 mv.addEventListener('click', (e) => {
   const r = mv.getBoundingClientRect(), sx = mv.width / r.width;
   const px = (e.clientX - r.left) * sx, py = (e.clientY - r.top) * sx;
