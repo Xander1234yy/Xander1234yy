@@ -142,7 +142,10 @@ async function importShow(file) {
     for (const r of await DB.all('media').catch(() => [])) await DB.del('media', r.id).catch(() => {});
     for (const m of head.media || []) {
       const { off, size, type, ...meta } = m;
-      await DB.put('media', { ...meta, blob: file.slice(base + off, base + off + size, type) });
+      /* echte kopie van de bytes opslaan: een 'verwijzing' naar het gekozen bestand werkt op iPad/Safari na herladen niet meer
+         (iOS geeft maar tijdelijk toegang tot dat bestand), waardoor logo's en dia's leeg bleven */
+      const bytes = await file.slice(base + off, base + off + size).arrayBuffer();
+      await DB.put('media', { ...meta, blob: new Blob([bytes], { type: type || '' }) });
     }
     for (const k of SHOW_KEYS) { try { if (head.ls[k] != null) localStorage.setItem(k, head.ls[k]); else localStorage.removeItem(k); } catch (e) { /* */ } }
     try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); if (m.stream && !m.stream.token) m.stream.token = keep.token; if (m.turn && !m.turn.cred) m.turn.cred = keep.cred; Object.assign(m, { res: keep.res, fps: keep.fps, lite: keep.lite, gpu: keep.gpu }); localStorage.setItem('regiebank-misc', JSON.stringify(m)); } catch (e) { /* */ }
@@ -2154,7 +2157,9 @@ keyForm.addEventListener('input', (e) => {
 async function loadLogo(id) {
   const rec = id ? await mediaBlob(id) : null;
   if (!rec) { live.logo = null; return; }
-  const img = new Image(); img.src = URL.createObjectURL(rec.blob); live.logo = img;
+  const img = new Image();
+  img.onerror = () => { if (live.logo === img) toast('Logo kan niet geladen worden: kies het opnieuw bij Graphics › Logo (of open de show opnieuw)'); };
+  img.src = URL.createObjectURL(rec.blob); live.logo = img;
 }
 keyForm.addEventListener('change', async (e) => {
   const f = e.target.dataset.f, g = grp(e);
