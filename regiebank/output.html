@@ -15,7 +15,8 @@ p{position:fixed;inset:auto 0 40%;margin:0;text-align:center;color:#666;font:15p
 <p id="m" hidden>Geen verbinding met de regie. Open dit venster via Uitvoer → Uitvoervenster.</p>
 <script>
 {
-  const c = document.getElementById('c'), x = c.getContext('2d'), m = document.getElementById('m');
+  const c = document.getElementById('c'), x = c.getContext('2d', { alpha: false }), m = document.getElementById('m');
+  x.imageSmoothingQuality = 'high';
   function frame() {
     let src = null;
     try { src = window.opener && !window.opener.closed ? (location.hash === '#mv' ? window.opener.regiebankMV : window.opener.regiebankOutput) : null; } catch (e) { src = null; }

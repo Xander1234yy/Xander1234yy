@@ -44,7 +44,7 @@ button.on{background:#f08c00;color:#1a1000}
 <div class="ctl">
   <button id="flip">Draai</button>
   <button id="mic" class="on">Mic</button>
-  <button id="hq">720p</button>
+  <button id="hq" class="on">1080p</button>
   <button id="ui">Verberg</button>
 </div>
 <div id="msg" class="msg" hidden><small>REGIE</small><b id="msgText"></b><button data-rep="OK">OK</button> <button data-rep="Probleem">Probleem</button></div>
@@ -70,7 +70,7 @@ button.on{background:#f08c00;color:#1a1000}
   let devName = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android-telefoon' : 'Laptop';
   let screenMode = false;
   if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && !mobile) $('#share').hidden = false;
-  let stream = null, pc = null, sig = null, facing = 'environment', hq = false, wake = null, ice = RBSignal.ICE, allowed = false;
+  let stream = null, pc = null, sig = null, facing = 'environment', hq = true, wake = null, ice = RBSignal.ICE, allowed = false;
   const st = (t) => { $('#st').textContent = t; };
   $('#tag').textContent = `CAM ${slot + 1}`;
   if (!room || !(slot >= 0 && slot < 8)) $('#info').textContent = 'Ongeldige link. Scan de QR-code in de regie opnieuw.';
@@ -96,11 +96,13 @@ button.on{background:#f08c00;color:#1a1000}
     if (!stream || !sig) return;
     if (pc) { try { pc.close(); } catch (e) {} }
     pc = new RTCPeerConnection({ iceServers: ice });
+    stream.getVideoTracks().forEach((t) => { try { if (!screenMode) t.contentHint = 'motion'; } catch (e) {} });
     stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+    RBSignal.preferH264(pc);
     try {
       const vs = pc.getSenders().find((s) => s.track && s.track.kind === 'video');
       const p = vs.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
-      p.encodings[0].maxBitrate = hq ? 6e6 : 3e6; p.degradationPreference = 'maintain-resolution';
+      p.encodings[0].maxBitrate = hq ? 10e6 : 5e6; p.encodings[0].maxFramerate = 30; p.degradationPreference = 'maintain-resolution';
       vs.setParameters(p).catch(() => {});
     } catch (e) {}
     const me = pc;

@@ -46,5 +46,16 @@ window.RBSignal = (() => {
   }
   const countSdp = (sdp, k) => (sdp || '').split(/\r?\n/).forEach((l) => { if (l.startsWith('a=candidate:')) count(l.slice(2), k); });
   const fmt = (k) => `L${k.L || 0} M${k.M || 0} I${k.I || 0}${k.T ? ' T' + k.T : ''}`;
-  return { connect, ICE, rid, unlockIce, ipUnlocked, webkit, count, countSdp, fmt };
+  /* H.264 eerst: Apple-apparaten coderen/decoderen dat in hardware (scherper bij dezelfde bitrate, minder warm) */
+  function preferH264(pc) {
+    try {
+      const caps = RTCRtpSender.getCapabilities && RTCRtpSender.getCapabilities('video');
+      const tr = pc.getTransceivers().find((x) => x.sender.track && x.sender.track.kind === 'video');
+      if (!caps || !tr || !tr.setCodecPreferences) return;
+      const isH = (c) => /h264/i.test(c.mimeType), high = (c) => /profile-level-id=(64|4d)/.test(c.sdpFmtpLine || '') ? 1 : 0;
+      const h = caps.codecs.filter(isH).sort((a, b) => high(b) - high(a));
+      if (h.length) tr.setCodecPreferences([...h, ...caps.codecs.filter((c) => !isH(c))]);
+    } catch (e) { /* standaardvolgorde */ }
+  }
+  return { connect, ICE, rid, unlockIce, ipUnlocked, webkit, count, countSdp, fmt, preferH264 };
 })();

@@ -9,7 +9,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pad2 = (n) => String(n).padStart(2, '0');
 const mmss = (s) => { s = Math.max(0, Math.ceil(s)); return `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`; };
 let W = 1280, H = 720;
-const PW = 640, PH = 360, N = 8;
+const PW = 960, PH = 540, N = 8;
 const FONT = '"IBM Plex Sans Condensed", sans-serif';
 const sc = (w) => w / 1280;
 
@@ -326,24 +326,16 @@ async function startTv2(m) {
   const stream = view === 'mv' ? mv.captureStream(25) : programStream();
   const pc = new RTCPeerConnection({ iceServers: iceServers() });
   const q = tvQ();
-  stream.getVideoTracks().forEach((t) => { try { t.contentHint = q === 'scherp' ? 'detail' : 'motion'; } catch (e) { /* */ } });
+  stream.getVideoTracks().forEach((t) => { try { t.contentHint = q === 'scherp' ? '' : 'motion'; } catch (e) { /* */ } });
   stream.getTracks().forEach((t) => pc.addTrack(t, stream));
-  /* H.264 eerst: Apple-apparaten coderen en decoderen dat in hardware, veel sneller dan VP8 */
-  try {
-    const caps = RTCRtpSender.getCapabilities && RTCRtpSender.getCapabilities('video');
-    const tr = pc.getTransceivers().find((x) => x.sender.track && x.sender.track.kind === 'video');
-    if (caps && tr && tr.setCodecPreferences) {
-      const h = caps.codecs.filter((c) => /h264/i.test(c.mimeType)), rest = caps.codecs.filter((c) => !/h264/i.test(c.mimeType));
-      if (h.length) tr.setCodecPreferences([...h.sort((a, b) => (/42e01f/.test(b.sdpFmtpLine || '') ? 1 : 0) - (/42e01f/.test(a.sdpFmtpLine || '') ? 1 : 0)), ...rest]);
-    }
-  } catch (e) { /* standaardvolgorde */ }
+  RBSignal.preferH264(pc);
   try {
     const vs = pc.getSenders().find((x) => x.track && x.track.kind === 'video');
     const p = vs.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
     const big = view === 'pgm' && H > 720;
     Object.assign(p.encodings[0], q === 'scherp'
-      ? { maxBitrate: big ? 8e6 : 5e6, maxFramerate: 30 }
-      : { maxBitrate: 2.5e6, maxFramerate: 30, scaleResolutionDownBy: big ? H / 720 : 1 });
+      ? { maxBitrate: big ? 14e6 : 8e6, maxFramerate: 30, priority: 'high', networkPriority: 'high' }
+      : { maxBitrate: 5e6, maxFramerate: 30, scaleResolutionDownBy: big ? H / 720 : 1 });
     p.degradationPreference = q === 'scherp' ? 'maintain-resolution' : 'maintain-framerate';
     await vs.setParameters(p).catch(() => {});
   } catch (e) { /* standaard */ }
@@ -372,7 +364,7 @@ async function startTv2(m) {
   live.sig.send({ type: 'tvoffer', to: m.from, oid: tv.oid, sdp: pc.localDescription.sdp });
   renderOut();
 }
-function tvQ() { try { return localStorage.getItem('regiebank-tvq') || 'snel'; } catch (e) { return 'snel'; } }
+function tvQ() { try { return localStorage.getItem('regiebank-tvq2') || 'scherp'; } catch (e) { return 'scherp'; } }
 function tvStateShow(id) {
   const t = live.tvs[id], el = document.querySelector(`[data-tvst="${CSS.escape(id)}"]`);
   if (t && el) el.textContent = t.state; else if (t && !el) renderOut();
@@ -551,13 +543,14 @@ function ptzGo(v) {
 }
 
 /* ================= replay (herhaling met slow-motion) ================= */
-const rpC = mk(640, 360), rpX = rpC.getContext('2d');
-const rpOut = mk(640, 360), rpOX = rpOut.getContext('2d');
-rpOX.fillStyle = '#000'; rpOX.fillRect(0, 0, 640, 360);
+const RW = 1280, RH = 720; // replay in 720p
+const rpC = mk(RW, RH), rpX = rpC.getContext('2d');
+const rpOut = mk(RW, RH), rpOX = rpOut.getContext('2d');
+rpOX.fillStyle = '#000'; rpOX.fillRect(0, 0, RW, RH);
 // kies het snelste beeldformaat op dit apparaat (Safari: JPEG, Chrome: WebP)
 let rpFmt = 'image/jpeg';
 (async () => {
-  const t = mk(640, 360), tx = t.getContext('2d'); tx.fillStyle = '#345'; tx.fillRect(0, 0, 640, 360);
+  const t = mk(RW, RH), tx = t.getContext('2d'); tx.fillStyle = '#345'; tx.fillRect(0, 0, RW, RH);
   const time = (type) => new Promise((res) => { const t0 = performance.now(); t.toBlob((b) => res(b && b.type === type ? performance.now() - t0 : 1e9), type, 0.72); });
   const j = await time('image/jpeg'), w = await time('image/webp');
   rpFmt = w < j * 0.7 ? 'image/webp' : 'image/jpeg';
@@ -567,14 +560,14 @@ function rpCapture(now) {
   if (now - r.last < 40 || r.busy > 2) return;
   if (src === 'pgm' ? (S.pgm === 'rpl' || (S.prog > 0 && S.pvw === 'rpl')) : typeof src !== 'number') return;
   r.last = now;
-  if (src === 'pgm') rpX.drawImage(pgmC, 0, 0, 640, 360); else drawSrc(rpX, src, 640, 360, curT);
+  if (src === 'pgm') rpX.drawImage(pgmC, 0, 0, RW, RH); else drawSrc(rpX, src, RW, RH, curT);
   r.busy++;
   rpC.toBlob((b) => {
     r.busy--;
     if (!b) return;
     r.frames.push({ t: now, b });
     while (r.frames.length && r.frames[0].t < now - 30000) r.frames.shift();
-  }, rpFmt, 0.72);
+  }, rpFmt, 0.85);
 }
 const rpSeconds = () => { const f = live.rp.frames; return f.length > 1 ? (f[f.length - 1].t - f[0].t) / 1000 : 0; };
 function replayStart(onAir) {
@@ -605,7 +598,7 @@ function replayStep(dt) {
   for (const [k, bm] of p.cache) if (k < p.i - 2) { if (bm) bm.close(); p.cache.delete(k); }
   for (let k = p.i; k >= Math.max(0, p.i - 8); k--) {
     const bm = p.cache.get(k);
-    if (bm) { if (p.shown !== k) { rpOX.drawImage(bm, 0, 0, 640, 360); p.shown = k; } break; }
+    if (bm) { if (p.shown !== k) { rpOX.drawImage(bm, 0, 0, RW, RH); p.shown = k; } break; }
   }
   if (p.done && p.hold > 0.6 && S.replay.auto && S.pgm === 'rpl' && !S.auto && S.prog === 0 && p.ret != null && p.ret !== 'rpl') {
     S.pvw = p.ret; p.ret = null; renderBuses(); auto();
@@ -2130,7 +2123,7 @@ $('#outForm').addEventListener('click', async (e) => {
   if (b.dataset.share) return shareRec(live.recs[+b.dataset.share]);
   if (b.dataset.dl) return downloadRec(live.recs[+b.dataset.dl]);
   if (b.dataset.delrec) { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Zeker?'; return; } return deleteRec(live.recs[+b.dataset.delrec]); }
-  if (b.dataset.tvq) { try { localStorage.setItem('regiebank-tvq', b.dataset.tvq); } catch (err) { /* */ } Object.keys(live.tvs).forEach((id) => { const t = live.tvs[id]; startTv({ from: id, view: t.view, name: t.name }); }); renderOut(); return; }
+  if (b.dataset.tvq) { try { localStorage.setItem('regiebank-tvq2', b.dataset.tvq); } catch (err) { /* */ } Object.keys(live.tvs).forEach((id) => { const t = live.tvs[id]; startTv({ from: id, view: t.view, name: t.name }); }); renderOut(); return; }
   if (b.dataset.revoke) { const a = approved.splice(+b.dataset.revoke, 1)[0]; if (a && live.tvs[a.id]) stopTv(a.id); saveApproved(); renderOut(); return; }
   if (b.dataset.tvstop) { live.sig?.send({ type: 'deny', to: b.dataset.tvstop }); stopTv(b.dataset.tvstop); return; }
   if (b.dataset.res) {
