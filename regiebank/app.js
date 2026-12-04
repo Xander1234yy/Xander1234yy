@@ -84,6 +84,7 @@ function assignSnap(d) {
 let saveT;
 function save() {
   clearTimeout(saveT);
+  if (window.__rbNoSave) return;
   saveT = setTimeout(() => {
     try {
       localStorage.setItem('regiebank', JSON.stringify(snapshot()));
@@ -91,6 +92,61 @@ function save() {
       localStorage.setItem('regiebank-misc', JSON.stringify({ iso: S.iso, stream: S.stream, turn: S.turn, res: S.res, gpu: S.gpu, fps: S.fps, lite: S.lite, replay: S.replay, autodir: S.autodir }));
     } catch (e) { /* opslag vol of uit */ }
   }, 150);
+}
+/* ---------- show bewaren / openen: alle instellingen + media in één .regiebank-bestand ---------- */
+const SHOW_KEYS = ['regiebank', 'regiebank-macros', 'regiebank-misc', 'regiebank-scenes', 'regiebank-keys', 'regiebank-tvq2'];
+const SHOW_MAGIC = 'REGIEBANK-SHOW-1\n';
+async function exportShow() {
+  clearTimeout(saveT);
+  try {
+    localStorage.setItem('regiebank', JSON.stringify(snapshot()));
+    localStorage.setItem('regiebank-macros', JSON.stringify(S.macros));
+    localStorage.setItem('regiebank-misc', JSON.stringify({ iso: S.iso, stream: S.stream, turn: S.turn, res: S.res, gpu: S.gpu, fps: S.fps, lite: S.lite, replay: S.replay, autodir: S.autodir }));
+  } catch (e) { /* */ }
+  const ls = {};
+  for (const k of SHOW_KEYS) { try { const v = localStorage.getItem(k); if (v != null) ls[k] = v; } catch (e) { /* */ } }
+  /* wachtwoorden en tokens gaan niet mee in het bestand */
+  try { const m = JSON.parse(ls['regiebank-misc'] || '{}'); if (m.stream) m.stream.token = ''; if (m.turn) m.turn.cred = ''; ls['regiebank-misc'] = JSON.stringify(m); } catch (e) { /* */ }
+  let media = [];
+  try { media = await DB.all('media'); } catch (e) { /* */ }
+  const parts = [], list = [];
+  let off = 0;
+  for (const r of media) {
+    if (!r.blob) continue;
+    const { blob, ...meta } = r;
+    list.push({ ...meta, type: blob.type, size: blob.size, off });
+    parts.push(blob); off += blob.size;
+  }
+  const head = JSON.stringify({ app: 'regiebank', v: 1, at: Date.now(), ls, media: list });
+  const hb = new TextEncoder().encode(head);
+  const file = new Blob([SHOW_MAGIC, String(hb.length).padStart(12, '0'), hb, ...parts], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(file);
+  const a = Object.assign(document.createElement('a'), { href: url, download: `regiebank-show-${stamp()}.regiebank` });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
+  toast(`Show bewaard (${mb(file.size)}): ${list.length} mediabestand${list.length === 1 ? '' : 'en'} mee`);
+}
+async function importShow(file) {
+  try {
+    const magic = await file.slice(0, SHOW_MAGIC.length).text();
+    if (magic !== SHOW_MAGIC) throw new Error('dit is geen Regiebank-show');
+    const hl = +(await file.slice(SHOW_MAGIC.length, SHOW_MAGIC.length + 12).text());
+    const start = SHOW_MAGIC.length + 12, head = JSON.parse(await file.slice(start, start + hl).text()), base = start + hl;
+    if (head.app !== 'regiebank') throw new Error('onbekend bestand');
+    if (!confirm(`Show openen van ${new Date(head.at).toLocaleString('nl-NL')}? Je huidige instellingen en media op dit apparaat worden vervangen. Opnames blijven staan.`)) return;
+    toast('Show openen…');
+    /* oude wachtwoorden op dit apparaat bewaren */
+    let keep = {}; try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); keep = { token: m.stream?.token || '', cred: m.turn?.cred || '' }; } catch (e) { /* */ }
+    for (const r of await DB.all('media').catch(() => [])) await DB.del('media', r.id).catch(() => {});
+    for (const m of head.media || []) {
+      const { off, size, type, ...meta } = m;
+      await DB.put('media', { ...meta, blob: file.slice(base + off, base + off + size, type) });
+    }
+    for (const k of SHOW_KEYS) { try { if (head.ls[k] != null) localStorage.setItem(k, head.ls[k]); else localStorage.removeItem(k); } catch (e) { /* */ } }
+    try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); if (m.stream && !m.stream.token) m.stream.token = keep.token; if (m.turn && !m.turn.cred) m.turn.cred = keep.cred; localStorage.setItem('regiebank-misc', JSON.stringify(m)); } catch (e) { /* */ }
+    clearTimeout(saveT); window.__rbNoSave = true;
+    location.reload();
+  } catch (e) { toast('Openen mislukt: ' + (e.message || e)); }
 }
 function load() {
   try {
@@ -2297,6 +2353,10 @@ function renderOut() {
     <div class="row"><button class="sbtn red ${live.whip ? 'on' : ''}" data-o="stream">${live.whip ? 'Stop stream' : 'Start stream'}</button><span class="note" id="streamState">${esc(streamState)}</span></div>
     <p class="note">Werkt met diensten die WHIP ondersteunen, zoals Cloudflare Stream. Die kan het weer doorsturen naar YouTube of Twitch.</p>
   </div>
+  <div class="card"><h3>Show bewaren / openen</h3>
+    <div class="row"><button class="sbtn on" data-o="showexp">Show exporteren</button><span class="sbtn file">Show openen<input type="file" accept=".regiebank" data-f="showimp"></span></div>
+    <p class="note">Bewaart alles in één bestand: ingangen, graphics, logo, presentatie, media, scènes, macro's, toetsen en instellingen. Open het op een andere Mac, iPad of pc via regiebank.vercel.app › Uitvoer › Show openen. Opnames zitten er niet in (die download je los), wachtwoorden en tokens ook niet. Camera's kies je op het nieuwe apparaat opnieuw (knop bij Ingangen).</p>
+  </div>
   <div class="card"><h3>Tv / beamer via kabel (geen wifi nodig)</h3>
     <div class="row"><button class="sbtn" data-o="win">Kabel-uitgang programma</button><button class="sbtn" data-o="winmv">Kabel-uitgang multiview</button></div>
     <div class="row"><button class="sbtn" data-o="fs">Schermvullend hier</button><button class="sbtn" data-o="still">Still</button></div>
@@ -2322,6 +2382,7 @@ function renderOut() {
     <div class="row"><button class="sbtn" data-o="reset">Instellingen herstellen</button></div>
   </div>`;
 }
+$('#outForm').addEventListener('change', (e) => { if (e.target.dataset.f === 'showimp' && e.target.files[0]) { importShow(e.target.files[0]); e.target.value = ''; } });
 $('#outForm').addEventListener('input', (e) => {
   const k = e.target.dataset.st, t = e.target.dataset.turn;
   if (k) { S.stream[k] = e.target.value; save(); }
@@ -2349,6 +2410,7 @@ $('#outForm').addEventListener('click', async (e) => {
   if (o === 'fs') openFs();
   if (o === 'win') openWin();
   if (o === 'winmv') openWin('mv');
+  if (o === 'showexp') exportShow();
   if (o === 'still') still();
   if (o === 'copytv' || o === 'copytvmv') { const l = tvLink(o === 'copytvmv' ? 'mv' : 'pgm'); try { await navigator.clipboard.writeText(l); toast('Link gekopieerd'); } catch (err) { toast(l); } }
   if (o === 'copyctl') { try { await navigator.clipboard.writeText(ctlLink()); toast('Link gekopieerd'); } catch (err) { toast(ctlLink()); } }
