@@ -312,12 +312,22 @@ function iceServers() {
   return list;
 }
 function initSignal() {
+  netShow(window.RBSignal && window.supabase ? 'connecting' : 'offline');
   if (!window.RBSignal) return;
   live.sig = RBSignal.connect(room, onSig, (st) => {
-    const el = $('#netSt'); el.className = `net ${st}`; el.title = st === 'online' ? `Regie ${room} online` : 'Geen verbinding';
+    netShow(st);
     if (st === 'online') { requestRemote('all'); sendTally(true); }
   });
 }
+let netLast = 'connecting';
+function netShow(st) {
+  netLast = st = st || netLast;
+  const el = $('#netSt'), off = !navigator.onLine || (st !== 'online' && st !== 'connecting');
+  el.className = `net ${off ? 'cable' : st}`; el.textContent = off ? 'KABEL' : 'NET';
+  el.title = st === 'online' ? `Regie ${room} online` : 'Geen netwerk: kabel-camera\'s, kabel-uitgang, opnemen en alles in de regie werken gewoon door';
+}
+window.addEventListener('online', () => netShow());
+window.addEventListener('offline', () => netShow());
 function requestRemote(slot) { live.sig?.send({ type: 'request', slot }); }
 function welcome(m) {
   live.sig.send({ type: 'go', to: m.from, ice: iceServers() });
@@ -1656,7 +1666,39 @@ function inputCard(inp, i) {
     <div class="row"><label>Naam</label><input type="text" maxlength="16" data-f="name" value="${esc(inp.name)}"></div>
     <div class="row"><label>Bron</label>${typeSel}</div>${extra}${st}</div>`;
 }
+/* ---------- kabel-camera's: alles wat via USB/HDMI-capture/iPhone-kabel aan de Mac hangt ---------- */
+const camLabel = (d, k) => (d.label || `Camera ${k + 1}`).replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '').replace(/^(FaceTime HD Camera|FaceTime HD-camera).*$/i, 'Mac-camera').slice(0, 18);
+async function addAllCams() {
+  try { const s = await navigator.mediaDevices.getUserMedia({ video: true }); s.getTracks().forEach((t) => t.stop()); } catch (e) { toast('Geen toegang tot de camera\'s: sta camera toe in de browser'); return; }
+  await listDevices();
+  const cams = live.devices.filter((d) => d.kind === 'videoinput');
+  if (!cams.length) { toast('Geen camera\'s gevonden: sluit ze aan met een kabel'); return; }
+  S.inputs.forEach((x) => { if (x.type === 'camera' && !x.deviceId) x.deviceId = cams[0].deviceId; });
+  const used = new Set(S.inputs.filter((x) => x.type === 'camera').map((x) => x.deviceId));
+  const added = [];
+  for (const [k, d] of cams.entries()) {
+    if (used.has(d.deviceId)) continue;
+    const i = S.inputs.findIndex((x) => x.type === 'none' || (x.type === 'remote' && !live.pcs[x.i]));
+    if (i < 0) { toast('Alle 8 ingangen zijn bezet'); break; }
+    const inp = S.inputs[i];
+    inp.type = 'camera'; inp.deviceId = d.deviceId; inp.mediaId = ''; inp.name = camLabel(d, k);
+    used.add(d.deviceId); added.push(i);
+  }
+  save(); renderAll();
+  for (const i of added) { await startCamera(i).catch(() => {}); await new Promise((r) => setTimeout(r, 400)); }
+  renderAll();
+  const failed = added.filter((i) => !live.src[i]?.stream);
+  toast(added.length ? `${added.length} kabel-camera${added.length > 1 ? '\'s' : ''} toegevoegd${failed.length ? ` (${failed.length} startte niet${RBSignal.webkit ? ': Safari opent soms maar één camera tegelijk, gebruik dan Chrome' : ''})` : ''}` : 'Alle aangesloten camera\'s staan er al in');
+}
+function renderCableBar() {
+  const n = (live.devices || []).filter((d) => d.kind === 'videoinput').length;
+  $('#cableBar').innerHTML = `<div class="card"><h3>Kabel-camera's (geen wifi nodig)</h3>
+    <div class="row"><button class="sbtn on" data-cable="add">Alle aangesloten camera's toevoegen</button><span class="note">${n ? `${n} gevonden` : ''}</span></div>
+    <p class="note">USB-webcam, HDMI-naar-USB-capturestick (voor echte camera's, GoPro, spelcomputer) of iPhone met kabel. Meerdere tegelijk via een USB-hub.</p></div>`;
+}
+$('#cableBar').addEventListener('click', (e) => { if (e.target.closest('[data-cable="add"]')) addAllCams(); });
 function renderInputs() {
+  renderCableBar();
   if (typing('#inputList')) { renderBuses(); return; }
   $('#inputList').innerHTML = S.inputs.map(inputCard).join('');
   renderBuses();

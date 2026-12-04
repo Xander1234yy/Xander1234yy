@@ -311,3 +311,4 @@ body{background:#070707}
 .kbrow{gap:6px}
 .kbrow .mname{flex:1 1 120px}
 .kcap{font:600 11px "IBM Plex Mono",monospace;padding:4px 7px;border-radius:3px;border:1px solid #000;background:linear-gradient(180deg,#4a4a4e,#2a2a2c);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 0 #000;color:#e6e6e6}
+.net.cable{background:#2a1c00;color:#ffb21a;text-shadow:0 0 6px rgba(255,178,26,.5)}
