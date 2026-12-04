@@ -1911,9 +1911,7 @@ function setMvOnly(on) {
   if (!on) { document.body.classList.remove('drawer'); $('#setBtn').classList.remove('on'); }
   $('#mvOnlyBtn').classList.toggle('on', on);
   try { localStorage.setItem('regiebank-view', on ? 'mv' : ''); } catch (e) { /* */ }
-  const card = $('#mvHint');
-  card.hidden = !on || !!live.ctlSeen || approved.some((a) => a.kind === 'ctl');
-  if (!card.hidden) { card.querySelector('.qr').innerHTML = qrSvg(ctlLink()); card.querySelector('code').textContent = ctlLink(); }
+  showPadHint(on && !live.ctlSeen);
   requestAnimationFrame(() => { sizeMv(); updateTbar(); });
 }
 $('#mvOnlyBtn').addEventListener('click', () => setMvOnly(!document.body.classList.contains('mvonly')));
@@ -1925,7 +1923,14 @@ $('#setBtn').addEventListener('click', () => {
   live.drawerUsed = true;
 });
 $('#mvPanelWin').addEventListener('click', openPanel);
-$('#mvHintClose').addEventListener('click', () => { live.ctlSeen = true; $('#mvHint').hidden = true; });
+function showPadHint(on) {
+  const card = $('#mvHint');
+  card.hidden = !on;
+  if (on) { card.querySelector('.qr').innerHTML = qrSvg(ctlLink()); card.querySelector('code').textContent = ctlLink(); }
+  $('#padBtn').classList.toggle('on', on);
+}
+$('#padBtn').addEventListener('click', () => showPadHint($('#mvHint').hidden));
+$('#mvHintClose').addEventListener('click', () => { live.ctlSeen = true; showPadHint(false); });
 try { if (localStorage.getItem('regiebank-view') === 'mv') setTimeout(() => setMvOnly(true), 0); } catch (e) { /* */ }
 $('#rplBtn').addEventListener('click', () => act('replay'));
 $('#winBtn').addEventListener('click', openWin);
