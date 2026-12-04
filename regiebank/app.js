@@ -214,7 +214,7 @@ const pvwC = mk(PW, PH), pvwX = pvwC.getContext('2d');
 const keyC = mk(480, 270), keyX = keyC.getContext('2d', { willReadFrequently: true });
 const ovC = mk(W, H), ovX = ovC.getContext('2d');
 const ovPC = mk(PW, PH), ovPX = ovPC.getContext('2d');
-const glC = mk(W, H + PH);
+const glC = mk(W, H + PH); // boven: programma (W×H), daaronder: de hele multiview, alles op de grafische chip
 const mv = $('#mv'), mvX = mv.getContext('2d');
 const fsC = $('#fsCanvas'), fsX = fsC.getContext('2d');
 fsC.width = W; fsC.height = H;
@@ -240,9 +240,14 @@ function setRes(r) {
   if (RES[r] > 1920 && (!live.gl || RES[r] > gpuMax())) { toast(live.gl ? `Deze grafische chip kan maximaal ${gpuMax()} pixels breed` : 'Zet eerst Rekenen op Grafische chip voor 4K/8K'); if (S.res === r) r = '1080'; else return; }
   S.res = r;
   W = RES[r]; H = W * 9 / 16;
-  pgmC.width = W; pgmC.height = H; fsC.width = W; fsC.height = H; ovC.width = W; ovC.height = H;
-  glC.width = W; glC.height = H + PH;
+  pgmC.width = W; pgmC.height = H;
+  sizeGLC();
   Object.keys(gen).forEach((k) => delete gen[k]);
+}
+function sizeGLC() {
+  const mw = mv.width || PW, mh = mv.height || PH, cw = Math.max(W, mw, PW), ch = H + Math.max(mh, PH);
+  if (glC.width !== cw) glC.width = cw;
+  if (glC.height !== ch) glC.height = ch;
 }
 function initGL() {
   live.gl = S.gpu && window.RBGL ? window.RBGL(glC) : null;
@@ -1176,9 +1181,9 @@ function srcGL(src, x, y, w, h, alpha, extra = {}) {
   const tex = g.tex('gen' + String(src), genCanvas(src));
   return tex ? g.draw({ tex, x, y, w, h, alpha, ...extra }) : black();
 }
-function composeGL(isPgm) {
-  const g = live.gl, vw = isPgm ? W : PW, vh = isPgm ? H : PH;
-  g.viewport(0, isPgm ? 0 : H, vw, vh, H + PH);
+function composeGL(isPgm, rx = 0, ry = 0, vw = W, vh = H, main = true) {
+  const g = live.gl;
+  g.viewport(rx, ry, vw, vh, glC.height);
   const full = (src, alpha, extra) => srcGL(src, 0, 0, vw, vh, alpha, extra);
   if (isPgm && S.stingRun) {
     full(stingBg(), 1);
@@ -1200,9 +1205,15 @@ function composeGL(isPgm) {
       srcGL(k.src, rx, ry, rw, rh, ka);
     }
   }
-  const oc = isPgm ? ovC : ovPC, ox = isPgm ? ovX : ovPX;
-  ox.clearRect(0, 0, oc.width, oc.height);
-  if (drawOverlays(ox, oc.width, oc.height, curT, isPgm)) { const tex = g.tex(isPgm ? 'ov' : 'ovp', oc); if (tex) g.draw({ tex }); }
+  const oc = isPgm ? ovC : ovPC, ox = isPgm ? ovX : ovPX, ok = isPgm ? 'ov' : 'ovp';
+  if (main) {
+    /* graphics-laag: op 4K/8K tekenen we die op max. 4K (lichte modus 1080p) en schaalt de chip hem op; leeg = niets wissen of uploaden */
+    if (isPgm) { const ow = Math.min(W, S.lite ? 1920 : 3840); if (oc.width !== ow) { oc.width = ow; oc.height = ow * 9 / 16; live.ovDirty = live.ovDirty || {}; live.ovDirty[ok] = false; } }
+    live.ovDirty = live.ovDirty || {};
+    if (live.ovDirty[ok]) ox.clearRect(0, 0, oc.width, oc.height);
+    live.ovDirty[ok] = drawOverlays(ox, oc.width, oc.height, curT, isPgm);
+  }
+  if (live.ovDirty?.[ok]) { const tex = g.tex(ok, oc); if (tex) g.draw({ tex }); }
   if (isPgm && S.ftb.a > 0) g.draw({ color: [0, 0, 0, 1], alpha: S.ftb.a });
 }
 
@@ -1212,6 +1223,7 @@ function sizeMv() {
   const r = mv.getBoundingClientRect(), dpr = Math.min(live.outs?.length ? 1 : 1.5, window.devicePixelRatio || 1);
   mv.width = Math.round(r.width * dpr); mv.height = Math.round(r.height * dpr);
   const w = mv.width, bh = w / 2 * 9 / 16, sw = w / 4, sh = sw * 9 / 16;
+  if (live.gl) sizeGLC();
   mvLayout = [{ id: 'pvw', x: 0, y: 0, w: w / 2, h: bh }, { id: 'pgm', x: w / 2, y: 0, w: w / 2, h: bh }];
   for (let i = 0; i < N; i++) mvLayout.push({ id: i, x: (i % 4) * sw, y: bh + Math.floor(i / 4) * sh, w: sw, h: sh });
 }
@@ -1222,14 +1234,35 @@ function label(x, text, cx, by, size, bg) {
   x.fillStyle = bg || '#000'; x.fillRect(cx - tw / 2, by - size * 1.5, tw, size * 1.4);
   x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, cx, by - size * 0.8);
 }
-function drawMv(t) {
+/* multiview op de grafische chip: elk vakje wordt direct op de juiste (kleine) maat getekend,
+   met dezelfde texturen als het programmabeeld. Daarna is het één kopie naar het scherm. */
+function composeMvGL() {
+  const g = live.gl;
+  if (!mv.width) return false;
+  for (const c of mvLayout) {
+    const x0 = Math.round(c.x), y0 = Math.round(c.y), w0 = Math.round(c.x + c.w) - x0, h0 = Math.round(c.y + c.h) - y0;
+    if (c.id === 'pvw') composeGL(false, x0, H + y0, w0, h0, true);
+    else if (c.id === 'pgm') composeGL(true, x0, H + y0, w0, h0, false);
+    else { g.viewport(x0, H + y0, w0, h0, glC.height); srcGL(c.id, 0, 0, w0, h0, 1); }
+  }
+  return true;
+}
+function noSigMsg(i) {
+  const inp = S.inputs[i], s = live.src[i];
+  if (!inp || ['color', 'bars', 'demo'].includes(inp.type)) return null;
+  if (MEDIA_TYPES.includes(inp.type)) return srcReady(i) ? null : s?.status || (inp.type === 'camera' ? 'Camera starten…' : inp.type === 'remote' ? 'Wacht op iPhone…' : 'Kies een bestand');
+  return 'Geen signaal';
+}
+function drawMv(t, gpu) {
   const x = mvX, w = mv.width;
   if (!w) return;
-  x.fillStyle = '#000'; x.fillRect(0, 0, mv.width, mv.height);
+  if (gpu) x.drawImage(glC, 0, H, w, mv.height, 0, 0, w, mv.height);
+  else { x.fillStyle = '#000'; x.fillRect(0, 0, mv.width, mv.height); }
   const ls = Math.max(10, Math.round(w / 70));
   for (const c of mvLayout) {
     x.save(); x.translate(c.x, c.y);
-    if (c.id === 'pvw') { if (live.fromGL) x.drawImage(glC, 0, H, PW, PH, 0, 0, c.w, c.h); else x.drawImage(pvwC, 0, 0, c.w, c.h); }
+    if (gpu) { if (typeof c.id === 'number') { const m = noSigMsg(c.id); if (m) noSignal(x, c.w, c.h, m); } }
+    else if (c.id === 'pvw') { if (live.fromGL) x.drawImage(glC, 0, H, PW, PH, 0, 0, c.w, c.h); else x.drawImage(pvwC, 0, 0, c.w, c.h); }
     else if (c.id === 'pgm') drawPgmTo(x, c.w, c.h);
     else { x.beginPath(); x.rect(0, 0, c.w, c.h); x.clip(); drawSrc(x, c.id, c.w, c.h, t, true); }
     x.restore();
@@ -1654,7 +1687,9 @@ function pushOuts() {
     try {
       if (o.win.closed) return false;
       if (!o.x) { const c = o.win.document.getElementById('c'); if (!c) return true; o.c = c; o.x = c.getContext('2d', { alpha: false }); }
-      const sw = o.mv ? mv.width : W, sh = o.mv ? mv.height : H;
+      /* niet groter tekenen dan het scherm waar het venster op staat (8K-regie op een 4K-tv = 4× minder werk) */
+      const scr = Math.round((o.win.screen?.width || W) * (o.win.devicePixelRatio || 1)), pw = Math.min(W, Math.max(1280, scr));
+      const sw = o.mv ? mv.width : pw, sh = o.mv ? mv.height : Math.round(pw * 9 / 16);
       if (o.c.width !== sw || o.c.height !== sh) { o.c.width = sw; o.c.height = sh; }
       if (o.mv) o.x.drawImage(mv, 0, 0); else drawPgmTo(o.x, sw, sh);
       o.win.rbLast = Date.now();
@@ -2573,6 +2608,17 @@ function approach(o, dt, rate) { const tgt = o.on ? 1 : 0, st = dt / rate; o.a =
 let nextAt = 0, perfAcc = 0, perfN = 0, perfWarned = false, mvTick = 0;
 const uiState = {};
 function setCls(id, cls, on) { const k = id + cls; if (uiState[k] === on) return; uiState[k] = on; $(id).classList.toggle(cls, on); }
+/* zelflerend: meet op dít apparaat of de multiview sneller is via de grafische chip of via de gewone tekenlaag,
+   en kies de snelste. Elke 2 minuten opnieuw (bv. als er camera's bij komen). */
+const tune = { n: 0, gpu: 0, cpu: 0 };
+function tuneMv(avg) {
+  if (!live.gl) return;
+  tune.n++;
+  if (tune.n === 2) live.mvMode = 'gpu';
+  else if (tune.n === 3) { tune.gpu = avg; live.mvMode = '2d'; }
+  else if (tune.n === 4) { tune.cpu = avg; live.mvMode = tune.gpu <= tune.cpu * 1.05 ? 'gpu' : '2d'; live.mvTune = { gpu: +tune.gpu.toFixed(1), cpu: +tune.cpu.toFixed(1), mode: live.mvMode }; }
+  else if (tune.n >= 34) tune.n = 1;
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const step = 1000 / S.fps;
@@ -2585,6 +2631,7 @@ function frame(now) {
   if (perfN >= S.fps * 4) {
     const avg = perfAcc / perfN; perfAcc = 0; perfN = 0;
     live.perfMs = avg;
+    tuneMv(avg);
     if (S.lite && avg > step * 0.9 && RES[S.res] > 1920 && !live.recorder && !live.whip) { setRes('1080'); save(); toast('Regie bleef te zwaar: resolutie naar 1080p gezet (Uitvoer › Beeld)'); if (paneOn('out')) renderOut(); }
     if (!S.lite && avg > step * 0.75 && !perfWarned) { perfWarned = true; S.lite = true; save(); toast('Regie liep zwaar: lichte modus staat aan (Uitvoer › Beeld)'); if (paneOn('out')) renderOut(); }
   }
@@ -2606,21 +2653,28 @@ function frame2(now) {
   stepZoom(dt);
   replayStep(dt);
   autoDirector(now);
-  let done = false;
+  let done = false, mvGpu = false;
   live.fromGL = false;
+  const mvNow = !S.lite || (mvTick++ & 1) === 0;
   if (live.gl && live.gl.frame()) {
     try {
-      composeGL(true); composeGL(false);
+      sizeGLC();
+      composeGL(true);
+      if (mvNow) { if (live.mvMode !== '2d') mvGpu = composeMvGL(); else composeGL(false, 0, H, PW, PH, true); }
       /* programmabeeld alleen kopiëren als iets het als los beeld nodig heeft (opname, stream, tv via netwerk, still) */
       if (pgmNeeded()) pgmX.drawImage(glC, 0, 0, W, H, 0, 0, W, H);
       done = true; live.fromGL = true;
     } catch (e) { console.warn('GPU-weergave faalt, terug naar CPU', e); live.gl = null; }
   }
   if (!done) { compose(pgmX, W, H, curT, true); compose(pvwX, PW, PH, curT, false); }
-  if (!S.lite || (mvTick++ & 1) === 0) drawMv(curT);
+  if (mvNow) drawMv(curT, mvGpu);
   rpCapture(now);
   if (paneOn('dir') && frameNo % 6 === 0) updateDirLive();
-  if (!$('#fs').hidden) drawPgmTo(fsX, W, H);
+  if (!$('#fs').hidden) {
+    const fw = Math.min(W, Math.round(screen.width * (window.devicePixelRatio || 1))) || W, fh = Math.round(fw * 9 / 16);
+    if (fsC.width !== fw) { fsC.width = fw; fsC.height = fh; }
+    drawPgmTo(fsX, fw, fh);
+  }
   pushOuts();
   applyAudio();
   if (paneOn('audio')) updateMeters();
