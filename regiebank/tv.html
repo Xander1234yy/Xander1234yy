@@ -60,23 +60,31 @@ body.live{cursor:none}
   };
   function hello() { if (sig) sig.send({ type: 'hello', from: cid, kind: 'tv', view, name: $('#name').value.trim() || 'Tv' }); }
   function later() { clearTimeout(retry); retry = setTimeout(hello, 2500); }
+  let hintT = null;
+  const gather = (p, ms) => new Promise((res) => { if (p.iceGatheringState === 'complete') return res(); const t = setTimeout(res, ms); p.addEventListener('icegatheringstatechange', () => { if (p.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
   async function onOffer(m) {
     if (pc) { try { pc.close(); } catch (e) {} }
-    pending = [];
+    if (!Array.isArray(pending)) pending = [];
+    st('Beeld ontvangen, verbinden…', true);
+    clearTimeout(hintT);
+    hintT = setTimeout(() => { if (!pc || pc.connectionState !== 'connected') st('Lukt het niet? Zet tv en regie op hetzelfde wifi, of vul op de regie onder Uitvoer een TURN-server in.', true); }, 15000);
     pc = new RTCPeerConnection({ iceServers: ice });
     const me = pc;
     pc.ontrack = (e) => { const v = $('#v'); const s = e.streams[0] || new MediaStream([e.track]); if (v.srcObject !== s) { v.srcObject = s; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); } };
     pc.onicecandidate = (e) => { if (e.candidate && me === pc) sig.send({ type: 'tvice', to: 'mixer', from: cid, cand: e.candidate.toJSON() }); };
+    pc.oniceconnectionstatechange = () => { if (me === pc && pc.connectionState !== 'connected' && pc.iceConnectionState !== 'connected') st(`Verbinden… (${pc.iceConnectionState})`, true); };
     pc.onconnectionstatechange = () => {
       if (me !== pc) return;
       const s = pc.connectionState;
-      if (s === 'connected') { st(`Regie ${room} · ${view === 'mv' ? 'multiview' : 'programma'}`); document.body.classList.add('live'); }
+      if (s === 'connected') { clearTimeout(hintT); st(`Regie ${room} · ${view === 'mv' ? 'multiview' : 'programma'}`); document.body.classList.add('live'); }
       else if (s === 'failed' || s === 'disconnected') { st('Verbinding weg, opnieuw…', true); document.body.classList.remove('live'); later(); }
     };
     await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
     for (const c of pending) { try { await pc.addIceCandidate(c); } catch (e) {} }
     pending = null;
     await pc.setLocalDescription(await pc.createAnswer());
+    await gather(pc, 2000);
+    if (me !== pc) return;
     sig.send({ type: 'tvanswer', from: cid, sdp: pc.localDescription.sdp });
   }
   function onMsg(m) {

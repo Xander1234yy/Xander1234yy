@@ -294,6 +294,8 @@ async function loadSting(id) {
 }
 
 /* ================= devices: toestemming, iPhone-camera's, afstandsbediening ================= */
+/* wacht tot de netwerkadressen verzameld zijn, zodat ze in het aanbod zelf meegaan */
+const gather = (pc, ms) => new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, ms); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
 function iceServers() {
   const list = [...(window.RBSignal ? RBSignal.ICE : [])];
   if (S.turn.url.trim()) list.push({ urls: S.turn.url.split(/[\s,]+/).filter(Boolean), username: S.turn.user, credential: S.turn.cred });
@@ -325,7 +327,8 @@ async function startTv(m) {
     const p = vs.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
     p.encodings[0].maxBitrate = S.res === '1080' ? 8e6 : 5e6; await vs.setParameters(p).catch(() => {});
   } catch (e) { /* standaard */ }
-  const tv = { pc, view, name: String(m.name || 'Tv').slice(0, 30), stream, pending: [], ready: false, state: 'Verbinden…' };
+  const tv = { pc, view, name: String(m.name || 'Tv').slice(0, 30), stream, pending: [], ready: false, state: 'Verbinden…', t: Date.now() };
+  pc.oniceconnectionstatechange = () => { if (live.tvs[m.from] === tv && pc.connectionState !== 'connected') { tv.state = `Verbinden… (${pc.iceConnectionState})`; renderOut(); } };
   live.tvs[m.from] = tv;
   pc.onicecandidate = (e) => { if (e.candidate) live.sig.send({ type: 'tvice', to: m.from, cand: e.candidate.toJSON() }); };
   pc.onconnectionstatechange = () => {
@@ -337,6 +340,8 @@ async function startTv(m) {
     renderOut();
   };
   await pc.setLocalDescription(await pc.createOffer());
+  await gather(pc, 2500);
+  if (live.tvs[m.from] !== tv) return;
   live.sig.send({ type: 'tvoffer', to: m.from, sdp: pc.localDescription.sdp });
   renderOut();
 }
@@ -370,6 +375,8 @@ async function onSig(m) {
     if (kind === 'cam' && !(m.slot >= 0 && m.slot < N)) return;
     m.kind = kind;
     if (kind === 'cam') live.camNames = { ...live.camNames, [m.from]: String(m.name || '') };
+    const busy = kind === 'tv' && live.tvs[m.from];
+    if (busy && (busy.pc.connectionState === 'connected' || Date.now() - busy.t < 10000)) return;
     if (isApproved(m.from, kind)) welcome(m);
     else if (!live.ask.some((a) => a.from === m.from)) { live.ask.push(m); askNext(); }
   } else if (m.type === 'offer') {
@@ -402,6 +409,8 @@ async function onSig(m) {
     entry.ready = true;
     for (const c of entry.pending) { try { await pc.addIceCandidate(c); } catch (e) { /* */ } }
     await pc.setLocalDescription(await pc.createAnswer());
+    await gather(pc, 2000);
+    if (live.pcs[i] !== entry) return;
     live.sig.send({ type: 'answer', to: m.from, sdp: pc.localDescription.sdp });
   } else if (m.type === 'ice' && m.to === 'mixer') {
     const e = live.pcs[m.slot];

@@ -113,6 +113,8 @@ button.on{background:#f08c00;color:#1a1000}
     };
     const o = await pc.createOffer();
     await pc.setLocalDescription(o);
+    await new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 2000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
+    if (me !== pc) return;
     sig.send({ type: 'offer', from: cid, slot, sdp: pc.localDescription.sdp });
   }
   async function onMsg(m) {
