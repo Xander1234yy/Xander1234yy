@@ -4,18 +4,21 @@ Een productie-switcher in de browser: open hem in Safari op je iPad en je hebt e
 
 ## Functies
 
-- **8 ingangen**: camera, videobestand, afbeelding, kleur, testbeeld of bewegend demobeeld
-- **Multiview** met preview, programma en alle ingangen, met rode/groene tally-randen (tik op een ingang = preview)
-- **Programma- en previewrij**, plus Zwart en Testbeeld
-- **Overgangen**: Mix, Dip (kleur naar keuze), Wipe (horizontaal, verticaal, cirkel, ruit) en Push; 0,5 / 1 / 2 s
-- **CUT, AUTO, FTB** en een **T-bar** die je met je vinger sleept
-- **Key**: beeld-in-beeld met rand, of **chroma key** (green/blue screen) met bereik, zachte rand en spill-onderdrukking
-- **Titel** (naambalk) en **logo** als downstream keyers
-- **Audiomixer**: master, microfoon en per videobestand een kanaal, met meters, dempen en "audio volgt beeld"
-- **Opnemen** van het programmabeeld met audio (MP4 in Safari), daarna bewaren in Foto's/Bestanden
-- **Stills** vastleggen naar een vrije ingang
-- **Uitvoervenster** (alleen programmabeeld) voor een tweede scherm via HDMI, en schermvullende uitvoer
-- **Toetsenbord**: 1–8 preview, Shift+1–8 direct live, spatie cut, Enter auto, F, K, T, L, R
+- **8 ingangen**: iPad-camera, **iPhone-camera (draadloos)**, videobestand, afbeelding, kleur, testbeeld of klok
+- **iPhone als camera**: scan de QR-code bij een ingang. Beeld en geluid gaan via WebRTC rechtstreeks over wifi. Supabase Realtime wordt alleen gebruikt om de verbinding op te zetten (`sig.js`). De iPhone toont een **tally**: rood als hij live is, groen in preview.
+- **Multiview** met tally-randen en audiometers
+- **Programma- en previewrij** met 8 ingangen, **SuperSource** (2, 3 of 4 vakken), Zwart en Testbeeld
+- **Overgangen**: Mix, Dip, Wipe en Push, met **T-bar**, CUT, AUTO en FTB
+- **Key 1**: beeld-in-beeld of chroma key
+- **Graphics**: naambalk, logo, lichtkrant, **scorebord** (tennistelling of gewone punten), **aftelklok** en **pauzescherm**
+- **Macro's**: opnemen wat je op het paneel doet, of zelf stappen samenstellen. M1–M4 zitten op het paneel
+- **Scènes**: je hele opstelling bewaren en terugzetten
+- **Media pool**: video's, afbeeldingen en logo's blijven in de browser bewaard (IndexedDB)
+- **Audiomixer**: master met limiter, microfoon en een kanaal per videobestand of iPhone. Met EQ (laag-cut, laag, midden, hoog), compressor en "volgt beeld"
+- **Opnemen** van het programmabeeld (MP4) plus optionele **ISO-opnames** per camera
+- **Livestream via WHIP** (bijvoorbeeld Cloudflare Stream, die het kan doorsturen naar YouTube of Twitch)
+- **Uitvoervenster** voor een tweede scherm en schermvullende uitvoer
+- **Toetsenbord**: 1–8 preview, Shift = live, 9 SSRC, spatie cut, Enter auto, F, K, T, L, R, Option+1–4 macro
 
 ## Gebruik
 
@@ -29,9 +32,9 @@ Zet de map op Vercel, Netlify of GitHub Pages en open het adres op je iPad. Via 
 
 ## Beperkingen
 
-- iPadOS laat meestal maar **één camera tegelijk** draaien. Gebruik voor de andere ingangen video's, afbeeldingen of kleuren.
-- Livestreamen (RTMP naar YouTube/Twitch) kan niet vanuit een browser; neem op en upload daarna, of spiegel het scherm.
-- Gekozen bestanden worden niet bewaard na herladen; namen en instellingen wel.
+- iPadOS laat maar **één eigen camera tegelijk** draaien. Extra camera's komen van iPhones.
+- iPhone en iPad moeten op **hetzelfde wifi-netwerk** zitten. Er is geen TURN-server.
+- Rechtstreeks RTMP naar YouTube of Twitch kan niet vanuit een browser. Gebruik WHIP.
 
 ## Tv of beamer via HDMI
 
