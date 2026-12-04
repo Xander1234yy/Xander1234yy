@@ -8,10 +8,10 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const W = 1280, H = 720, PW = 640, PH = 360, N = 8;
 
 /* ---------- state ---------- */
-const TYPES = { none: 'Leeg', camera: 'Camera', video: 'Videobestand', image: 'Afbeelding', color: 'Kleur', bars: 'Testbeeld', demo: 'Demobeeld' };
+const TYPES = { none: 'Leeg', camera: 'Camera', video: 'Videobestand', image: 'Afbeelding', color: 'Kleur', bars: 'Testbeeld', demo: 'Klok' };
 const defInputs = () => [
-  { name: 'Cam 1', type: 'camera' }, { name: 'Demo A', type: 'demo' }, { name: 'Demo B', type: 'demo' },
-  { name: 'Blauw', type: 'color', color: '#1e4fd8' }, { name: 'In 5' }, { name: 'In 6' }, { name: 'In 7' }, { name: 'In 8' },
+  { name: 'CAM 1', type: 'camera' }, { name: 'Bars', type: 'bars' }, { name: 'Klok', type: 'demo' },
+  { name: 'Zwart', type: 'color', color: '#000000' }, { name: 'In 5' }, { name: 'In 6' }, { name: 'In 7' }, { name: 'In 8' },
 ].map((o, i) => ({ type: 'none', color: '#202020', fit: 'cover', deviceId: '', loop: true, startOnAir: false, ...o, i }));
 
 const S = {
@@ -151,22 +151,13 @@ function drawBars(x, w, h) {
   x.fillStyle = '#32006a'; x.fillRect(w * 0.36, h * 0.83, w * 0.18, h);
   x.fillStyle = '#131313'; x.fillRect(w * 0.54, h * 0.83, w, h);
 }
-function drawDemo(x, i, w, h, t) {
-  const hue = (i * 67 + t * 12) % 360;
-  const g = x.createLinearGradient(0, 0, w, h);
-  g.addColorStop(0, `hsl(${hue},70%,32%)`); g.addColorStop(1, `hsl(${(hue + 60) % 360},70%,14%)`);
-  x.fillStyle = g; x.fillRect(0, 0, w, h);
-  for (let k = 0; k < 5; k++) {
-    const a = t * (0.4 + k * 0.13) + k * 1.7;
-    x.fillStyle = `hsla(${(hue + k * 40) % 360},80%,60%,.35)`;
-    x.beginPath(); x.arc(w * (0.5 + 0.38 * Math.cos(a)), h * (0.5 + 0.32 * Math.sin(a * 1.3)), h * (0.08 + k * 0.03), 0, 7); x.fill();
-  }
-  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = `700 ${Math.round(h * 0.16)}px "Barlow Condensed", sans-serif`;
-  x.fillText(S.inputs[i].name || `Ingang ${i + 1}`, w / 2, h * 0.46);
-  x.font = `500 ${Math.round(h * 0.06)}px Barlow, sans-serif`;
-  const d = new Date();
-  x.fillText(d.toLocaleTimeString('nl-NL'), w / 2, h * 0.62);
+function drawDemo(x, i, w, h) {
+  x.fillStyle = '#0a0a0a'; x.fillRect(0, 0, w, h);
+  const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+  const f = Math.floor((d.getMilliseconds() / 1000) * 25);
+  x.fillStyle = '#e8e8e8'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `500 ${Math.round(h * 0.17)}px ui-monospace, Menlo, monospace`;
+  x.fillText(`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}:${pad(f)}`, w / 2, h / 2);
 }
 /** Teken bron src (0..7, 'black', 'bars') vol in rechthoek */
 function drawSrc(x, src, w, h, t, forMv) {
@@ -198,7 +189,7 @@ function drawSrc(x, src, w, h, t, forMv) {
 }
 function noSignal(x, w, h, msg) {
   x.fillStyle = '#6b7078'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = `500 ${Math.max(10, Math.round(h * 0.09))}px Barlow, sans-serif`;
+  x.font = `500 ${Math.max(10, Math.round(h * 0.09))}px "IBM Plex Sans Condensed", sans-serif`;
   x.fillText(msg, w / 2, h / 2);
 }
 
@@ -276,18 +267,18 @@ function drawTitle(x, w, h, a) {
   if (a <= 0 || (!d.name && !d.sub)) return;
   const s = w / 1280;
   x.save(); x.globalAlpha = a;
-  x.font = `700 ${46 * s}px "Barlow Condensed", sans-serif`;
+  x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`;
   const nw = x.measureText(d.name).width;
-  x.font = `500 ${26 * s}px Barlow, sans-serif`;
+  x.font = `500 ${26 * s}px "IBM Plex Sans Condensed", sans-serif`;
   const sw = x.measureText(d.sub).width;
   const bw = Math.max(nw, sw) + 56 * s, bh = (d.sub ? 104 : 72) * s;
   const slide = (1 - a) * -40 * s;
   const bx = (d.pos === 'center' ? (w - bw) / 2 : d.pos === 'right' ? w - bw - 80 * s : 80 * s) + slide, by = h - bh - 70 * s;
-  x.fillStyle = 'rgba(14,15,18,.86)'; roundRect(x, bx, by, bw, bh, 8 * s); x.fill();
+  x.fillStyle = 'rgba(14,15,18,.86)'; roundRect(x, bx, by, bw, bh, 2 * s); x.fill();
   x.fillStyle = d.accent; x.fillRect(bx, by, 8 * s, bh);
   x.fillStyle = '#fff'; x.textAlign = 'left'; x.textBaseline = 'alphabetic';
-  x.font = `700 ${46 * s}px "Barlow Condensed", sans-serif`; x.fillText(d.name, bx + 30 * s, by + 54 * s);
-  if (d.sub) { x.fillStyle = '#cfd3d9'; x.font = `500 ${26 * s}px Barlow, sans-serif`; x.fillText(d.sub, bx + 30 * s, by + 88 * s); }
+  x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText(d.name, bx + 30 * s, by + 54 * s);
+  if (d.sub) { x.fillStyle = '#cfd3d9'; x.font = `500 ${26 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText(d.sub, bx + 30 * s, by + 88 * s); }
   x.restore();
 }
 function drawLogo(x, w, h, a) {
@@ -321,9 +312,9 @@ function sizeMv() {
 }
 const mvRO = new ResizeObserver(sizeMv); mvRO.observe(mv);
 function label(x, txt, cx, by, size, bg) {
-  x.font = `600 ${size}px "Barlow Condensed", sans-serif`;
+  x.font = `500 ${size}px "IBM Plex Sans Condensed", sans-serif`;
   const tw = x.measureText(txt).width + size;
-  x.fillStyle = bg || 'rgba(0,0,0,.65)'; x.fillRect(cx - tw / 2, by - size * 1.5, tw, size * 1.4);
+  x.fillStyle = bg || '#000'; x.fillRect(cx - tw / 2, by - size * 1.5, tw, size * 1.4);
   x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, cx, by - size * 0.8);
 }
 function drawMv(t) {
@@ -342,8 +333,8 @@ function drawMv(t) {
     const lw = Math.max(2, w / 400);
     x.lineWidth = lw; x.strokeStyle = onPgm ? '#ff3b30' : onPvw ? '#22d36b' : '#2a2c30';
     x.strokeRect(c.x + lw / 2, c.y + lw / 2, c.w - lw, c.h - lw);
-    const name = c.id === 'pvw' ? 'Preview' : c.id === 'pgm' ? 'Programma' : `${c.id + 1}  ${S.inputs[c.id].name}`;
-    label(x, name, c.x + c.w / 2, c.y + c.h - 4, c.id === 'pvw' || c.id === 'pgm' ? ls * 1.2 : ls, onPgm && typeof c.id === 'number' ? 'rgba(255,59,48,.85)' : onPvw && typeof c.id === 'number' ? 'rgba(20,150,70,.85)' : null);
+    const name = c.id === 'pvw' ? 'PREVIEW' : c.id === 'pgm' ? 'PROGRAM' : `${c.id + 1}  ${S.inputs[c.id].name}`;
+    label(x, name, c.x + c.w / 2, c.y + c.h - 4, c.id === 'pvw' || c.id === 'pgm' ? ls * 1.2 : ls, onPgm && typeof c.id === 'number' ? '#d0021b' : onPvw && typeof c.id === 'number' ? '#0b8a3e' : null);
   }
   if (live.recorder) { x.fillStyle = '#ff3b30'; x.beginPath(); x.arc(w - ls * 1.5, ls * 1.5, ls * 0.6, 0, 7); x.fill(); }
 }
@@ -503,7 +494,7 @@ function pickMime() {
 }
 function toggleRec() {
   if (live.recorder) { live.recorder.stop(); return; }
-  if (!window.MediaRecorder || !pgmC.captureStream) { toast('Opnemen wordt niet ondersteund in deze browser'); return; }
+  if (!window.MediaRecorder || !pgmC.captureStream) { toast('Opnemen niet ondersteund'); return; }
   ensureAudio();
   const stream = pgmC.captureStream(30);
   live.nodes.master?.dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
@@ -521,7 +512,7 @@ function toggleRec() {
     const name = `regiebank-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${ext}`;
     live.recs.unshift({ name, blob, url: URL.createObjectURL(blob), dur: (Date.now() - live.recStart) / 1000 });
     live.recorder = null; $('#recBtn').classList.remove('on'); $('#recTime').textContent = 'REC';
-    renderOut(); toast('Opname klaar. Bewaar hem bij Uitvoer.');
+    renderOut(); toast('Opname opgeslagen');
   };
   rec.start(1000);
   live.recorder = rec; live.recStart = Date.now();
@@ -531,7 +522,7 @@ async function shareRec(r) {
   const file = new File([r.blob], r.name, { type: r.blob.type });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: r.name }); } catch (e) { /* geannuleerd */ }
-  } else toast('Delen kan hier niet; gebruik Downloaden.');
+  } else toast('Delen niet beschikbaar');
 }
 function still() {
   pgmC.toBlob((blob) => {
@@ -542,10 +533,17 @@ function still() {
     const url = URL.createObjectURL(blob), img = new Image();
     img.onload = () => {
       S.inputs[i].type = 'image'; S.inputs[i].name = `Still ${i + 1}`; S.inputs[i].fit = 'contain';
-      live.src[i] = { el: img, url, status: '' }; renderAll(); toast(`Still opgeslagen op ingang ${i + 1}`);
+      live.src[i] = { el: img, url, status: '' }; renderAll(); toast(`Still → ingang ${i + 1}`);
     };
     img.src = url;
   }, 'image/png');
+}
+
+/* ---------- output window (tweede scherm) ---------- */
+window.regiebankOutput = pgmC;
+function openWin() {
+  const w = window.open('output.html', 'regiebank-uit', 'popup,width=1280,height=720');
+  if (!w) toast('Venster geblokkeerd');
 }
 
 /* ---------- fullscreen output ---------- */
@@ -577,7 +575,7 @@ const parseSrc = (v) => (/^\d$/.test(v) ? +v : v);
 $('#pgmBus').addEventListener('click', (e) => { const b = e.target.closest('.bk'); if (b) setPgm(parseSrc(b.dataset.s)); });
 $('#pvwBus').addEventListener('click', (e) => { const b = e.target.closest('.bk'); if (b) setPvw(parseSrc(b.dataset.s)); });
 
-const STYLES = [['mix', 'Mix'], ['dip', 'Dip'], ['wipe', 'Wipe'], ['push', 'Push']];
+const STYLES = [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH']];
 const RATES = [0.5, 1, 2];
 function renderTransSel() {
   $('#styles').innerHTML = STYLES.map(([k, n]) => `<button data-st="${k}" class="${S.trans.style === k ? 'on' : ''}">${n}</button>`).join('');
@@ -592,6 +590,7 @@ $('#autoBtn').addEventListener('click', auto);
 $('#ftbBtn').addEventListener('click', toggleFtb);
 $('#recBtn').addEventListener('click', toggleRec);
 $('#fullBtn').addEventListener('click', openFs);
+$('#winBtn').addEventListener('click', openWin);
 $('#fsClose').addEventListener('click', closeFs);
 
 /* ---------- UI: tabs ---------- */
@@ -629,7 +628,7 @@ function fitSel(inp) {
   return `<select data-f="fit" style="flex:0 1 130px">${[['cover', 'Vullen'], ['contain', 'Passend'], ['fill', 'Uitrekken']].map(([k, n]) => `<option value="${k}" ${inp.fit === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
 }
 function renderInputs() {
-  $('#inputList').innerHTML = `<p class="note">Tik op een ingang in de multiview om hem in preview te zetten. iPadOS laat meestal maar één camera tegelijk draaien; gebruik video's, afbeeldingen en kleuren voor de andere ingangen.</p>` + S.inputs.map(inputCard).join('');
+  $('#inputList').innerHTML = S.inputs.map(inputCard).join('');
   renderBuses();
 }
 const inputList = $('#inputList');
@@ -677,8 +676,7 @@ function renderAudio() {
   let h = `<div class="card" data-ch="master"><h3>Master</h3>
     <div class="row"><input type="range" min="-60" max="10" step="1" value="${S.audio.master}" data-a="db" aria-label="Mastervolume"><span class="val">${S.audio.master <= -60 ? '−∞' : (S.audio.master > 0 ? '+' : '') + S.audio.master + ' dB'}</span></div>
     <div class="meter"><i data-ch="master"></i></div>
-    <div class="row"><button class="sbtn ${S.audio.monitor ? 'on' : ''}" data-a="monitor">Meeluisteren</button></div>
-    <p class="note">Meeluisteren speelt de mix af via speaker of koptelefoon. Zet het uit als je microfoon rondzingt.</p></div>`;
+    <div class="row"><button class="sbtn ${S.audio.monitor ? 'on' : ''}" data-a="monitor">Meeluisteren</button></div></div>`;
   h += `<div class="card" data-ch="mic"><h3>Microfoon</h3>
     <div class="row"><button class="sbtn ${m.on ? 'on' : ''}" data-a="micon">${m.on ? 'Aan' : 'Uit'}</button>
     <select data-a="micdev"><option value="">Standaard microfoon</option>${mics.map((d, k) => `<option value="${esc(d.deviceId)}" ${m.deviceId === d.deviceId ? 'selected' : ''}>${esc(d.label || 'Microfoon ' + (k + 1))}</option>`).join('')}</select></div>
@@ -687,7 +685,7 @@ function renderAudio() {
     <div class="row"><button class="sbtn red ${m.mute ? 'on' : ''}" data-a="mute">Dempen</button></div></div>`;
   const vids = S.inputs.filter((x) => x.type === 'video' && live.nodes[x.i]);
   h += vids.map((x) => chRow(x.i, `${x.i + 1}  ${x.name}`, S.audio.ch[x.i], true)).join('');
-  if (!vids.length) h += `<p class="note">Videobestanden op een ingang krijgen hier automatisch een eigen kanaal. Met "Volgt beeld" hoor je ze alleen als ze live staan.</p>`;
+  if (!vids.length) h += `<p class="note">Geen videobestanden met geluid.</p>`;
   $('#audioList').innerHTML = h;
 }
 const audioList = $('#audioList');
@@ -730,8 +728,7 @@ function renderKeysPane() {
     ${rng('y', 'Verticaal', -1, 1, 0.01, -k.y, (v) => Math.round(v * 100))}
     ${k.mode === 'pip' ? `${rng('border', 'Rand', 0, 20, 1, k.border, (v) => v + ' px')}<div class="row"><label>Randkleur</label><input type="color" data-f="bcolor" value="${esc(k.bcolor)}"></div>`
       : `<div class="row"><label>Sleutelkleur</label><button class="sbtn" data-kc="#00ff00">Groen</button><button class="sbtn" data-kc="#0040ff">Blauw</button><input type="color" data-f="kcolor" value="${esc(k.kcolor)}"></div>
-      ${rng('sim', 'Bereik', 0, 0.6, 0.01, k.sim, pct)}${rng('smooth', 'Zachte rand', 0.01, 0.4, 0.01, k.smooth, pct)}${rng('spill', 'Groenzweem', 0, 1, 0.05, k.spill, pct)}
-      <p class="note">Zet de key aan en bekijk de preview. Vergroot "Bereik" tot de achtergrond weg is.</p>`}
+      ${rng('sim', 'Bereik', 0, 0.6, 0.01, k.sim, pct)}${rng('smooth', 'Zachte rand', 0.01, 0.4, 0.01, k.smooth, pct)}${rng('spill', 'Groenzweem', 0, 1, 0.05, k.spill, pct)}`}
   </div>
   <div class="card" data-g="dsk1"><h3>Titel (naambalk)</h3>
     <div class="row"><label>Naam</label><input type="text" data-f="name" maxlength="40" value="${esc(d1.name)}"></div>
@@ -746,7 +743,7 @@ function renderKeysPane() {
   <div class="card" data-g="trans"><h3>Overgang</h3>
     ${tr.style === 'wipe' ? `<div class="row"><label>Patroon</label>${[['h', 'Horizontaal'], ['v', 'Verticaal'], ['circle', 'Cirkel'], ['diamond', 'Ruit']].map(([v, n]) => `<button class="sbtn ${tr.wipe === v ? 'on' : ''}" data-wipe="${v}">${n}</button>`).join('')}</div>` : ''}
     ${tr.style === 'dip' ? `<div class="row"><label>Dipkleur</label><input type="color" data-f="dip" value="${esc(tr.dip)}"></div>` : ''}
-    <p class="note">Kies Mix, Dip, Wipe of Push op het paneel. Toetsenbord: 1–8 preview, Shift+1–8 direct live, spatie = cut, Enter = auto, F = fade to black, K/T/L = keyers, R = opnemen.</p>
+    <p class="note kbd">1–8 preview · ⇧1–8 live · spatie cut · ↵ auto · F ftb · K key · T titel · L logo · R rec</p>
   </div>`;
 }
 const keyForm = $('#keyForm');
@@ -764,7 +761,7 @@ keyForm.addEventListener('input', (e) => {
 keyForm.addEventListener('change', (e) => {
   const f = e.target.dataset.f;
   if (f === 'src') { S.key.src = +e.target.value; save(); }
-  if (f === 'logo' && e.target.files[0]) loadImage(e.target.files[0], (img) => { live.logo = img; renderKeysPane(); toast('Logo geladen. Zet hem live met de Logo-knop.'); });
+  if (f === 'logo' && e.target.files[0]) loadImage(e.target.files[0], (img) => { live.logo = img; renderKeysPane(); 0; });
 });
 keyForm.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -785,16 +782,15 @@ function renderOut() {
   $('#outForm').innerHTML = `
   <div class="card"><h3>Opnemen</h3>
     <div class="row"><button class="sbtn red ${live.recorder ? 'on' : ''}" data-o="rec">${live.recorder ? 'Stop opname' : 'Start opname'}</button><span class="note">${mime ? esc(mime.split(';')[0]) + ', 720p' : 'Niet ondersteund'}</span></div>
-    <p class="note">Neemt het programmabeeld op met de audiomix. Bewaar de opname daarna in Foto's of Bestanden.</p>
     <div class="recs">${live.recs.map((r, k) => `<div class="row"><span class="note" style="flex:1">${esc(r.name)} · ${Math.round(r.dur)} s · ${(r.blob.size / 1e6).toFixed(1)} MB</span><button class="sbtn" data-share="${k}">Bewaar / deel</button><a class="sbtn file" style="text-decoration:none;color:inherit;display:inline-flex;align-items:center" href="${r.url}" download="${esc(r.name)}">Download</a></div>`).join('') || '<p class="note">Nog geen opnames.</p>'}</div>
   </div>
-  <div class="card"><h3>Uitvoer en stills</h3>
-    <div class="row"><button class="sbtn" data-o="fs">Programma schermvullend</button><button class="sbtn" data-o="still">Still vastleggen</button></div>
-    <p class="note">Wil je het beeld op een tv of beamer? Sluit de iPad aan via USB-C/HDMI of gebruik Scherm-synchronisatie (AirPlay) en kies "Programma schermvullend".</p>
-    <p class="note">Een still wordt op de eerste lege ingang gezet.</p>
+  <div class="card"><h3>Tv / beamer</h3>
+    <div class="row"><button class="sbtn" data-o="win">Uitvoervenster</button><button class="sbtn" data-o="fs">Schermvullend</button></div>
   </div>
-  <div class="card"><h3>Installeren</h3>
-    <p class="note">Tik in Safari op het deelicoon en kies "Zet op beginscherm". Dan opent Regiebank schermvullend als app.</p>
+  <div class="card"><h3>Stills</h3>
+    <div class="row"><button class="sbtn" data-o="still">Still vastleggen</button></div>
+  </div>
+  <div class="card"><h3>Overig</h3>
     <div class="row"><button class="sbtn" data-o="reset">Instellingen herstellen</button></div>
   </div>`;
 }
@@ -804,6 +800,7 @@ $('#outForm').addEventListener('click', (e) => {
   const o = b.dataset.o;
   if (o === 'rec') { toggleRec(); setTimeout(renderOut, 50); }
   if (o === 'fs') openFs();
+  if (o === 'win') openWin();
   if (o === 'still') still();
   if (o === 'reset') {
     for (let i = 0; i < N; i++) stopSource(i);
@@ -838,6 +835,7 @@ function renderAll() { renderBuses(); renderTransSel(); renderKeys(); renderInpu
 
 /* ---------- main loop ---------- */
 let last = performance.now();
+const clockEl = $('#clock');
 function approach(o, dt, rate) { const tgt = o.on ? 1 : 0; const st = dt / rate; o.a = o.a < tgt ? Math.min(tgt, o.a + st) : Math.max(tgt, o.a - st); }
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -859,6 +857,9 @@ function frame(now) {
   if (!$('#fs').hidden) fsX.drawImage(pgmC, 0, 0);
   applyAudio();
   if ($('#pane-audio').classList.contains('on')) updateMeters();
+  const now2 = new Date(), p2 = (n) => String(n).padStart(2, '0');
+  const tc = `${p2(now2.getHours())}:${p2(now2.getMinutes())}:${p2(now2.getSeconds())}`;
+  if (clockEl.textContent !== tc) clockEl.textContent = tc;
   if (live.recorder) {
     const s = Math.floor((Date.now() - live.recStart) / 1000);
     $('#recTime').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -879,5 +880,5 @@ $('#startBtn').addEventListener('click', async () => {
 });
 document.addEventListener('pointerdown', () => { if (live.ac && live.ac.state === 'suspended') live.ac.resume(); }, { passive: true });
 navigator.mediaDevices?.addEventListener?.('devicechange', async () => { await listDevices(); renderInputs(); });
-if (!navigator.mediaDevices?.getUserMedia) toast('Camera vereist HTTPS. Open Regiebank via een https-adres.');
+if (!navigator.mediaDevices?.getUserMedia) toast('Camera vereist https');
 }
