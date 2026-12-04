@@ -136,14 +136,16 @@ async function importShow(file) {
     if (!confirm(`Show openen van ${new Date(head.at).toLocaleString('nl-NL')}? Je huidige instellingen en media op dit apparaat worden vervangen. Opnames blijven staan.`)) return;
     toast('Show openen…');
     /* oude wachtwoorden op dit apparaat bewaren */
-    let keep = {}; try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); keep = { token: m.stream?.token || '', cred: m.turn?.cred || '' }; } catch (e) { /* */ }
+    /* wachtwoorden én apparaat-instellingen (resolutie, beelden/sec, lichte modus, grafische chip) van dít apparaat houden:
+       een Mac kan 4K/8K aan, een iPad niet */
+    let keep = {}; try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); keep = { token: m.stream?.token || '', cred: m.turn?.cred || '', res: m.res || '1080', fps: m.fps || 30, lite: !!m.lite, gpu: m.gpu !== false }; } catch (e) { keep = { res: '1080', fps: 30, lite: false, gpu: true }; }
     for (const r of await DB.all('media').catch(() => [])) await DB.del('media', r.id).catch(() => {});
     for (const m of head.media || []) {
       const { off, size, type, ...meta } = m;
       await DB.put('media', { ...meta, blob: file.slice(base + off, base + off + size, type) });
     }
     for (const k of SHOW_KEYS) { try { if (head.ls[k] != null) localStorage.setItem(k, head.ls[k]); else localStorage.removeItem(k); } catch (e) { /* */ } }
-    try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); if (m.stream && !m.stream.token) m.stream.token = keep.token; if (m.turn && !m.turn.cred) m.turn.cred = keep.cred; localStorage.setItem('regiebank-misc', JSON.stringify(m)); } catch (e) { /* */ }
+    try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); if (m.stream && !m.stream.token) m.stream.token = keep.token; if (m.turn && !m.turn.cred) m.turn.cred = keep.cred; Object.assign(m, { res: keep.res, fps: keep.fps, lite: keep.lite, gpu: keep.gpu }); localStorage.setItem('regiebank-misc', JSON.stringify(m)); } catch (e) { /* */ }
     clearTimeout(saveT); window.__rbNoSave = true;
     location.reload();
   } catch (e) { toast('Openen mislukt: ' + (e.message || e)); }
@@ -222,6 +224,7 @@ document.body.appendChild(pgmC);
 const gen = {};
 let curT = 0, frameNo = 0;
 const RES = { 720: 1280, 1080: 1920, 2160: 3840, 4320: 7680 };
+const IS_TABLET = /iPad|iPhone|Android/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0);
 const resName = (r) => (r === '4320' ? '8K' : r === '2160' ? '4K' : r + 'p');
 let maxTex = 0;
 function gpuMax() {
@@ -232,6 +235,8 @@ function gpuMax() {
 function setRes(r) {
   if (live.recorder || live.whip) { toast('Stop eerst opname/stream'); return; }
   r = String(r); if (!RES[r]) r = '720';
+  /* iPad/iPhone: maximaal 4K (8K past niet in het geheugen van een tablet en maakt alles traag) */
+  if (IS_TABLET && RES[r] > 3840) { if (S.res !== r) toast('8K kan niet op een iPad: 4K gekozen'); r = '2160'; }
   if (RES[r] > 1920 && (!live.gl || RES[r] > gpuMax())) { toast(live.gl ? `Deze grafische chip kan maximaal ${gpuMax()} pixels breed` : 'Zet eerst Rekenen op Grafische chip voor 4K/8K'); if (S.res === r) r = '1080'; else return; }
   S.res = r;
   W = RES[r]; H = W * 9 / 16;
@@ -2580,6 +2585,7 @@ function frame(now) {
   if (perfN >= S.fps * 4) {
     const avg = perfAcc / perfN; perfAcc = 0; perfN = 0;
     live.perfMs = avg;
+    if (S.lite && avg > step * 0.9 && RES[S.res] > 1920 && !live.recorder && !live.whip) { setRes('1080'); save(); toast('Regie bleef te zwaar: resolutie naar 1080p gezet (Uitvoer › Beeld)'); if (paneOn('out')) renderOut(); }
     if (!S.lite && avg > step * 0.75 && !perfWarned) { perfWarned = true; S.lite = true; save(); toast('Regie liep zwaar: lichte modus staat aan (Uitvoer › Beeld)'); if (paneOn('out')) renderOut(); }
   }
 }
