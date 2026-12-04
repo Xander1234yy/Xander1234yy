@@ -37,6 +37,8 @@ const S = {
   pres: { on: false, a: 0, mode: 'full', idx: 0, name: '', src: 'file' },
   count: { on: false, a: 0, label: 'We beginnen over', mins: 5, remain: 300, end: 0, running: false },
   brb: { on: false, a: 0, title: 'Zo terug', sub: 'De uitzending gaat zo verder', bg: '#101010' },
+  zaal: { on: false, a: 0, scene: 'logo', t0: 0, prev: '', prevT0: 0, loc: 0, act: '', rep: 'Freddy Flits & Sofie Sensatie', brief: 'Vastelaovend wordt afgeschaft!',
+    nieuws: 'Brief uit Den Haag: Vastelaovend in gevaar!', tl: 'Even later…', num: '11', ptitle: 'Jeugprins', pname: '', applaus: '', text: 'Bedankt vrijwilligers!' },
   audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
   macros: defMacros(),
   iso: false, res: '720', gpu: true,
@@ -46,7 +48,8 @@ const S = {
   stream: { url: '', token: '' },
   turn: { url: '', user: '', cred: '' },
 };
-const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb'];
+const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
+const ZAAL_KEYS = ['scene', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'applaus', 'text'];
 const live = { tvs: {}, zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
 let room = '';
 try { room = localStorage.getItem('regiebank-room') || ''; } catch (e) { /* */ }
@@ -66,13 +69,13 @@ function snapshot() {
     ss: S.ss,
     dsk1: keep(S.dsk1, ['name', 'sub', 'accent', 'pos', 'people', 'cur']), dsk2: keep(S.dsk2, ['corner', 'size', 'opacity', 'mediaId']),
     ticker: keep(S.ticker, ['text', 'speed', 'bg']), pres: keep(S.pres, ['mode', 'idx', 'name', 'src']),
-    count: keep(S.count, ['label', 'mins']), brb: keep(S.brb, ['title', 'sub', 'bg']),
+    count: keep(S.count, ['label', 'mins']), brb: keep(S.brb, ['title', 'sub', 'bg']), zaal: keep(S.zaal, ZAAL_KEYS),
     onAir: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
     audio: { master: S.audio.master, monitor: S.audio.monitor, limiter: S.audio.limiter, mic: { ...S.audio.mic, on: false }, ch: S.audio.ch },
   }));
 }
 function assignSnap(d) {
-  ['trans', 'sting', 'key', 'ss', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb'].forEach((k) => { if (d[k]) Object.assign(S[k], d[k]); });
+  ['trans', 'sting', 'key', 'ss', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'].forEach((k) => { if (d[k]) Object.assign(S[k], d[k]); });
   if (d.audio) {
     S.audio.master = d.audio.master ?? 0; S.audio.monitor = d.audio.monitor ?? true; S.audio.limiter = d.audio.limiter ?? true;
     Object.assign(S.audio.mic, d.audio.mic, { on: S.audio.mic.on }); S.audio.mic.eq = { ...defEq(), ...(d.audio.mic?.eq || {}) };
@@ -682,6 +685,8 @@ function handleCtl(m) {
   else if (a === 'person') { act('person', +v); if (m.live && !S.dsk1.on) act('on', 'dsk1'); }
   else if (a === 'scene' && typeof v === 'string') act('scene', v);
   else if (a === 'set') remoteSet(m.k, v);
+  else if (a === 'zaal' && typeof v === 'string') { zaalGo(v); if (m.live && !S.zaal.on) act('on', 'zaal'); }
+  else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : String(v[1] ?? '').slice(0, 120); if (paneOn('keys')) renderKeysPane(); save(); }
   else if (a === 'vid' && Array.isArray(v) && S.inputs[v[0]]) {
     const i = v[0], el = live.src[i]?.el;
     if (v[1] === 'play') el?.play?.().catch(() => {}); else if (v[1] === 'pause') el?.pause?.(); else if (v[1] === 'rewind' && el) el.currentTime = 0;
@@ -711,6 +716,7 @@ function sendTally(force) {
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(S.prog * 100) / 100, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
+    zaal: { scene: S.zaal.scene, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief },
     vids: S.inputs.map((x, i) => {
       if (x.type !== 'video' && x.type !== 'playlist') return null;
       const el = live.src[i]?.el, d = el && isFinite(el.duration) ? el.duration : 0;
@@ -1239,12 +1245,23 @@ function drawBrb(x, w, h, a) {
   x.fillStyle = '#9a9a9a'; x.font = `500 ${30 * s}px ${FONT}`; x.fillText(d.sub, w / 2, h * 0.45 + 80 * s, w * 0.9);
   x.restore();
 }
+/* Zaal-tv: animaties met het logo (anim.js), schermvullend */
+function drawZaal(x, w, h, a) {
+  if (a <= 0 || !window.ZaalAnim) return;
+  x.save(); x.globalAlpha = a; ZaalAnim.draw(x, w, h, Date.now(), S.zaal); x.restore();
+}
+function zaalGo(scene) {
+  if (!window.ZaalAnim?.SCENES.some(([k]) => k === scene)) return;
+  const z = S.zaal; z.prev = z.scene; z.prevT0 = z.t0; z.scene = scene; z.t0 = Date.now();
+  if (paneOn('keys')) renderKeysPane();
+}
 /** Graphics bovenop het beeld. Geeft true als er iets zichtbaar is. */
 function drawOverlays(x, w, h, t, isPgm) {
   const A = (k) => (isPgm ? S[k].a : S[k].on ? 1 : 0);
-  if (!['dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb'].some((k) => A(k) > 0)) return false;
+  if (!['dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'].some((k) => A(k) > 0)) return false;
   drawPres(x, w, h, A('pres'));
   drawLogo(x, w, h, A('dsk2'));
+  drawZaal(x, w, h, A('zaal'));
   drawTicker(x, w, h, A('ticker'), t);
   drawTitle(x, w, h, A('dsk1'));
   drawCount(x, w, h, A('count'));
@@ -1837,11 +1854,11 @@ window.regiebankOutput = pgmC;
 window.regiebankMV = mv;
 /* kabel-uitgang: venster voor een tv/beamer via HDMI/USB-C of een iPad via Sidecar. Werkt zonder wifi of internet. */
 function openWin(kind) {
-  const mvw = kind === 'mv';
-  const w = window.open(mvw ? 'output.html#mv' : 'output.html', mvw ? 'regiebank-uit-mv' : 'regiebank-uit', 'popup,width=1280,height=720');
+  const mvw = kind === 'mv', zw = kind === 'zaal';
+  const w = window.open(mvw ? 'output.html#mv' : zw ? 'output.html#zaal' : 'output.html', mvw ? 'regiebank-uit-mv' : zw ? 'regiebank-zaal' : 'regiebank-uit', 'popup,width=1280,height=720');
   if (!w) { toast('Venster geblokkeerd: sta pop-ups toe voor deze site'); return; }
   live.outs = (live.outs || []).filter((o) => o.win !== w && !o.win.closed);
-  live.outs.push({ win: w, mv: mvw, x: null });
+  live.outs.push({ win: w, mv: mvw, zaal: zw, x: null });
   setTimeout(sizeMv, 50);
   toast('Sleep het venster naar de tv en klik erin voor schermvullend');
   /* Chrome/Edge: direct naar het tweede scherm verplaatsen */
@@ -1864,9 +1881,11 @@ function pushOuts() {
       if (!o.x) { const c = o.win.document.getElementById('c'); if (!c) return true; o.c = c; o.x = c.getContext('2d', { alpha: false }); }
       /* niet groter tekenen dan het scherm waar het venster op staat (8K-regie op een 4K-tv = 4× minder werk) */
       const scr = Math.round((o.win.screen?.width || W) * (o.win.devicePixelRatio || 1)), pw = Math.min(W, Math.max(1280, scr));
-      const sw = o.mv ? mv.width : pw, sh = o.mv ? mv.height : Math.round(pw * 9 / 16);
+      const zp = Math.min(pw, S.lite ? 1280 : 1920), sw = o.mv ? mv.width : o.zaal ? zp : pw, sh = o.mv ? mv.height : Math.round((o.zaal ? zp : pw) * 9 / 16);
       if (o.c.width !== sw || o.c.height !== sh) { o.c.width = sw; o.c.height = sh; }
-      if (o.mv) { if (live.fromGL) o.x.drawImage(glC, 0, H, mv.width, mv.height, 0, 0, sw, sh); o.x.drawImage(mv, 0, 0); } else drawPgmTo(o.x, sw, sh);
+      /* zaal-tv: eigen beeld voor de grote tv in de zaal, los van het programma */
+      if (o.zaal) { if (window.ZaalAnim) ZaalAnim.draw(o.x, sw, sh, Date.now(), S.zaal); }
+      else if (o.mv) { if (live.fromGL) o.x.drawImage(glC, 0, H, mv.width, mv.height, 0, 0, sw, sh); o.x.drawImage(mv, 0, 0); } else drawPgmTo(o.x, sw, sh);
       o.win.rbLast = Date.now();
       return true;
     } catch (e) { o.x = null; return !o.win.closed; }
@@ -1925,7 +1944,7 @@ async function runMacro(i) {
   if (live.macro === run) live.macro = null;
   renderMacroBtns(); save();
 }
-const KEYER_NAMES = { key: 'Key 1', dsk1: 'Naambalk', dsk2: 'Logo', ticker: 'Lichtkrant', pres: 'Presentatie', count: 'Aftelklok', brb: 'Pauzescherm' };
+const KEYER_NAMES = { key: 'Key 1', dsk1: 'Naambalk', dsk2: 'Logo', ticker: 'Lichtkrant', pres: 'Presentatie', count: 'Aftelklok', brb: 'Pauzescherm', zaal: 'Zaal-tv' };
 const srcName = (s) => (s === 'rpl' ? 'Replay' : s === 'black' ? 'Zwart' : s === 'bars' ? 'Testbeeld' : s === 'ss' ? 'SuperSource' : `${s + 1} ${S.inputs[s]?.name || ''}`);
 function describe(st) {
   const A = ACTIONS[st.a]; if (!A) return st.a;
@@ -2332,6 +2351,7 @@ function renderKeysPane() {
     ${txt('label', 'Tekst', ct.label, 40)}${rng('mins', 'Minuten', 1, 120, 1, ct.mins, 'raw')}
     <div class="row"><button class="sbtn ${ct.running ? 'on' : ''}" data-ct="start">Start</button><button class="sbtn" data-ct="pause">Pauze</button><button class="sbtn" data-ct="reset">Reset</button><span class="val mono" id="ctView" style="width:auto;margin-left:auto"></span></div>
   </div>
+  ${zaalCard()}
   <div class="card" data-g="brb"><h3>Pauzescherm ${onBtn('brb')}</h3>
     ${txt('title', 'Titel', bb.title, 40)}${txt('sub', 'Ondertitel', bb.sub, 80)}
     <div class="row"><label>Achtergrond</label><input type="color" data-f="bg" value="${esc(bb.bg)}"></div>
@@ -2348,6 +2368,24 @@ function renderKeysPane() {
   </div>`;
 }
 const keyForm = $('#keyForm');
+function zaalCard() {
+  const z = S.zaal, A = window.ZaalAnim; if (!A) return '';
+  const f = (k, lbl, max = 80) => `<div class="row"><label>${lbl}</label><input type="text" data-f="${k}" maxlength="${max}" value="${esc(z[k] || '')}"></div>`;
+  const per = {
+    live: `<div class="row"><label>Locatie</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zloc="${i}">${esc(l.n)}</button>`).join('')}</div>
+      ${f('act', 'Act-tekst')}<p class="note">Leeg = ${esc(A.LOCS[z.loc]?.act || '')}</p>${f('rep', 'Reporters')}`,
+    brief: f('brief', 'Tekst brief', 90), nieuws: f('nieuws', 'Breaking-balk', 120), timelapse: f('tl', 'Tekst', 40),
+    loterij: f('num', 'Nummer', 6), applaus: f('applaus', 'Onderregel', 60), tekst: f('text', 'Tekst', 90),
+    prins: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}
+      <p class="note">Eerst draait de kluis de 11 punten af, daarna volgt het uitroepen. Vul de naam pas vlak voor het moment in.</p>`,
+  };
+  return `<div class="card" data-g="zaal"><h3>Zaal-tv ${onBtn('zaal')}</h3>
+    <div class="zgrid">${A.SCENES.map(([k, n]) => `<button class="sbtn ${z.scene === k ? 'on' : ''}" data-zs="${k}">${esc(n)}</button>`).join('')}</div>
+    ${per[z.scene] || ''}
+    <div class="row"><button class="sbtn" data-zgo>↻ Opnieuw</button><button class="sbtn" data-zwin>Zaal-tv venster</button></div>
+    <p class="note">Elke knop start de animatie direct. <b>Zaal-tv venster</b> = apart beeld voor de grote tv in de zaal (los van de uitzending). <b>LIVE</b> zet de animatie ook in het programma. Tip: speel je intro-video af en druk daarna op <b>Logo</b>: die sluit aan op het eindbeeld.</p>
+  </div>`;
+}
 const grp = (e) => e.target.closest('.card')?.dataset.g;
 const grpObj = (g) => (g === 'trans' ? S.trans : S[g]);
 keyForm.addEventListener('input', (e) => {
@@ -2407,6 +2445,11 @@ keyForm.addEventListener('click', (e) => {
     const ins = $('#keyForm').querySelectorAll('[data-pk="name"]'); ins[ins.length - 1]?.focus();
     return;
   }
+  else if (ds.zs) { zaalGo(ds.zs); save(); return; }
+  else if (ds.zgo !== undefined) { zaalGo(S.zaal.scene); return; }
+  else if (ds.zwin !== undefined) { openWin('zaal'); return; }
+  else if (ds.zloc !== undefined) { S.zaal.loc = +ds.zloc; zaalGo('live'); save(); return; }
+  else if (ds.zpt) S.zaal.ptitle = ds.zpt;
   else if (ds.corner) S.dsk2.corner = ds.corner;
   else if (ds.wipe) S.trans.wipe = ds.wipe;
   else if (ds.sluma !== undefined) S.sting.luma = !S.sting.luma;
@@ -2721,7 +2764,7 @@ const KB_ACTIONS = (() => {
   L.push(['cut', 'CUT', 'Overgang'], ['auto', 'AUTO', 'Overgang'], ['ftb', 'FTB', 'Overgang'], ['tbar:+', 'T-bar omlaag', 'Overgang'], ['tbar:-', 'T-bar omhoog', 'Overgang']);
   [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH'], ['sting', 'STING']].forEach(([v, n]) => L.push([`style:${v}`, n, 'Overgang']));
   [0.5, 1, 2].forEach((r) => L.push([`rate:${r}`, `Duur ${String(r).replace('.', ',')} s`, 'Overgang']));
-  [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']].forEach(([v, n]) => L.push([`tog:${v}`, n, 'Keys']));
+  [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE'], ['zaal', 'ZAAL']].forEach(([v, n]) => L.push([`tog:${v}`, n, 'Keys']));
   for (let i = 0; i < 8; i++) L.push([`macro:${i}`, `Macro ${i + 1}`, "Macro's"]);
   L.push(['replay', 'REPLAY', 'Overig'], ['rec', 'Opname start/stop', 'Overig'], ['still', 'Still maken', 'Overig'], ['fs', 'Schermvullend', 'Overig'], ['pres:prev', 'Vorige dia', 'Presentatie'], ['pres:next', 'Volgende dia', 'Presentatie'], ['pres:first', 'Eerste dia', 'Presentatie']);
   return L;

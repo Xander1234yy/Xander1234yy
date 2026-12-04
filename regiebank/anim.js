@@ -1,0 +1,456 @@
+/* Regiebank – Zaal-tv: animaties in de stijl van het logo "Vastelaovend blif van os – Jeugdzitting Baek".
+   Alles hangt af van de klok (geen toestand per canvas), zodat de regie, het voorbeeld en het zaal-tv-venster precies gelijk lopen. */
+(function () {
+  const R = '#c0402a', O = '#e07b2e', G = '#2e5e3a', CR = '#fbf3e6', DK = '#7a2418', INK = '#2b2b2b', PEACH = '#f2c9a5', GOLD = '#f2b632';
+  const SLAB = 'Ultra, "Alfa Slab One", Rockwell, Georgia, serif';
+  /* delen van het logo in zaal-logo.png: [sx, sy, sw, sh, x, y, w, h] (x..h als deel van het vierkante logo) */
+  const P = {
+    ring: [0, 0, 627, 660, 0.2765, 0.1745, 0.4185, 0.4405], map: [0, 664, 398, 552, 0.3635, 0.213, 0.2655, 0.368],
+    left: [0, 1220, 429, 876, 0.047, 0.065, 0.286, 0.584], right: [0, 2100, 414, 793, 0.689, 0.101, 0.276, 0.529],
+    title: [0, 2897, 1258, 366, 0.073, 0.647, 0.839, 0.244], sub: [0, 3267, 738, 43, 0.2535, 0.9265, 0.492, 0.029],
+  };
+  const PIN = [0.5045, 0.4325];
+  /* de stippellijn op de kaart (de optocht) */
+  const ROUTE = [[0.5045, 0.2675], [0.5175, 0.295], [0.5225, 0.33], [0.5235, 0.365], [0.5175, 0.395], [0.5115, 0.405], [0.5075, 0.425], [0.5045, 0.4475],
+    [0.52, 0.49], [0.5345, 0.524], [0.505, 0.54], [0.4795, 0.5445], [0.469, 0.5], [0.47, 0.45], [0.4775, 0.375], [0.4825, 0.32], [0.4925, 0.28], [0.5045, 0.2675]];
+  const LOCS = [
+    { n: 'Valkenburg', p: [0.5345, 0.524], act: 'Act 1 · Auw wieverbal' },
+    { n: 'Venlo', p: [0.5045, 0.2675], act: 'Act 2 · Boerenbruiloft' },
+    { n: 'Sittard', p: [0.5115, 0.405], act: 'Act 3 · Appelsienesjmiete' },
+    { n: 'Maastricht', p: [0.4795, 0.5445], act: 'Act 4 · Zaate hermenie' },
+    { n: 'Baek', p: PIN, act: 'Act 5 · Leechstoet' },
+  ];
+  const SCENES = [
+    ['logo', 'Logo'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanuit…'],
+    ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Kluis + uitroepen'], ['applaus', 'Applaus'], ['tekst', 'Eigen tekst'],
+  ];
+  const img = new Image(); img.src = 'zaal-logo.png';
+  try { document.fonts?.load(`80px ${SLAB}`); } catch (e) { /* */ }
+
+  /* ---------- hulpjes ---------- */
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const seg = (u, a, b) => clamp((u - a) / (b - a), 0, 1);
+  const eOut = (k) => 1 - Math.pow(1 - k, 3);
+  const eBack = (k) => { const c = 1.9; return k <= 0 ? 0 : k >= 1 ? 1 : 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+  const eElastic = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : Math.pow(2, -9 * k) * Math.sin((k * 10 - 0.75) * (2 * Math.PI / 3)) + 1);
+  const rnd = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const ready = () => img.complete && img.naturalWidth > 0;
+
+  /** deel van het logo tekenen; L = grootte van het vierkante logo, (bx,by) linksboven */
+  function part(x, k, bx, by, L, o = {}) {
+    if (!ready()) return;
+    const [sx, sy, sw, sh, px, py, pw, ph] = P[k];
+    const w = pw * L, h = ph * L, cx = bx + (px + pw / 2) * L + (o.dx || 0), cy = by + (py + ph / 2) * L + (o.dy || 0), s = o.s ?? 1;
+    if ((o.a ?? 1) <= 0 || s <= 0) return;
+    x.save(); x.globalAlpha *= o.a ?? 1; x.translate(cx, cy); if (o.r) x.rotate(o.r); x.scale(s * (o.sx ?? 1), s);
+    x.drawImage(img, sx, sy, sw, sh, -w / 2, -h / 2, w, h); x.restore();
+  }
+  function font(px) { return `${px}px ${SLAB}`; }
+  /** dikke slab-letters met diepte, zoals in het logo */
+  function slab(x, txt, cx, cy, size, col, o = {}) {
+    x.save(); x.translate(cx, cy); if (o.r) x.rotate(o.r); if (o.s) x.scale(o.s, o.s);
+    x.font = font(size); x.textAlign = o.align || 'center'; x.textBaseline = 'middle';
+    if (o.ls) x.letterSpacing = `${o.ls * size}px`;
+    let mw = x.measureText(txt).width; if (o.max && mw > o.max) { const f = o.max / mw; x.scale(f, f); }
+    const d = o.depth ?? 0.07, dc = o.dc || shade(col);
+    if (d > 0) { x.fillStyle = dc; const n = 6; for (let i = n; i >= 1; i--) x.fillText(txt, (d * size * i) / n * 0.6, (d * size * i) / n); }
+    x.fillStyle = col; x.fillText(txt, 0, 0);
+    x.restore();
+  }
+  function shade(c) { return c === R ? DK : c === O ? '#9a4d16' : c === G ? '#183623' : c === GOLD ? '#9c6a0a' : 'rgba(0,0,0,.35)'; }
+  function wrap(x, txt, size, maxW) {
+    x.font = font(size); const words = String(txt || '').split(/\s+/).filter(Boolean), lines = []; let cur = '';
+    for (const w of words) { const t = cur ? cur + ' ' + w : w; if (x.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
+    if (cur) lines.push(cur); return lines.length ? lines : [''];
+  }
+  /** tekst passend maken in een vak: geeft regels en lettergrootte */
+  function fit(x, txt, maxW, maxH, start, lh = 1.08) {
+    let size = start;
+    for (let i = 0; i < 30; i++) { const L = wrap(x, txt, size, maxW); if (L.length * size * lh <= maxH && L.every((l) => x.measureText(l).width <= maxW)) return { L, size }; size *= 0.92; }
+    return { L: wrap(x, txt, size, maxW), size };
+  }
+
+  /* ---------- achtergrond (crème papier met snippers, zoals de intro) ---------- */
+  const bgCache = { w: 0, h: 0, c: null };
+  function bg(x, w, h, t) {
+    if (bgCache.w !== w || bgCache.h !== h) {
+      const c = bgCache.c || document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+      const rg = g.createRadialGradient(w / 2, h * 0.45, h * 0.1, w / 2, h / 2, Math.hypot(w, h) * 0.62);
+      rg.addColorStop(0, '#fffaf0'); rg.addColorStop(0.6, '#fbf0dc'); rg.addColorStop(1, '#ecd9b8');
+      g.fillStyle = rg; g.fillRect(0, 0, w, h);
+      Object.assign(bgCache, { w, h, c });
+    }
+    x.drawImage(bgCache.c, 0, 0);
+    /* zwevende snippers */
+    const cols = ['#e9b48f', '#d9a08a', '#a9bfa8', '#f0cf9a', '#e6a77d'], s = h / 1080, sec = t / 1000;
+    for (let i = 0; i < 90; i++) {
+      const px = ((rnd(i) * w + sec * (6 + rnd(i + 9) * 10) * s) % (w + 20)) - 10;
+      const py = ((rnd(i + 3) * h + sec * (10 + rnd(i + 5) * 14) * s) % (h + 20)) - 10;
+      x.save(); x.translate(px, py); x.rotate(rnd(i + 7) * 6 + sec * (rnd(i + 2) - 0.5));
+      x.globalAlpha = 0.45; x.fillStyle = cols[i % 5]; x.fillRect(-4 * s, -1.6 * s, 8 * s, 3.2 * s); x.restore();
+    }
+  }
+
+  /* ---------- confetti zonder toestand: positie volgt uit de tijd ---------- */
+  const CONF = [R, O, G, GOLD, '#ffffff', '#e9573f'];
+  function burst(x, w, h, t, tb, n, ox, oy, dir, seed = 0, gold = false) {
+    const k = (t - tb) / 1000; if (k < 0 || k > 4.5) return;
+    const s = h / 1080;
+    for (let i = 0; i < n; i++) {
+      const j = i + seed * 1000, ang = dir + (rnd(j) - 0.5) * 1.1, sp = (900 + rnd(j + 1) * 1100) * s;
+      const drag = 1.6, vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp, e = (1 - Math.exp(-drag * k)) / drag;
+      const px = ox + vx * e + Math.sin(k * 3 + j) * 25 * s, py = oy + vy * e + 380 * s * k * k * 0.5 + 120 * s * k;
+      if (py > h + 30) continue;
+      x.save(); x.translate(px, py); x.rotate(k * (4 + rnd(j + 2) * 8) + j); x.scale(1, Math.cos(k * (6 + rnd(j + 3) * 6)));
+      x.globalAlpha = clamp(4.5 - k, 0, 1); x.fillStyle = gold ? (i % 3 ? GOLD : i % 2 ? '#fff3c4' : O) : CONF[i % CONF.length];
+      x.fillRect(-7 * s, -4 * s, 14 * s, 8 * s); x.restore();
+    }
+  }
+  function rain(x, w, h, t, n, gold = false) {
+    const s = h / 1080, sec = t / 1000;
+    for (let i = 0; i < n; i++) {
+      const sp = (90 + rnd(i + 4) * 120) * s, py = ((rnd(i) * (h + 60) + sec * sp) % (h + 60)) - 30;
+      const px = rnd(i + 1) * w + Math.sin(sec * 1.3 + i) * 30 * s;
+      x.save(); x.translate(px, py); x.rotate(sec * (2 + rnd(i + 2) * 3) + i); x.scale(1, Math.cos(sec * (3 + rnd(i + 3) * 4) + i));
+      x.fillStyle = gold ? (i % 3 ? GOLD : '#fff3c4') : CONF[i % CONF.length]; x.fillRect(-6 * s, -3.5 * s, 12 * s, 7 * s); x.restore();
+    }
+  }
+  function rays(x, cx, cy, rad, t, n, col, a) {
+    x.save(); x.translate(cx, cy); x.rotate(t / 1000 * 0.12); x.globalAlpha *= a; x.fillStyle = col;
+    for (let i = 0; i < n; i++) { const a0 = (i / n) * Math.PI * 2, a1 = a0 + Math.PI / n; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, rad, a0, a1); x.closePath(); x.fill(); }
+    x.restore();
+  }
+  function pinShape(x, cx, cy, r, col = R) {
+    x.save(); x.translate(cx, cy);
+    x.beginPath(); x.moveTo(0, r * 1.55); x.bezierCurveTo(-r * 0.35, r * 1.0, -r, r * 0.55, -r, 0); x.arc(0, 0, r, Math.PI, 0); x.bezierCurveTo(r, r * 0.55, r * 0.35, r * 1.0, 0, r * 1.55); x.closePath();
+    x.fillStyle = col; x.fill(); x.lineWidth = r * 0.16; x.strokeStyle = INK; x.stroke();
+    x.beginPath(); x.arc(0, 0, r * 0.32, 0, 7); x.fillStyle = '#fff'; x.fill(); x.lineWidth = r * 0.1; x.stroke();
+    x.restore();
+  }
+  function pulse(x, cx, cy, r, t, col, period = 1600) {
+    for (let k = 0; k < 2; k++) {
+      const ph = ((t / period) + k / 2) % 1;
+      x.save(); x.globalAlpha *= (1 - ph) * 0.9; x.strokeStyle = col; x.lineWidth = r * 0.18;
+      x.beginPath(); x.arc(cx, cy, r * (0.4 + ph * 2.2), 0, 7); x.stroke(); x.restore();
+    }
+  }
+  function routeAt(k) {
+    const n = ROUTE.length - 1, f = (k % 1) * n, i = Math.floor(f), m = f - i;
+    return [lerp(ROUTE[i][0], ROUTE[i + 1][0], m), lerp(ROUTE[i][1], ROUTE[i + 1][1], m)];
+  }
+  /* glimmende titel: één keer een lichtstreep eroverheen */
+  const sheenC = document.createElement('canvas');
+  function titleSheen(x, bx, by, L, t, s = 1) {
+    if (!ready()) return;
+    const [sx, sy, sw, sh, px, py, pw, ph] = P.title, w = Math.ceil(pw * L), h = Math.ceil(ph * L);
+    if (sheenC.width !== w || sheenC.height !== h) { sheenC.width = w; sheenC.height = h; }
+    const g = sheenC.getContext('2d'); g.clearRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; g.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+    const k = ((t / 1000) % 5) / 1.2;
+    if (k < 1) {
+      g.globalCompositeOperation = 'source-atop'; const cx = lerp(-0.3 * w, 1.3 * w, k);
+      const lg = g.createLinearGradient(cx - w * 0.12, 0, cx + w * 0.12, h * 0.4);
+      lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, 'rgba(255,240,210,.75)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = lg; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+    }
+    const cx = bx + (px + pw / 2) * L, cy = by + (py + ph / 2) * L;
+    x.save(); x.translate(cx, cy); x.scale(s, s); x.drawImage(sheenC, -w / 2, -h / 2); x.restore();
+  }
+  function livePill(x, w, h, t, label = 'LIVE') {
+    const s = h / 1080, px = w - 60 * s, py = 60 * s;
+    x.save(); x.font = `700 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textBaseline = 'middle'; x.textAlign = 'right';
+    const tw = x.measureText(label).width, bw = tw + 84 * s;
+    x.fillStyle = R; rrect(x, px - bw, py - 28 * s, bw, 56 * s, 28 * s); x.fill();
+    x.fillStyle = '#fff'; x.globalAlpha = (Math.sin(t / 220) > -0.2) ? 1 : 0.25; x.beginPath(); x.arc(px - bw + 32 * s, py, 11 * s, 0, 7); x.fill();
+    x.globalAlpha = 1; x.fillText(label, px - 24 * s, py + 2 * s); x.restore();
+  }
+  function rrect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+  function brand(x, w, h, txt = 'WAT IS LOOS IN BAEK') {
+    const s = h / 1080; x.save();
+    x.font = `700 ${26 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${3 * s}px`; const tw = x.measureText(txt).width;
+    x.fillStyle = G; x.fillRect(0, h - 74 * s, tw + 120 * s, 46 * s); x.fillStyle = O; x.fillRect(tw + 120 * s, h - 74 * s, 14 * s, 46 * s);
+    x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(txt, 60 * s, h - 50 * s); x.restore();
+  }
+
+  /* ---------- scènes ---------- */
+  const SC = {};
+  /* het logo, levend: sluit aan op het eindbeeld van de intro */
+  SC.logo = (x, w, h, t) => {
+    const L = Math.min(h * 0.97, w * 0.62), bx = (w - L) / 2, by = (h - L) / 2, sec = t / 1000;
+    part(x, 'left', bx, by, L, { dy: Math.sin(sec * 1.3) * L * 0.006, r: Math.sin(sec * 0.9) * 0.012 });
+    part(x, 'right', bx, by, L, { dy: Math.sin(sec * 1.3 + 2) * L * 0.006, r: Math.sin(sec * 0.9 + 1) * 0.012 });
+    part(x, 'ring', bx, by, L, { r: Math.sin(sec * 0.55) * 0.07 });
+    part(x, 'map', bx, by, L, { s: 1 + Math.sin(sec * 1.6) * 0.008 });
+    const [mx, my] = routeAt(sec / 7), r = L * 0.011;
+    x.save(); x.fillStyle = 'rgba(224,123,46,.35)'; x.beginPath(); x.arc(bx + mx * L, by + my * L, r * 2, 0, 7); x.fill();
+    x.fillStyle = O; x.beginPath(); x.arc(bx + mx * L, by + my * L, r, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(bx + mx * L, by + my * L, r * 0.4, 0, 7); x.fill(); x.restore();
+    pulse(x, bx + PIN[0] * L, by + PIN[1] * L, L * 0.02, t, R);
+    const k = sec % 4, pop = k < 0.45 ? 1 + 0.045 * Math.sin((k / 0.45) * Math.PI) : 1;
+    titleSheen(x, bx, by, L, t, pop);
+    part(x, 'sub', bx, by, L);
+  };
+  /* ALLEWIEL! – drie keer, met confetti */
+  SC.allewiel = (x, w, h, t, st, u) => {
+    const sec = t / 1000, beats = [0.15, 0.8, 1.45], cols = [R, O, G];
+    part(x, 'ring', w / 2 - (0.2765 + 0.20925) * h * 1.7, h * 0.47 - (0.1745 + 0.22025) * h * 1.7, h * 1.7, { r: sec * 0.25, a: 0.9 * eOut(seg(u, 0, 0.6)) });
+    let bi = -1; beats.forEach((b, i) => { if (u >= b) bi = i; });
+    if (bi >= 0) {
+      const lb = u - beats[bi], k = eBack(seg(lb, 0, 0.35)), sh = Math.max(0, 1 - lb / 0.4) * h * 0.02;
+      const idle = u > 2.2 ? 1 + 0.03 * Math.max(0, Math.sin((u - 2.2) * Math.PI / 0.6)) ** 6 : 1;
+      slab(x, 'ALLEWIEL!', w / 2 + Math.sin(lb * 70) * sh, h * 0.47 + Math.cos(lb * 60) * sh, h * 0.26, u > 2.2 ? R : cols[bi],
+        { s: lerp(1.9, 1, k) * idle, r: -0.05 + Math.sin(sec * 1.5) * 0.015, max: w * 0.86 });
+      const dots = beats.length;
+      for (let i = 0; i < dots; i++) { x.fillStyle = i <= bi ? cols[i] : 'rgba(0,0,0,.12)'; x.beginPath(); x.arc(w / 2 + (i - 1) * h * 0.06, h * 0.7, h * 0.016, 0, 7); x.fill(); }
+    }
+    const L = h * 1.1; part(x, 'sub', w / 2 - (0.2535 + 0.246) * L, h * 0.8 - 0.9265 * L, L, { a: eOut(seg(u, 1.6, 2.1)) });
+    beats.forEach((b, i) => { const tb = st.t0 + b * 1000; burst(x, w, h, t, tb, 70, 0, h, -1.0, i * 2); burst(x, w, h, t, tb, 70, w, h, -Math.PI + 1.0, i * 2 + 1); });
+    if (u > 2) rain(x, w, h, t, 50);
+  };
+  /* aangetekende brief uit Den Haag */
+  SC.brief = (x, w, h, t, st, u) => {
+    const s = h / 1080, ew = 760 * s, eh = 480 * s;
+    const fly = eBack(seg(u, 0, 0.9)), ex = lerp(w + ew, w / 2, fly), ey = lerp(-eh, h * 0.55, fly), er = lerp(0.9, -0.04, fly);
+    const open = eOut(seg(u, 1.4, 1.9)), slide = eOut(seg(u, 1.9, 2.7)), big = eOut(seg(u, 2.7, 3.4));
+    const envA = 1 - seg(u, 2.9, 3.4);
+    /* papier achter de envelop */
+    const pw = lerp(ew * 0.88, Math.min(w * 0.78, h * 1.25), big), ph = lerp(eh * 0.8, h * 0.8, big);
+    const pcx = lerp(ex, w / 2, big), pcy = lerp(ey - slide * eh * 0.55, h / 2, big);
+    const drawPaper = () => {
+      if (u < 1.9) return;
+      x.save(); x.translate(pcx, pcy); x.rotate(lerp(er, 0.012, big));
+      x.shadowColor = 'rgba(0,0,0,.18)'; x.shadowBlur = 30 * s; x.fillStyle = '#fffdf7'; x.fillRect(-pw / 2, -ph / 2, pw, ph); x.shadowBlur = 0;
+      x.strokeStyle = PEACH; x.lineWidth = 3 * s; x.strokeRect(-pw / 2 + 18 * s, -ph / 2 + 18 * s, pw - 36 * s, ph - 36 * s);
+      if (big > 0) {
+        x.globalAlpha = big;
+        x.font = `600 ${30 * s * big}px "IBM Plex Sans Condensed", sans-serif`; x.fillStyle = G; x.textAlign = 'left'; x.textBaseline = 'top';
+        x.fillText('Den Haag – Ministerie van Vastelaovend-zaken', -pw / 2 + 60 * s, -ph / 2 + 56 * s);
+        x.textAlign = 'right'; x.fillText('Aan: de burgemeester van Baek', pw / 2 - 60 * s, -ph / 2 + 56 * s);
+        const f = fit(x, (st.brief || '').toUpperCase(), pw - 160 * s, ph * 0.5, 120 * s);
+        f.L.forEach((l, i) => slab(x, l, 0, -f.size * 1.1 * (f.L.length - 1) / 2 + i * f.size * 1.1 + 20 * s, f.size, R, { depth: 0.05 }));
+        /* stempel */
+        const sa = eBack(seg(u, 3.5, 3.85));
+        if (sa > 0) {
+          x.save(); x.translate(pw / 2 - 230 * s, ph / 2 - 110 * s); x.rotate(-0.22); x.scale(lerp(2.4, 1, sa), lerp(2.4, 1, sa)); x.globalAlpha = Math.min(1, sa) * 0.9;
+          x.strokeStyle = R; x.lineWidth = 6 * s; x.strokeRect(-170 * s, -42 * s, 340 * s, 84 * s);
+          x.fillStyle = R; x.font = font(44 * s); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('AANGETEKEND', 0, 4 * s); x.restore();
+        }
+      }
+      x.restore();
+    };
+    /* envelop: achterkant, papier, voorkant */
+    if (envA > 0) {
+      x.save(); x.globalAlpha = envA; x.translate(ex, ey); x.rotate(er);
+      x.shadowColor = 'rgba(0,0,0,.2)'; x.shadowBlur = 30 * s; x.fillStyle = '#efe0c4'; x.fillRect(-ew / 2, -eh / 2, ew, eh); x.shadowBlur = 0;
+      /* open klep naar achteren */
+      if (open > 0.5) { x.fillStyle = '#e6d3b0'; x.beginPath(); x.moveTo(-ew / 2, -eh / 2); x.lineTo(ew / 2, -eh / 2); x.lineTo(0, -eh / 2 - eh * 0.55 * (open - 0.5) * 2); x.closePath(); x.fill(); }
+      x.restore();
+    }
+    if (u < 2.7) drawPaper();
+    if (envA > 0) {
+      x.save(); x.globalAlpha = envA; x.translate(ex, ey); x.rotate(er);
+      x.fillStyle = '#f6ead4'; x.beginPath(); x.moveTo(-ew / 2, -eh / 2); x.lineTo(0, eh * 0.08); x.lineTo(ew / 2, -eh / 2); x.lineTo(ew / 2, eh / 2); x.lineTo(-ew / 2, eh / 2); x.closePath(); x.fill();
+      x.strokeStyle = '#d8c39d'; x.lineWidth = 3 * s; x.beginPath(); x.moveTo(-ew / 2, eh / 2); x.lineTo(-ew * 0.05, -eh * 0.02); x.moveTo(ew / 2, eh / 2); x.lineTo(ew * 0.05, -eh * 0.02); x.stroke();
+      if (open <= 0.5) {
+        const fk = 1 - open * 2; x.fillStyle = '#ead9b9'; x.beginPath(); x.moveTo(-ew / 2, -eh / 2); x.lineTo(ew / 2, -eh / 2); x.lineTo(0, -eh / 2 + eh * 0.55 * fk); x.closePath(); x.fill();
+        x.strokeStyle = '#d8c39d'; x.stroke();
+        /* lakzegel */
+        const sp = 1 + 0.06 * Math.sin(u * 8) * (u > 0.9 && u < 1.4 ? 1 : 0);
+        x.save(); x.translate(0, -eh / 2 + eh * 0.55 * fk); x.scale(sp, sp); x.fillStyle = R; x.beginPath();
+        for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, rr = (i % 2 ? 52 : 60) * s; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); x.fill();
+        x.strokeStyle = DK; x.lineWidth = 4 * s; x.beginPath(); x.arc(0, 0, 38 * s, 0, 7); x.stroke();
+        x.fillStyle = '#f5d5c9'; x.font = font(34 * s); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('DH', 0, 3 * s); x.restore();
+      }
+      x.font = `600 ${28 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillStyle = INK; x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+      x.fillText('Aangetekend · Den Haag', -ew / 2 + 40 * s, eh / 2 - 40 * s);
+      x.restore();
+    }
+    if (u >= 2.7) drawPaper();
+  };
+  /* Wat is loos in Baek – nieuwsopener met paparazzi-flitsen */
+  SC.nieuws = (x, w, h, t, st, u) => {
+    const s = h / 1080;
+    rays(x, w / 2, h * 0.42, Math.hypot(w, h), t, 18, 'rgba(224,123,46,.10)', 1);
+    const k1 = eBack(seg(u, 0.2, 0.6)), k2 = eBack(seg(u, 0.55, 0.95)), k3 = eBack(seg(u, 0.9, 1.3));
+    if (k1 > 0) slab(x, 'WAT IS', w / 2, h * 0.22, h * 0.14, G, { s: lerp(2, 1, k1), r: -0.04 });
+    if (k2 > 0) slab(x, 'LOOS', w / 2, h * 0.4, h * 0.22, R, { s: lerp(2.2, 1, k2), r: -0.04 });
+    if (k3 > 0) slab(x, 'IN BAEK?', w / 2, h * 0.6, h * 0.17, O, { s: lerp(2, 1, k3), r: -0.04 });
+    /* flitsen */
+    for (let i = 0; i < 40; i++) {
+      const tf = 0.3 + i * 0.27 + rnd(i) * 0.15, lu = u - tf; if (lu < 0 || lu > 0.35) continue;
+      if (u > 3 && rnd(i + 50) > 0.45) continue;
+      const px = rnd(i + 11) * w, py = rnd(i + 12) * h * 0.8 + h * 0.05, a = 1 - lu / 0.35, r = (60 + rnd(i + 13) * 90) * s * (1 + lu * 2);
+      const gr = x.createRadialGradient(px, py, 0, px, py, r * 2.5); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(0.3, `rgba(255,248,220,${a * 0.6})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = gr; x.fillRect(px - r * 2.5, py - r * 2.5, r * 5, r * 5);
+      x.save(); x.translate(px, py); x.rotate(rnd(i) * 3); x.globalAlpha = a; x.fillStyle = '#fff';
+      for (let j = 0; j < 4; j++) { x.rotate(Math.PI / 4); x.fillRect(-r * 1.2, -2 * s, r * 2.4, 4 * s); } x.restore();
+      if (lu < 0.06 && rnd(i + 20) > 0.7) { x.fillStyle = `rgba(255,255,255,${0.5 * (1 - lu / 0.06)})`; x.fillRect(0, 0, w, h); }
+    }
+    /* breaking-balk */
+    const bk = eOut(seg(u, 1.5, 2)); if (bk > 0 && st.nieuws) {
+      const bh = 96 * s, by = h - bh - 70 * s, lab = 'BREAKING';
+      x.save(); x.translate(lerp(-w, 0, bk), 0);
+      x.fillStyle = '#fff'; x.fillRect(0, by, w, bh); x.fillStyle = R; x.font = font(46 * s); const lw = x.measureText(lab).width + 70 * s;
+      x.fillRect(0, by, lw, bh); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillText(lab, 35 * s, by + bh / 2 + 3 * s);
+      x.beginPath(); x.rect(lw, by, w - lw, bh); x.clip();
+      x.fillStyle = INK; x.font = `700 ${50 * s}px "IBM Plex Sans Condensed", sans-serif`; const tw = x.measureText(st.nieuws).width;
+      const avail = w - lw - 60 * s, off = tw > avail ? ((u - 2) * 180 * s) % (tw + w) : 0;
+      x.fillText(st.nieuws, lw + 30 * s + (tw > avail ? w - lw - off : 0), by + bh / 2 + 2 * s); x.restore();
+    }
+    livePill(x, w, h, t);
+  };
+  /* live vanuit een locatie in Limburg */
+  SC.live = (x, w, h, t, st, u) => {
+    const s = h / 1080, loc = LOCS[clamp(st.loc | 0, 0, LOCS.length - 1)], L = h * 1.9;
+    const slide = eOut(seg(u, 0, 0.7)), bx = w * 0.27 - 0.4858 * L - (1 - slide) * w * 0.6, by = h * 0.5 - 0.3948 * L;
+    part(x, 'ring', bx, by, L, { r: Math.sin(t / 1000 * 0.5) * 0.05 + (1 - slide) * -1.2 });
+    part(x, 'map', bx, by, L);
+    const P0 = [bx + PIN[0] * L, by + PIN[1] * L], P1 = [bx + loc.p[0] * L, by + loc.p[1] * L];
+    const dk = eOut(seg(u, 0.6, 1.5));
+    if (loc.p !== PIN && dk > 0) {
+      x.save(); x.strokeStyle = R; x.lineWidth = 9 * s; x.setLineDash([22 * s, 16 * s]); x.lineDashOffset = -t / 20; x.lineCap = 'round';
+      const cx = (P0[0] + P1[0]) / 2 + (P1[1] - P0[1]) * 0.35, cy = (P0[1] + P1[1]) / 2 - (P1[0] - P0[0]) * 0.35;
+      x.beginPath(); x.moveTo(P0[0], P0[1]);
+      const N = 30; for (let i = 1; i <= N * dk; i++) { const q = i / N; x.lineTo((1 - q) ** 2 * P0[0] + 2 * (1 - q) * q * cx + q * q * P1[0], (1 - q) ** 2 * P0[1] + 2 * (1 - q) * q * cy + q * q * P1[1]); }
+      x.stroke(); x.restore();
+    }
+    const dp = eBack(seg(u, 1.4, 1.8));
+    if (dp > 0) {
+      pulse(x, P1[0], P1[1], 34 * s, t, R, 1300);
+      pinShape(x, P1[0], P1[1] - lerp(300 * s, 0, dp) - 70 * s, 46 * s, R);
+      x.save(); x.font = font(44 * s); x.textAlign = loc.p[0] < 0.5 ? 'right' : 'left'; x.textBaseline = 'middle'; x.globalAlpha = seg(u, 1.6, 2);
+      const tx = P1[0] + (loc.p[0] < 0.5 ? -70 : 70) * s; x.lineWidth = 10 * s; x.strokeStyle = CR; x.lineJoin = 'round'; x.strokeText(loc.n, tx, P1[1] - 60 * s); x.fillStyle = G; x.fillText(loc.n, tx, P1[1] - 60 * s); x.restore();
+    }
+    const tx = w * 0.58, mw = w * 0.38;
+    const a1 = eOut(seg(u, 0.5, 1)); if (a1 > 0) { x.save(); x.globalAlpha = a1; x.font = `700 ${44 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textBaseline = 'middle'; x.fillText('LIVE VANUIT', tx + (1 - a1) * 60 * s, h * 0.3); x.restore(); }
+    const a2 = eBack(seg(u, 0.8, 1.2)); if (a2 > 0) slab(x, loc.n.toUpperCase(), tx, h * 0.44, h * 0.16, R, { align: 'left', s: lerp(1.6, 1, a2), max: mw, r: -0.03 });
+    const a3 = eOut(seg(u, 1.2, 1.6)); if (a3 > 0) { x.save(); x.globalAlpha = a3; x.font = font(54 * s); x.fillStyle = O; x.textBaseline = 'middle'; x.fillText(st.act || loc.act, tx + (1 - a3) * 60 * s, h * 0.59, mw); x.restore(); }
+    const a4 = eOut(seg(u, 1.6, 2)); if (a4 > 0) {
+      x.save(); x.globalAlpha = a4; x.fillStyle = G; x.fillRect(tx, h * 0.665, 8 * s, 92 * s);
+      x.font = `600 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillStyle = INK; x.textBaseline = 'top';
+      x.fillText('Reporters', tx + 26 * s, h * 0.665); x.font = `700 ${40 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText(st.rep || 'Freddy Flits & Sofie Sensatie', tx + 26 * s, h * 0.665 + 44 * s, mw - 26 * s); x.restore();
+    }
+    livePill(x, w, h, t); brand(x, w, h);
+  };
+  /* timelapse met de grote klok */
+  SC.timelapse = (x, w, h, t, st, u) => {
+    const s = h / 1080, cx = w / 2, cy = h * 0.42, r = h * 0.28, k = eBack(seg(u, 0, 0.6)), sec = t / 1000;
+    x.save(); x.translate(cx, cy); x.scale(k, k);
+    for (let i = 0; i < 3; i++) { x.globalAlpha = 0.12 - i * 0.03; x.fillStyle = O; x.beginPath(); x.arc(0, 0, r * (1.15 + i * 0.12 + 0.03 * Math.sin(sec * 4 + i)), 0, 7); x.fill(); }
+    x.globalAlpha = 1; x.fillStyle = '#fffaf0'; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); x.lineWidth = r * 0.07; x.strokeStyle = R; x.stroke();
+    for (let i = 0; i < 12; i++) { x.save(); x.rotate((i / 12) * Math.PI * 2); x.fillStyle = G; x.fillRect(-r * 0.025, -r * 0.88, r * 0.05, i % 3 ? r * 0.1 : r * 0.17); x.restore(); }
+    const spd = u < 0.5 ? 0 : 1, hr = (sec * 2.2) * spd, mn = hr * 12;
+    x.lineCap = 'round';
+    for (let i = 1; i <= 6; i++) { x.save(); x.rotate(mn - i * 0.09); x.strokeStyle = `rgba(224,123,46,${0.25 - i * 0.035})`; x.lineWidth = r * 0.05; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -r * 0.78); x.stroke(); x.restore(); }
+    x.save(); x.rotate(hr); x.strokeStyle = INK; x.lineWidth = r * 0.075; x.beginPath(); x.moveTo(0, r * 0.08); x.lineTo(0, -r * 0.48); x.stroke(); x.restore();
+    x.save(); x.rotate(mn); x.strokeStyle = O; x.lineWidth = r * 0.05; x.beginPath(); x.moveTo(0, r * 0.12); x.lineTo(0, -r * 0.78); x.stroke(); x.restore();
+    x.fillStyle = R; x.beginPath(); x.arc(0, 0, r * 0.07, 0, 7); x.fill();
+    x.restore();
+    const a = eBack(seg(u, 0.4, 0.8)); if (a > 0) slab(x, (st.tl || 'Even later…').toUpperCase(), w / 2, h * 0.84, h * 0.11, R, { s: lerp(1.6, 1, a), r: -0.03, max: w * 0.85 });
+  };
+  /* loterij: rollende cijfers */
+  SC.loterij = (x, w, h, t, st, u) => {
+    const s = h / 1080, num = String(st.num || '0').replace(/[^0-9]/g, '').slice(0, 6) || '0', n = num.length;
+    rays(x, w / 2, h * 0.55, Math.hypot(w, h), t, 20, 'rgba(224,123,46,.09)', 1);
+    const a = eOut(seg(u, 0, 0.5));
+    x.save(); x.globalAlpha = a; x.font = `700 ${44 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('HET WINNENDE NUMMER IS', w / 2, h * 0.2); x.restore();
+    const bw = Math.min(220 * s, (w * 0.8) / n), bh = bw * 1.4, gap = bw * 0.14, tot = n * bw + (n - 1) * gap, y0 = h * 0.56;
+    const stops = []; for (let i = 0; i < n; i++) stops.push(1.4 + i * 0.6);
+    const done = stops[n - 1] + 0.3, pop = u > done ? 1 + 0.05 * Math.max(0, Math.sin((u - done) * Math.PI / 0.5)) ** 4 : 1;
+    for (let i = 0; i < n; i++) {
+      const cx = w / 2 - tot / 2 + i * (bw + gap) + bw / 2, d = +num[i];
+      x.save(); x.translate(cx, y0); x.scale(pop, pop);
+      x.fillStyle = 'rgba(0,0,0,.15)'; rrect(x, -bw / 2 + 8 * s, -bh / 2 + 12 * s, bw, bh, 18 * s); x.fill();
+      x.fillStyle = '#fffdf7'; rrect(x, -bw / 2, -bh / 2, bw, bh, 18 * s); x.fill(); x.lineWidth = 6 * s; x.strokeStyle = R; x.stroke();
+      x.beginPath(); rrect(x, -bw / 2, -bh / 2, bw, bh, 18 * s); x.clip();
+      let pos;
+      if (u < 0.3) pos = 0; else if (u < stops[i]) pos = (u - 0.3) * 22; else { const k = eElastic(seg(u, stops[i], stops[i] + 0.7)); pos = lerp(Math.ceil((stops[i] - 0.3) * 22 / 10) * 10 + d - 10, Math.ceil((stops[i] - 0.3) * 22 / 10) * 10 + d, k); }
+      const base = Math.floor(pos), fr = pos - base;
+      for (let j = -1; j <= 1; j++) { const dig = (((base + j) % 10) + 10) % 10; slab(x, String(dig), 0, (j - fr) * bh * 0.9 + bh * 0.03, bh * 0.62, u >= stops[i] + 0.2 ? R : INK, { depth: 0.04 }); }
+      x.restore();
+    }
+    burst(x, w, h, t, st.t0 + done * 1000, 90, 0, h, -1.0, 7); burst(x, w, h, t, st.t0 + done * 1000, 90, w, h, -Math.PI + 1.0, 8);
+    if (u > done + 1) rain(x, w, h, t, 40);
+  };
+  /* de kluis met de 11 punten, daarna het uitroepen */
+  SC.prins = (x, w, h, t, st, u) => {
+    const s = h / 1080, T = 0.6 + 11 * 0.42, sec = t / 1000;
+    if (u < T + 0.5) {
+      const cx = w / 2, cy = h * 0.5, r = h * 0.36, open = eOut(seg(u, T, T + 0.5));
+      x.save(); x.translate(cx, cy); x.scale(1 - open, 1);
+      x.fillStyle = '#8e8a82'; x.beginPath(); x.arc(0, 0, r * 1.08, 0, 7); x.fill();
+      const g = x.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r); g.addColorStop(0, '#d9d4c8'); g.addColorStop(1, '#a29d92');
+      x.fillStyle = g; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); x.lineWidth = 8 * s; x.strokeStyle = '#6e6a63'; x.stroke();
+      for (let i = 0; i < 8; i++) { x.save(); x.rotate(i * Math.PI / 4); x.fillStyle = '#6e6a63'; x.beginPath(); x.arc(0, -r * 0.92, r * 0.035, 0, 7); x.fill(); x.restore(); }
+      const step = Math.floor(clamp((u - 0.6) / 0.42, 0, 11)), lk = ((u - 0.6) / 0.42) % 1;
+      const dial = step * 0.9 * (step % 2 ? 1 : -1) + (u > 0.6 && u < T ? Math.sin(lk * Math.PI) * 0.5 * (step % 2 ? -1 : 1) : 0);
+      x.save(); x.rotate(dial); x.fillStyle = G; x.beginPath(); x.arc(0, 0, r * 0.52, 0, 7); x.fill(); x.lineWidth = 6 * s; x.strokeStyle = '#183623'; x.stroke();
+      for (let i = 0; i < 11; i++) { x.save(); x.rotate((i / 11) * Math.PI * 2); x.fillStyle = i < step ? GOLD : '#cfe0cf'; x.fillRect(-r * 0.02, -r * 0.5, r * 0.04, r * 0.11); x.restore(); }
+      x.fillStyle = O; x.fillRect(-r * 0.05, -r * 0.62, r * 0.1, r * 0.18); x.restore();
+      x.fillStyle = '#fffaf0'; x.beginPath(); x.arc(0, 0, r * 0.3, 0, 7); x.fill();
+      if (step > 0) slab(x, String(step), 0, r * 0.02, r * 0.36, R, { s: 1 + 0.25 * (1 - eOut(clamp(lk * 3, 0, 1))), depth: 0.05 });
+      x.restore();
+      x.save(); x.globalAlpha = eOut(seg(u, 0, 0.4)) * (1 - open); x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText('DE 11 PUNTEN', w / 2, h * 0.07); x.restore();
+      if (u > T - 0.1) { const fl = 1 - seg(u, T, T + 0.6); x.fillStyle = `rgba(255,255,255,${fl})`; x.fillRect(0, 0, w, h); }
+      if (u < T) return;
+    }
+    const v = u - T;
+    rays(x, w / 2, h * 0.5, Math.hypot(w, h), t, 24, 'rgba(242,182,50,.22)', eOut(seg(v, 0, 0.6)));
+    /* kroon */
+    const ck = eBack(seg(v, 0.3, 0.8)); if (ck > 0) {
+      x.save(); x.translate(w / 2, h * 0.17 + Math.sin(sec * 2) * 6 * s); x.scale(ck, ck); const cw = 230 * s, ch = 140 * s;
+      x.fillStyle = GOLD; x.strokeStyle = '#9c6a0a'; x.lineWidth = 7 * s; x.lineJoin = 'round';
+      x.beginPath(); x.moveTo(-cw / 2, ch / 2); x.lineTo(-cw / 2, -ch * 0.25); x.lineTo(-cw / 4, ch * 0.08); x.lineTo(0, -ch / 2); x.lineTo(cw / 4, ch * 0.08); x.lineTo(cw / 2, -ch * 0.25); x.lineTo(cw / 2, ch / 2); x.closePath(); x.fill(); x.stroke();
+      [[-cw / 2, -ch * 0.25], [0, -ch / 2], [cw / 2, -ch * 0.25]].forEach(([a, b]) => { x.fillStyle = R; x.beginPath(); x.arc(a, b, 15 * s, 0, 7); x.fill(); x.stroke(); });
+      x.fillStyle = G; x.beginPath(); x.arc(0, ch * 0.22, 16 * s, 0, 7); x.fill(); x.restore();
+    }
+    const a1 = eOut(seg(v, 0.5, 0.9)); if (a1 > 0) { x.save(); x.globalAlpha = a1; x.font = `700 ${50 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${10 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ONZE NIEUWE', w / 2, h * 0.34); x.restore(); }
+    const a2 = eBack(seg(v, 0.8, 1.2)); if (a2 > 0) slab(x, (st.ptitle || 'JEUGPRINS').toUpperCase(), w / 2, h * 0.47, h * 0.13, O, { s: lerp(1.8, 1, a2), r: -0.03, max: w * 0.85 });
+    const a3 = eBack(seg(v, 1.5, 2)); if (a3 > 0) {
+      const f = fit(x, st.pname || 'Naam', w * 0.86, h * 0.3, h * 0.2);
+      f.L.forEach((l, i) => slab(x, l, w / 2, h * 0.7 + (i - (f.L.length - 1) / 2) * f.size * 1.05, f.size, R, { s: lerp(2.2, 1, a3) * (1 + 0.02 * Math.sin(sec * 3)), r: -0.03 }));
+    }
+    for (let i = 0; i < 4; i++) { const tb = st.t0 + (T + 1.5 + i * 1.6) * 1000; burst(x, w, h, t, tb, 80, 0, h, -1.0, 20 + i * 2, i % 2 === 1); burst(x, w, h, t, tb, 80, w, h, -Math.PI + 1.0, 21 + i * 2, i % 2 === 0); }
+    if (v > 2) rain(x, w, h, t, 70, true);
+  };
+  /* applaus */
+  SC.applaus = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = t / 1000, word = 'APPLAUS!';
+    rays(x, w / 2, h * 0.45, Math.hypot(w, h), t, 22, 'rgba(192,64,42,.08)', 1);
+    x.font = font(h * 0.24); x.letterSpacing = '0px'; const ws = [...word].map((c) => x.measureText(c).width), tw = ws.reduce((a, b) => a + b, 0);
+    const sc = Math.min(1, (w * 0.88) / tw); let px = w / 2 - (tw * sc) / 2;
+    [...word].forEach((c, i) => {
+      const k = eBack(seg(u, 0.1 + i * 0.07, 0.45 + i * 0.07)), j = Math.abs(Math.sin(sec * 5 - i * 0.6)) * h * 0.035 * seg(u, 1, 1.4);
+      if (k > 0) slab(x, c, px + (ws[i] * sc) / 2, h * 0.45 - j, h * 0.24 * sc, i % 2 ? O : R, { s: k, r: Math.sin(sec * 3 + i) * 0.04 });
+      px += ws[i] * sc;
+    });
+    if (st.applaus) { const a = eOut(seg(u, 0.9, 1.3)); x.save(); x.globalAlpha = a; slab(x, st.applaus, w / 2, h * 0.7, h * 0.08, G, { max: w * 0.85, depth: 0.05 }); x.restore(); }
+    burst(x, w, h, t, st.t0 + 600, 80, 0, h, -1.0, 40); burst(x, w, h, t, st.t0 + 600, 80, w, h, -Math.PI + 1.0, 41);
+    if (u > 1.2) rain(x, w, h, t, 45);
+  };
+  /* eigen tekst */
+  SC.tekst = (x, w, h, t, st, u) => {
+    const s = h / 1080, L = h * 1.9;
+    part(x, 'ring', w / 2 - 0.4858 * L, h / 2 - 0.3948 * L, L, { r: t / 1000 * 0.08, a: 0.25 });
+    const k = eBack(seg(u, 0.1, 0.6)), f = fit(x, st.text || 'Bedankt!', w * 0.84, h * 0.6, h * 0.22);
+    if (k > 0) f.L.forEach((l, i) => slab(x, l, w / 2, h * 0.46 + (i - (f.L.length - 1) / 2) * f.size * 1.08, f.size, i % 2 ? O : R, { s: lerp(1.6, 1, k), r: -0.03 }));
+    const L2 = h * 1.1; part(x, 'sub', w / 2 - (0.2535 + 0.246) * L2, h * 0.88 - 0.9265 * L2, L2, { a: eOut(seg(u, 0.6, 1)) });
+  };
+
+  function scene(x, w, h, t, st, name, t0) {
+    const fn = SC[name] || SC.logo, u = (t - t0) / 1000;
+    bg(x, w, h, t);
+    x.save(); fn(x, w, h, t, { ...st, t0 }, u); x.restore();
+  }
+  /** teken de huidige scène (met overvloeier van de vorige) */
+  function draw(x, w, h, t, st) {
+    st = st || {};
+    const tc = st.t0 || 0, fade = (t - tc) / 450;
+    if (st.prev && fade < 1) {
+      scene(x, w, h, t, st, st.prev, st.prevT0 || 0);
+      x.save(); x.globalAlpha = clamp(fade, 0, 1); scene(x, w, h, t, st, st.scene, tc); x.restore();
+    } else scene(x, w, h, t, st, st.scene, tc);
+  }
+  window.ZaalAnim = { draw, SCENES, LOCS, ready };
+})();

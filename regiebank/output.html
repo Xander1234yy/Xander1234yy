@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Regiebank – kabel-uitgang</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@600;700&family=Ultra&display=swap" rel="stylesheet" />
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;object-fit:contain}
@@ -11,6 +12,7 @@ p{position:fixed;inset:auto 0 40%;margin:0;text-align:center;color:#666;font:15p
 </style>
 </head>
 <body>
+<span style="position:fixed;left:-99px;font-family:Ultra">.</span><span style="position:fixed;left:-99px;font:700 10px 'IBM Plex Sans Condensed'">.</span>
 <canvas id="c" width="1280" height="720"></canvas>
 <p id="m" hidden>Geen verbinding met de regie. Open dit venster via Uitvoer → Uitvoervenster.</p>
 <script>
@@ -22,7 +24,7 @@ p{position:fixed;inset:auto 0 40%;margin:0;text-align:center;color:#666;font:15p
     /* de regie zet zelf elk beeld hierin; alleen als dat stopt (regie herladen) halen we het zelf op */
     if (Date.now() - (window.rbLast || 0) < 400) { m.hidden = true; return; }
     let src = null;
-    try { src = window.opener && !window.opener.closed ? (location.hash === '#mv' ? window.opener.regiebankMV : window.opener.regiebankOutput) : null; } catch (e) { src = null; }
+    try { src = window.opener && !window.opener.closed ? (location.hash === '#mv' ? window.opener.regiebankMV : location.hash === '#zaal' ? null : window.opener.regiebankOutput) : null; } catch (e) { src = null; }
     if (src) {
       if (c.width !== src.width || c.height !== src.height) { c.width = src.width; c.height = src.height; }
       x.drawImage(src, 0, 0); m.hidden = true; }

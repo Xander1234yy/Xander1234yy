@@ -143,6 +143,10 @@ nav.views button{height:44px}
 </div><div>
 <h2>GRAPHICS</h2><div id="keys" class="grid k"></div>
 <h2>PRESENTATOREN</h2><div id="people" class="people"></div>
+<h2>ZAAL-TV</h2><div id="zaal" class="grid c5"></div>
+<div id="zloc" class="grid c5" style="margin-top:6px"></div>
+<div id="zprins" class="vassign" hidden><input id="zName" type="text" maxlength="40" placeholder="Naam Jeugprins / Adjudant" aria-label="Naam"><button id="zNameGo">ZET NAAM</button></div>
+<p class="hint">Tik een animatie om hem te starten op de zaal-tv. Nog eens tikken = opnieuw.</p>
 <h2>PRESENTATIE</h2>
 <div id="score" class="score">Geen presentatie geladen</div>
 <div class="grid" style="grid-template-columns:1fr 1fr"><button class="big" data-pr="prev">◀ VORIGE</button><button class="big" data-pr="next">VOLGENDE ▶</button></div>
@@ -176,7 +180,9 @@ nav.views button{height:44px}
   if (!cid) { cid = RBSignal.rid(10); try { localStorage.setItem('regiebank-cid', cid); } catch (e) {} }
   let sig = null, allowed = false, T = null;
   const st = (t) => { $('#st').textContent = t; };
-  const KEYS = [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']];
+  const KEYS = [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE'], ['zaal', 'ZAAL']];
+  const ZS = [['logo', 'LOGO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['live', 'LIVE VANUIT'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'KLUIS + PRINS'], ['applaus', 'APPLAUS'], ['tekst', 'TEKST']];
+  const ZL = ['Valkenburg', 'Venlo', 'Sittard', 'Maastricht', 'Baek'];
   $('#info').textContent = room ? `Regie ${room}. De regie krijgt de vraag om deze telefoon toe te staan.` : 'Ongeldige link. Scan de QR-code in de regie (Uitvoer) opnieuw.';
 
   function send(a, v, extra) {
@@ -273,6 +279,11 @@ nav.views button{height:44px}
     $('#rates').innerHTML = RATES.map((r) => `<button data-r="${r}" class="${T.rate === r ? 'on' : ''}">${String(r).replace('.', ',')} s</button>`).join('');
     const ppl = T.people || [];
     $('#people').innerHTML = ppl.length ? ppl.map(([n, f], i) => `<div class="person"><button data-p="${i}" class="${i === T.pcur ? 'on' : ''}">${i + 1}  ${esc(n || '(leeg)')}<small>${esc(f || '')}</small></button><button class="lv ${i === T.pcur && T.keyers.dsk1 ? 'live' : ''}" data-pl="${i}">LIVE</button></div>`).join('') : '<div class="none">Voeg presentatoren toe op de regie bij Graphics › Naambalk</div>';
+    const z = T.zaal || {};
+    $('#zaal').innerHTML = ZS.map(([k, n]) => `<button data-zs="${k}" class="${z.scene === k ? 'on' : ''}">${n}</button>`).join('');
+    $('#zloc').innerHTML = z.scene === 'live' ? ZL.map((n, i) => `<button data-zl="${i}" class="${z.loc === i ? 'on' : ''}">${n}</button>`).join('') : '';
+    $('#zprins').hidden = z.scene !== 'prins';
+    if (document.activeElement !== $('#zName')) $('#zName').value = z.pname || '';
     const sc = T.scenes || [];
     $('#scenes').innerHTML = sc.length ? sc.map((n) => `<button data-sc="${esc(n)}">${esc(n)}</button>`).join('') : '<div class="none" style="grid-column:1/-1">Nog geen scènes</div>';
     if (!tbDrag && Date.now() - tbHold > 600) { tTop = T.tTop !== false; tP = T.prog || 0; tbDraw(); }
@@ -299,7 +310,7 @@ nav.views button{height:44px}
     else if (m.type === 'tally' && m.bus) { T = m; if (allowed) render(); }
   }
   document.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b || b.id === 'go' || b.id === 'pAdd' || b.id === 'vGo' || b.closest('nav.views')) return;
+    const b = e.target.closest('button'); if (!b || b.id === 'go' || b.id === 'pAdd' || b.id === 'vGo' || b.id === 'zNameGo' || b.closest('nav.views')) return;
     const d = b.dataset;
     if (d.set) { setV(d.set, d.set === 'lite' || d.set === 'macCam' ? d.val === '1' : d.set === 'fps' ? +d.val : d.val); return; }
     if (d.pdel !== undefined) { if (people && people.length > 1) { people.splice(+d.pdel, 1); sendPeople(); renderSet(); } return; }
@@ -315,7 +326,10 @@ nav.views button{height:44px}
     else if (d.p) send('person', +d.p);
     else if (d.pl) send('person', +d.pl, { live: true });
     else if (d.sc !== undefined) send('scene', d.sc);
+    else if (d.zs) send('zaal', d.zs);
+    else if (d.zl !== undefined) { send('zaalset', ['loc', +d.zl]); send('zaal', 'live'); }
   });
+  document.getElementById('zNameGo').addEventListener('click', () => send('zaalset', ['pname', $('#zName').value]));
   function goLocal() {
     /* zelfde computer (apart venster, bv. via Sidecar op de iPad): rechtstreeks met de regie, geen internet nodig */
     const bc = new BroadcastChannel('regiebank-local');
