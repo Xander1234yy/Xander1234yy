@@ -277,7 +277,14 @@ nav.views button{height:44px}
     if (LOCAL) { goLocal(); return; }
     if (!room) return;
     $('#info').textContent = 'Wacht op toestemming van de regie…';
-    sig = RBSignal.connect(room, onMsg, (s) => { if (s === 'online') hello(); else if (s === 'error') st('Geen verbinding met internet'); });
+    sig = RBSignal.connect(room, onMsg, (s) => {
+      if (s === 'online') {
+        hello();
+        if (!allowed) $('#info').textContent = `Verbonden. Kijk nu op de Mac (regie ${room}) en klik daar op Toestaan.`;
+        /* blijf je melden tot de regie antwoordt (een gemiste melding of een regie die later opstart) */
+        clearInterval(window.__hT); window.__hT = setInterval(() => { if (!allowed) hello(); }, 3000);
+      } else if (s === 'error') { st('Geen verbinding met internet'); if (!allowed) $('#info').textContent = 'Geen verbinding met internet. Zit de iPad op wifi of de hotspot van je iPhone?'; }
+    });
     if (!sig) st('Signaalserver niet bereikbaar');
     try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
   });
