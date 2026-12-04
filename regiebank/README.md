@@ -27,7 +27,12 @@ Een productie-switcher in de browser: open hem in Safari op je iPad en je hebt e
 - **Audiovertraging** per kanaal (0–500 ms) om het geluid van iPhones gelijk te zetten met het beeld
 - **Veilige opnames**: elke seconde naar opslag (IndexedDB). Na een crash wordt de opname hersteld
 - **Scherm blijft aan** (wake lock) en de app **werkt offline** via een service worker (`sw.js`)
-- **Toetsenbord**: 1–8 preview, Shift = live, 9 SSRC, spatie cut, Enter auto, F, K, T, L, R, Option+1–4 macro
+- **Replay met slow-motion** (RPL op de bus): de laatste 5–20 seconden van het programma of één camera, op 25, 50 of 100%, daarna automatisch terug
+- **Auto-regie**: schakelt vanzelf naar de camera van wie er praat (op het geluid van de iPhones), met totaalshot als twee mensen tegelijk praten of als het stil is
+- **Digitale zoom per ingang** met 4 presets en vloeiende beweging, ook vanuit macro's
+- **Berichten aan cameramensen** ("Inzoomen", eigen tekst). De iPhone toont ze groot en de cameraman antwoordt met OK of Probleem
+- **Logboek** van alles wat live ging, met **YouTube-hoofdstukken** om te kopiëren
+- **Toetsenbord**: 1–8 preview, Shift = live, 9 SSRC, spatie cut, Enter auto, F, K, T, L, R, P replay, Option+1–4 macro
 
 ## Gebruik
 

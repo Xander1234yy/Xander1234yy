@@ -19,7 +19,7 @@ const MEDIA_TYPES = ['image', 'camera', 'remote', 'video', 'playlist'];
 const defInputs = () => [
   { name: 'CAM 1', type: 'camera' }, { name: 'CAM 2', type: 'remote' }, { name: 'Bars', type: 'bars' },
   { name: 'Klok', type: 'demo' }, { name: 'In 5' }, { name: 'In 6' }, { name: 'In 7' }, { name: 'In 8' },
-].map((o, i) => ({ type: 'none', color: '#000000', fit: 'cover', deviceId: '', loop: true, startOnAir: false, mirror: false, mediaId: '', list: [], ...o, i }));
+].map((o, i) => ({ type: 'none', color: '#000000', fit: 'cover', deviceId: '', loop: true, startOnAir: false, mirror: false, mediaId: '', list: [], ptz: [null, null, null, null], ...o, i }));
 const defEq = () => ({ hp: false, low: 0, mid: 0, high: 0, comp: false });
 const defMacros = () => Array.from({ length: 8 }, (_, i) => ({ name: `Macro ${i + 1}`, steps: [] }));
 
@@ -40,11 +40,13 @@ const S = {
   audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
   macros: defMacros(),
   iso: false, res: '720', gpu: true,
+  replay: { src: 'pgm', speed: 0.5, len: 8, auto: true },
+  autodir: { on: false, cams: [0, 1], wide: '', hold: 4, sens: -45, style: 'cut' },
   stream: { url: '', token: '' },
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'score', 'count', 'brb'];
-const live = { src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
+const live = { zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
 let room = '';
 try { room = localStorage.getItem('regiebank-room') || ''; } catch (e) { /* */ }
 if (!room) { room = window.RBSignal ? RBSignal.rid(8) : 'LOCAL'; try { localStorage.setItem('regiebank-room', room); } catch (e) { /* */ } }
@@ -57,7 +59,7 @@ const saveApproved = () => { try { localStorage.setItem('regiebank-approved', JS
 const keep = (o, ks) => Object.fromEntries(ks.map((k) => [k, o[k]]));
 function snapshot() {
   return JSON.parse(JSON.stringify({
-    inputs: S.inputs.map((x) => keep(x, ['name', 'type', 'color', 'fit', 'deviceId', 'loop', 'startOnAir', 'mirror', 'mediaId', 'list'])),
+    inputs: S.inputs.map((x) => keep(x, ['name', 'type', 'color', 'fit', 'deviceId', 'loop', 'startOnAir', 'mirror', 'mediaId', 'list', 'ptz'])),
     pgm: S.pgm, pvw: S.pvw, trans: S.trans, sting: S.sting,
     key: keep(S.key, ['src', 'mode', 'size', 'x', 'y', 'border', 'bcolor', 'kcolor', 'sim', 'smooth', 'spill']),
     ss: S.ss,
@@ -85,18 +87,18 @@ function save() {
     try {
       localStorage.setItem('regiebank', JSON.stringify(snapshot()));
       localStorage.setItem('regiebank-macros', JSON.stringify(S.macros));
-      localStorage.setItem('regiebank-misc', JSON.stringify({ iso: S.iso, stream: S.stream, turn: S.turn, res: S.res, gpu: S.gpu }));
+      localStorage.setItem('regiebank-misc', JSON.stringify({ iso: S.iso, stream: S.stream, turn: S.turn, res: S.res, gpu: S.gpu, replay: S.replay, autodir: S.autodir }));
     } catch (e) { /* opslag vol of uit */ }
   }, 150);
 }
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem('regiebank') || 'null');
-    if (d) { d.inputs?.forEach((x, i) => { if (S.inputs[i]) Object.assign(S.inputs[i], x); }); assignSnap(d); }
+    if (d) { d.inputs?.forEach((x, i) => { if (S.inputs[i]) Object.assign(S.inputs[i], x, { ptz: x.ptz || [null, null, null, null] }); }); assignSnap(d); }
     const m = JSON.parse(localStorage.getItem('regiebank-macros') || 'null');
     if (Array.isArray(m)) m.forEach((x, i) => { if (S.macros[i]) S.macros[i] = { name: x.name, steps: x.steps || [] }; });
     const misc = JSON.parse(localStorage.getItem('regiebank-misc') || 'null');
-    if (misc) { S.iso = !!misc.iso; Object.assign(S.stream, misc.stream); Object.assign(S.turn, misc.turn); S.res = misc.res || '720'; S.gpu = misc.gpu !== false; }
+    if (misc) { S.iso = !!misc.iso; Object.assign(S.stream, misc.stream); Object.assign(S.turn, misc.turn); S.res = misc.res || '720'; S.gpu = misc.gpu !== false; Object.assign(S.replay, misc.replay); Object.assign(S.autodir, misc.autodir); }
   } catch (e) { /* negeren */ }
 }
 
@@ -367,11 +369,17 @@ async function onSig(m) {
     if (!e || e.cid !== m.from) return;
     if (e.ready) { try { await e.pc.addIceCandidate(m.cand); } catch (err) { /* */ } } else e.pending.push(m.cand);
   } else if (m.type === 'ctl' && isApproved(m.from, 'ctl')) handleCtl(m);
+  else if (m.type === 'reply' && isApproved(m.from, 'cam') && m.slot >= 0 && m.slot < N) {
+    const text = String(m.text || '').slice(0, 40);
+    live.replies[m.slot] = { text, t: Date.now() };
+    toast(`${S.inputs[m.slot].name}: ${text}`); logEv(`${S.inputs[m.slot].name} meldt: ${text}`);
+  }
 }
 function handleCtl(m) {
   const { a, v } = m;
   if (['pvw', 'pgm'].includes(a)) act(a, typeof v === 'string' && /^\d$/.test(v) ? +v : v);
-  else if (['cut', 'auto', 'ftb', 'rec'].includes(a)) act(a);
+  else if (['cut', 'auto', 'ftb', 'rec', 'replay'].includes(a)) act(a);
+  else if (a === 'ptz') act('ptz', v);
   else if ((a === 'on' || a === 'off') && KEYERS.includes(v)) act(a, v);
   else if (a === 'macro' && v >= 0 && v < 8) runMacro(v);
   else if (a === 'score') { if (v === 'p0') scorePoint(0); else if (v === 'p1') scorePoint(1); else if (v === 'undo') scoreUndo(); if (paneOn('keys')) renderKeysPane(); save(); }
@@ -401,6 +409,171 @@ function qrSvg(text) {
   const q = window.qrcode(0, 'M'); q.addData(text); q.make();
   return q.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
 }
+
+/* ================= digitale zoom per ingang ================= */
+const Z0 = () => ({ z: 1, x: 0.5, y: 0.5 });
+const zoomOf = (i) => live.zoom[i] || Z0();
+function cropOf(i, sw, sh, mirror) {
+  const z = zoomOf(i);
+  if (z.z <= 1.001) return [0, 0, sw, sh];
+  const cw = sw / z.z, ch = sh / z.z, zx = mirror ? 1 - z.x : z.x;
+  return [clamp(zx * sw - cw / 2, 0, sw - cw), clamp(z.y * sh - ch / 2, 0, sh - ch), cw, ch];
+}
+function stepZoom(dt) {
+  const k = 1 - Math.exp(-dt * 4);
+  live.zt.forEach((t, i) => {
+    if (!t) return;
+    const c = { ...zoomOf(i) };
+    let done = true;
+    for (const f of ['z', 'x', 'y']) { c[f] += (t[f] - c[f]) * k; if (Math.abs(t[f] - c[f]) > 0.002) done = false; }
+    live.zoom[i] = done ? { ...t } : c;
+    if (done) live.zt[i] = null;
+  });
+}
+function ptzGo(v) {
+  const [i, k] = String(v).split(':').map(Number);
+  if (!S.inputs[i]) return;
+  if (k < 0) { live.zt[i] = Z0(); return; }
+  const p = S.inputs[i].ptz?.[k];
+  if (p) live.zt[i] = { ...p }; else toast(`Preset ${k + 1} van ingang ${i + 1} is leeg`);
+}
+
+/* ================= replay (herhaling met slow-motion) ================= */
+const rpC = mk(640, 360), rpX = rpC.getContext('2d');
+const rpOut = mk(640, 360), rpOX = rpOut.getContext('2d');
+rpOX.fillStyle = '#000'; rpOX.fillRect(0, 0, 640, 360);
+// kies het snelste beeldformaat op dit apparaat (Safari: JPEG, Chrome: WebP)
+let rpFmt = 'image/jpeg';
+(async () => {
+  const t = mk(640, 360), tx = t.getContext('2d'); tx.fillStyle = '#345'; tx.fillRect(0, 0, 640, 360);
+  const time = (type) => new Promise((res) => { const t0 = performance.now(); t.toBlob((b) => res(b && b.type === type ? performance.now() - t0 : 1e9), type, 0.72); });
+  const j = await time('image/jpeg'), w = await time('image/webp');
+  rpFmt = w < j * 0.7 ? 'image/webp' : 'image/jpeg';
+})();
+function rpCapture(now) {
+  const r = live.rp, src = S.replay.src;
+  if (now - r.last < 40 || r.busy > 2) return;
+  if (src === 'pgm' ? (S.pgm === 'rpl' || (S.prog > 0 && S.pvw === 'rpl')) : typeof src !== 'number') return;
+  r.last = now;
+  if (src === 'pgm') rpX.drawImage(pgmC, 0, 0, 640, 360); else drawSrc(rpX, src, 640, 360, curT);
+  r.busy++;
+  rpC.toBlob((b) => {
+    r.busy--;
+    if (!b) return;
+    r.frames.push({ t: now, b });
+    while (r.frames.length && r.frames[0].t < now - 30000) r.frames.shift();
+  }, rpFmt, 0.72);
+}
+const rpSeconds = () => { const f = live.rp.frames; return f.length > 1 ? (f[f.length - 1].t - f[0].t) / 1000 : 0; };
+function replayStart(onAir) {
+  const r = live.rp, end = performance.now();
+  const frames = r.frames.filter((f) => f.t >= end - S.replay.len * 1000);
+  if (frames.length < 5) { toast('Nog te weinig beeld in het replay-geheugen'); return false; }
+  if (r.play) r.play.cache.forEach((bm) => bm && bm.close());
+  const ret = S.pgm === 'rpl' ? r.play?.ret : S.pgm;
+  r.play = { frames, t0: frames[0].t, i: 0, pos: 0, cache: new Map(), done: false, hold: 0, ret, shown: -1 };
+  logEv(`Replay ${S.replay.len} s · ${Math.round(S.replay.speed * 100)}%`);
+  if (onAir && S.pgm !== 'rpl' && S.prog === 0 && !S.stingRun) { S.pvw = 'rpl'; renderBuses(); auto(); }
+  return true;
+}
+function replayStep(dt) {
+  const p = live.rp.play;
+  if (!p) return;
+  if (!p.done) {
+    p.pos += dt * 1000 * S.replay.speed;
+    const target = p.t0 + p.pos;
+    while (p.i < p.frames.length - 1 && p.frames[p.i + 1].t <= target) p.i++;
+    if (p.i >= p.frames.length - 1) { p.done = true; p.hold = 0; }
+  } else p.hold += dt;
+  for (let k = p.i; k < Math.min(p.frames.length, p.i + 8); k++) {
+    if (p.cache.has(k)) continue;
+    p.cache.set(k, null);
+    createImageBitmap(p.frames[k].b).then((bm) => { if (live.rp.play === p) p.cache.set(k, bm); else bm.close(); }).catch(() => {});
+  }
+  for (const [k, bm] of p.cache) if (k < p.i - 2) { if (bm) bm.close(); p.cache.delete(k); }
+  for (let k = p.i; k >= Math.max(0, p.i - 8); k--) {
+    const bm = p.cache.get(k);
+    if (bm) { if (p.shown !== k) { rpOX.drawImage(bm, 0, 0, 640, 360); p.shown = k; } break; }
+  }
+  if (p.done && p.hold > 0.6 && S.replay.auto && S.pgm === 'rpl' && !S.auto && S.prog === 0 && p.ret != null && p.ret !== 'rpl') {
+    S.pvw = p.ret; p.ret = null; renderBuses(); auto();
+  }
+}
+function drawReplay(x, w, h) {
+  x.drawImage(rpOut, 0, 0, w, h);
+  const s = sc(w), txt = `HERHALING${S.replay.speed < 1 ? `  ${Math.round(S.replay.speed * 100)}%` : ''}`;
+  x.font = `700 ${22 * s}px ${FONT}`;
+  const tw = x.measureText(txt).width + 24 * s;
+  x.fillStyle = 'rgba(224,32,27,.92)'; x.fillRect(40 * s, 36 * s, tw, 36 * s);
+  x.fillStyle = '#fff'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(txt, 52 * s, 54 * s);
+}
+
+/* ================= auto-regie: schakelen op wie er praat ================= */
+const AD = { last: 0, cand: null, candT: 0, lastSwitch: 0, quiet: 0, lv: {} };
+const rbuf = new Float32Array(512);
+function rmsDb(an) {
+  an.getFloatTimeDomainData(rbuf);
+  let sum = 0; for (let k = 0; k < rbuf.length; k++) sum += rbuf[k] * rbuf[k];
+  return 10 * Math.log10(sum / rbuf.length + 1e-12);
+}
+function autoDirector(now) {
+  const a = S.autodir;
+  if (!a.on || now - AD.last < 100) return;
+  AD.last = now;
+  const wide = a.wide === '' ? null : +a.wide;
+  const pool = [...a.cams, ...(wide == null ? [] : [wide])];
+  if (!a.cams.length || !pool.includes(S.pgm) || S.prog > 0 || S.auto || S.stingRun) { AD.cand = null; return; }
+  const lv = a.cams.map((i) => {
+    const n = live.nodes[i], test = window.__rbLevels;
+    const db = test ? (test[i] ?? -90) : n?.pre ? rmsDb(n.pre) : -90;
+    AD.lv[i] = (AD.lv[i] ?? db) * 0.6 + db * 0.4;
+    return [i, AD.lv[i]];
+  }).sort((p, q) => q[1] - p[1]);
+  const active = lv.filter(([, d]) => d > a.sens);
+  let want = null;
+  if (!active.length) { AD.quiet += 0.1; if (AD.quiet > 5 && wide != null) want = wide; }
+  else {
+    AD.quiet = 0;
+    want = active.length > 1 && active[0][1] - active[1][1] < 4 && wide != null ? wide : active[0][0];
+  }
+  if (want == null || want === S.pgm) { AD.cand = null; return; }
+  if (AD.cand !== want) { AD.cand = want; AD.candT = now; return; }
+  if (now - AD.candT < 700 || now - AD.lastSwitch < a.hold * 1000) return;
+  AD.lastSwitch = now; AD.cand = null;
+  S.pvw = want; renderBuses();
+  if (a.style === 'cut') cut(); else auto();
+}
+
+/* ================= logboek ================= */
+function logEv(text, kind = '') {
+  live.log.push({ t: Date.now(), text, kind });
+  if (live.log.length > 1000) live.log.shift();
+  if (paneOn('dir')) renderDirLog();
+}
+function logPgm() { if (S.pgm !== live.lastLogged) { live.lastLogged = S.pgm; logEv(srcName(S.pgm), 'pgm'); } }
+const hms = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); return `${h ? h + ':' : ''}${pad2(Math.floor(s / 60) % 60)}:${pad2(s % 60)}`; };
+function chapters() {
+  const start = live.lastRecStart || live.log[0]?.t || Date.now();
+  const ev = live.log.filter((e) => e.kind === 'pgm' && e.t >= start - 1000);
+  const before = [...live.log].reverse().find((e) => e.kind === 'pgm' && e.t < start - 1000);
+  const out = [{ t: start, text: before?.text || ev[0]?.text || 'Begin' }];
+  for (const e of ev) {
+    if (e.t - start < 10000) { out[0].text = e.text; continue; }
+    const last = out[out.length - 1];
+    if (e.t - last.t < 10000) { if (out.length > 1) { last.text = e.text; } continue; }
+    if (last.text !== e.text) out.push(e);
+  }
+  return out.map((e) => `${hms(e.t - start)} ${e.text.replace(/^\d+ /, '')}`).join('\n');
+}
+
+/* ================= berichten aan cameramensen ================= */
+function say(slot, text) {
+  text = String(text || '').trim().slice(0, 80);
+  if (!text || !live.sig) { if (!live.sig) toast('Geen verbinding'); return; }
+  live.sig.send({ type: 'say', slot, text });
+  toast(`Naar ${slot === 'all' ? "alle camera's" : S.inputs[slot]?.name || 'camera'}: ${text}`);
+}
+const SAY_QUICK = ['Inzoomen', 'Uitzoomen', 'Stil houden', 'Zo live', 'Je bent live', 'Klaar, vrij'];
 
 /* ================= drawing sources (2D) ================= */
 function fitRect(sw, sh, w, h, fit) {
@@ -452,6 +625,7 @@ function drawSrc(x, src, w, h, t, forMv) {
   if (src === 'black') { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); return; }
   if (src === 'bars') { drawBars(x, w, h); return; }
   if (src === 'ss') { drawSS(x, w, h, t, forMv); return; }
+  if (src === 'rpl') { drawReplay(x, w, h); return; }
   const inp = S.inputs[src], s = live.src[src];
   if (!inp) return;
   if (inp.type === 'color') { x.fillStyle = inp.color; x.fillRect(0, 0, w, h); return; }
@@ -462,9 +636,10 @@ function drawSrc(x, src, w, h, t, forMv) {
     const el = srcReady(src);
     if (el) {
       const sw = el.videoWidth || el.naturalWidth, sh = el.videoHeight || el.naturalHeight;
-      const [dx, dy, dw, dh] = fitRect(sw, sh, w, h, srcFit(inp));
-      if (inp.mirror) { x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(el, w - dx - dw, dy, dw, dh); x.restore(); }
-      else x.drawImage(el, dx, dy, dw, dh);
+      const [cx, cy, cw, ch] = cropOf(src, sw, sh, inp.mirror);
+      const [dx, dy, dw, dh] = fitRect(cw, ch, w, h, srcFit(inp));
+      if (inp.mirror) { x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(el, cx, cy, cw, ch, w - dx - dw, dy, dw, dh); x.restore(); }
+      else x.drawImage(el, cx, cy, cw, ch, dx, dy, dw, dh);
     } else if (forMv) noSignal(x, w, h, s?.status || (inp.type === 'camera' ? 'Camera starten…' : inp.type === 'remote' ? 'Wacht op iPhone…' : 'Kies een bestand'));
   } else if (forMv) noSignal(x, w, h, 'Geen signaal');
 }
@@ -680,9 +855,11 @@ function srcGL(src, x, y, w, h, alpha, extra = {}) {
     const tex = g.tex('in' + src, el);
     if (!tex) return black();
     const sw = el.videoWidth || el.naturalWidth, sh = el.videoHeight || el.naturalHeight, fit = srcFit(inp);
-    let uv = [0, 0, 1, 1], dx = x, dy = y, dw = w, dh = h;
-    if (fit === 'cover') { const r = Math.max(w / sw, h / sh), fu = (w / r) / sw, fv = (h / r) / sh; uv = [(1 - fu) / 2, (1 - fv) / 2, (1 + fu) / 2, (1 + fv) / 2]; }
-    else if (fit === 'contain') { if (!extra.chroma) black(); const r = Math.min(w / sw, h / sh); dw = sw * r; dh = sh * r; dx = x + (w - dw) / 2; dy = y + (h - dh) / 2; }
+    const [cx, cy, cw, ch] = cropOf(src, sw, sh, inp.mirror);
+    let u0 = cx / sw, v0 = cy / sh, du = cw / sw, dv = ch / sh, dx = x, dy = y, dw = w, dh = h;
+    if (fit === 'cover') { const r = Math.max(w / cw, h / ch), fu = (w / r) / cw, fv = (h / r) / ch; u0 += du * (1 - fu) / 2; v0 += dv * (1 - fv) / 2; du *= fu; dv *= fv; }
+    else if (fit === 'contain') { if (!extra.chroma) black(); const r = Math.min(w / cw, h / ch); dw = cw * r; dh = ch * r; dx = x + (w - dw) / 2; dy = y + (h - dh) / 2; }
+    let uv = [u0, v0, u0 + du, v0 + dv];
     if (inp.mirror) uv = [uv[2], uv[1], uv[0], uv[3]];
     return g.draw({ tex, x: dx, y: dy, w: dw, h: dh, uv, alpha, ...extra });
   }
@@ -754,6 +931,9 @@ function drawMv(t) {
     x.strokeRect(c.x + lw / 2, c.y + lw / 2, c.w - lw, c.h - lw);
     const name = c.id === 'pvw' ? 'PREVIEW' : c.id === 'pgm' ? 'PROGRAM' : `${c.id + 1}  ${S.inputs[c.id].name}`;
     label(x, name, c.x + c.w / 2, c.y + c.h - 4, num ? ls : ls * 1.2, num && onPgm ? '#c8141a' : num && onPvw ? '#0b8a3e' : null);
+    const rep = num && live.replies[c.id];
+    if (rep && Date.now() - rep.t < 6000) label(x, rep.text, c.x + c.w / 2, c.y + ls * 2.2, ls, '#b86a00');
+    if (num && zoomOf(c.id).z > 1.01) { x.font = `500 ${ls}px ${FONT}`; x.fillStyle = '#f08c00'; x.textAlign = 'right'; x.textBaseline = 'top'; x.fillText(`${zoomOf(c.id).z.toFixed(1)}×`, c.x + c.w - 12 * lw, c.y + 4 * lw); }
     if (num && live.nodes[c.id]) {
       const lv = level(live.nodes[c.id].an), mh = c.h * 0.6;
       x.fillStyle = '#111'; x.fillRect(c.x + c.w - 8 * lw, c.y + 4 * lw, 3 * lw, mh);
@@ -791,9 +971,9 @@ function onAirStart(src) {
 }
 function stopSting() { if (S.stingRun) { S.stingRun = false; live.sting?.el.pause(); } }
 function setPvw(src) { if (S.prog > 0) return; S.pvw = src; renderBuses(); }
-function setPgm(src) { stopSting(); S.prog = 0; S.auto = false; S.pgm = src; onAirStart(src); renderBuses(); updateTbar(); }
-function cut() { stopSting(); const a = S.pgm; S.pgm = S.pvw; S.pvw = a; S.prog = 0; S.auto = false; onAirStart(S.pgm); renderBuses(); updateTbar(); }
-function finishTrans() { stopSting(); const a = S.pgm; S.pgm = S.pvw; S.pvw = a; S.prog = 0; S.auto = false; S.tFromTop = !S.tFromTop; renderBuses(); updateTbar(); }
+function setPgm(src) { stopSting(); S.prog = 0; S.auto = false; S.pgm = src; onAirStart(src); renderBuses(); updateTbar(); logPgm(); }
+function cut() { stopSting(); const a = S.pgm; S.pgm = S.pvw; S.pvw = a; S.prog = 0; S.auto = false; onAirStart(S.pgm); renderBuses(); updateTbar(); logPgm(); }
+function finishTrans() { stopSting(); const a = S.pgm; S.pgm = S.pvw; S.pvw = a; S.prog = 0; S.auto = false; S.tFromTop = !S.tFromTop; renderBuses(); updateTbar(); logPgm(); }
 function auto() {
   if (S.auto || S.stingRun) return;
   if (S.trans.style === 'sting' && S.prog === 0) {
@@ -803,12 +983,13 @@ function auto() {
   if (S.prog === 0) onAirStart(S.pvw);
   S.auto = true; $('#autoBtn').classList.add('lit');
 }
-function setKeyer(k, on) { S[k].on = on; if (k === 'count' && on && !S.count.running && S.count.remain > 0) countStart(); renderKeys(); sendTally(); }
+function setKeyer(k, on) { if (S[k].on !== on) logEv(`${KEYER_NAMES[k]} ${on ? 'aan' : 'uit'}`); S[k].on = on; if (k === 'count' && on && !S.count.running && S.count.remain > 0) countStart(); renderKeys(); sendTally(); }
 
 /* ---------- central action dispatcher (macros record from here) ---------- */
 const ACTIONS = {
   pvw: { n: 'Preview', v: 'src' }, pgm: { n: 'Programma', v: 'src' }, cut: { n: 'Cut' }, auto: { n: 'Auto' }, ftb: { n: 'Fade to black' },
   on: { n: 'Keyer aan', v: 'keyer' }, off: { n: 'Keyer uit', v: 'keyer' }, style: { n: 'Overgang', v: 'style' }, rate: { n: 'Duur (s)', v: 'num' },
+  replay: { n: 'Replay op programma' }, ptz: { n: 'Zoom-preset', v: 'ptz' },
   wait: { n: 'Wacht (s)', v: 'num' }, rec: { n: 'Opname start/stop' }, scene: { n: 'Scène laden', v: 'scene' },
 };
 function exec(a, v) {
@@ -824,6 +1005,8 @@ function exec(a, v) {
     case 'rate': S.trans.rate = +v; renderTransSel(); break;
     case 'rec': toggleRec(); break;
     case 'scene': recallScene(v); break;
+    case 'replay': replayStart(true); break;
+    case 'ptz': ptzGo(v); break;
     default: break;
   }
 }
@@ -878,8 +1061,9 @@ function ensureAudio() {
   const master = ac.createGain(), lim = ac.createDynamicsCompressor(), an = ac.createAnalyser(), mon = ac.createGain();
   an.fftSize = 1024;
   const dest = ac.createMediaStreamDestination();
+  const sink = ac.createGain(); sink.gain.value = 0; sink.connect(ac.destination);
   master.connect(lim); lim.connect(an); lim.connect(mon); mon.connect(ac.destination); lim.connect(dest);
-  live.ac = ac; live.nodes.master = { gain: master, lim, an, mon, dest };
+  live.ac = ac; live.nodes.master = { gain: master, lim, an, mon, dest, sink };
   applyAudio();
   return ac;
 }
@@ -894,7 +1078,8 @@ function mkChain(src) {
   const fader = ac.createGain(), afv = ac.createGain(), an = ac.createAnalyser();
   an.fftSize = 1024;
   src.connect(dl); dl.connect(hp); hp.connect(low); low.connect(mid); mid.connect(high); high.connect(comp); comp.connect(fader); fader.connect(afv); afv.connect(an); an.connect(live.nodes.master.gain);
-  return { src, dl, hp, low, mid, high, comp, fader, afv, an };
+  const pre = ac.createAnalyser(); pre.fftSize = 512; comp.connect(pre); pre.connect(live.nodes.master.sink);
+  return { src, dl, hp, low, mid, high, comp, fader, afv, an, pre };
 }
 function chDefaults(i) { S.audio.ch[i] = { db: 0, mute: false, afv: true, delay: 0, ...(S.audio.ch[i] || {}) }; S.audio.ch[i].eq = { ...defEq(), ...(S.audio.ch[i].eq || {}) }; }
 function connectChannel(i, el) {
@@ -910,7 +1095,7 @@ function connectStream(i, stream) {
 function disconnectChannel(i) {
   const n = live.nodes[i];
   if (!n) return;
-  try { n.an.disconnect(); n.src.disconnect(); } catch (e) { /* al los */ }
+  try { n.an.disconnect(); n.pre?.disconnect(); n.src.disconnect(); } catch (e) { /* al los */ }
   delete live.nodes[i];
 }
 async function setMic(on) {
@@ -1043,8 +1228,8 @@ function toggleRec() {
   ensureAudio();
   const rec = startRecorder(programStream(), 'pgm', S.res === '1080' ? 10e6 : 6e6, () => toast('Opname opgeslagen'));
   if (!rec) { toast('Opname kon niet starten'); return; }
-  rec.addEventListener('stop', () => { live.recorder = null; $('#recBtn').classList.remove('on'); $('#recTime').textContent = 'REC'; sendTally(true); });
-  live.recorder = rec; live.recStart = Date.now();
+  rec.addEventListener('stop', () => { logEv('Opname gestopt'); live.recorder = null; $('#recBtn').classList.remove('on'); $('#recTime').textContent = 'REC'; sendTally(true); });
+  live.recorder = rec; live.recStart = Date.now(); live.lastRecStart = live.recStart; logEv('Opname gestart'); live.lastLogged = null; logPgm();
   $('#recBtn').classList.add('on');
   if (S.iso) {
     for (let i = 0; i < N; i++) {
@@ -1190,12 +1375,13 @@ async function runMacro(i) {
   renderMacroBtns(); save();
 }
 const KEYER_NAMES = { key: 'Key 1', dsk1: 'Naambalk', dsk2: 'Logo', ticker: 'Lichtkrant', score: 'Scorebord', count: 'Aftelklok', brb: 'Pauzescherm' };
-const srcName = (s) => (s === 'black' ? 'Zwart' : s === 'bars' ? 'Testbeeld' : s === 'ss' ? 'SuperSource' : `${s + 1} ${S.inputs[s]?.name || ''}`);
+const srcName = (s) => (s === 'rpl' ? 'Replay' : s === 'black' ? 'Zwart' : s === 'bars' ? 'Testbeeld' : s === 'ss' ? 'SuperSource' : `${s + 1} ${S.inputs[s]?.name || ''}`);
 function describe(st) {
   const A = ACTIONS[st.a]; if (!A) return st.a;
   let v = '';
   if (A.v === 'src') v = srcName(st.v);
   else if (A.v === 'keyer') v = KEYER_NAMES[st.v] || st.v;
+  else if (A.v === 'ptz') { const [i, k] = String(st.v).split(':').map(Number); v = k < 0 ? `${srcName(i)} reset` : `${srcName(i)} P${k + 1}`; }
   else if (A.v) v = String(st.v);
   return v ? `${A.n}: ${v}` : A.n;
 }
@@ -1220,8 +1406,8 @@ function countPause() { const c = S.count; c.remain = countRemain(); c.running =
 function countReset() { const c = S.count; c.running = false; c.remain = c.mins * 60; }
 
 /* ================= UI: buses / panel ================= */
-const busSrcs = () => [...Array(N).keys(), 'ss', 'black', 'bars'];
-const busName = (s) => (s === 'black' ? ['BLK', 'Zwart'] : s === 'bars' ? ['BARS', 'Test'] : s === 'ss' ? ['SSRC', 'Super'] : [String(s + 1), S.inputs[s].name]);
+const busSrcs = () => [...Array(N).keys(), 'ss', 'rpl', 'black', 'bars'];
+const busName = (s) => (s === 'rpl' ? ['RPL', 'Replay'] : s === 'black' ? ['BLK', 'Zwart'] : s === 'bars' ? ['BARS', 'Test'] : s === 'ss' ? ['SSRC', 'Super'] : [String(s + 1), S.inputs[s].name]);
 function renderBuses() {
   for (const [id, cur] of [['pgmBus', S.pgm], ['pvwBus', S.pvw]]) {
     $('#' + id).innerHTML = busSrcs().map((s) => {
@@ -1248,13 +1434,14 @@ function renderMacroBtns() {
 $('#styles').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act('style', b.dataset.st); });
 $('#rates').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act('rate', +b.dataset.r); });
 $('#macroBtns').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) runMacro(+b.dataset.m); });
-function renderKeys() { $$('.key').forEach((b) => b.classList.toggle('on', S[b.dataset.k].on)); }
-$$('.key').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.k; act(S[k].on ? 'off' : 'on', k); }));
+function renderKeys() { $$('.key[data-k]').forEach((b) => b.classList.toggle('on', S[b.dataset.k].on)); }
+$$('.key[data-k]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.k; act(S[k].on ? 'off' : 'on', k); }));
 $('#cutBtn').addEventListener('click', () => act('cut'));
 $('#autoBtn').addEventListener('click', () => act('auto'));
 $('#ftbBtn').addEventListener('click', () => act('ftb'));
 $('#recBtn').addEventListener('click', () => act('rec'));
 $('#fullBtn').addEventListener('click', openFs);
+$('#rplBtn').addEventListener('click', () => act('replay'));
 $('#winBtn').addEventListener('click', openWin);
 $('#fsClose').addEventListener('click', closeFs);
 
@@ -1263,7 +1450,7 @@ const paneOn = (id) => $('#pane-' + id).classList.contains('on');
 $$('.tab').forEach((t) => t.addEventListener('click', () => {
   $$('.tab').forEach((x) => x.classList.toggle('on', x === t));
   $$('.pane').forEach((p) => p.classList.toggle('on', p.id === 'pane-' + t.dataset.tab));
-  ({ audio: renderAudio, out: renderOut, macros: renderMacros, scenes: renderScenes, keys: renderKeysPane })[t.dataset.tab]?.();
+  ({ audio: renderAudio, out: renderOut, macros: renderMacros, scenes: renderScenes, keys: renderKeysPane, dir: renderDir })[t.dataset.tab]?.();
 }));
 const typing = (sel) => document.activeElement?.closest?.(sel) && document.activeElement.matches('input[type=text], input:not([type])');
 
@@ -1326,6 +1513,16 @@ function inputCard(inp, i) {
   } else if (inp.type === 'color') {
     extra = `<div class="row"><label>Kleur</label><input type="color" data-f="color" value="${esc(inp.color)}"></div>`;
   }
+  if (MEDIA_TYPES.includes(inp.type)) {
+    const z = live.zt[i] || zoomOf(i), saving = live.pzSave === i;
+    extra += `<div class="row"><label>Zoom</label><input type="range" min="1" max="4" step="0.05" value="${z.z}" data-z="z"><span class="val">${z.z.toFixed(1)}×</span></div>
+      ${z.z > 1.01 ? `<div class="row"><label>Positie</label><input type="range" min="0" max="1" step="0.01" value="${z.x}" data-z="x" aria-label="Links-rechts"><input type="range" min="0" max="1" step="0.01" value="${z.y}" data-z="y" aria-label="Boven-onder"></div>` : ''}
+      <div class="row"><label>Presets</label>${[0, 1, 2, 3].map((k) => `<button class="sbtn ${inp.ptz?.[k] ? 'set' : ''}" data-pz="${k}">P${k + 1}</button>`).join('')}<button class="sbtn ${saving ? 'on' : ''}" data-act="pzsave">${saving ? 'Kies vak' : 'Bewaar'}</button><button class="sbtn" data-act="pzreset">Heel</button></div>`;
+  }
+  if (inp.type === 'remote' && s?.stream) {
+    extra += `<div class="row talk">${SAY_QUICK.map((q) => `<button class="sbtn" data-say="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+      <div class="row"><input type="text" maxlength="80" data-f="saytxt" placeholder="Bericht aan cameraman" aria-label="Bericht"><button class="sbtn" data-act="say">Stuur</button></div>`;
+  }
   const st = s?.status ? `<p class="note warn">${esc(s.status)}</p>` : '';
   return `<div class="card" data-i="${i}"><h3><span class="num" data-i="${i}">${i + 1}</span>${esc(TYPES[inp.type])}</h3>
     <div class="row"><label>Naam</label><input type="text" maxlength="16" data-f="name" value="${esc(inp.name)}"></div>
@@ -1363,18 +1560,33 @@ inputList.addEventListener('input', (e) => {
   const card = e.target.closest('.card'); if (!card) return;
   const i = +card.dataset.i;
   if (e.target.dataset.f === 'name') { S.inputs[i].name = e.target.value; renderBuses(); save(); }
+  const zf = e.target.dataset.z;
+  if (zf) {
+    live.zt[i] = null; const z = { ...zoomOf(i) }; z[zf] = +e.target.value; live.zoom[i] = z;
+    if (zf === 'z') { e.target.nextElementSibling.textContent = `${z.z.toFixed(1)}×`; if ((z.z > 1.01) !== !!card.querySelector('[data-z="x"]')) renderInputs(); }
+  }
   if (e.target.dataset.f === 'color') S.inputs[i].color = e.target.value;
 });
 inputList.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const i = +b.closest('.card').dataset.i, inp = S.inputs[i], s = live.src[i], el = s?.el;
   if (b.dataset.plgo !== undefined) { await playlistStart(i, +b.dataset.plgo); return; }
+  if (b.dataset.say) { say(i, b.dataset.say); return; }
+  if (b.dataset.pz !== undefined) {
+    const k = +b.dataset.pz;
+    if (live.pzSave === i) { inp.ptz[k] = { ...(live.zt[i] || zoomOf(i)) }; live.pzSave = null; toast(`Preset P${k + 1} bewaard`); save(); }
+    else act('ptz', `${i}:${k}`);
+    renderInputs(); return;
+  }
   if (b.dataset.pldel !== undefined) {
     const k = +b.dataset.pldel; inp.list.splice(k, 1);
     if (s?.pl && s.idx === k) await playlistStart(i, k); else if (s?.pl && s.idx > k) s.idx--;
     renderInputs(); save(); return;
   }
   const a = b.dataset.act; if (!a) return;
+  if (a === 'pzsave') { live.pzSave = live.pzSave === i ? null : i; renderInputs(); return; }
+  if (a === 'pzreset') { act('ptz', `${i}:-1`); setTimeout(renderInputs, 50); return; }
+  if (a === 'say') { const f = b.closest('.card').querySelector('[data-f="saytxt"]'); say(i, f.value); f.value = ''; return; }
   if (a === 'mirror') inp.mirror = !inp.mirror;
   if (a === 'restart') startCamera(i);
   if (a === 'reconnect') { stopSource(i); live.src[i] = { status: 'Wacht op iPhone…' }; requestRemote(i); renderInputs(); }
@@ -1513,7 +1725,7 @@ function renderKeysPane() {
       <div class="row"><button class="sbtn ${S.sting.luma ? 'on' : ''}" data-sluma>Zwart doorzichtig</button><span class="note">${live.sting?.ready ? 'Klaar' : S.sting.mediaId ? 'Laden…' : 'Geen video gekozen'}</span></div>
       <p class="note">Gebruik een video met een doorzichtige achtergrond, of met een zwarte achtergrond en "Zwart doorzichtig". Start met AUTO.</p>` : ''}
     ${['mix', 'push'].includes(tr.style) ? '<p class="note">Geen extra instellingen.</p>' : ''}
-    <p class="note kbd">1–8 preview · ⇧1–8 live · 9 SSRC · spatie cut · ↵ auto · F ftb · K key · T naam · L logo · R rec · ⌥1–4 macro</p>
+    <p class="note kbd">1–8 preview · ⇧1–8 live · 9 SSRC · spatie cut · ↵ auto · F ftb · K key · T naam · L logo · R rec · P replay · ⌥1–4 macro</p>
   </div>`;
 }
 const keyForm = $('#keyForm');
@@ -1573,6 +1785,7 @@ function valueField(a, v) {
   if (A.v === 'src') return `<select data-mv>${busSrcs().map((s) => `<option value="${s}" ${v === s ? 'selected' : ''}>${esc(srcName(s))}</option>`).join('')}</select>`;
   if (A.v === 'keyer') return `<select data-mv>${KEYERS.map((k) => `<option value="${k}" ${v === k ? 'selected' : ''}>${KEYER_NAMES[k]}</option>`).join('')}</select>`;
   if (A.v === 'style') return `<select data-mv>${STYLES.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>`;
+  if (A.v === 'ptz') return `<select data-mv>${S.inputs.map((x, i) => [0, 1, 2, 3, -1].map((k) => `<option value="${i}:${k}">${i + 1} ${esc(x.name)} · ${k < 0 ? 'reset' : 'P' + (k + 1)}</option>`).join('')).join('')}</select>`;
   if (A.v === 'scene') return `<select data-mv>${scenes.length ? scenes.map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('') : '<option value="">Geen scènes</option>'}</select>`;
   return `<input type="text" inputmode="decimal" data-mv value="1" style="flex:0 1 70px">`;
 }
@@ -1637,6 +1850,88 @@ $('#sceneForm').addEventListener('click', (e) => {
   }
   renderScenes();
 });
+
+/* ================= UI: regie pane (replay, auto-regie, berichten, logboek) ================= */
+function renderDir() {
+  if (!paneOn('dir') || typing('#dirForm')) return;
+  const r = S.replay, a = S.autodir;
+  const camIns = S.inputs.filter((x) => MEDIA_TYPES.includes(x.type) && x.type !== 'image');
+  $('#dirForm').innerHTML = `
+  <div class="card"><h3>Replay</h3>
+    <div class="row"><label>Opnemen van</label><select data-r="src"><option value="pgm" ${r.src === 'pgm' ? 'selected' : ''}>Programma</option>${S.inputs.map((x, i) => `<option value="${i}" ${r.src === i ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div>
+    <div class="row"><label>Laatste</label>${[5, 8, 12, 20].map((v) => `<button class="sbtn ${r.len === v ? 'on' : ''}" data-rlen="${v}">${v} s</button>`).join('')}</div>
+    <div class="row"><label>Snelheid</label>${[[0.25, '25%'], [0.5, '50%'], [1, '100%']].map(([v, n]) => `<button class="sbtn ${r.speed === v ? 'on' : ''}" data-rspd="${v}">${n}</button>`).join('')}</div>
+    <div class="row"><button class="sbtn ${r.auto ? 'on' : ''}" data-ro="auto">Daarna terug</button><span class="note" id="rpBuf"></span></div>
+    <div class="row"><button class="sbtn red big2" data-ro="air">Replay op programma</button><button class="sbtn big2" data-ro="pvw">In preview</button></div>
+    <p class="note">Het geheugen bewaart steeds de laatste 30 seconden. Toets P = replay.</p>
+  </div>
+  <div class="card"><h3>Auto-regie <button class="sbtn red ${a.on ? 'on' : ''}" data-ad="on" style="margin-left:auto">${a.on ? 'AAN' : 'Uit'}</button></h3>
+    <p class="note">Schakelt vanzelf naar de camera van wie er praat. Werkt met iPhone-camera's (hun microfoon) en video's.</p>
+    <div class="row"><label>Camera's</label>${S.inputs.map((x, i) => `<button class="sbtn ${a.cams.includes(i) ? 'on' : ''}" data-adcam="${i}" title="${esc(x.name)}">${i + 1}</button>`).join('')}</div>
+    <div class="row"><label>Totaalshot</label><select data-ad="wide"><option value="">Geen</option>${S.inputs.map((x, i) => `<option value="${i}" ${a.wide !== '' && +a.wide === i ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div>
+    <div class="row"><label>Minimaal</label><input type="range" min="1" max="15" step="1" value="${a.hold}" data-ad="hold"><span class="val">${a.hold} s</span></div>
+    <div class="row"><label>Gevoeligheid</label><input type="range" min="-70" max="-20" step="1" value="${a.sens}" data-ad="sens"><span class="val">${a.sens} dB</span></div>
+    <div class="row"><label>Overgang</label><button class="sbtn ${a.style === 'cut' ? 'on' : ''}" data-adst="cut">Cut</button><button class="sbtn ${a.style === 'auto' ? 'on' : ''}" data-adst="auto">Zoals AUTO</button></div>
+    <div class="row adlv" id="adLv"></div>
+    <p class="note">Praten er twee tegelijk of is het stil, dan gaat hij naar het totaalshot. Zet je zelf iets anders live (graphics, SuperSource), dan wacht de auto-regie.</p>
+    ${camIns.length ? '' : '<p class="note warn">Nog geen camera met geluid.</p>'}
+  </div>
+  <div class="card"><h3>Bericht aan alle camera's</h3>
+    <div class="row talk">${SAY_QUICK.map((q) => `<button class="sbtn" data-sayall="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <div class="row"><input type="text" id="sayAll" maxlength="80" placeholder="Bericht" aria-label="Bericht aan alle camera's"><button class="sbtn" data-ro="sayall">Stuur</button></div>
+    <p class="note">Verschijnt groot op de iPhones. Cameramensen kunnen antwoorden met OK of Probleem.</p>
+  </div>
+  <div class="card"><h3>Logboek</h3>
+    <div class="row"><button class="sbtn" data-ro="chap">Kopieer YouTube-hoofdstukken</button><button class="sbtn" data-ro="logdl">Download</button></div>
+    <ol class="steps log" id="logList"></ol>
+  </div>`;
+  renderDirLog();
+}
+function renderDirLog() {
+  const el = $('#logList'); if (!el) return;
+  const tm = (t) => new Date(t).toLocaleTimeString('nl-NL', { hour12: false });
+  el.innerHTML = live.log.slice(-40).reverse().map((e) => `<li><span class="mono">${tm(e.t)}</span><span>${esc(e.text)}</span></li>`).join('') || '<li class="note">Nog niets gebeurd</li>';
+}
+function updateDirLive() {
+  const b = $('#rpBuf'); if (b) b.textContent = `Geheugen: ${Math.round(rpSeconds())} s`;
+  const l = $('#adLv');
+  if (l) l.innerHTML = S.autodir.cams.map((i) => { const d = AD.lv[i] ?? -90, pc = clamp((d + 70) / 50, 0, 1) * 100; return `<span class="adm ${S.pgm === i ? 'on' : ''}"><b>${i + 1}</b><i style="width:${pc}%"></i></span>`; }).join('');
+}
+const dirForm = $('#dirForm');
+dirForm.addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset, a = S.autodir;
+  if (d.rlen) S.replay.len = +d.rlen;
+  else if (d.rspd) S.replay.speed = +d.rspd;
+  else if (d.ro === 'auto') S.replay.auto = !S.replay.auto;
+  else if (d.ro === 'air') { act('replay'); return; }
+  else if (d.ro === 'pvw') { if (replayStart(false)) setPvw('rpl'); return; }
+  else if (d.ro === 'sayall') { say('all', $('#sayAll').value); $('#sayAll').value = ''; return; }
+  else if (d.sayall) { say('all', d.sayall); return; }
+  else if (d.ro === 'chap') { const t = chapters(); try { await navigator.clipboard.writeText(t); toast('Hoofdstukken gekopieerd'); } catch (err) { toast(t.split('\n').slice(0, 3).join(' · ')); } return; }
+  else if (d.ro === 'logdl') {
+    const txt = live.log.map((x) => `${new Date(x.t).toLocaleString('nl-NL')}\t${x.text}`).join('\n') + `\n\nHoofdstukken:\n${chapters()}\n`;
+    const url = URL.createObjectURL(new Blob([txt], { type: 'text/plain' }));
+    const el = Object.assign(document.createElement('a'), { href: url, download: `regiebank-logboek-${stamp()}.txt` });
+    document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); return;
+  }
+  else if (d.ad === 'on') { a.on = !a.on; AD.lastSwitch = 0; logEv(`Auto-regie ${a.on ? 'aan' : 'uit'}`); renderAutoSt(); }
+  else if (d.adcam !== undefined) { const i = +d.adcam; a.cams = a.cams.includes(i) ? a.cams.filter((x) => x !== i) : [...a.cams, i].sort(); }
+  else if (d.adst) a.style = d.adst;
+  else return;
+  save(); renderDir();
+});
+dirForm.addEventListener('input', (e) => {
+  const f = e.target.dataset.ad; if (!f || e.target.tagName === 'SELECT') return;
+  S.autodir[f] = +e.target.value;
+  e.target.nextElementSibling.textContent = f === 'hold' ? `${e.target.value} s` : `${e.target.value} dB`;
+  save();
+});
+dirForm.addEventListener('change', (e) => {
+  if (e.target.dataset.r === 'src') { S.replay.src = e.target.value === 'pgm' ? 'pgm' : +e.target.value; live.rp.frames = []; save(); }
+  if (e.target.dataset.ad === 'wide') { S.autodir.wide = e.target.value; save(); }
+});
+function renderAutoSt() { $('#autoSt').hidden = !S.autodir.on; }
 
 /* ================= UI: output pane ================= */
 let storageTxt = '';
@@ -1743,6 +2038,7 @@ document.addEventListener('keydown', (e) => {
   else if (k === 't') tog('dsk1');
   else if (k === 'l') tog('dsk2');
   else if (k === 'r') act('rec');
+  else if (k === 'p') act('replay');
   else if (e.key === 'Escape') closeFs();
 });
 
@@ -1754,6 +2050,7 @@ function renderAll() {
   if (paneOn('keys')) renderKeysPane();
   if (paneOn('audio')) renderAudio();
   if (paneOn('macros')) renderMacros();
+  if (paneOn('dir')) renderDir();
 }
 
 /* ================= main loop ================= */
@@ -1775,6 +2072,9 @@ function frame(now) {
   $('#onAir').classList.toggle('live', S.pgm !== 'black' && S.ftb.a < 1);
   if (S.count.running && countRemain() <= 0) { S.count.running = false; S.count.remain = 0; }
   live.keyFrameDone = false;
+  stepZoom(dt);
+  replayStep(dt);
+  autoDirector(now);
   let done = false;
   if (live.gl && live.gl.frame()) {
     try {
@@ -1786,6 +2086,8 @@ function frame(now) {
   }
   if (!done) { compose(pgmX, W, H, curT, true); compose(pvwX, PW, PH, curT, false); }
   drawMv(curT);
+  rpCapture(now);
+  if (paneOn('dir') && frameNo % 6 === 0) updateDirLive();
   if (!$('#fs').hidden) fsX.drawImage(pgmC, 0, 0);
   applyAudio();
   if (paneOn('audio')) updateMeters();
@@ -1801,6 +2103,7 @@ setRes(S.res);
 initGL();
 S.count.remain = S.count.mins * 60;
 renderAll();
+renderAutoSt();
 refreshMedia();
 recoverRecs();
 updateStorage();

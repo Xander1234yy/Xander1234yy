@@ -41,6 +41,7 @@ button.empty{opacity:.4}
 <h2>PREVIEW</h2><div id="pvw" class="grid"></div>
 <h2>OVERGANG</h2>
 <div class="grid"><button class="big" data-a="cut">CUT</button><button class="big" data-a="auto">AUTO</button><button class="big" data-a="ftb" id="ftb">FTB</button><button class="big" data-a="rec" id="recBtn">REC</button></div>
+<div class="grid" style="grid-template-columns:1fr;margin-top:6px"><button class="big" data-a="replay" style="color:#ff8a85">REPLAY</button></div>
 <h2>GRAPHICS</h2><div id="keys" class="grid k"></div>
 <h2>SCORE</h2>
 <div id="score" class="score"></div>
@@ -78,9 +79,9 @@ button.empty{opacity:.4}
   }
   function hello() { if (sig) sig.send({ type: 'hello', from: cid, kind: 'ctl', name: /iPhone/.test(navigator.userAgent) ? 'iPhone (afstandsbediening)' : 'Telefoon (afstandsbediening)' }); }
   function busBtns(id, cur, cls) {
-    const srcs = [0, 1, 2, 3, 4, 5, 6, 7, 'ss', 'black'];
+    const srcs = [0, 1, 2, 3, 4, 5, 6, 7, 'ss', 'rpl', 'black'];
     $('#' + id).innerHTML = srcs.map((s) => {
-      const n = s === 'ss' ? ['SSRC', 'Super'] : s === 'black' ? ['BLK', 'Zwart'] : [String(s + 1), (T.names || [])[s] || ''];
+      const n = s === 'rpl' ? ['RPL', 'Replay'] : s === 'ss' ? ['SSRC', 'Super'] : s === 'black' ? ['BLK', 'Zwart'] : [String(s + 1), (T.names || [])[s] || ''];
       return `<button data-bus="${id}" data-s="${s}" class="${s === cur ? cls : ''}">${n[0]}<small>${esc(n[1])}</small></button>`;
     }).join('');
   }

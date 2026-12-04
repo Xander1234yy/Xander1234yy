@@ -22,6 +22,7 @@
     <div class="tally-box">
       <span id="onAir" class="onair">ON AIR</span>
       <span id="streamSt" class="onair live" hidden>STREAM</span>
+      <span id="autoSt" class="onair auto" hidden>AUTO-REGIE</span>
       <button id="recBtn" class="rec" title="Opnemen (R)"><i></i><span id="recTime">REC</span></button>
       <button id="winBtn" class="tbtn" title="Uitvoer in apart venster (voor tv)">Uitvoer</button>
       <button id="fullBtn" class="tbtn" title="Programma schermvullend">Volledig</button>
@@ -46,6 +47,8 @@
           <button class="key" data-k="score" title="Scorebord">SCORE</button>
           <button class="key" data-k="count" title="Aftelklok">KLOK</button>
           <button class="key" data-k="brb" title="Pauzescherm">PAUZE</button>
+          <span class="sep"></span>
+          <button id="rplBtn" class="key" title="Replay (P)">REPLAY</button>
         </div>
         <div class="keys-row">
           <span class="bus-label">TRANS</span>
@@ -74,6 +77,7 @@
         <button class="tab" data-tab="keys">Graphics</button>
         <button class="tab" data-tab="macros">Macro's</button>
         <button class="tab" data-tab="scenes">Scènes</button>
+        <button class="tab" data-tab="dir">Regie</button>
         <button class="tab" data-tab="out">Uitvoer</button>
       </nav>
       <div class="pane on" id="pane-inputs"><div id="mediaPool"></div><div id="inputList"></div></div>
@@ -81,6 +85,7 @@
       <div class="pane" id="pane-keys"><div id="keyForm"></div></div>
       <div class="pane" id="pane-macros"><div id="macroForm"></div></div>
       <div class="pane" id="pane-scenes"><div id="sceneForm"></div></div>
+      <div class="pane" id="pane-dir"><div id="dirForm"></div></div>
       <div class="pane" id="pane-out"><div id="outForm"></div></div>
     </aside>
   </main>
