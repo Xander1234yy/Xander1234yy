@@ -41,6 +41,7 @@ const S = {
   macros: defMacros(),
   iso: false, res: '720', gpu: true,
   replay: { src: 'pgm', speed: 0.5, len: 8, auto: true },
+  fps: 30, lite: false,
   autodir: { on: false, cams: [0, 1], wide: '', hold: 4, sens: -45, style: 'cut' },
   stream: { url: '', token: '' },
   turn: { url: '', user: '', cred: '' },
@@ -87,7 +88,7 @@ function save() {
     try {
       localStorage.setItem('regiebank', JSON.stringify(snapshot()));
       localStorage.setItem('regiebank-macros', JSON.stringify(S.macros));
-      localStorage.setItem('regiebank-misc', JSON.stringify({ iso: S.iso, stream: S.stream, turn: S.turn, res: S.res, gpu: S.gpu, replay: S.replay, autodir: S.autodir }));
+      localStorage.setItem('regiebank-misc', JSON.stringify({ iso: S.iso, stream: S.stream, turn: S.turn, res: S.res, gpu: S.gpu, fps: S.fps, lite: S.lite, replay: S.replay, autodir: S.autodir }));
     } catch (e) { /* opslag vol of uit */ }
   }, 150);
 }
@@ -98,7 +99,7 @@ function load() {
     const m = JSON.parse(localStorage.getItem('regiebank-macros') || 'null');
     if (Array.isArray(m)) m.forEach((x, i) => { if (S.macros[i]) S.macros[i] = { name: x.name, steps: x.steps || [] }; });
     const misc = JSON.parse(localStorage.getItem('regiebank-misc') || 'null');
-    if (misc) { S.iso = !!misc.iso; Object.assign(S.stream, misc.stream); Object.assign(S.turn, misc.turn); S.res = misc.res || '720'; S.gpu = misc.gpu !== false; Object.assign(S.replay, misc.replay); Object.assign(S.autodir, misc.autodir); }
+    if (misc) { S.iso = !!misc.iso; Object.assign(S.stream, misc.stream); Object.assign(S.turn, misc.turn); S.res = misc.res || '720'; S.gpu = misc.gpu !== false; S.fps = [25, 30, 60].includes(misc.fps) ? misc.fps : 30; S.lite = !!misc.lite; Object.assign(S.replay, misc.replay); Object.assign(S.autodir, misc.autodir); }
   } catch (e) { /* negeren */ }
 }
 
@@ -598,10 +599,10 @@ let rpFmt = 'image/jpeg';
 })();
 function rpCapture(now) {
   const r = live.rp, src = S.replay.src;
-  if (now - r.last < 40 || r.busy > 1) return;
+  if (now - r.last < (S.lite ? 66 : 40) || r.busy > 1) return;
   if (src === 'pgm' ? (S.pgm === 'rpl' || (S.prog > 0 && S.pvw === 'rpl')) : typeof src !== 'number') return;
   r.last = now;
-  if (src === 'pgm') rpX.drawImage(pgmC, 0, 0, RW, RH); else drawSrc(rpX, src, RW, RH, curT);
+  if (src === 'pgm') drawPgmTo(rpX, RW, RH); else drawSrc(rpX, src, RW, RH, curT);
   r.busy++;
   rpC.toBlob((b) => {
     r.busy--;
@@ -1167,8 +1168,8 @@ function drawMv(t) {
   const ls = Math.max(10, Math.round(w / 70));
   for (const c of mvLayout) {
     x.save(); x.translate(c.x, c.y);
-    if (c.id === 'pvw') x.drawImage(pvwC, 0, 0, c.w, c.h);
-    else if (c.id === 'pgm') x.drawImage(pgmC, 0, 0, c.w, c.h);
+    if (c.id === 'pvw') { if (live.fromGL) x.drawImage(glC, 0, H, PW, PH, 0, 0, c.w, c.h); else x.drawImage(pvwC, 0, 0, c.w, c.h); }
+    else if (c.id === 'pgm') drawPgmTo(x, c.w, c.h);
     else { x.beginPath(); x.rect(0, 0, c.w, c.h); x.clip(); drawSrc(x, c.id, c.w, c.h, t, true); }
     x.restore();
     const num = typeof c.id === 'number';
@@ -1460,7 +1461,7 @@ async function recoverRecs() {
   refreshRecs();
 }
 function programStream() {
-  const stream = pgmC.captureStream(30);
+  const stream = pgmC.captureStream(S.fps);
   live.nodes.master?.dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
   return stream;
 }
@@ -1502,7 +1503,8 @@ async function deleteRec(r) {
   else { await DB.del('recs', r.id).catch(() => {}); await DB.delChunks(r.id).catch(() => {}); }
   refreshRecs();
 }
-function still() {
+function still() { live.stillWant = 3; setTimeout(still2, 150); }
+function still2() {
   pgmC.toBlob(async (blob) => {
     if (!blob) return;
     const free = S.inputs.findIndex((x) => x.type === 'none');
@@ -1580,15 +1582,20 @@ function openWin(kind) {
   }).catch(() => {});
 }
 /* kabel-uitgang: elk nieuw beeld direct in het venster op de tv zetten, in hetzelfde ritme als de regie (geen haperingen door twee klokken) */
+function pgmNeeded() {
+  if (live.stillWant > 0) { live.stillWant--; return true; }
+  return !!(live.recorder || live.whip || Object.keys(live.tvs).length || live.isoRecs?.length || (live.outs || []).some((o) => !o.x));
+}
+function drawPgmTo(x, w, h) { if (live.fromGL) x.drawImage(glC, 0, 0, W, H, 0, 0, w, h); else x.drawImage(pgmC, 0, 0, w, h); }
 function pushOuts() {
   if (!live.outs?.length) return;
   live.outs = live.outs.filter((o) => {
     try {
       if (o.win.closed) return false;
       if (!o.x) { const c = o.win.document.getElementById('c'); if (!c) return true; o.c = c; o.x = c.getContext('2d', { alpha: false }); }
-      const src = o.mv ? mv : pgmC;
-      if (o.c.width !== src.width || o.c.height !== src.height) { o.c.width = src.width; o.c.height = src.height; }
-      o.x.drawImage(src, 0, 0);
+      const sw = o.mv ? mv.width : W, sh = o.mv ? mv.height : H;
+      if (o.c.width !== sw || o.c.height !== sh) { o.c.width = sw; o.c.height = sh; }
+      if (o.mv) o.x.drawImage(mv, 0, 0); else drawPgmTo(o.x, sw, sh);
       o.win.rbLast = Date.now();
       return true;
     } catch (e) { o.x = null; return !o.win.closed; }
@@ -2279,6 +2286,8 @@ function renderOut() {
   </div>
   <div class="card"><h3>Beeld</h3>
     <div class="row"><label>Resolutie</label><button class="sbtn ${S.res === '720' ? 'on' : ''}" data-res="720">720p</button><button class="sbtn ${S.res === '1080' ? 'on' : ''}" data-res="1080">1080p</button><button class="sbtn ${S.res === '2160' ? 'on' : ''}" data-res="2160">4K</button><button class="sbtn ${S.res === '4320' ? 'on' : ''}" data-res="4320">8K</button></div>
+    <div class="row"><label>Beelden/sec</label>${[25, 30, 60].map((f) => `<button class="sbtn ${S.fps === f ? 'on' : ''}" data-fps="${f}">${f}</button>`).join('')}<span class="note">${live.perfMs ? `regie gebruikt ${Math.round(live.perfMs / (10 / S.fps))}% van de tijd per beeld` : ''}</span></div>
+    <div class="row"><label>Lichte modus</label><button class="sbtn ${S.lite ? 'on' : ''}" data-lite="1">${S.lite ? 'Aan' : 'Uit'}</button><span class="note">Multiview en replay-geheugen op halve snelheid; programma en tv blijven vloeiend.</span></div>
     ${H > 1080 ? `<p class="note">${resName(S.res)}: ${W}×${H}. Haal het scherpste beeld via de kabel-uitgang (HDMI) op een ${resName(S.res)}-tv. Camera's leveren meestal 1080p of 4K; dat wordt netjes opgeschaald, graphics en tekst zijn wél echt ${resName(S.res)}. Vraagt veel van de Mac: wordt hij warm of schokkerig, kies dan 4K of 1080p.</p>` : ''}
     <div class="row"><label>Rekenen</label><button class="sbtn ${S.gpu ? 'on' : ''}" data-o="gpu">Grafische chip</button><span class="note">${live.gl ? 'Actief (GPU)' : S.gpu ? 'Niet beschikbaar, processor wordt gebruikt' : 'Processor (CPU)'}</span></div>
   </div>
@@ -2326,6 +2335,8 @@ $('#outForm').addEventListener('click', async (e) => {
   if (b.dataset.tvq) { try { localStorage.setItem('regiebank-tvq2', b.dataset.tvq); } catch (err) { /* */ } Object.keys(live.tvs).forEach((id) => { const t = live.tvs[id]; startTv({ from: id, view: t.view, name: t.name }); }); renderOut(); return; }
   if (b.dataset.revoke) { const a = approved.splice(+b.dataset.revoke, 1)[0]; if (a && live.tvs[a.id]) stopTv(a.id); saveApproved(); renderOut(); return; }
   if (b.dataset.tvstop) { live.sig?.send({ type: 'deny', to: b.dataset.tvstop }); stopTv(b.dataset.tvstop); return; }
+  if (b.dataset.fps) { if (live.recorder || live.whip) { toast('Stop eerst opname/stream'); return; } S.fps = +b.dataset.fps; perfWarned = false; save(); renderOut(); return; }
+  if (b.dataset.lite) { S.lite = !S.lite; perfWarned = true; save(); renderOut(); return; }
   if (b.dataset.res) {
     if (live.recorder || live.whip) { toast('Stop eerst opname/stream'); return; }
     setRes(b.dataset.res); save(); renderOut(); return;
@@ -2490,8 +2501,27 @@ function renderAll() {
 let last = performance.now();
 const clockEl = $('#clock');
 function approach(o, dt, rate) { const tgt = o.on ? 1 : 0, st = dt / rate; o.a = o.a < tgt ? Math.min(tgt, o.a + st) : Math.max(tgt, o.a - st); }
+/* vaste beeldsnelheid (25/30/60): een Mac-scherm draait op 60 of zelfs 120 Hz, maar televisie is 25/30 beelden per seconde.
+   Zo doet de regie niet twee tot vier keer zoveel werk als nodig. */
+let nextAt = 0, perfAcc = 0, perfN = 0, perfWarned = false, mvTick = 0;
+const uiState = {};
+function setCls(id, cls, on) { const k = id + cls; if (uiState[k] === on) return; uiState[k] = on; $(id).classList.toggle(cls, on); }
 function frame(now) {
   requestAnimationFrame(frame);
+  const step = 1000 / S.fps;
+  if (now < nextAt - 2) return;
+  nextAt = Math.max(nextAt + step, now - step);
+  const t0 = performance.now();
+  frame2(now);
+  /* meet hoe zwaar het is; te zwaar? dan automatisch de lichte modus */
+  perfAcc += performance.now() - t0; perfN++;
+  if (perfN >= S.fps * 4) {
+    const avg = perfAcc / perfN; perfAcc = 0; perfN = 0;
+    live.perfMs = avg;
+    if (!S.lite && avg > step * 0.75 && !perfWarned) { perfWarned = true; S.lite = true; save(); toast('Regie liep zwaar: lichte modus staat aan (Uitvoer › Beeld)'); if (paneOn('out')) renderOut(); }
+  }
+}
+function frame2(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   curT = now / 1000; frameNo++;
   if (S.stingRun) {
@@ -2501,27 +2531,28 @@ function frame(now) {
   } else if (S.auto) { S.prog += dt / S.trans.rate; if (S.prog >= 1) finishTrans(); else updateTbar(); }
   approach(S.ftb, dt, S.trans.rate);
   for (const k of KEYERS) approach(S[k], dt, k === 'brb' ? 0.6 : 0.35);
-  $('#ftbBtn').classList.toggle('blink', S.ftb.on);
-  $('#onAir').classList.toggle('live', S.pgm !== 'black' && S.ftb.a < 1);
+  setCls('#ftbBtn', 'blink', S.ftb.on);
+  setCls('#onAir', 'live', S.pgm !== 'black' && S.ftb.a < 1);
   if (S.count.running && countRemain() <= 0) { S.count.running = false; S.count.remain = 0; }
   live.keyFrameDone = false;
   stepZoom(dt);
   replayStep(dt);
   autoDirector(now);
   let done = false;
+  live.fromGL = false;
   if (live.gl && live.gl.frame()) {
     try {
       composeGL(true); composeGL(false);
-      pgmX.drawImage(glC, 0, 0, W, H, 0, 0, W, H);
-      pvwX.drawImage(glC, 0, H, PW, PH, 0, 0, PW, PH);
-      done = true;
+      /* programmabeeld alleen kopiëren als iets het als los beeld nodig heeft (opname, stream, tv via netwerk, still) */
+      if (pgmNeeded()) pgmX.drawImage(glC, 0, 0, W, H, 0, 0, W, H);
+      done = true; live.fromGL = true;
     } catch (e) { console.warn('GPU-weergave faalt, terug naar CPU', e); live.gl = null; }
   }
   if (!done) { compose(pgmX, W, H, curT, true); compose(pvwX, PW, PH, curT, false); }
-  drawMv(curT);
+  if (!S.lite || (mvTick++ & 1) === 0) drawMv(curT);
   rpCapture(now);
   if (paneOn('dir') && frameNo % 6 === 0) updateDirLive();
-  if (!$('#fs').hidden) fsX.drawImage(pgmC, 0, 0);
+  if (!$('#fs').hidden) drawPgmTo(fsX, W, H);
   pushOuts();
   applyAudio();
   if (paneOn('audio')) updateMeters();
