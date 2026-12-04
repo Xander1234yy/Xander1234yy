@@ -247,10 +247,27 @@ function setRes(r) {
   sizeGLC();
   Object.keys(gen).forEach((k) => delete gen[k]);
 }
+/* het GPU-canvas zelf staat (bijgesneden) onder de multiview: geen kopie van GPU naar beeld nodig.
+   Het multiview-canvas erboven is doorzichtig en tekent alleen randen en namen. */
+let glcKey = '';
+function placeGLC() {
+  if (!live.gl || !mv.width) return;
+  const key = [glC.width, glC.height, mv.width, mv.height, mv.clientWidth, mv.clientHeight, mv.offsetLeft, mv.offsetTop, H].join();
+  if (key === glcKey && glC.parentNode === mv.parentNode) return;
+  glcKey = key;
+  const wrap = mv.parentNode;
+  if (glC.parentNode !== wrap) { wrap.style.position = 'relative'; glC.className = 'glview'; wrap.insertBefore(glC, mv); mv.classList.add('over'); }
+  const sx = mv.clientWidth / mv.width, sy = mv.clientHeight / mv.height;
+  glC.style.width = `${glC.width * sx}px`; glC.style.height = `${glC.height * sy}px`;
+  glC.style.left = `${mv.offsetLeft}px`; glC.style.top = `${mv.offsetTop - H * sy}px`;
+  glC.style.clipPath = `inset(${H * sy}px ${(glC.width - mv.width) * sx}px ${(glC.height - H - mv.height) * sy}px 0)`;
+}
 function sizeGLC() {
   const mw = mv.width || PW, mh = mv.height || PH, cw = Math.max(W, mw, PW), ch = H + Math.max(mh, PH);
-  if (glC.width !== cw) glC.width = cw;
-  if (glC.height !== ch) glC.height = ch;
+  let ch2 = false;
+  if (glC.width !== cw) { glC.width = cw; ch2 = true; }
+  if (glC.height !== ch) { glC.height = ch; ch2 = true; }
+  if (ch2) placeGLC();
 }
 function initGL() {
   live.gl = S.gpu && window.RBGL ? window.RBGL(glC) : null;
@@ -1303,10 +1320,10 @@ function composeGL(isPgm, rx = 0, ry = 0, vw = W, vh = H, main = true) {
 /* ================= multiview ================= */
 let mvLayout = [];
 function sizeMv() {
-  const r = mv.getBoundingClientRect(), dpr = Math.min(live.outs?.length ? 1 : 1.5, window.devicePixelRatio || 1);
+  const r = mv.getBoundingClientRect(), dpr = Math.min(live.outs?.length ? 1 : 1.5, window.devicePixelRatio || 1, 1600 / Math.max(1, r.width));
   mv.width = Math.round(r.width * dpr); mv.height = Math.round(r.height * dpr);
   const w = mv.width, bh = w / 2 * 9 / 16, sw = w / 4, sh = sw * 9 / 16;
-  if (live.gl) sizeGLC();
+  if (live.gl) { sizeGLC(); placeGLC(); }
   mvLayout = [{ id: 'pvw', x: 0, y: 0, w: w / 2, h: bh }, { id: 'pgm', x: w / 2, y: 0, w: w / 2, h: bh }];
   for (let i = 0; i < N; i++) mvLayout.push({ id: i, x: (i % 4) * sw, y: bh + Math.floor(i / 4) * sh, w: sw, h: sh });
 }
@@ -1339,8 +1356,9 @@ function noSigMsg(i) {
 function drawMv(t, gpu) {
   const x = mvX, w = mv.width;
   if (!w) return;
-  if (gpu) x.drawImage(glC, 0, H, w, mv.height, 0, 0, w, mv.height);
+  if (gpu) x.clearRect(0, 0, w, mv.height);
   else { x.fillStyle = '#000'; x.fillRect(0, 0, mv.width, mv.height); }
+  glC.style.visibility = gpu ? 'visible' : 'hidden';
   const ls = Math.max(10, Math.round(w / 70));
   for (const c of mvLayout) {
     x.save(); x.translate(c.x, c.y);
@@ -1788,7 +1806,7 @@ function pushOuts() {
       const scr = Math.round((o.win.screen?.width || W) * (o.win.devicePixelRatio || 1)), pw = Math.min(W, Math.max(1280, scr));
       const sw = o.mv ? mv.width : pw, sh = o.mv ? mv.height : Math.round(pw * 9 / 16);
       if (o.c.width !== sw || o.c.height !== sh) { o.c.width = sw; o.c.height = sh; }
-      if (o.mv) o.x.drawImage(mv, 0, 0); else drawPgmTo(o.x, sw, sh);
+      if (o.mv) { if (live.fromGL) o.x.drawImage(glC, 0, H, mv.width, mv.height, 0, 0, sw, sh); o.x.drawImage(mv, 0, 0); } else drawPgmTo(o.x, sw, sh);
       o.win.rbLast = Date.now();
       return true;
     } catch (e) { o.x = null; return !o.win.closed; }
@@ -2796,7 +2814,6 @@ function frame(now) {
   if (perfN >= S.fps * 4) {
     const avg = perfAcc / perfN; perfAcc = 0; perfN = 0;
     live.perfMs = avg;
-    tuneMv(avg);
     if (S.lite && avg > step * 0.9 && RES[S.res] > 1920 && !live.recorder && !live.whip) { setRes('1080'); save(); toast('Regie bleef te zwaar: resolutie naar 1080p gezet (Uitvoer › Beeld)'); if (paneOn('out')) renderOut(); }
     if (!S.lite && avg > step * 0.75 && !perfWarned) { perfWarned = true; S.lite = true; save(); toast('Regie liep zwaar: lichte modus staat aan (Uitvoer › Beeld)'); if (paneOn('out')) renderOut(); }
   }
@@ -2820,12 +2837,12 @@ function frame2(now) {
   autoDirector(now);
   let done = false, mvGpu = false;
   live.fromGL = false;
-  const mvNow = !S.lite || (mvTick++ & 1) === 0;
+  const mvNow = live.gl ? true : !S.lite || (mvTick++ & 1) === 0;
   if (live.gl && live.gl.frame()) {
     try {
       sizeGLC();
       composeGL(true);
-      if (mvNow) { if (live.mvMode !== '2d') mvGpu = composeMvGL(); else composeGL(false, 0, H, PW, PH, true); }
+      mvGpu = composeMvGL();
       /* programmabeeld alleen kopiëren als iets het als los beeld nodig heeft (opname, stream, tv via netwerk, still) */
       if (pgmNeeded()) pgmX.drawImage(glC, 0, 0, W, H, 0, 0, W, H);
       done = true; live.fromGL = true;
@@ -2835,6 +2852,7 @@ function frame2(now) {
   if (mvNow) drawMv(curT, mvGpu);
   rpCapture(now);
   if (paneOn('dir') && frameNo % 6 === 0) updateDirLive();
+  if (live.gl && frameNo % 20 === 0) placeGLC();
   if (!$('#fs').hidden) {
     const fw = Math.min(W, Math.round(screen.width * (window.devicePixelRatio || 1))) || W, fh = Math.round(fw * 9 / 16);
     if (fsC.width !== fw) { fsC.width = fw; fsC.height = fh; }
