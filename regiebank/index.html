@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Regiebank" />
+  <meta name="theme-color" content="#16171a" />
+  <title>Regiebank – videomixer</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="icon" href="icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="logo" aria-hidden="true"></span><b>Regiebank</b><span class="sub">videomixer</span></div>
+    <div class="tally-box">
+      <span id="onAir" class="onair">LIVE</span>
+      <button id="recBtn" class="rec" title="Opnemen (R)"><i></i><span id="recTime">REC</span></button>
+      <button id="fullBtn" class="tbtn" title="Programma schermvullend">Uitvoer</button>
+    </div>
+  </header>
+
+  <main class="app">
+    <section class="mv-wrap">
+      <canvas id="mv" aria-label="Multiview: preview, programma en ingangen"></canvas>
+    </section>
+
+    <section class="panel" aria-label="Schakelpaneel">
+      <div class="buses">
+        <div class="bus-row"><span class="bus-label">Programma</span><div id="pgmBus" class="bus"></div></div>
+        <div class="bus-row"><span class="bus-label">Preview</span><div id="pvwBus" class="bus"></div></div>
+        <div class="keys-row">
+          <span class="bus-label">Keyers</span>
+          <button class="key" data-k="key" title="Key aan/uit (K)">Key</button>
+          <button class="key" data-k="dsk1" title="Titel aan/uit (T)">Titel</button>
+          <button class="key" data-k="dsk2" title="Logo aan/uit (L)">Logo</button>
+          <span class="sep"></span>
+          <div id="styles" class="seg"></div>
+          <div id="rates" class="seg"></div>
+        </div>
+      </div>
+      <div class="trans">
+        <div class="tgrid">
+          <button id="cutBtn" class="big" title="Cut (spatie)">CUT</button>
+          <button id="autoBtn" class="big" title="Auto (Enter)">AUTO</button>
+          <button id="ftbBtn" class="big ftb" title="Fade to black (F)">FTB</button>
+        </div>
+        <div id="tbar" class="tbar" aria-label="Overgangshendel" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+          <div class="tfill"></div><div class="thandle"></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <nav class="tabs" role="tablist">
+        <button class="tab on" data-tab="inputs">Ingangen</button>
+        <button class="tab" data-tab="audio">Audio</button>
+        <button class="tab" data-tab="keys">Keys &amp; titels</button>
+        <button class="tab" data-tab="out">Uitvoer</button>
+      </nav>
+      <div class="pane on" id="pane-inputs"><div id="inputList"></div></div>
+      <div class="pane" id="pane-audio"><div id="audioList"></div></div>
+      <div class="pane" id="pane-keys"><div id="keyForm"></div></div>
+      <div class="pane" id="pane-out"><div id="outForm"></div></div>
+    </aside>
+  </main>
+
+  <div id="fs" class="fs" hidden>
+    <canvas id="fsCanvas"></canvas>
+    <button id="fsClose" class="fs-close">Sluiten</button>
+  </div>
+
+  <div id="splash" class="splash">
+    <div class="splash-card">
+      <span class="logo big" aria-hidden="true"></span>
+      <h1>Regiebank</h1>
+      <p>Een live videomixer voor je iPad. Acht ingangen, overgangen met hendel, green-screen key, titels, audiomixer en opnemen.</p>
+      <button id="startBtn" class="start">Start de regie</button>
+      <p class="fine">Je camera en microfoon worden alleen op dit apparaat gebruikt. Er gaat niets naar een server.</p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
