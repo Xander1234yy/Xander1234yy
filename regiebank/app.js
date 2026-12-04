@@ -14,8 +14,8 @@ const FONT = '"IBM Plex Sans Condensed", sans-serif';
 const sc = (w) => w / 1280;
 
 /* ================= state ================= */
-const TYPES = { none: 'Leeg', camera: 'Camera (iPad)', remote: 'iPhone / laptop', video: 'Videobestand', playlist: 'Afspeellijst', image: 'Afbeelding', color: 'Kleur', bars: 'Testbeeld', demo: 'Klok' };
-const MEDIA_TYPES = ['image', 'camera', 'remote', 'video', 'playlist'];
+const TYPES = { none: 'Leeg', camera: 'Camera (iPad)', remote: 'iPhone / laptop', screen: 'Scherm / venster (bv. PowerPoint live)', video: 'Videobestand', playlist: 'Afspeellijst', image: 'Afbeelding', color: 'Kleur', bars: 'Testbeeld', demo: 'Klok' };
+const MEDIA_TYPES = ['image', 'camera', 'remote', 'video', 'playlist', 'screen'];
 const defInputs = () => [
   { name: 'CAM 1', type: 'camera' }, { name: 'CAM 2', type: 'remote' }, { name: 'Bars', type: 'bars' },
   { name: 'Klok', type: 'demo' }, { name: 'In 5' }, { name: 'In 6' }, { name: 'In 7' }, { name: 'In 8' },
@@ -34,7 +34,7 @@ const S = {
   dsk1: { on: false, a: 0, name: 'Jan Jansen', sub: 'Presentator', accent: '#e0201b', pos: 'left' },
   dsk2: { on: false, a: 0, corner: 'tr', size: 0.14, opacity: 0.9, mediaId: '' },
   ticker: { on: false, a: 0, text: 'Welkom bij de uitzending  •  Volg ons online', speed: 120, bg: '#e0201b' },
-  score: { on: false, a: 0, mode: 'tennis', p1: 'Speler 1', p2: 'Speler 2', sets: [[0, 0]], pts: [0, 0], serve: 0, hist: [] },
+  pres: { on: false, a: 0, mode: 'full', idx: 0, name: '' },
   count: { on: false, a: 0, label: 'We beginnen over', mins: 5, remain: 300, end: 0, running: false },
   brb: { on: false, a: 0, title: 'Zo terug', sub: 'De uitzending gaat zo verder', bg: '#101010' },
   audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
@@ -45,7 +45,7 @@ const S = {
   stream: { url: '', token: '' },
   turn: { url: '', user: '', cred: '' },
 };
-const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'score', 'count', 'brb'];
+const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb'];
 const live = { tvs: {}, zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
 let room = '';
 try { room = localStorage.getItem('regiebank-room') || ''; } catch (e) { /* */ }
@@ -64,14 +64,14 @@ function snapshot() {
     key: keep(S.key, ['src', 'mode', 'size', 'x', 'y', 'border', 'bcolor', 'kcolor', 'sim', 'smooth', 'spill']),
     ss: S.ss,
     dsk1: keep(S.dsk1, ['name', 'sub', 'accent', 'pos']), dsk2: keep(S.dsk2, ['corner', 'size', 'opacity', 'mediaId']),
-    ticker: keep(S.ticker, ['text', 'speed', 'bg']), score: keep(S.score, ['mode', 'p1', 'p2', 'sets', 'pts', 'serve']),
+    ticker: keep(S.ticker, ['text', 'speed', 'bg']), pres: keep(S.pres, ['mode', 'idx', 'name']),
     count: keep(S.count, ['label', 'mins']), brb: keep(S.brb, ['title', 'sub', 'bg']),
     onAir: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
     audio: { master: S.audio.master, monitor: S.audio.monitor, limiter: S.audio.limiter, mic: { ...S.audio.mic, on: false }, ch: S.audio.ch },
   }));
 }
 function assignSnap(d) {
-  ['trans', 'sting', 'key', 'ss', 'dsk1', 'dsk2', 'ticker', 'score', 'count', 'brb'].forEach((k) => { if (d[k]) Object.assign(S[k], d[k]); });
+  ['trans', 'sting', 'key', 'ss', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb'].forEach((k) => { if (d[k]) Object.assign(S[k], d[k]); });
   if (d.audio) {
     S.audio.master = d.audio.master ?? 0; S.audio.monitor = d.audio.monitor ?? true; S.audio.limiter = d.audio.limiter ?? true;
     Object.assign(S.audio.mic, d.audio.mic, { on: S.audio.mic.on }); S.audio.mic.eq = { ...defEq(), ...(d.audio.mic?.eq || {}) };
@@ -133,7 +133,7 @@ const DB = (() => {
   };
 })();
 async function refreshMedia() {
-  try { live.media = (await DB.all('media')).map(({ blob, ...r }) => ({ ...r, size: blob.size })).sort((a, b) => b.added - a.added); }
+  try { live.media = (await DB.all('media')).filter((r) => r.kind !== 'pres').map(({ blob, ...r }) => ({ ...r, size: blob.size })).sort((a, b) => b.added - a.added); }
   catch (e) { live.media = []; }
   renderMediaPool();
 }
@@ -203,6 +203,24 @@ function newVideo(muted) {
   const v = document.createElement('video');
   v.muted = muted; v.playsInline = true; v.autoplay = true; v.setAttribute('playsinline', '');
   return v;
+}
+/* scherm of venster van deze computer, bijvoorbeeld PowerPoint met animaties en video */
+async function startScreen(i) {
+  stopSource(i);
+  const video = newVideo(true);
+  live.src[i] = { el: video, status: 'Venster kiezen…', screen: true };
+  try {
+    if (!navigator.mediaDevices?.getDisplayMedia) throw new Error('niet ondersteund');
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 }, width: { ideal: Math.min(W, 3840) }, height: { ideal: Math.min(H, 2160) } }, audio: true });
+    if (S.inputs[i].type !== 'screen') { stream.getTracks().forEach((t) => t.stop()); return; }
+    stream.getVideoTracks().forEach((t) => { try { t.contentHint = 'detail'; } catch (e) { /* */ } t.addEventListener('ended', () => { if (live.src[i]?.stream === stream) live.src[i] = { status: 'Delen gestopt: klik op Kies venster', screen: true }; renderInputs(); }); });
+    video.srcObject = stream; await video.play().catch(() => {});
+    live.src[i] = { el: video, stream, status: '', screen: true };
+    if (stream.getAudioTracks().length) connectStream(i, stream);
+  } catch (e) {
+    live.src[i] = { status: e.name === 'NotAllowedError' ? 'Geen toestemming: klik op Kies venster' : 'Scherm delen kan niet in deze browser', screen: true };
+  }
+  renderInputs();
 }
 async function startCamera(i) {
   stopSource(i);
@@ -278,6 +296,7 @@ async function playlistStart(i, idx) {
 async function startInput(i) {
   const t = S.inputs[i].type;
   if (t === 'camera') return startCamera(i);
+  if (t === 'screen') { if (live.src[i]?.stream && live.src[i].screen) return; stopSource(i); live.src[i] = { status: 'Klik op Kies venster (bij Ingangen)' }; return; }
   if (t === 'remote') { stopSource(i); live.src[i] = { status: 'Wacht op iPhone…' }; requestRemote(i); return; }
   if (t === 'playlist') { stopSource(i); return playlistStart(i, 0); }
   if ((t === 'video' || t === 'image') && S.inputs[i].mediaId) return attachMedia(i, S.inputs[i].mediaId);
@@ -286,6 +305,7 @@ async function startInput(i) {
 function setType(i, type) {
   S.inputs[i].type = type;
   if (type !== 'video' && type !== 'image') S.inputs[i].mediaId = '';
+  if (type === 'screen') { startScreen(i); renderAll(); save(); return; }
   startInput(i).then(renderAll);
   renderAll(); save();
 }
@@ -507,7 +527,7 @@ function handleCtl(m) {
   else if (a === 'ptz') act('ptz', v);
   else if ((a === 'on' || a === 'off') && KEYERS.includes(v)) act(a, v);
   else if (a === 'macro' && v >= 0 && v < 8) runMacro(v);
-  else if (a === 'score') { if (v === 'p0') scorePoint(0); else if (v === 'p1') scorePoint(1); else if (v === 'undo') scoreUndo(); if (paneOn('keys')) renderKeysPane(); save(); }
+  else if (a === 'pres') presGo(v);
   else if (a === 'count') { if (v === 'start') countStart(); else if (v === 'pause') countPause(); else if (v === 'reset') countReset(); if (paneOn('keys')) renderKeysPane(); }
   sendTally(true);
 }
@@ -519,7 +539,7 @@ function sendTally(force) {
   const msg = {
     type: 'tally', pgm, pvw, names: S.inputs.map((x) => x.name),
     bus: { pgm: S.pgm, pvw: S.pvw }, keyers: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
-    ftb: S.ftb.on, rec: !!live.recorder, score: scoreRows().rows, p: [S.score.p1, S.score.p2],
+    ftb: S.ftb.on, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
   };
   const k = JSON.stringify(msg);
@@ -879,38 +899,103 @@ function drawTicker(x, w, h, a, t) {
   for (let X = -((t * d.speed * s) % tw); X < w; X += tw) x.fillText(txt, X + 20 * s, by + bh / 2);
   x.restore();
 }
-const TENNIS = ['0', '15', '30', '40'];
-function scoreRows() {
-  const scr = S.score;
-  if (scr.mode === 'simple') return { rows: [[scr.p1, String(scr.pts[0])], [scr.p2, String(scr.pts[1])]], cols: 1 };
-  const cur = scr.sets[scr.sets.length - 1], tb = cur[0] === 6 && cur[1] === 6;
-  let p = scr.pts.map(String);
-  if (!tb) {
-    const [a, b] = scr.pts;
-    if (a >= 3 && b >= 3) p = a === b ? ['40', '40'] : a > b ? ['AD', '40'] : ['40', 'AD'];
-    else p = [TENNIS[Math.min(a, 3)], TENNIS[Math.min(b, 3)]];
+/* ---------- presentatie (PowerPoint/Keynote/Google Slides als PDF, of losse afbeeldingen) ---------- */
+live.slides = []; live.slideCache = new Map();
+function presImg(k) {
+  const sl = live.slides[k]; if (!sl) return null;
+  const c = live.slideCache.get(k); if (c && c !== 'busy') return c;
+  if (!c) {
+    live.slideCache.set(k, 'busy');
+    createImageBitmap(sl.blob).then((bm) => {
+      live.slideCache.set(k, bm);
+      for (const key of [...live.slideCache.keys()]) if (Math.abs(key - S.pres.idx) > 2) { const v = live.slideCache.get(key); if (v && v.close) v.close(); live.slideCache.delete(key); }
+    }).catch(() => live.slideCache.delete(k));
   }
-  return { rows: [0, 1].map((k) => [k ? scr.p2 : scr.p1, ...scr.sets.map((st) => String(st[k])), p[k]]), cols: scr.sets.length + 1 };
+  return null;
 }
-function drawScore(x, w, h, a) {
-  if (a <= 0) return;
-  const s = sc(w), { rows, cols } = scoreRows(), scr = S.score;
-  const rh = 40 * s, nw = 210 * s, cw = 44 * s, X = 50 * s, Y = 40 * s;
-  x.save(); x.globalAlpha = a; x.textBaseline = 'middle';
-  rows.forEach((r, k) => {
-    const y = Y + k * (rh + 2 * s);
-    x.fillStyle = 'rgba(12,12,12,.92)'; x.fillRect(X, y, nw + cw * cols, rh);
-    if (scr.mode === 'tennis' && scr.serve === k) { x.fillStyle = '#f0d000'; x.beginPath(); x.arc(X + 14 * s, y + rh / 2, 5 * s, 0, 7); x.fill(); }
-    x.fillStyle = '#fff'; x.textAlign = 'left'; x.font = `600 ${22 * s}px ${FONT}`;
-    x.fillText(r[0], X + 28 * s, y + rh / 2, nw - 36 * s);
-    for (let c = 1; c < r.length; c++) {
-      const lastC = c === r.length - 1, cx = X + nw + (c - 1) * cw;
-      if (lastC) { x.fillStyle = '#e0201b'; x.fillRect(cx, y, cw, rh); }
-      x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = `${lastC ? 700 : 500} ${22 * s}px ${FONT}`;
-      x.fillText(r[c], cx + cw / 2, y + rh / 2);
-    }
-  });
+let presLast = null;
+function drawPres(x, w, h, a) {
+  if (a <= 0 || !live.slides.length) return;
+  const k = S.pres.idx; presImg(k + 1); presImg(k - 1);
+  const img = presImg(k) || presLast; if (!img) return;
+  presLast = img;
+  const s = sc(w), m = S.pres.mode;
+  let bw, bh, bx, by;
+  const fit = (mw, mh) => { const r = Math.min(mw / img.width, mh / img.height); return [img.width * r, img.height * r]; };
+  if (m === 'side') { [bw, bh] = fit(w * 0.66, h * 0.86); bx = w - bw - 40 * s; by = (h - bh) / 2; }
+  else if (m === 'pip') { [bw, bh] = fit(w * 0.32, h * 0.32); bx = w - bw - 40 * s; by = h - bh - 40 * s; }
+  else { [bw, bh] = fit(w, h); bx = (w - bw) / 2; by = (h - bh) / 2; }
+  x.save(); x.globalAlpha = a;
+  if (m === 'full') { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); }
+  else { x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 24 * s; x.fillStyle = '#000'; x.fillRect(bx, by, bw, bh); x.shadowBlur = 0; }
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(img, bx, by, bw, bh);
   x.restore();
+}
+function presGo(v) {
+  const n = live.slides.length; if (!n) { toast('Laad eerst een presentatie (Graphics › Presentatie)'); return; }
+  const k = v === 'next' ? S.pres.idx + 1 : v === 'prev' ? S.pres.idx - 1 : v === 'first' ? 0 : +v;
+  S.pres.idx = clamp(isFinite(k) ? k : 0, 0, n - 1);
+  presImg(S.pres.idx);
+  if (paneOn('keys')) renderKeysPane();
+  sendTally(true); save();
+}
+let pdfjsP = null;
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return pdfjsP || (pdfjsP = new Promise((res, rej) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+    sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'; res(window.pdfjsLib); };
+    sc.onerror = () => { pdfjsP = null; rej(new Error('pdf.js niet geladen (eerst één keer met internet openen)')); };
+    document.head.appendChild(sc);
+  }));
+}
+const toJpeg = (c) => new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92));
+async function loadPresFiles(files) {
+  files = [...files]; if (!files.length) return;
+  if (files.some((f) => /\.(pptx?|key|odp)$/i.test(f.name))) {
+    live.presMsg = 'ppt'; renderKeysPane();
+    if (files.every((f) => /\.(pptx?|key|odp)$/i.test(f.name))) return;
+  }
+  live.presMsg = '';
+  const slides = [], tw = Math.min(Math.max(W, 1920), 3840);
+  let name = files[0].name.replace(/\.[^.]+$/, '');
+  try {
+    for (const f of files.sort((a, b) => a.name.localeCompare(b.name, 'nl', { numeric: true }))) {
+      if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
+        const lib = await loadPdfJs();
+        const doc = await lib.getDocument({ data: await f.arrayBuffer() }).promise;
+        for (let p = 1; p <= doc.numPages; p++) {
+          live.presMsg = `Dia ${p} van ${doc.numPages} omzetten…`; renderKeysPane();
+          const page = await doc.getPage(p), v1 = page.getViewport({ scale: 1 });
+          const vp = page.getViewport({ scale: tw / v1.width });
+          const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+          const cx = c.getContext('2d', { alpha: false }); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+          await page.render({ canvasContext: cx, viewport: vp }).promise;
+          slides.push({ blob: await toJpeg(c) });
+          c.width = c.height = 0;
+        }
+      } else if (/^image\//.test(f.type)) slides.push({ blob: f });
+    }
+  } catch (e) { live.presMsg = 'Kon de presentatie niet laden: ' + (e.message || e); renderKeysPane(); return; }
+  if (!slides.length) { live.presMsg = 'Geen dia\'s gevonden. Kies een PDF of afbeeldingen.'; renderKeysPane(); return; }
+  live.slideCache.forEach((v) => v && v.close && v.close()); live.slideCache.clear(); presLast = null;
+  live.slides.forEach((sl) => sl.url && URL.revokeObjectURL(sl.url));
+  live.slides = slides; S.pres.idx = 0; S.pres.name = name; live.presMsg = '';
+  presImg(0);
+  try {
+    for (const r of await DB.all('media')) if (r.kind === 'pres') await DB.del('media', r.id);
+    for (const [k, sl] of slides.entries()) await DB.put('media', { id: `pres:${String(k).padStart(4, '0')}`, kind: 'pres', name, blob: sl.blob, added: 0 });
+  } catch (e) { /* alleen in geheugen */ }
+  toast(`Presentatie "${name}" geladen: ${slides.length} dia's`);
+  renderKeysPane(); sendTally(true); save();
+}
+async function restorePres() {
+  try {
+    const rs = (await DB.all('media')).filter((r) => r.kind === 'pres').sort((a, b) => (a.id < b.id ? -1 : 1));
+    if (rs.length) { live.slides = rs.map((r) => ({ blob: r.blob })); S.pres.idx = clamp(S.pres.idx, 0, rs.length - 1); presImg(S.pres.idx); }
+  } catch (e) { /* */ }
 }
 function countRemain() { const c = S.count; return c.running ? Math.max(0, (c.end - Date.now()) / 1000) : c.remain; }
 function drawCount(x, w, h, a) {
@@ -937,9 +1022,9 @@ function drawBrb(x, w, h, a) {
 /** Graphics bovenop het beeld. Geeft true als er iets zichtbaar is. */
 function drawOverlays(x, w, h, t, isPgm) {
   const A = (k) => (isPgm ? S[k].a : S[k].on ? 1 : 0);
-  if (!['dsk1', 'dsk2', 'ticker', 'score', 'count', 'brb'].some((k) => A(k) > 0)) return false;
+  if (!['dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb'].some((k) => A(k) > 0)) return false;
+  drawPres(x, w, h, A('pres'));
   drawLogo(x, w, h, A('dsk2'));
-  drawScore(x, w, h, A('score'));
   drawTicker(x, w, h, A('ticker'), t);
   drawTitle(x, w, h, A('dsk1'));
   drawCount(x, w, h, A('count'));
@@ -1125,8 +1210,8 @@ function exec(a, v) {
     case 'cut': cut(); break;
     case 'auto': auto(); break;
     case 'ftb': S.ftb.on = !S.ftb.on; break;
-    case 'on': setKeyer(v, true); break;
-    case 'off': setKeyer(v, false); break;
+    case 'on': if (KEYERS.includes(v)) setKeyer(v, true); break;
+    case 'off': if (KEYERS.includes(v)) setKeyer(v, false); break;
     case 'style': S.trans.style = v; renderTransSel(); if (paneOn('keys')) renderKeysPane(); break;
     case 'rate': S.trans.rate = +v; renderTransSel(); break;
     case 'rec': toggleRec(); break;
@@ -1506,7 +1591,7 @@ async function runMacro(i) {
   if (live.macro === run) live.macro = null;
   renderMacroBtns(); save();
 }
-const KEYER_NAMES = { key: 'Key 1', dsk1: 'Naambalk', dsk2: 'Logo', ticker: 'Lichtkrant', score: 'Scorebord', count: 'Aftelklok', brb: 'Pauzescherm' };
+const KEYER_NAMES = { key: 'Key 1', dsk1: 'Naambalk', dsk2: 'Logo', ticker: 'Lichtkrant', pres: 'Presentatie', count: 'Aftelklok', brb: 'Pauzescherm' };
 const srcName = (s) => (s === 'rpl' ? 'Replay' : s === 'black' ? 'Zwart' : s === 'bars' ? 'Testbeeld' : s === 'ss' ? 'SuperSource' : `${s + 1} ${S.inputs[s]?.name || ''}`);
 function describe(st) {
   const A = ACTIONS[st.a]; if (!A) return st.a;
@@ -1518,21 +1603,7 @@ function describe(st) {
   return v ? `${A.n}: ${v}` : A.n;
 }
 
-/* ================= tennis score / aftelklok ================= */
-function scorePoint(w) {
-  const scr = S.score, o = 1 - w;
-  scr.hist.push(JSON.stringify({ sets: scr.sets, pts: scr.pts, serve: scr.serve }));
-  if (scr.hist.length > 200) scr.hist.shift();
-  if (scr.mode === 'simple') { scr.pts[w]++; return; }
-  const cur = scr.sets[scr.sets.length - 1], tb = cur[0] === 6 && cur[1] === 6;
-  scr.pts[w]++;
-  if (scr.pts[w] >= (tb ? 7 : 4) && scr.pts[w] - scr.pts[o] >= 2) {
-    cur[w]++; scr.pts = [0, 0]; scr.serve = 1 - scr.serve;
-    if (((cur[w] >= 6 && cur[w] - cur[o] >= 2) || cur[w] === 7) && scr.sets.length < 5) scr.sets.push([0, 0]);
-  }
-}
-function scoreUndo() { const scr = S.score, h = scr.hist.pop(); if (h) Object.assign(scr, JSON.parse(h)); }
-function scoreReset() { Object.assign(S.score, { sets: [[0, 0]], pts: [0, 0], serve: 0, hist: [] }); }
+/* ================= aftelklok ================= */
 function countStart() { const c = S.count; if (c.remain <= 0) c.remain = c.mins * 60; c.end = Date.now() + c.remain * 1000; c.running = true; }
 function countPause() { const c = S.count; c.remain = countRemain(); c.running = false; }
 function countReset() { const c = S.count; c.running = false; c.remain = c.mins * 60; }
@@ -1636,6 +1707,9 @@ function inputCard(inp, i) {
       ${connected ? '' : `<p class="note mono linktxt">${esc(link)}</p>`}
       <div class="row"><button class="sbtn" data-act="copy">Kopieer link</button><button class="sbtn" data-act="reconnect">Opnieuw</button></div></div></div>
       <div class="row"><label>Beeld</label>${fitSel(inp)}<button class="sbtn ${inp.mirror ? 'on' : ''}" data-act="mirror">Spiegel</button></div>`;
+  } else if (inp.type === 'screen') {
+    extra = `<div class="row"><button class="sbtn on" data-act="pickscreen">${s?.stream ? 'Ander venster' : 'Kies venster'}</button>${fitSel(inp)}</div>
+      <p class="note">Kies het PowerPoint-, Keynote- of browservenster. Start de diavoorstelling in een venster (PowerPoint: Diavoorstelling › Instellen › Bladeren door een persoon (venster)) zodat je je Mac-scherm vrij houdt.</p>`;
   } else if (inp.type === 'video') {
     extra = `<div class="row">${mediaSel('video', inp.mediaId)}<span class="sbtn file">Nieuw<input type="file" accept="video/*" data-f="file"></span></div>
       ${s?.el ? `<div class="row"><button class="sbtn" data-act="play">Afspelen</button><button class="sbtn" data-act="pause">Pauze</button><button class="sbtn" data-act="rewind">Naar begin</button></div>` : ''}
@@ -1757,6 +1831,7 @@ inputList.addEventListener('click', async (e) => {
   if (a === 'pzsave') { live.pzSave = live.pzSave === i ? null : i; renderInputs(); return; }
   if (a === 'pzreset') { act('ptz', `${i}:-1`); setTimeout(renderInputs, 50); return; }
   if (a === 'say') { const f = b.closest('.card').querySelector('[data-f="saytxt"]'); say(i, f.value); f.value = ''; return; }
+  if (a === 'pickscreen') { startScreen(i); return; }
   if (a === 'mirror') inp.mirror = !inp.mirror;
   if (a === 'restart') startCamera(i);
   if (a === 'reconnect') { stopSource(i); live.src[i] = { status: 'Wacht op iPhone…' }; requestRemote(i); renderInputs(); }
@@ -1841,9 +1916,16 @@ const onBtn = (k) => `<button class="sbtn red ${S[k].on ? 'on' : ''}" data-onair
 const inSel = (f, cur, attr = 'data-f') => `<select ${attr}="${f}">${S.inputs.map((x, i) => `<option value="${i}" ${cur === i ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select>`;
 function renderKeysPane() {
   if (typing('#keyForm')) return;
-  const k = S.key, d1 = S.dsk1, d2 = S.dsk2, tr = S.trans, ss = S.ss, tk = S.ticker, scr = S.score, ct = S.count, bb = S.brb;
+  const k = S.key, d1 = S.dsk1, d2 = S.dsk2, tr = S.trans, ss = S.ss, tk = S.ticker, pr = S.pres, ct = S.count, bb = S.brb;
   const nBox = SS_LAYOUTS[ss.layout].length;
   $('#keyForm').innerHTML = `
+  <div class="card" data-g="pres"><h3>Presentatie ${onBtn('pres')}</h3>
+    <div class="row"><span class="sbtn file on">Presentatie laden<input type="file" accept=".pdf,application/pdf,image/*,.ppt,.pptx,.key,.odp" multiple data-f="presfile"></span><span class="note">${live.slides.length ? `${esc(pr.name || 'Presentatie')} · dia ${pr.idx + 1} van ${live.slides.length}` : 'Nog niets geladen'}</span></div>
+    ${live.presMsg === 'ppt' ? `<p class="note warn">Een PowerPoint-bestand kan een browser niet zelf openen. Zet hem in 10 seconden om: <b>PowerPoint › Bestand › Exporteren › PDF</b> (Keynote: Archief › Exporteer naar › PDF, Google Slides: Bestand › Downloaden › PDF) en laad die PDF hier. Alle dia's komen er dan scherp in. Wil je animaties en video's uit je PowerPoint? Zet bij Ingangen een ingang op <b>Scherm / venster</b> en kies het PowerPoint-venster.</p>` : live.presMsg ? `<p class="note">${esc(live.presMsg)}</p>` : ''}
+    ${live.slides.length ? `<div class="row"><button class="sbtn big2" data-pgo="prev">◀ Vorige</button><button class="sbtn big2" data-pgo="next">Volgende ▶</button></div>
+    <div class="slides">${live.slides.map((sl, k) => `<button class="slide ${k === pr.idx ? 'on' : ''}" data-pgo="${k}" title="Dia ${k + 1}"><img alt="" src="${sl.url || (sl.url = URL.createObjectURL(sl.blob))}"><span>${k + 1}</span></button>`).join('')}</div>` : '<p class="note">Kies een PDF (exporteer je PowerPoint of Keynote als PDF) of een reeks afbeeldingen. Bladeren kan met de knoppen, de pijltjestoetsen, [ en ], of een presentatieclicker.</p>'}
+    <div class="row"><label>Plaats</label><button class="sbtn ${pr.mode === 'full' ? 'on' : ''}" data-pmode="full">Volledig beeld</button><button class="sbtn ${pr.mode === 'side' ? 'on' : ''}" data-pmode="side">Groot rechts</button><button class="sbtn ${pr.mode === 'pip' ? 'on' : ''}" data-pmode="pip">Klein</button></div>
+  </div>
   <div class="card" data-g="key"><h3>Key 1 ${onBtn('key')}</h3>
     <div class="row"><label>Bron</label>${inSel('src', k.src)}</div>
     <div class="row"><label>Soort</label><button class="sbtn ${k.mode === 'pip' ? 'on' : ''}" data-mode="pip">Beeld-in-beeld</button><button class="sbtn ${k.mode === 'chroma' ? 'on' : ''}" data-mode="chroma">Chroma key</button></div>
@@ -1871,13 +1953,6 @@ function renderKeysPane() {
   <div class="card" data-g="ticker"><h3>Lichtkrant ${onBtn('ticker')}</h3>
     ${txt('text', 'Tekst', tk.text, 300)}${rng('speed', 'Snelheid', 30, 300, 10, tk.speed, 'raw')}
     <div class="row"><label>Accent</label><input type="color" data-f="bg" value="${esc(tk.bg)}"></div>
-  </div>
-  <div class="card" data-g="score"><h3>Scorebord ${onBtn('score')}</h3>
-    <div class="row"><label>Soort</label><button class="sbtn ${scr.mode === 'tennis' ? 'on' : ''}" data-smode="tennis">Tennis</button><button class="sbtn ${scr.mode === 'simple' ? 'on' : ''}" data-smode="simple">Punten</button></div>
-    ${txt('p1', 'Speler 1', scr.p1, 24)}${txt('p2', 'Speler 2', scr.p2, 24)}
-    <div class="scoreview mono">${scoreRows().rows.map((r) => esc(r.join('  '))).join('<br>')}</div>
-    <div class="row"><button class="sbtn big2" data-sc="p0">+ ${esc(scr.p1)}</button><button class="sbtn big2" data-sc="p1">+ ${esc(scr.p2)}</button></div>
-    <div class="row"><button class="sbtn" data-sc="undo">Ongedaan</button>${scr.mode === 'tennis' ? '<button class="sbtn" data-sc="serve">Opslag wisselen</button>' : ''}<button class="sbtn" data-sc="reset">Reset</button></div>
   </div>
   <div class="card" data-g="count"><h3>Aftelklok ${onBtn('count')}</h3>
     ${txt('label', 'Tekst', ct.label, 40)}${rng('mins', 'Minuten', 1, 60, 1, ct.mins, 'raw')}
@@ -1909,7 +1984,6 @@ keyForm.addEventListener('input', (e) => {
   o[f] = e.target.type === 'range' ? +e.target.value : e.target.value;
   if (e.target.type === 'range') e.target.nextElementSibling.textContent = FMT[e.target.dataset.fmt](+e.target.value);
   if (g === 'count' && f === 'mins' && !S.count.running) S.count.remain = S.count.mins * 60;
-  if (g === 'score') { const v = $('.scoreview', keyForm); if (v) v.innerHTML = scoreRows().rows.map((r) => esc(r.join('  '))).join('<br>'); }
   save();
 });
 async function loadLogo(id) {
@@ -1922,6 +1996,7 @@ keyForm.addEventListener('change', async (e) => {
   if (e.target.dataset.box !== undefined) { S.ss.boxes[+e.target.dataset.box] = +e.target.value; renderBuses(); save(); return; }
   if (g === 'key' && f === 'src') { S.key.src = +e.target.value; save(); }
   if (f === 'sting') { S.sting.mediaId = e.target.value; await loadSting(S.sting.mediaId); setTimeout(renderKeysPane, 600); save(); }
+  if (f === 'presfile' && e.target.files.length) { await loadPresFiles(e.target.files); return; }
   if (f === 'logomedia') { S.dsk2.mediaId = e.target.value; await loadLogo(S.dsk2.mediaId); save(); }
   if (f === 'logo' && e.target.files[0]) {
     const m = await addMedia(e.target.files[0]);
@@ -1941,8 +2016,8 @@ keyForm.addEventListener('click', (e) => {
   else if (ds.corner) S.dsk2.corner = ds.corner;
   else if (ds.wipe) S.trans.wipe = ds.wipe;
   else if (ds.sluma !== undefined) S.sting.luma = !S.sting.luma;
-  else if (ds.smode) { S.score.mode = ds.smode; scoreReset(); }
-  else if (ds.sc) { if (ds.sc === 'p0') scorePoint(0); else if (ds.sc === 'p1') scorePoint(1); else if (ds.sc === 'undo') scoreUndo(); else if (ds.sc === 'serve') S.score.serve = 1 - S.score.serve; else if (ds.sc === 'reset') scoreReset(); sendTally(); }
+  else if (ds.pmode) S.pres.mode = ds.pmode;
+  else if (ds.pgo !== undefined) { presGo(ds.pgo); return; }
   else if (ds.ct) { if (ds.ct === 'start') countStart(); else if (ds.ct === 'pause') countPause(); else countReset(); }
   else return;
   renderKeysPane(); save();
@@ -2149,7 +2224,7 @@ function renderOut() {
     <p class="note">Camera's zonder wifi: een USB-webcam, een HDMI-naar-USB-capturestick of een iPhone met kabel (Continuity Camera) verschijnen bij Ingangen › Camera. De regie werkt na één keer openen ook zonder internet.</p>
   </div>
   <div class="card"><h3>Afstandsbediening</h3>
-    <div class="remote"><div class="qr">${qrSvg(ctlLink())}</div><div class="rinfo"><p class="note">Scan met een telefoon om de regie op afstand te bedienen: schakelen, graphics, score en macro's.</p>
+    <div class="remote"><div class="qr">${qrSvg(ctlLink())}</div><div class="rinfo"><p class="note">Scan met een telefoon om de regie op afstand te bedienen: schakelen, graphics, presentatie en macro's.</p>
     <div class="row"><button class="sbtn" data-o="copyctl">Kopieer link</button></div></div></div>
   </div>
   <div class="card"><h3>Apparaten</h3>
@@ -2219,9 +2294,9 @@ const KB_ACTIONS = (() => {
   L.push(['cut', 'CUT', 'Overgang'], ['auto', 'AUTO', 'Overgang'], ['ftb', 'FTB', 'Overgang'], ['tbar:+', 'T-bar omlaag', 'Overgang'], ['tbar:-', 'T-bar omhoog', 'Overgang']);
   [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH'], ['sting', 'STING']].forEach(([v, n]) => L.push([`style:${v}`, n, 'Overgang']));
   [0.5, 1, 2].forEach((r) => L.push([`rate:${r}`, `Duur ${String(r).replace('.', ',')} s`, 'Overgang']));
-  [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['score', 'SCORE'], ['count', 'KLOK'], ['brb', 'PAUZE']].forEach(([v, n]) => L.push([`tog:${v}`, n, 'Keys']));
+  [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']].forEach(([v, n]) => L.push([`tog:${v}`, n, 'Keys']));
   for (let i = 0; i < 8; i++) L.push([`macro:${i}`, `Macro ${i + 1}`, "Macro's"]);
-  L.push(['replay', 'REPLAY', 'Overig'], ['rec', 'Opname start/stop', 'Overig'], ['still', 'Still maken', 'Overig'], ['fs', 'Schermvullend', 'Overig'], ['score:p0', 'Punt speler 1', 'Overig'], ['score:p1', 'Punt speler 2', 'Overig'], ['score:undo', 'Score terug', 'Overig']);
+  L.push(['replay', 'REPLAY', 'Overig'], ['rec', 'Opname start/stop', 'Overig'], ['still', 'Still maken', 'Overig'], ['fs', 'Schermvullend', 'Overig'], ['pres:prev', 'Vorige dia', 'Presentatie'], ['pres:next', 'Volgende dia', 'Presentatie'], ['pres:first', 'Eerste dia', 'Presentatie']);
   return L;
 })();
 const KB_DEFAULT = (() => {
@@ -2232,14 +2307,14 @@ const KB_DEFAULT = (() => {
     Space: 'cut', Enter: 'auto', NumpadEnter: 'auto', Numpad0: 'cut', KeyF: 'ftb', ArrowDown: 'tbar:+', ArrowUp: 'tbar:-',
     KeyQ: 'style:mix', KeyW: 'style:dip', KeyE: 'style:wipe', KeyA: 'style:push', KeyD: 'style:sting',
     KeyZ: 'rate:0.5', KeyX: 'rate:1', KeyV: 'rate:2',
-    KeyK: 'tog:key', KeyN: 'tog:dsk1', KeyL: 'tog:dsk2', KeyT: 'tog:ticker', KeyS: 'tog:score', KeyC: 'tog:count', KeyB: 'tog:brb',
+    KeyK: 'tog:key', KeyN: 'tog:dsk1', KeyL: 'tog:dsk2', KeyT: 'tog:ticker', KeyS: 'tog:pres', KeyC: 'tog:count', KeyB: 'tog:brb',
     'Alt+Digit1': 'macro:0', 'Alt+Digit2': 'macro:1', 'Alt+Digit3': 'macro:2', 'Alt+Digit4': 'macro:3', 'Alt+Digit5': 'macro:4', 'Alt+Digit6': 'macro:5', 'Alt+Digit7': 'macro:6', 'Alt+Digit8': 'macro:7',
-    KeyP: 'replay', KeyR: 'rec', KeyG: 'still', KeyO: 'fs', BracketLeft: 'score:p0', BracketRight: 'score:p1', Backspace: 'score:undo',
+    KeyP: 'replay', KeyR: 'rec', KeyG: 'still', KeyO: 'fs', BracketLeft: 'pres:prev', BracketRight: 'pres:next', PageUp: 'pres:prev', PageDown: 'pres:next', ArrowLeft: 'pres:prev', ArrowRight: 'pres:next', Home: 'pres:first',
   });
   return m;
 })();
 let kbMap = { ...KB_DEFAULT }, kbShow = true, kbLearn = null;
-try { const k = JSON.parse(localStorage.getItem('regiebank-keys') || 'null'); if (k && k.map) { kbMap = k.map; kbShow = k.show !== false; } } catch (e) { /* */ }
+try { const k = JSON.parse(localStorage.getItem('regiebank-keys') || 'null'); if (k && k.map) { kbMap = k.map; kbShow = k.show !== false; for (const [c, v] of Object.entries(kbMap)) { if (v === 'tog:score') kbMap[c] = 'tog:pres'; else if (v === 'score:p0') kbMap[c] = 'pres:prev'; else if (v === 'score:p1') kbMap[c] = 'pres:next'; else if (/^score:/.test(v)) delete kbMap[c]; } for (const c of ['PageUp', 'PageDown', 'ArrowLeft', 'ArrowRight', 'Home']) if (!kbMap[c]) kbMap[c] = KB_DEFAULT[c]; } } catch (e) { /* */ }
 const kbSave = () => { try { localStorage.setItem('regiebank-keys', JSON.stringify({ map: kbMap, show: kbShow })); } catch (e) { /* */ } };
 const kbCombo = (e) => `${e.ctrlKey ? 'Ctrl+' : ''}${e.metaKey ? 'Cmd+' : ''}${e.altKey ? 'Alt+' : ''}${e.shiftKey ? 'Shift+' : ''}${e.code}`;
 const KB_NAMES = { Space: 'Spatie', Enter: '↵', NumpadEnter: 'Num↵', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backspace: '⌫', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`', Escape: 'Esc', Tab: 'Tab' };
@@ -2285,7 +2360,7 @@ function kbRun(id) {
   }
   else if (a === 'still') still();
   else if (a === 'fs') { if ($('#fs').hidden) openFs(); else closeFs(); }
-  else if (a === 'score') { if (v === 'undo') scoreUndo(); else scorePoint(v === 'p0' ? 0 : 1); sendTally(); if (paneOn('keys')) renderKeysPane(); save(); }
+  else if (a === 'pres') presGo(v);
   const el = kbEl(id);
   if (el) { el.classList.add('kpress'); setTimeout(() => el.classList.remove('kpress'), 140); }
 }
@@ -2388,6 +2463,7 @@ function frame(now) {
 load();
 initGL();
 setRes(S.res);
+restorePres().then(() => { if (paneOn('keys')) renderKeysPane(); });
 S.count.remain = S.count.mins * 60;
 renderAll();
 renderAutoSt();

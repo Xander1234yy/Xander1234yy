@@ -118,7 +118,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,.tbar:focus-visibl
 .steps li.note{display:list-item}
 .mname-in{flex:1;height:30px;border:1px solid #333;border-radius:2px;background:#0f0f0f;padding:0 7px;font-size:14px}
 .addstep select{flex:1 1 120px}.mvslot{display:contents}
-.scoreview{background:#0a0a0a;border:1px solid #222;padding:6px 8px;font-size:13px;line-height:1.6;margin:6px 0;white-space:pre}
 .sbtn.big2{flex:1;height:44px;font-size:15px}
 .eq{border-left:2px solid #333;padding-left:8px;margin-top:6px}
 .recs a.file{text-decoration:none;color:inherit;display:inline-flex;align-items:center}
@@ -312,3 +311,8 @@ body{background:#070707}
 .kbrow .mname{flex:1 1 120px}
 .kcap{font:600 11px "IBM Plex Mono",monospace;padding:4px 7px;border-radius:3px;border:1px solid #000;background:linear-gradient(180deg,#4a4a4e,#2a2a2c);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 0 #000;color:#e6e6e6}
 .net.cable{background:#2a1c00;color:#ffb21a;text-shadow:0 0 6px rgba(255,178,26,.5)}
+.slides{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;max-height:300px;overflow:auto;margin:8px 0}
+.slide{position:relative;padding:0;height:auto;aspect-ratio:16/9;background:#000;border:2px solid #222;border-radius:3px;overflow:hidden;cursor:pointer}
+.slide img{width:100%;height:100%;object-fit:contain;display:block}
+.slide span{position:absolute;left:3px;bottom:2px;font:600 10px var(--sc,sans-serif);color:#fff;background:#000a;padding:0 4px;border-radius:2px}
+.slide.on{border-color:var(--lit-red,#ff2b20);box-shadow:0 0 10px rgba(255,43,32,.5)}

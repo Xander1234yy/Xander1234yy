@@ -10,7 +10,7 @@ Een productie-switcher in de browser: open hem in Safari op je iPad en je hebt e
 - **Programma- en previewrij** met 8 ingangen, **SuperSource** (2, 3 of 4 vakken), Zwart en Testbeeld
 - **Overgangen**: Mix, Dip, Wipe en Push, met **T-bar**, CUT, AUTO en FTB
 - **Key 1**: beeld-in-beeld of chroma key
-- **Graphics**: naambalk, logo, lichtkrant, **scorebord** (tennistelling of gewone punten), **aftelklok** en **pauzescherm**
+- **Graphics**: naambalk, logo, lichtkrant, **presentatie** (PowerPoint/Keynote/Google Slides als PDF of losse afbeeldingen; volledig beeld, groot rechts of klein; bladeren met knoppen, pijltjes, [ ] of een presentatieclicker), **aftelklok** en **pauzescherm**
 - **Macro's**: opnemen wat je op het paneel doet, of zelf stappen samenstellen. M1–M4 zitten op het paneel
 - **Scènes**: je hele opstelling bewaren en terugzetten
 - **Media pool**: video's, afbeeldingen en logo's blijven in de browser bewaard (IndexedDB)
@@ -19,7 +19,7 @@ Een productie-switcher in de browser: open hem in Safari op je iPad en je hebt e
 - **Livestream via WHIP** (bijvoorbeeld Cloudflare Stream, die het kan doorsturen naar YouTube of Twitch)
 - **Uitvoervenster** voor een tweede scherm en schermvullende uitvoer
 - **Toestemming**: een nieuwe iPhone of afstandsbediening moet eerst op de iPad worden toegestaan. Toegestane apparaten beheer je onder Uitvoer › Apparaten
-- **Afstandsbediening** (`remote.html`): een tweede telefoon kan schakelen en graphics, score, aftelklok en macro's bedienen
+- **Afstandsbediening** (`remote.html`): een tweede telefoon kan schakelen en graphics, presentatie (vorige/volgende dia), aftelklok en macro's bedienen
 - **Afspeellijst** als ingang, met resterende tijd op de multiview
 - **Stinger-overgang**: een video met alfakanaal of zwarte achtergrond ("zwart doorzichtig"), met instelbaar wisselpunt
 - **GPU-weergave** (WebGL, `gl.js`) voor chroma key op volle resolutie en minder warmte. Er is een automatische terugval op de processor

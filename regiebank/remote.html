@@ -53,9 +53,9 @@ button.big[data-a="cut"],button.big[data-a="auto"]{background:linear-gradient(18
 <div class="grid"><button class="big" data-a="cut">CUT</button><button class="big" data-a="auto">AUTO</button><button class="big" data-a="ftb" id="ftb">FTB</button><button class="big" data-a="rec" id="recBtn">REC</button></div>
 <div class="grid" style="grid-template-columns:1fr;margin-top:6px"><button class="big" data-a="replay" style="color:#ff8a85">REPLAY</button></div>
 <h2>GRAPHICS</h2><div id="keys" class="grid k"></div>
-<h2>SCORE</h2>
-<div id="score" class="score"></div>
-<div class="grid" style="grid-template-columns:1fr 1fr 80px"><button data-sc="p0" id="sc0">+ 1</button><button data-sc="p1" id="sc1">+ 2</button><button data-sc="undo">Terug</button></div>
+<h2>PRESENTATIE</h2>
+<div id="score" class="score">Geen presentatie geladen</div>
+<div class="grid" style="grid-template-columns:1fr 1fr"><button class="big" data-pr="prev">◀ VORIGE</button><button class="big" data-pr="next">VOLGENDE ▶</button></div>
 <h2>AFTELKLOK</h2>
 <div class="grid" style="grid-template-columns:repeat(3,1fr)"><button data-ct="start" id="ctStart">Start</button><button data-ct="pause">Pauze</button><button data-ct="reset">Reset</button></div>
 <h2>MACRO'S</h2><div id="macros" class="grid"></div>
@@ -79,7 +79,7 @@ button.big[data-a="cut"],button.big[data-a="auto"]{background:linear-gradient(18
   if (!cid) { cid = RBSignal.rid(10); try { localStorage.setItem('regiebank-cid', cid); } catch (e) {} }
   let sig = null, allowed = false, T = null;
   const st = (t) => { $('#st').textContent = t; };
-  const KEYS = [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['score', 'SCORE'], ['count', 'KLOK'], ['brb', 'PAUZE']];
+  const KEYS = [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']];
   $('#info').textContent = room ? `Regie ${room}. De regie krijgt de vraag om deze telefoon toe te staan.` : 'Ongeldige link. Scan de QR-code in de regie (Uitvoer) opnieuw.';
 
   function send(a, v) {
@@ -103,8 +103,7 @@ button.big[data-a="cut"],button.big[data-a="auto"]{background:linear-gradient(18
     $('#ftb').classList.toggle('on', !!T.ftb);
     $('#recBtn').classList.toggle('on', !!T.rec); $('#rec').classList.toggle('on', !!T.rec);
     $('#ctStart').classList.toggle('on', !!T.count);
-    $('#score').textContent = (T.score || []).map((r) => r.join('  ')).join('\n');
-    $('#sc0').textContent = `+ ${(T.p || [])[0] || 'Speler 1'}`; $('#sc1').textContent = `+ ${(T.p || [])[1] || 'Speler 2'}`;
+    $('#score').textContent = T.pres && T.pres.n ? `${T.pres.name || 'Presentatie'} · dia ${T.pres.idx + 1} van ${T.pres.n}` : 'Geen presentatie geladen (laad hem op de regie bij Graphics)';
   }
   function onMsg(m) {
     if (m.type === 'go' && m.to === cid) { allowed = true; $('#wait').hidden = true; st(`Regie ${room} · verbonden`); }
@@ -119,7 +118,7 @@ button.big[data-a="cut"],button.big[data-a="auto"]{background:linear-gradient(18
     else if (d.a) send(d.a);
     else if (d.k) send(T && T.keyers[d.k] ? 'off' : 'on', d.k);
     else if (d.m) send('macro', +d.m);
-    else if (d.sc) send('score', d.sc);
+    else if (d.pr) send('pres', d.pr);
     else if (d.ct) send('count', d.ct);
   });
   $('#go').addEventListener('click', () => {
