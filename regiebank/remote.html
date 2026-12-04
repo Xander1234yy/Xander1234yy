@@ -64,11 +64,56 @@ button.live{background:radial-gradient(ellipse at 50% 40%,#ff7a6e,#ff2b20 45%,#b
 }
 .score{white-space:normal}
 button.on small{color:#5a3a00}
+nav.views{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 6px}
+nav.views button{height:44px}
+.set .card{background:rgba(0,0,0,.25);border:1px solid #000;border-radius:5px;padding:10px 12px;margin-bottom:12px}
+.set h2{margin-top:2px}
+.f{display:flex;align-items:center;gap:8px;margin:6px 0}
+.f label{width:96px;flex:none;font-size:12px;color:#999;text-transform:uppercase;letter-spacing:.08em}
+.f input[type=text],.f input[type=number]{flex:1;min-width:0;height:44px;background:#0d0d0e;color:#eee;border:1px solid #333;border-radius:4px;padding:0 10px;font:15px -apple-system,system-ui;-webkit-user-select:text;user-select:text}
+.f input[type=range]{flex:1;height:40px;accent-color:#ffb21a}
+.f .v{width:48px;text-align:right;font-size:13px;color:#aaa}
+.f button{height:44px;flex:1}
+.prow{display:grid;grid-template-columns:28px 1fr 1fr 48px;gap:6px;align-items:center;margin:6px 0}
+.prow input{height:44px;min-width:0;background:#0d0d0e;color:#eee;border:1px solid #333;border-radius:4px;padding:0 10px;font:15px -apple-system,system-ui;-webkit-user-select:text;user-select:text}
+.prow b{color:#888;text-align:center}.prow.cur input{border-color:#ffb21a}
+.prow button{height:44px}
+.hint{font-size:12px;color:#777;margin:4px 0}
+@media (min-width:900px){.set{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}}
 </style>
 </head>
 <body>
 <header><b>REGIEBANK</b><span id="rec" class="rec"></span><span id="st">Verbinden…</span></header>
-<div class="cols"><div>
+<nav class="views"><button id="tCtl" class="on">BEDIENEN</button><button id="tSet">INSTELLINGEN</button></nav>
+<div id="vSet" class="set" hidden>
+  <div>
+    <div class="card"><h2>PRESENTATOREN</h2><div id="sPeople"></div>
+      <div class="f"><button id="pAdd">+ PRESENTATOR</button></div>
+      <div class="f"><label>Plaats</label><button data-set="pos" data-val="left">Links</button><button data-set="pos" data-val="center">Midden</button><button data-set="pos" data-val="right">Rechts</button></div></div>
+    <div class="card"><h2>NAMEN INGANGEN</h2><div id="sNames"></div></div>
+  </div>
+  <div>
+    <div class="card"><h2>LICHTKRANT</h2>
+      <div class="f"><label>Tekst</label><input type="text" data-sk="ticker" maxlength="300"></div>
+      <div class="f"><label>Snelheid</label><input type="range" data-sk="speed" min="30" max="300" step="10"><span class="v" data-v="speed"></span></div></div>
+    <div class="card"><h2>LOGO</h2>
+      <div class="f"><label>Hoek</label><button data-set="corner" data-val="tl">LB</button><button data-set="corner" data-val="tr">RB</button><button data-set="corner" data-val="bl">LO</button><button data-set="corner" data-val="br">RO</button></div>
+      <div class="f"><label>Grootte</label><input type="range" data-sk="size" min="0.05" max="0.4" step="0.01"><span class="v" data-v="size"></span></div></div>
+    <div class="card"><h2>AFTELKLOK</h2>
+      <div class="f"><label>Tekst</label><input type="text" data-sk="ctLabel" maxlength="60"></div>
+      <div class="f"><label>Minuten</label><input type="number" data-sk="mins" min="1" max="180" inputmode="numeric"></div></div>
+    <div class="card"><h2>PAUZESCHERM</h2>
+      <div class="f"><label>Titel</label><input type="text" data-sk="brbT" maxlength="60"></div>
+      <div class="f"><label>Ondertitel</label><input type="text" data-sk="brbS" maxlength="80"></div></div>
+    <div class="card"><h2>BEELD</h2>
+      <div class="f"><label>Resolutie</label><button data-set="res" data-val="720">720p</button><button data-set="res" data-val="1080">1080p</button><button data-set="res" data-val="2160">4K</button><button data-set="res" data-val="4320">8K</button></div>
+      <div class="f"><label>Beelden/sec</label><button data-set="fps" data-val="25">25</button><button data-set="fps" data-val="30">30</button><button data-set="fps" data-val="60">60</button></div>
+      <div class="f"><label>Lichte modus</label><button data-set="lite" data-val="1">Aan</button><button data-set="lite" data-val="0">Uit</button></div>
+      <div class="f"><label>Tv-kwaliteit</label><button data-set="tvq" data-val="snel">Vloeiend</button><button data-set="tvq" data-val="scherp">Scherp</button></div>
+      <p class="hint">Dit verandert de instellingen op de regie (de Mac). Camera's kiezen, bestanden laden en tv's koppelen doe je op de regie zelf.</p></div>
+  </div>
+</div>
+<div id="vCtl"><div class="cols"><div>
 <h2>PROGRAMMA</h2><div id="pgm" class="grid bus"></div>
 <h2>PREVIEW</h2><div id="pvw" class="grid bus"></div>
 <h2>OVERGANG</h2>
@@ -87,7 +132,7 @@ button.on small{color:#5a3a00}
 <div class="grid" style="grid-template-columns:repeat(3,1fr)"><button data-ct="start" id="ctStart">Start</button><button data-ct="pause">Pauze</button><button data-ct="reset">Reset</button></div>
 <h2>MACRO'S</h2><div id="macros" class="grid"></div>
 <h2>SCÈNES</h2><div id="scenes" class="grid"></div>
-</div></div>
+</div></div></div>
 
 <div id="wait" class="wait"><div>
   <b>REGIEBANK · BEDIENINGSPANEEL</b>
@@ -134,8 +179,50 @@ button.on small{color:#5a3a00}
       return `<button data-bus="${id}" data-s="${s}" class="${s === cur ? cls : ''}">${n[0]}<small>${esc(n[1])}</small></button>`;
     }).join('');
   }
+  /* ---------- instellingen ---------- */
+  let people = null, pDirty = 0;
+  const setV = (k, v) => send('set', v, { k });
+  const editing = () => document.activeElement && document.activeElement.closest && document.activeElement.closest('#vSet') && /INPUT/.test(document.activeElement.tagName);
+  function renderSet() {
+    if (!T || !T.cfg || $('#vSet').hidden) return;
+    const c = T.cfg;
+    if (!editing()) {
+      if (Date.now() - pDirty > 1500) people = (T.people || []).map((p) => [p[0], p[1]]);
+      $('#sPeople').innerHTML = (people || []).map(([n, f], i) => `<div class="prow ${i === T.pcur ? 'cur' : ''}"><b>${i + 1}</b><input type="text" data-pi="${i}" data-pf="0" maxlength="40" placeholder="Naam" value="${esc(n)}"><input type="text" data-pi="${i}" data-pf="1" maxlength="60" placeholder="Functie" value="${esc(f)}"><button data-pdel="${i}" ${people.length < 2 ? 'disabled' : ''}>×</button></div>`).join('');
+      $('#sNames').innerHTML = (T.names || []).map((n, i) => `<div class="f"><label>Ingang ${i + 1}</label><input type="text" data-ni="${i}" maxlength="20" value="${esc(n)}"></div>`).join('');
+      document.querySelectorAll('#vSet [data-sk]').forEach((el) => { const v = c[el.dataset.sk]; if (v != null && el !== document.activeElement && !(Date.now() - (pend[el.dataset.sk] || 0) < 2500)) el.value = v; });
+    }
+    document.querySelectorAll('#vSet [data-v]').forEach((el) => { const v = c[el.dataset.v]; el.textContent = el.dataset.v === 'size' ? Math.round(v * 100) + '%' : v; });
+    document.querySelectorAll('#vSet [data-set]').forEach((b) => {
+      const k = b.dataset.set, v = b.dataset.val;
+      b.classList.toggle('on', k === 'lite' ? (v === '1') === !!c.lite : String(c[k]) === v);
+      if (k === 'res') b.disabled = (+v > 1080 && !c.gpu) || (v === '4320' && c.tablet);
+    });
+  }
+  const sendPeople = () => { pDirty = Date.now(); setV('people', people); };
+  let debT = {}; const pend = {};
+  $('#vSet').addEventListener('input', (e) => {
+    const el = e.target, d = el.dataset;
+    if (d.pi !== undefined) { people[+d.pi][+d.pf] = el.value; pDirty = Date.now(); clearTimeout(debT.p); debT.p = setTimeout(sendPeople, 400); return; }
+    if (d.ni !== undefined) { clearTimeout(debT['n' + d.ni]); const nv = el.value; debT['n' + d.ni] = setTimeout(() => setV('name', [+d.ni, nv]), 400); return; }
+    if (d.sk) {
+      if (el.type === 'range') { const s = el.parentNode.querySelector('.v'); if (s) s.textContent = d.sk === 'size' ? Math.round(el.value * 100) + '%' : el.value; }
+      const val = el.type === 'text' ? el.value : +el.value, k = d.sk;
+      clearTimeout(debT[k]); pend[k] = Date.now();
+      debT[k] = setTimeout(() => { setV(k, val); pend[k] = Date.now(); }, el.type === 'range' ? 120 : 500);
+    }
+  });
+  $('#pAdd').addEventListener('click', () => { if (!people) return; people.push(['', '']); sendPeople(); renderSet(); const ins = document.querySelectorAll('#sPeople [data-pf="0"]'); ins[ins.length - 1]?.focus(); });
+  function view(set) {
+    $('#vSet').hidden = !set; $('#vCtl').hidden = set;
+    $('#tSet').classList.toggle('on', set); $('#tCtl').classList.toggle('on', !set);
+    if (set) renderSet();
+  }
+  $('#tCtl').addEventListener('click', () => view(false));
+  $('#tSet').addEventListener('click', () => view(true));
   function render() {
     if (!T) return;
+    renderSet();
     busBtns('pgm', T.bus.pgm, 'pgm'); busBtns('pvw', T.bus.pvw, 'pvw');
     $('#keys').innerHTML = KEYS.map(([k, n]) => `<button data-k="${k}" class="${T.keyers[k] ? 'on' : ''}">${n}</button>`).join('');
     $('#macros').innerHTML = (T.macros || []).map((m, i) => `<button data-m="${i}" class="${m ? '' : 'empty'}">M${i + 1}<small>${esc(m || 'leeg')}</small></button>`).join('');
@@ -158,8 +245,10 @@ button.on small{color:#5a3a00}
     else if (m.type === 'tally' && m.bus) { T = m; if (allowed) render(); }
   }
   document.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b || b.id === 'go') return;
+    const b = e.target.closest('button'); if (!b || b.id === 'go' || b.id === 'pAdd' || b.closest('nav.views')) return;
     const d = b.dataset;
+    if (d.set) { setV(d.set, d.set === 'lite' ? d.val === '1' : d.set === 'fps' ? +d.val : d.val); return; }
+    if (d.pdel !== undefined) { if (people && people.length > 1) { people.splice(+d.pdel, 1); sendPeople(); renderSet(); } return; }
     if (d.bus) send(d.bus, /^\d$/.test(d.s) ? +d.s : d.s);
     else if (d.a) send(d.a);
     else if (d.k) send(T && T.keyers[d.k] ? 'off' : 'on', d.k);

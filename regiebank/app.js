@@ -590,6 +590,36 @@ async function onSig(m) {
     toast(`${S.inputs[m.slot].name}: ${text}`); logEv(`${S.inputs[m.slot].name} meldt: ${text}`);
   }
 }
+/* instellingen vanaf de iPad: alleen deze velden, met controle op de waarden */
+function remoteSet(k, v) {
+  const str = (n) => String(v ?? '').slice(0, n), num = (a, b) => clamp(+v || 0, a, b);
+  if (k === 'people' && Array.isArray(v)) {
+    const d = S.dsk1;
+    d.people = v.slice(0, 40).map((p) => ({ name: String(p?.[0] ?? '').slice(0, 40), sub: String(p?.[1] ?? '').slice(0, 60) }));
+    fixPeople(); d.name = d.people[d.cur].name; d.sub = d.people[d.cur].sub;
+  }
+  else if (k === 'name' && Array.isArray(v) && S.inputs[v[0]]) S.inputs[v[0]].name = String(v[1] ?? '').slice(0, 20) || `In ${v[0] + 1}`;
+  else if (k === 'pos' && ['left', 'center', 'right'].includes(v)) S.dsk1.pos = v;
+  else if (k === 'ticker') S.ticker.text = str(300);
+  else if (k === 'speed') S.ticker.speed = num(30, 300);
+  else if (k === 'corner' && ['tl', 'tr', 'bl', 'br'].includes(v)) S.dsk2.corner = v;
+  else if (k === 'size') S.dsk2.size = num(0.05, 0.4);
+  else if (k === 'ctLabel') S.count.label = str(60);
+  else if (k === 'mins') { S.count.mins = Math.round(num(1, 180)); if (!S.count.running) S.count.remain = S.count.mins * 60; }
+  else if (k === 'brbT') S.brb.title = str(60);
+  else if (k === 'brbS') S.brb.sub = str(80);
+  else if (k === 'res' && RES[v]) { if (live.recorder || live.whip) toast('Stop eerst opname/stream'); else setRes(v); }
+  else if (k === 'fps' && [25, 30, 60].includes(+v)) { if (!(live.recorder || live.whip)) { S.fps = +v; perfWarned = false; } }
+  else if (k === 'lite') { S.lite = !!v; perfWarned = true; }
+  else if (k === 'tvq' && ['snel', 'scherp'].includes(v)) {
+    try { localStorage.setItem('regiebank-tvq2', v); } catch (e) { /* */ }
+    Object.keys(live.tvs).forEach((id) => { const t = live.tvs[id]; startTv({ from: id, view: t.view, name: t.name }); });
+  }
+  else return;
+  save(); renderBuses(); renderInputs();
+  if (paneOn('keys')) renderKeysPane();
+  if (paneOn('out')) renderOut();
+}
 function handleCtl(m) {
   const { a, v } = m;
   if (['pvw', 'pgm'].includes(a)) act(a, typeof v === 'string' && /^\d$/.test(v) ? +v : v);
@@ -602,6 +632,7 @@ function handleCtl(m) {
   else if (a === 'rate' && RATES.includes(+v)) act('rate', +v);
   else if (a === 'person') { act('person', +v); if (m.live && !S.dsk1.on) act('on', 'dsk1'); }
   else if (a === 'scene' && typeof v === 'string') act('scene', v);
+  else if (a === 'set') remoteSet(m.k, v);
   else if (a === 'tbar' && !S.stingRun) {
     const p = clamp(+v || 0, 0, 1);
     if (S.prog === 0 && p > 0) onAirStart(S.pvw);
@@ -623,6 +654,11 @@ function sendTally(force) {
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(S.prog * 100) / 100,
     people: (fixPeople(), S.dsk1.people.map((p) => [p.name, p.sub])), pcur: S.dsk1.cur, scenes: scenes.map((x) => x.name),
+    cfg: {
+      pos: S.dsk1.pos, ticker: S.ticker.text, speed: S.ticker.speed, corner: S.dsk2.corner, size: S.dsk2.size,
+      ctLabel: S.count.label, mins: S.count.mins, brbT: S.brb.title, brbS: S.brb.sub,
+      res: S.res, fps: S.fps, lite: S.lite, tvq: tvQ(), gpu: !!live.gl, tablet: IS_TABLET,
+    },
   };
   const k = JSON.stringify(msg);
   if (force || k !== lastTally) { lastTally = k; live.sig.send(msg); }
