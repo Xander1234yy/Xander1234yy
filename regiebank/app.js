@@ -598,6 +598,16 @@ function handleCtl(m) {
   else if ((a === 'on' || a === 'off') && KEYERS.includes(v)) act(a, v);
   else if (a === 'macro' && v >= 0 && v < 8) runMacro(v);
   else if (a === 'pres') presGo(v);
+  else if (a === 'style' && STYLES.some(([k]) => k === v)) act('style', v);
+  else if (a === 'rate' && RATES.includes(+v)) act('rate', +v);
+  else if (a === 'person') { act('person', +v); if (m.live && !S.dsk1.on) act('on', 'dsk1'); }
+  else if (a === 'scene' && typeof v === 'string') act('scene', v);
+  else if (a === 'tbar' && !S.stingRun) {
+    const p = clamp(+v || 0, 0, 1);
+    if (S.prog === 0 && p > 0) onAirStart(S.pvw);
+    S.auto = false; S.prog = p;
+    if (p >= 0.999) finishTrans(); else updateTbar();
+  }
   else if (a === 'count') { if (v === 'start') countStart(); else if (v === 'pause') countPause(); else if (v === 'reset') countReset(); if (paneOn('keys')) renderKeysPane(); }
   sendTally(true);
 }
@@ -611,6 +621,8 @@ function sendTally(force) {
     bus: { pgm: S.pgm, pvw: S.pvw }, keyers: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
     ftb: S.ftb.on, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
+    style: S.trans.style, rate: S.trans.rate, prog: Math.round(S.prog * 100) / 100,
+    people: (fixPeople(), S.dsk1.people.map((p) => [p.name, p.sub])), pcur: S.dsk1.cur, scenes: scenes.map((x) => x.name),
   };
   const k = JSON.stringify(msg);
   if (force || k !== lastTally) { lastTally = k; live.sig.send(msg); }
@@ -1825,6 +1837,19 @@ $('#autoBtn').addEventListener('click', () => act('auto'));
 $('#ftbBtn').addEventListener('click', () => act('ftb'));
 $('#recBtn').addEventListener('click', () => act('rec'));
 $('#fullBtn').addEventListener('click', openFs);
+/* alleen beeld: de Mac toont alleen de multiview, bedienen doe je op de iPad (afstandsbediening) */
+function setMvOnly(on) {
+  document.body.classList.toggle('mvonly', on);
+  $('#mvOnlyBtn').classList.toggle('on', on);
+  try { localStorage.setItem('regiebank-view', on ? 'mv' : ''); } catch (e) { /* */ }
+  const card = $('#mvHint');
+  card.hidden = !on || !!live.ctlSeen || approved.some((a) => a.kind === 'ctl');
+  if (!card.hidden) { card.querySelector('.qr').innerHTML = qrSvg(ctlLink()); card.querySelector('code').textContent = ctlLink(); }
+  requestAnimationFrame(() => { sizeMv(); updateTbar(); });
+}
+$('#mvOnlyBtn').addEventListener('click', () => setMvOnly(!document.body.classList.contains('mvonly')));
+$('#mvHintClose').addEventListener('click', () => { live.ctlSeen = true; $('#mvHint').hidden = true; });
+try { if (localStorage.getItem('regiebank-view') === 'mv') setTimeout(() => setMvOnly(true), 0); } catch (e) { /* */ }
 $('#rplBtn').addEventListener('click', () => act('replay'));
 $('#winBtn').addEventListener('click', openWin);
 $('#fsClose').addEventListener('click', closeFs);

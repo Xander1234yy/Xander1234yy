@@ -26,6 +26,7 @@
       <button id="recBtn" class="rec" title="Opnemen (R)"><i></i><span id="recTime">REC</span></button>
       <button id="winBtn" class="tbtn" title="Uitvoer in apart venster (voor tv)">Uitvoer</button>
       <button id="fullBtn" class="tbtn" title="Programma schermvullend">Volledig</button>
+      <button id="mvOnlyBtn" class="tbtn" title="Alleen de multiview op dit scherm; bedienen met de iPad (afstandsbediening)">Alleen beeld</button>
     </div>
   </header>
 
@@ -109,6 +110,11 @@
       <div class="row"><button id="askNo" class="sbtn">Weigeren</button><button id="askYes" class="sbtn on">Toestaan</button></div></div>
   </div>
 
+  <div id="mvHint" class="mvhint" hidden>
+    <div class="qr"></div>
+    <div><b>IPAD ALS BEDIENINGSPANEEL</b><p>Scan deze code met de iPad (of open de link) en tik op Verbinden. Sta de iPad daarna hier toe.</p><code></code>
+    <div class="row"><button id="mvHintClose" class="sbtn">Verbergen</button></div></div>
+  </div>
   <div id="toast" class="toast" role="status" hidden></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>

@@ -321,3 +321,16 @@ body{background:#070707}
 .person input{min-width:0;flex:1 1 0}
 .person.cur input{border-color:var(--amber)}
 .sbtn.live{background:#c8141a;color:#fff}
+/* alleen beeld (Mac): alleen de multiview, de bediening zit op de iPad */
+body.mvonly .panel,body.mvonly .side{display:none}
+body.mvonly .app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+body.mvonly .mv-wrap{align-items:center}
+body.mvonly #mv{width:auto;height:auto;max-width:100%;max-height:100%;width:min(100%,calc((100dvh - 64px) * 16 / 9))}
+.tbtn.on{background:var(--amber);color:#1a1000}
+.mvhint{position:fixed;right:16px;bottom:16px;z-index:40;display:flex;gap:14px;align-items:flex-start;max-width:520px;padding:14px;background:#1b1b1d;border:1px solid #000;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.7)}
+.mvhint[hidden]{display:none}
+.mvhint .qr{width:132px;flex:none;background:#fff;border-radius:3px}
+.mvhint .qr svg{display:block;width:100%;height:auto}
+.mvhint b{letter-spacing:.12em;font-size:12px;color:#bbb}
+.mvhint p{margin:6px 0;color:#999;font-size:13px}
+.mvhint code{display:block;font-size:12px;color:var(--amber);word-break:break-all;margin-bottom:8px}
