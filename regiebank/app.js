@@ -98,6 +98,15 @@ function autoSave(force) {
   } catch (e) { saveOk = false; }
   showSaved();
 }
+/* belastingsmeter: echte beelden per seconde en hoe zwaar elk beeld is */
+let fpsCnt = 0, fpsT = performance.now(), fpsReal = 0;
+function showPerf() {
+  const el = document.getElementById('perfSt'); if (!el) return;
+  const load = Math.round(((live.perfMs || 0) / (1000 / S.fps)) * 100), slow = fpsReal < S.fps * 0.8 || load > 80;
+  el.className = `perfst ${slow ? (fpsReal < S.fps * 0.55 || load > 110 ? 'bad' : 'warn') : 'ok'}`;
+  el.textContent = `${fpsReal}/${S.fps} FPS · ${load}%`;
+  el.title = `De regie haalt ${fpsReal} van de ${S.fps} beelden per seconde; elk beeld kost ${Math.round(live.perfMs || 0)} ms (${load}% van de beschikbare tijd). Resolutie ${S.res}, ${S.lite ? 'lichte modus aan' : 'lichte modus uit'}, ${live.gl ? 'grafische chip' : 'processor'}, ${(live.outs || []).length} venster(s).`;
+}
 function showSaved() {
   const el = document.getElementById('saveSt'); if (!el) return;
   el.className = `savest ${saveOk ? 'ok' : 'bad'}${Date.now() - savedAt < 1200 ? ' flash' : ''}`;
@@ -255,6 +264,15 @@ async function addIntroMedia() {
       id = m?.id;
     }
     if (id) localStorage.setItem('regiebank-intro', '1');
+    /* lichtere intro (720p, 30 beelden/sec) over de oude zware versie heen zetten (eenmalig) */
+    if (id && !localStorage.getItem('regiebank-intro2')) {
+      const r = await fetch('intro.mp4', { cache: 'reload' });
+      if (r.ok) {
+        const rec = await mediaBlob(id), b = await r.blob();
+        if (rec && b.size < 600000) { await DB.put('media', { ...rec, blob: new Blob([b], { type: 'video/mp4' }) }); localStorage.setItem('regiebank-intro2', '1'); }
+        S.inputs.forEach((x, i) => { if (x.type === 'video' && x.mediaId === id && $('#splash').hidden) attachMedia(i, id); });
+      }
+    }
     /* intro op ingang 3 zetten als die daarvoor klaarstaat */
     const inp = S.inputs[2];
     if (id && inp.type === 'video' && !inp.mediaId && inp.name === 'INTRO') {
@@ -1947,7 +1965,7 @@ function pushOuts() {
       if (o.win.closed) return false;
       if (!o.x) { const c = o.win.document.getElementById('c'); if (!c) return true; o.c = c; o.x = c.getContext('2d', { alpha: false }); }
       /* niet groter tekenen dan het scherm waar het venster op staat (8K-regie op een 4K-tv = 4× minder werk) */
-      const scr = Math.round((o.win.screen?.width || W) * (o.win.devicePixelRatio || 1)), pw = Math.min(W, Math.max(1280, scr));
+      const scr = Math.round((o.win.screen?.width || W) * (o.win.devicePixelRatio || 1)), pw = Math.min(W, Math.max(1280, scr), S.lite ? 1280 : 1920);
       const zp = Math.min(pw, S.lite ? 1280 : 1920), sw = o.mv ? mv.width : o.zaal ? zp : pw, sh = o.mv ? mv.height : Math.round((o.zaal ? zp : pw) * 9 / 16);
       if (o.c.width !== sw || o.c.height !== sh) { o.c.width = sw; o.c.height = sh; }
       /* zaal-tv: eigen beeld voor de grote tv in de zaal, los van het programma */
@@ -2995,11 +3013,13 @@ function frame(now) {
   if (perfN >= S.fps * 4) {
     const avg = perfAcc / perfN; perfAcc = 0; perfN = 0;
     live.perfMs = avg;
+    showPerf();
     if (S.lite && avg > step * 0.9 && RES[S.res] > 1920 && !live.recorder && !live.whip) { setRes('1080'); save(); toast('Regie bleef te zwaar: resolutie naar 1080p gezet (Uitvoer › Beeld)'); if (paneOn('out')) renderOut(); }
     if (!S.lite && avg > step * 0.75 && !perfWarned) { perfWarned = true; S.lite = true; save(); toast('Regie liep zwaar: lichte modus staat aan (Uitvoer › Beeld)'); if (paneOn('out')) renderOut(); }
   }
 }
 function frame2(now) {
+  fpsCnt++; if (now - fpsT >= 1000) { fpsReal = Math.round(fpsCnt * 1000 / (now - fpsT)); fpsCnt = 0; fpsT = now; showPerf(); }
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   curT = now / 1000; frameNo++;
   if (S.stingRun) {
