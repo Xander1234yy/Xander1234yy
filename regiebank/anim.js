@@ -689,7 +689,7 @@
   };
   /* applaus */
   SC.applaus = (x, w, h, t, st, u) => {
-    const s = h / 1080, sec = t / 1000, word = 'APPLAUS!';
+    const s = h / 1080, sec = t / 1000, word = String(st.aword || '').trim() || 'APPLAUS!';
     rays(x, w / 2, h * 0.45, Math.hypot(w, h), t, 22, 'rgba(192,64,42,.08)', 1);
     x.font = font(h * 0.24); x.letterSpacing = '0px'; const ws = [...word].map((c) => x.measureText(c).width), tw = ws.reduce((a, b) => a + b, 0);
     const sc = Math.min(1, (w * 0.88) / tw); let px = w / 2 - (tw * sc) / 2;
