@@ -211,6 +211,16 @@ async function addMedia(file) {
   await refreshMedia();
   return { id, kind, blob: file, name: file.name };
 }
+/* de intro-film van de Jeugdzitting staat standaard in de media pool (één keer toevoegen) */
+async function addIntroMedia() {
+  try {
+    if (localStorage.getItem('regiebank-intro')) return;
+    if ((live.media || []).some((m) => m.name === 'Intro Vastelaovend.mp4')) { localStorage.setItem('regiebank-intro', '1'); return; }
+    const r = await fetch('intro.mp4'); if (!r.ok) return;
+    const b = await r.blob(), m = await addMedia(new File([b], 'Intro Vastelaovend.mp4', { type: 'video/mp4' }));
+    if (m?.id) localStorage.setItem('regiebank-intro', '1');
+  } catch (e) { /* offline: later opnieuw */ }
+}
 async function mediaBlob(id) { try { return await DB.get('media', id); } catch (e) { return null; } }
 
 /* ================= canvases ================= */
@@ -2383,7 +2393,7 @@ function zaalCard() {
     <div class="zgrid">${A.SCENES.map(([k, n]) => `<button class="sbtn ${z.scene === k ? 'on' : ''}" data-zs="${k}">${esc(n)}</button>`).join('')}</div>
     ${per[z.scene] || ''}
     <div class="row"><button class="sbtn" data-zgo>↻ Opnieuw</button><button class="sbtn" data-zwin>Zaal-tv venster</button></div>
-    <p class="note">Elke knop start de animatie direct. <b>Zaal-tv venster</b> = apart beeld voor de grote tv in de zaal (los van de uitzending). <b>LIVE</b> zet de animatie ook in het programma. Tip: speel je intro-video af en druk daarna op <b>Logo</b>: die sluit aan op het eindbeeld.</p>
+    <p class="note">Elke knop start de animatie direct. <b>Zaal-tv venster</b> = apart beeld voor de grote tv in de zaal (los van de uitzending). <b>LIVE</b> zet de animatie ook in het programma. <b>Intro-film</b> speelt je intro (met geluid) en gaat daarna vanzelf over in het bewegende logo. De intro staat ook in de media pool als <i>Intro Vastelaovend.mp4</i>.</p>
   </div>`;
 }
 const grp = (e) => e.target.closest('.card')?.dataset.g;
@@ -2979,7 +2989,7 @@ restorePres().then(() => { if (paneOn('keys')) renderKeysPane(); });
 S.count.remain = S.count.mins * 60;
 renderAll();
 renderAutoSt();
-refreshMedia();
+refreshMedia().then(addIntroMedia);
 recoverRecs();
 updateStorage();
 requestAnimationFrame(frame);

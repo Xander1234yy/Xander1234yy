@@ -21,7 +21,7 @@
     { n: 'Baek', p: PIN, act: 'Act 5 · Leechstoet' },
   ];
   const SCENES = [
-    ['logo', 'Logo'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanuit…'],
+    ['intro', 'Intro-film'], ['logo', 'Logo'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanuit…'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Kluis + uitroepen'], ['applaus', 'Applaus'], ['tekst', 'Eigen tekst'],
   ];
   const img = new Image(); img.src = 'zaal-logo.png';
@@ -438,6 +438,41 @@
     const L2 = h * 1.1; part(x, 'sub', w / 2 - (0.2535 + 0.246) * L2, h * 0.88 - 0.9265 * L2, L2, { a: eOut(seg(u, 0.6, 1)) });
   };
 
+  /* intro-film: speelt intro.mp4 af en loopt daarna naadloos door in het levende logo */
+  const INTRO_LEN = 6.5;
+  let vid = null;
+  function introVid(t0) {
+    if (!vid) {
+      vid = document.createElement('video'); vid.src = 'intro.mp4'; vid.playsInline = true; vid.preload = 'auto'; vid.setAttribute('playsinline', '');
+      vid.addEventListener('loadedmetadata', () => { vid.dataset.ok = '1'; });
+    }
+    if (vid.dataset.t0 !== String(t0)) {
+      vid.dataset.t0 = String(t0);
+      try { vid.currentTime = Math.max(0, (Date.now() - t0) / 1000); } catch (e) { /* */ }
+      vid.muted = false; vid.volume = 1;
+      const p = vid.play(); if (p && p.catch) p.catch(() => { vid.muted = true; vid.play().catch(() => {}); });
+    }
+    return vid;
+  }
+  function stopIntro() { if (vid && !vid.paused) vid.pause(); if (vid) vid.dataset.t0 = ''; }
+  SC.intro = (x, w, h, t, st, u) => {
+    if (u < INTRO_LEN + 0.2) {
+      const v = introVid(st.t0);
+      if (v.readyState >= 2 && v.videoWidth) {
+        const vw = v.videoWidth, vh = v.videoHeight, sc = Math.max(h / vh, 0), dw = vw * sc, dh = vh * sc;
+        x.drawImage(v, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        /* zachte randen zodat het vierkante filmpje opgaat in de achtergrond */
+        const fw = w * 0.06, ex = (w - dw) / 2;
+        if (ex > 0) {
+          let g = x.createLinearGradient(ex, 0, ex + fw, 0); g.addColorStop(0, 'rgba(251,240,220,1)'); g.addColorStop(1, 'rgba(251,240,220,0)'); x.fillStyle = g; x.fillRect(ex - 1, 0, fw + 1, h);
+          g = x.createLinearGradient(ex + dw, 0, ex + dw - fw, 0); g.addColorStop(0, 'rgba(251,240,220,1)'); g.addColorStop(1, 'rgba(251,240,220,0)'); x.fillStyle = g; x.fillRect(ex + dw - fw, 0, fw + 1, h);
+        }
+      }
+    }
+    const k = seg(u, INTRO_LEN - 0.5, INTRO_LEN);
+    if (k > 0) { x.save(); x.globalAlpha *= k; if (k < 1) bg(x, w, h, t); SC.logo(x, w, h, t, st, u); x.restore(); }
+  };
+
   function scene(x, w, h, t, st, name, t0) {
     const fn = SC[name] || SC.logo, u = (t - t0) / 1000;
     bg(x, w, h, t);
@@ -446,11 +481,13 @@
   /** teken de huidige scène (met overvloeier van de vorige) */
   function draw(x, w, h, t, st) {
     st = st || {};
+    if (st.scene !== 'intro' && st.prev !== 'intro') stopIntro();
+    else if (st.scene !== 'intro' && (t - (st.t0 || 0)) > 450) stopIntro();
     const tc = st.t0 || 0, fade = (t - tc) / 450;
     if (st.prev && fade < 1) {
       scene(x, w, h, t, st, st.prev, st.prevT0 || 0);
       x.save(); x.globalAlpha = clamp(fade, 0, 1); scene(x, w, h, t, st, st.scene, tc); x.restore();
     } else scene(x, w, h, t, st, st.scene, tc);
   }
-  window.ZaalAnim = { draw, SCENES, LOCS, ready };
+  window.ZaalAnim = { draw, SCENES, LOCS, ready, stopIntro };
 })();
