@@ -588,9 +588,180 @@
     if (k > 0) { x.save(); x.globalAlpha *= k; if (k < 1) bg(x, w, h, t); SC.logo(x, w, h, t, st, u); x.restore(); }
   };
 
+  /* ---------- eigen decor per animatie (lucht, silhouet onderin, bewegende details) ---------- */
+  const SIL2 = {
+    /* Limburg-panorama: ruïne Valkenburg, stadhuis Venlo, Grote Kerk Sittard, Sint-Jan Maastricht, kerk Baek */
+    limburg: (g, b) => {
+      b.hill(120, 640, 360, 930); g.fill(); g.beginPath(); g.moveTo(300, 935); g.lineTo(300, 880); b.jag(300, 420, 880, 16, 5); g.lineTo(420, 935); g.closePath(); b.rect(330, 840, 370, 900);
+      b.rect(640, 960, 860, 1080); b.step(710, 790, 960, 900, 2); for (const cx of [665, 835]) { b.rect(cx - 18, 905, cx + 18, 960); b.spire(cx, 30, 905, 840); }
+      b.rect(940, 860, 1000, 1080); b.spire(970, 64, 860, 760); b.rect(1000, 980, 1120, 1080); b.gable(1000, 1120, 980, 945);
+      b.rect(1220, 820, 1290, 1080); b.rect(1230, 760, 1280, 820); b.spire(1255, 40, 760, 680); b.rect(1290, 990, 1400, 1080);
+      b.rect(1500, 850, 1560, 1080); b.spire(1530, 64, 850, 740); b.rect(1560, 980, 1700, 1080); b.gable(1560, 1700, 980, 940);
+      [[460, 1000], [520, 990], [1130, 1000], [1410, 995], [1720, 1000], [1780, 990]].forEach(([x0, y0]) => { b.rect(x0, y0, x0 + 50, 1080); b.gable(x0 - 2, x0 + 52, y0, y0 - 30); });
+      g.fill();
+    },
+    /* Den Haag: Ridderzaal met twee ronde torentjes, het Torentje, Hofvijver, torens erachter */
+    denhaag: (g, b) => {
+      b.rect(140, 760, 230, 1000); b.rect(260, 700, 330, 1000); b.rect(1640, 720, 1720, 1000); b.rect(1750, 780, 1830, 1000); // hoogbouw achter
+      b.rect(620, 860, 1020, 1000); b.gable(620, 1020, 860, 700);
+      for (const cx of [640, 1000]) { b.rect(cx - 30, 760, cx + 30, 1000); b.spire(cx, 70, 760, 690); }
+      b.rect(1120, 900, 1300, 1000); b.gable(1120, 1300, 900, 870);
+      b.rect(1330, 880, 1390, 1000); g.moveTo(1322, 880); g.lineTo(1360, 820); g.lineTo(1398, 880); g.closePath(); b.rect(1357, 795, 1363, 822);
+      b.rect(380, 920, 600, 1000); b.gable(380, 600, 920, 890); b.rect(1410, 930, 1600, 1000);
+      b.rect(0, 1000, 1920, 1012);
+      g.fill();
+    },
+    /* kermis: tent en draaimolen (het reuzenrad draait apart) */
+    kermis: (g, b) => {
+      g.moveTo(180, 1080); g.lineTo(180, 960); g.lineTo(330, 860); g.lineTo(480, 960); g.lineTo(480, 1080); g.closePath(); b.rect(326, 820, 334, 862);
+      b.rect(1380, 950, 1700, 1080); g.moveTo(1360, 950); g.quadraticCurveTo(1540, 830, 1720, 950); g.closePath(); b.rect(1536, 800, 1544, 850);
+      b.rect(560, 1000, 760, 1080); b.gable(560, 760, 1000, 970); b.rect(1780, 990, 1900, 1080);
+      g.fill();
+    },
+  };
+  const silCache2 = {};
+  function sil2(x, w, h, key, col, alpha, rise, fadeMid) {
+    const ck = key + col + w + 'x' + h + (fadeMid ? 'f' : '');
+    let c = silCache2[ck];
+    if (!c) {
+      const s = h / 1080, ox = (w - 1920 * s) / 2;
+      c = document.createElement('canvas'); c.width = w; c.height = Math.round(h * 0.55);
+      const g = c.getContext('2d'); g.translate(ox, c.height - h); g.scale(s, s); g.fillStyle = col; g.beginPath();
+      (SIL2[key] || SIL[key])(g, B(g));
+      g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,240,200,.25)';
+      for (let i = 0; i < 220; i++) g.fillRect(rnd(i + 7) * 1920, 760 + rnd(i + 51) * 300, 7, 11);
+      if (fadeMid) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-out'; const mg = g.createLinearGradient(0, 0, 0, c.height * 0.6); mg.addColorStop(0, 'rgba(0,0,0,.9)'); mg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = mg; g.fillRect(w * 0.25, 0, w * 0.5, c.height * 0.6); }
+      silCache2[ck] = c;
+    }
+    x.save(); x.globalAlpha *= alpha; x.drawImage(c, 0, h - c.height + rise); x.restore();
+  }
+  function skyTint(x, w, h, top, bot, a) { const g = x.createLinearGradient(0, 0, 0, h * 0.75); g.addColorStop(0, top); g.addColorStop(1, bot || 'rgba(255,255,255,0)'); x.save(); x.globalAlpha *= a; x.fillStyle = g; x.fillRect(0, 0, w, h * 0.75); x.restore(); }
+  /* mensen (publiek / polonaise): silhouetjes, bewegen met de tijd */
+  function crowd(x, w, h, t, col, a, o = {}) {
+    const s = h / 1080, sec = t / 1000, n = o.n || 34, base = h + (o.rise || 0);
+    x.save(); x.globalAlpha *= a; x.fillStyle = col; x.strokeStyle = col; x.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const sc = (0.8 + rnd(i + 2) * 0.45) * s * (o.scale || 1);
+      let px = (i + 0.5) / n * w + (rnd(i) - 0.5) * 30 * s;
+      if (o.walk) px = ((px + sec * o.walk * s) % (w + 120 * s)) - 60 * s;
+      const hop = Math.abs(Math.sin(sec * (o.hop || 3) + i * 0.9)) * (o.hopH || 10) * sc;
+      const by = base - hop, hh = 150 * sc;
+      x.beginPath(); x.ellipse(px, by - hh * 0.35, 34 * sc, hh * 0.45, 0, Math.PI, 0); x.lineTo(px + 34 * sc, by + 10); x.lineTo(px - 34 * sc, by + 10); x.closePath(); x.fill();
+      x.beginPath(); x.arc(px, by - hh * 0.95, 21 * sc, 0, 7); x.fill();
+      x.lineWidth = 11 * sc;
+      if (o.clap) { const c = Math.sin(sec * 9 + i * 1.3), hx = px + (c > 0 ? 4 : 14) * sc; x.beginPath(); x.moveTo(px - 22 * sc, by - hh * 0.6); x.lineTo(hx - 6 * sc, by - hh * 1.15); x.moveTo(px + 22 * sc, by - hh * 0.6); x.lineTo(hx + 6 * sc, by - hh * 1.15); x.stroke(); }
+      else if (o.arms && rnd(i + 5) > 0.45) { const wv = Math.sin(sec * 4 + i) * 0.3; x.beginPath(); x.moveTo(px - 22 * sc, by - hh * 0.6); x.lineTo(px - (40 + wv * 30) * sc, by - hh * 1.35); x.moveTo(px + 22 * sc, by - hh * 0.6); x.lineTo(px + (40 - wv * 30) * sc, by - hh * 1.35); x.stroke(); }
+      else if (o.walk) { x.beginPath(); x.moveTo(px + 22 * sc, by - hh * 0.62); x.lineTo(px + 70 * sc, by - hh * 0.66); x.stroke(); }
+    }
+    x.restore();
+  }
+  /* vlaggetjeslijnen in rood-geel-groen */
+  function bunting(x, w, h, t, a) {
+    const s = h / 1080, sec = t / 1000, cols = ['#c8102e', '#f2b632', '#2e7d32'];
+    x.save(); x.globalAlpha *= a;
+    for (let r = 0; r < 2; r++) {
+      const y0 = (40 + r * 70) * s, sag = (60 + r * 30) * s, n = 22 - r * 3;
+      x.strokeStyle = 'rgba(80,60,40,.5)'; x.lineWidth = 2 * s; x.beginPath();
+      for (let i = 0; i <= 40; i++) { const q = i / 40, px = q * w, py = y0 + Math.sin(q * Math.PI) * sag + Math.sin(sec * 1.5 + r) * 4 * s; i ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke();
+      for (let i = 0; i < n; i++) {
+        const q = (i + 0.5) / n, px = q * w, py = y0 + Math.sin(q * Math.PI) * sag + Math.sin(sec * 1.5 + r) * 4 * s, sw = Math.sin(sec * 2.2 + i) * 0.12;
+        x.save(); x.translate(px, py); x.rotate(sw); x.fillStyle = cols[(i + r) % 3]; x.beginPath(); x.moveTo(-18 * s, 0); x.lineTo(18 * s, 0); x.lineTo(0, 40 * s); x.closePath(); x.fill(); x.restore();
+      }
+    }
+    x.restore();
+  }
+  function fireworks(x, w, h, t, a) {
+    const s = h / 1080, cols = [GOLD, '#ff6b3d', '#ffffff', '#c8102e', '#7ad3ff'];
+    x.save(); x.globalAlpha *= a;
+    for (let i = 0; i < 5; i++) {
+      const per = 2.6 + rnd(i) * 1.4, ph = ((t / 1000) / per + rnd(i + 9)) % 1, cyc = Math.floor((t / 1000) / per + rnd(i + 9));
+      const cx = (0.1 + rnd(i * 7 + cyc) * 0.8) * w, cy = (0.12 + rnd(i * 3 + cyc + 1) * 0.3) * h, R0 = (90 + rnd(i + cyc) * 70) * s;
+      if (ph < 0.25) { const k = ph / 0.25; x.fillStyle = 'rgba(255,240,200,.8)'; x.fillRect(cx - 2 * s, cy + (1 - k) * h * 0.4, 4 * s, 18 * s); continue; }
+      const k = (ph - 0.25) / 0.75, rr = R0 * eOut(k); x.fillStyle = cols[(i + cyc) % cols.length]; x.globalAlpha = a * (1 - k);
+      for (let j = 0; j < 22; j++) { const an = j / 22 * Math.PI * 2; x.beginPath(); x.arc(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr + k * k * 40 * s, 4 * s, 0, 7); x.fill(); }
+    }
+    x.restore();
+  }
+  function ferris(x, w, h, t, col, a, rise) {
+    const s = h / 1080, ox = (w - 1920 * s) / 2, cx = ox + 1000 * s, cy = h - 300 * s + rise, R0 = 220 * s, rot = t / 1000 * 0.25;
+    x.save(); x.globalAlpha *= a; x.strokeStyle = col; x.fillStyle = col; x.lineWidth = 7 * s;
+    x.beginPath(); x.moveTo(cx - 150 * s, h + rise); x.lineTo(cx, cy); x.lineTo(cx + 150 * s, h + rise); x.stroke();
+    x.beginPath(); x.arc(cx, cy, R0, 0, 7); x.stroke();
+    for (let i = 0; i < 10; i++) { const an = rot + i / 10 * Math.PI * 2, px = cx + Math.cos(an) * R0, py = cy + Math.sin(an) * R0; x.lineWidth = 3 * s; x.beginPath(); x.moveTo(cx, cy); x.lineTo(px, py); x.stroke(); x.fillRect(px - 16 * s, py, 32 * s, 26 * s); }
+    x.beginPath(); x.arc(cx, cy, 16 * s, 0, 7); x.fill();
+    x.restore();
+  }
+  function lights(x, w, h, t, a, rise = 0) {
+    const s = h / 1080, sec = t / 1000;
+    x.save();
+    for (let i = 0; i < 30; i++) { const px = ((i * 70 + sec * 40) % (w / s + 140)) - 70, py = 1062 + Math.sin(i * 1.7 + sec * 3) * 4; x.fillStyle = [GOLD, '#ff6b3d', '#ffffff', '#ffd23f'][i % 4]; x.globalAlpha = a * (0.6 + 0.4 * Math.sin(sec * 6 + i * 2)); x.beginPath(); x.arc(px * s, py * s + rise, 7 * s, 0, 7); x.fill(); }
+    x.restore();
+  }
+  const DECOR = {
+    logo: (x, w, h, t, u) => { sil2(x, w, h, 'limburg', '#c9a07a', 0.22 * eOut(seg(u, 0, 1.2)), (1 - eOut(seg(u, 0, 1.2))) * h * 0.3, true); },
+    allewiel: (x, w, h, t, u) => {
+      skyTint(x, w, h, 'rgba(242,182,50,.35)', null, eOut(seg(u, 0, 0.8)));
+      bunting(x, w, h, t, eOut(seg(u, 0.1, 0.9)));
+      crowd(x, w, h, t, '#7a2418', 0.26 * eOut(seg(u, 0.2, 1)), { n: 26, walk: 70, hop: 5, hopH: 12, scale: 0.7, rise: (1 - eOut(seg(u, 0.2, 1))) * h * 0.2 });
+    },
+    brief: (x, w, h, t, u) => {
+      const k = eOut(seg(u, 0, 1.2)), rise = (1 - k) * h * 0.4;
+      skyTint(x, w, h, '#d9e2ec', null, 0.8 * k);
+      sil2(x, w, h, 'denhaag', '#33506e', 0.34 * k, rise, false);
+      /* Hofvijver: golfjes */
+      const s = h / 1080; x.save(); x.globalAlpha *= 0.4 * k; x.strokeStyle = '#33506e'; x.lineWidth = 3 * s;
+      for (let r = 0; r < 4; r++) { x.beginPath(); for (let px = 0; px <= w; px += 14 * s) { const py = h - (16 + r * 18) * s + Math.sin(px / (50 * s) + t / 600 + r) * 3 * s + rise; px ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); }
+      x.restore();
+    },
+    nieuws: (x, w, h, t, u) => {
+      const k = eOut(seg(u, 0, 1.2)), rise = (1 - k) * h * 0.4, s = h / 1080, ox = (w - 1920 * s) / 2;
+      sil2(x, w, h, 4, '#24492e', 0.28 * k, rise, true);
+      /* reportagewagen met schotel */
+      const vx = ox + lerp(-300, 1180, eOut(seg(u, 0.4, 2))) * s, vy = h * 0.855 - 92 * s + rise;
+      x.save(); x.globalAlpha *= 0.55 * k; x.fillStyle = '#c0402a'; x.fillRect(vx, vy, 230 * s, 70 * s); x.fillRect(vx + 230 * s, vy + 22 * s, 60 * s, 48 * s);
+      x.fillStyle = '#2b2b2b'; for (const wx of [40, 200]) { x.beginPath(); x.arc(vx + wx * s, vy + 72 * s, 18 * s, 0, 7); x.fill(); }
+      x.strokeStyle = '#2b2b2b'; x.lineWidth = 5 * s; x.beginPath(); x.moveTo(vx + 80 * s, vy); x.lineTo(vx + 80 * s, vy - 50 * s); x.stroke();
+      x.save(); x.translate(vx + 80 * s, vy - 55 * s); x.rotate(-0.5 + Math.sin(t / 900) * 0.15); x.fillStyle = '#e8e2d0'; x.beginPath(); x.ellipse(0, 0, 34 * s, 14 * s, 0, 0, Math.PI); x.fill(); x.restore();
+      x.fillStyle = '#fff'; x.font = `700 ${22 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textBaseline = 'middle'; x.fillText('BAEK TV', vx + 20 * s, vy + 30 * s); x.restore();
+    },
+    timelapse: (x, w, h, t, u) => {
+      /* dag en nacht wisselen in sneltreinvaart */
+      const s = h / 1080, ph = ((t / 1000) * 0.18) % 1, night = 0.5 - 0.5 * Math.cos(ph * Math.PI * 2), k = eOut(seg(u, 0, 1));
+      skyTint(x, w, h, `rgba(${lerp(250, 30, night) | 0},${lerp(220, 40, night) | 0},${lerp(170, 90, night) | 0},.7)`, null, k);
+      const an = Math.PI + ph * Math.PI * 2, cx = w / 2 + Math.cos(an) * w * 0.42, cy = h * 0.75 + Math.sin(an) * h * 0.6;
+      x.save(); x.globalAlpha *= k * 0.8; x.fillStyle = night > 0.5 ? '#f3efe0' : '#f2b632'; x.beginPath(); x.arc(cx, cy, 46 * s, 0, 7); x.fill(); x.restore();
+      sil2(x, w, h, 4, night > 0.5 ? '#1c2a3a' : '#24492e', 0.35 * k, (1 - k) * h * 0.3, true);
+      if (night > 0.55) lights(x, w, h, t, (night - 0.55) * 2 * k);
+    },
+    loterij: (x, w, h, t, u) => {
+      const k = eOut(seg(u, 0, 1.2)), rise = (1 - k) * h * 0.4;
+      skyTint(x, w, h, 'rgba(242,182,50,.3)', null, k);
+      sil2(x, w, h, 'kermis', '#9a4d16', 0.3 * k, rise, false);
+      ferris(x, w, h, t, '#9a4d16', 0.22 * k, rise);
+      lights(x, w, h, t, 0.7 * k, rise);
+    },
+    prins: (x, w, h, t, u) => {
+      const k = eOut(seg(u, 0, 1));
+      skyTint(x, w, h, 'rgba(90,40,110,.28)', 'rgba(242,182,50,0)', k);
+      if (u > 6) fireworks(x, w, h, t, seg(u, 6, 7));
+      crowd(x, w, h, t, '#3a1f3f', 0.3 * k, { n: 30, arms: true, hop: 4, hopH: u > 6 ? 18 : 6, rise: (1 - k) * h * 0.2 });
+    },
+    applaus: (x, w, h, t, u) => {
+      const k = eOut(seg(u, 0, 0.8));
+      crowd(x, w, h, t, '#7a2418', 0.3 * k, { n: 30, clap: true, hop: 7, hopH: 6, rise: (1 - k) * h * 0.2 });
+      crowd(x, w, h, t + 500, '#7a2418', 0.18 * k, { n: 24, clap: true, hop: 6, hopH: 5, scale: 0.75, rise: -h * 0.06 + (1 - k) * h * 0.2 });
+    },
+    tekst: (x, w, h, t, u) => {
+      const k = eOut(seg(u, 0, 1.2));
+      skyTint(x, w, h, 'rgba(40,40,90,.22)', null, k);
+      sil2(x, w, h, 4, '#2b3550', 0.3 * k, (1 - k) * h * 0.4, true);
+      lights(x, w, h, t, 0.9 * k, (1 - k) * h * 0.4);
+    },
+  };
   function scene(x, w, h, t, st, name, t0) {
     const fn = SC[name] || SC.logo, u = (t - t0) / 1000;
     bg(x, w, h, t);
+    if (DECOR[name]) { x.save(); try { DECOR[name](x, w, h, t, u); } catch (e) { /* decor mag nooit de animatie breken */ } x.restore(); }
     x.save(); fn(x, w, h, t, { ...st, t0 }, u); x.restore();
   }
   /** teken de huidige scène (met overvloeier van de vorige) */
