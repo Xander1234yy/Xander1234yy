@@ -140,15 +140,26 @@ ul.chk{list-style:none;margin:6px 0;padding:0}
 ul.chk li{padding:6px 0;border-bottom:1px solid #222;font-size:13px}ul.chk li b{display:block;font-size:14px}
 ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{color:#999}
 .chks{font:700 16px -apple-system,system-ui;letter-spacing:.06em}.chks.ok{color:#6fbf73}.chks.warn{color:#e0a800}.chks.bad{color:#ff6b62}
+.p2p{font:700 10px -apple-system,system-ui;letter-spacing:.08em;padding:3px 6px;border-radius:3px;background:#2a2a2a;color:#777;white-space:nowrap}
+.p2p.on{background:#0f5a2a;color:#bff0c9}
+.cdp{font:700 12px ui-monospace,Menlo,monospace;padding:3px 7px;border-radius:3px;background:#3a2c0c;color:#ffd27a;white-space:nowrap}.cdp.soon{background:#b3261e;color:#fff}
+.cdbig{font:700 40px ui-monospace,Menlo,monospace;color:#ffb21a;text-align:center;margin:4px 0}
+.cdal{position:fixed;left:10px;right:10px;top:calc(60px + env(safe-area-inset-top));z-index:20;background:linear-gradient(180deg,#ffb21a,#e08a00);color:#1a1000;border-radius:10px;padding:18px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.7),0 0 0 3px #000}
+.cdal b{display:block;font:800 36px "Barlow Semi Condensed",-apple-system,sans-serif;letter-spacing:.08em}.cdal span{display:block;font:600 16px -apple-system,system-ui}
+div.dbr .dbt em.cue{color:#9be7a8;font-weight:700}
+#stGo{width:100%}
 </style>
 </head>
 <body>
-<header><b>REGIEBANK</b><span id="rec" class="rec"></span><span id="st">Verbinden…</span></header>
+<header><b>REGIEBANK</b><span id="rec" class="rec"></span><span id="cdP" class="cdp" hidden></span><span id="st">Verbinden…</span><span id="p2p" class="p2p" hidden title="DIRECT = rechtstreeks over de wifi met de regie: blijft werken als het internet wegvalt">INTERNET</span></header>
+<div id="cdAl" class="cdal" hidden></div>
 <div id="lost" hidden></div>
 <nav class="views"><button id="tCtl" class="on">BEDIENEN</button><button id="tMore">MEER</button><button id="tSet">INSTELLINGEN</button></nav>
 <div id="vMore" class="set" hidden>
   <div>
     <div class="card"><h2>DRAAIBOEK · TIK OM ERHEEN TE SPRINGEN</h2><div id="dbl" class="dbl"></div></div>
+    <div class="card"><h2>STARTTEST</h2><button id="stGo">▶ STARTTEST (± 15 S)</button><div id="stS" class="chks" style="margin-top:8px"></div><ul id="stL" class="chk"></ul>
+      <p class="hint">Meet alles na: camera's (zwart of bevroren?), tv's, zaal-tv, deze iPad, internet, snelheid, opslag. Er gaat niets naar de tv's.</p></div>
     <div class="card"><h2>STARTCONTROLE</h2><div id="chkS" class="chks">–</div><ul id="chkL" class="chk"></ul></div>
   </div>
   <div>
@@ -157,6 +168,9 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
       <div class="f"><label>Showklok</label><button data-x="show" data-v="start" id="showGo">START SHOW</button><button data-x="show" data-v="reset" id="showRst">WISSEN</button></div>
       <div class="f"><label>Mac-scherm</label><button data-x="dark" id="xDark">DONKER</button><button data-x="lock" id="xLock">OP SLOT</button></div>
       <p class="hint">Op slot: niemand kan per ongeluk op de Mac klikken. De iPad werkt gewoon door.</p></div>
+    <div class="card"><h2>AFTELLEN NAAR DE SHOW</h2><div id="cdBig" class="cdbig">–</div><div id="cdSub" class="hint" style="text-align:center"></div>
+      <div class="f"><label>Deuren open</label><button data-doors="0">Geen</button><button data-doors="15">15 min</button><button data-doors="30">30 min</button><button data-doors="45">45 min</button><button data-doors="60">60 min</button></div>
+      <p class="hint">Aftrap-tijd stel je in bij INSTELLINGEN › Zaal-tv › Aftrap om. Meldingen bij deuren open, nog 5 min, nog 1 min en showtijd.</p></div>
     <div class="card" id="padLockCard"><h2>DEZE IPAD OP SLOT</h2>
       <div class="f"><label>Vanzelf na</label><button data-il="1">1 min</button><button data-il="2">2 min</button><button data-il="5">5 min</button><button data-il="0">Nooit</button></div>
       <div class="f"><button id="padLockNow">🔒 NU OP SLOT</button></div>
@@ -277,6 +291,10 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
   try { cid = localStorage.getItem('regiebank-cid') || ''; } catch (e) {}
   if (!cid) { cid = RBSignal.rid(10); try { localStorage.setItem('regiebank-cid', cid); } catch (e) {} }
   let sig = null, allowed = false, T = null;
+  /* rechtstreekse lijn met de regie over de wifi (werkt ook als het internet wegvalt) */
+  let lnPc = null, lnDc = null, lnOid = '', lnReady = false, lnPend = [];
+  const dcOpen = () => !!(lnDc && lnDc.readyState === 'open');
+  function out(msg) { if (!LOCAL && dcOpen()) { try { lnDc.send(JSON.stringify(msg)); return; } catch (e) {} } if (sig) sig.send(msg); }
   const st = (t) => { $('#st').textContent = t; };
   const KEYS = [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']];
   const ZS = [['intro', 'INTRO-FILM'], ['logo', 'LOGO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['live', 'LIVE VANUIT'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'KLUIS + PRINS'], ['applaus', 'APPLAUS'], ['tekst', 'TEKST'], ['elfelf', 'AFTELLEN 14.11'], ['brievenbus', 'BRIEVENBUS'], ['onthul', 'ONTHULLING'], ['meter', 'APPLAUSMETER'], ['videobel', 'VIDEOBEL'], ['aftiteling', 'AFTITELING']];
@@ -285,12 +303,12 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
 
   function send(a, v, extra) {
     if (!allowed || !sig) return;
-    sig.send({ type: 'ctl', from: cid, a, v, ...extra });
-    if (!['tbar', 'thans', 'thice'].includes(a) && navigator.vibrate) navigator.vibrate(10);
+    out({ type: 'ctl', from: cid, a, v, ...extra });
+    if (!['tbar', 'thans', 'thice', 'lnans', 'lnice', 'stpong'].includes(a) && navigator.vibrate) navigator.vibrate(10);
   }
   /* hartslag: de regie ziet zo dat de iPad verbonden is (startcontrole) */
   const wantThumbs = () => document.visibilityState === 'visible' && !$('#vCtl').hidden;
-  const ping = () => { if (allowed && sig) sig.send({ type: 'ctl', from: cid, a: 'ping', thumbs: wantThumbs(), rtc: !!window.RTCPeerConnection, vid: vidOk() }); };
+  const ping = () => { if (allowed && sig) out({ type: 'ctl', from: cid, a: 'ping', thumbs: wantThumbs(), rtc: !!window.RTCPeerConnection, vid: vidOk(), ...(LOCAL ? {} : { dc: dcOpen() }) }); };
   setInterval(ping, 4000);
   const STYLES = [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH'], ['sting', 'STING']], RATES = [0.5, 1, 2];
   /* T-bar zoals op een echte regietafel: omhoog of omlaag schuiven, na een volledige overgang begin je aan de andere kant */
@@ -397,6 +415,10 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
     }
     $('#xDark').classList.toggle('on', !!T.dark); $('#xLock').classList.toggle('on', !!T.locked); $('#xLock').textContent = T.locked ? 'ONTGRENDEL' : 'OP SLOT';
     $('#showGo').classList.toggle('on', !!T.showOn);
+    { const sb = $('#stGo'), R = T.stRep; sb.disabled = !!T.stest; sb.textContent = T.stest ? `BEZIG: ${T.stest}` : R ? '▶ OPNIEUW TESTEN' : '▶ STARTTEST (± 15 S)';
+      if (R && !T.stest) { const bad = R.items.filter((r) => r[0] === 'bad').length, warn = R.items.filter((r) => r[0] === 'warn').length; const s2 = $('#stS'); s2.textContent = `${bad ? `${bad} ${bad > 1 ? 'PROBLEMEN' : 'PROBLEEM'}` : 'ALLES WERKT'}${warn ? ` · ${warn} LET OP` : ''} · ${new Date(R.t).toLocaleTimeString('nl-NL', { hour12: false })}`; s2.className = 'chks ' + (bad ? 'bad' : warn ? 'warn' : 'ok');
+        $('#stL').innerHTML = R.items.map(([st, t, d]) => `<li class="${st}"><b>${st === 'ok' ? '✓' : st === 'bad' ? '✗' : '!'} ${esc(t)}</b><span>${esc(d)}</span></li>`).join(''); }
+      else if (!R) { $('#stS').textContent = ''; $('#stL').innerHTML = ''; } }
     if (typeof renderIdle === 'function') renderIdle();
   }
   $('#audL').addEventListener('input', (e) => {
@@ -447,7 +469,7 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
     $('#ftb').classList.toggle('on', !!T.ftb);
     { const D = T.db, el = $('#dbr');
       if (D && D.probe) el.innerHTML = `<div class="dbt probe"><b>PROBEERMODUS</b> ${esc(D.probe)}</div><button data-db="probe">■ STOP</button>`;
-      else if (D) el.innerHTML = `<button data-db="prev">‹</button><div class="dbt"><b>${D.idx + 1}/${D.n}</b> ${esc(D.t)}${D.next ? `<i>Hierna: ${esc(D.next)}</i>` : ''}${D.sk ? `<i>${esc(D.sk)}</i>` : ''}${D.heard ? `<em>hoort: “${esc(D.heard.slice(-40))}”</em>` : ''}</div><button data-db="next">›</button><button data-db="mic" class="${D.listen ? 'mic on' : 'mic'}">🎤</button><button data-db="follow" class="${D.follow ? 'on' : ''}" title="Zaal-tv loopt mee">TV</button>`;
+      else if (D) el.innerHTML = `<button data-db="prev">‹</button><div class="dbt"><b>${D.idx + 1}/${D.n}</b> ${esc(D.t)}${D.next ? `<i>Hierna: ${esc(D.next)}</i>` : ''}${D.cue ? `<em class="cue">PVW ▸ ${esc(D.cue)}</em>` : ''}${D.sk ? `<i>${esc(D.sk)}</i>` : ''}${D.heard ? `<em>hoort: “${esc(D.heard.slice(-40))}”</em>` : ''}</div><button data-db="next">›</button><button data-db="mic" class="${D.listen ? 'mic on' : 'mic'}">🎤</button><button data-db="follow" class="${D.follow ? 'on' : ''}" title="Zaal-tv loopt mee">TV</button><button data-x="cue" class="${D.cueOn ? 'on' : ''}" title="Volgende beeld vanzelf klaar in preview">PVW</button>`;
       el.hidden = !D; }
     { const tb = $('#testBtn'); if (tb) { tb.textContent = T.test ? '■ TESTBEELD UIT' : 'TESTBEELD + PIEP'; tb.classList.toggle('on', !!T.test); } }
     { const pb = $('#panic'); pb.classList.toggle('on', !!T.panic); pb.textContent = T.panic ? 'TERUG NAAR DE SHOW' : 'NOOD: LOGO OP ALLES'; }
@@ -469,6 +491,9 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
     else if (m.type === 'request' && m.slot === 'all') hello();
     else if (m.type === 'tally' && m.bus) { T = m; lastT = Date.now(); if (allowed) { lostOff(); render(); } }
     else if (m.type === 'thoff' && m.to === cid && allowed) thOffer(m);
+    else if (m.type === 'lnoff' && m.to === cid && allowed && !LOCAL) lnOffer(m);
+    else if (m.type === 'lnice' && m.to === cid && lnPc && m.oid === lnOid) { if (lnReady) lnPc.addIceCandidate(m.cand).catch(() => {}); else lnPend.push(m.cand); }
+    else if (m.type === 'stping' && allowed) send('stpong', m.t);
     else if (m.type === 'thice' && m.to === cid && thPc && m.oid === thOid) { if (thReady) thPc.addIceCandidate(m.cand).catch(() => {}); else thPend.push(m.cand); }
     else if (m.type === 'thumb' && allowed && m.p && !vidOk()) { lastTh = Date.now(); $('#thP').src = m.p; $('#thV').src = m.v; $('#thumbs').classList.remove('off'); }
   }
@@ -493,6 +518,7 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
     else if (d.sc !== undefined) send('scene', d.sc);
     else if (d.zs) send('zaal', d.zs);
     else if (d.zl !== undefined) { send('zaalset', ['loc', +d.zl]); send('zaal', 'live'); }
+    else if (d.x) send(d.x);
   });
   document.getElementById('zNameGo').addEventListener('click', () => send('zaalset', ['pname', $('#zName').value]));
   function goLocal() {
@@ -542,6 +568,56 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
       send('thans', { oid: m.oid, sdp: pc.localDescription.sdp });
     } catch (e) { thPc = null; }
   }
+  function p2pShow() { const b = $('#p2p'); b.hidden = LOCAL || !allowed; const on = dcOpen(); b.classList.toggle('on', on); b.textContent = on ? '⇄ DIRECT' : 'INTERNET'; }
+  async function lnOffer(m) {
+    const old = lnPc;
+    const pc = new RTCPeerConnection({ iceServers: m.ice || RBSignal.ICE });
+    lnPc = pc; lnOid = m.oid; lnReady = false; lnPend = [];
+    try { old && old.close(); } catch (e) {}
+    pc.ondatachannel = (e) => {
+      if (lnPc !== pc) return;
+      const dc = e.channel;
+      dc.onopen = () => { if (lnPc === pc) { lnDc = dc; p2pShow(); ping(); } };
+      dc.onclose = () => { if (lnDc === dc) { lnDc = null; p2pShow(); } };
+      dc.onmessage = (ev) => { let x; try { x = JSON.parse(ev.data); } catch (er) { return; } if (x) onMsg(x); };
+      if (dc.readyState === 'open') dc.onopen();
+    };
+    pc.onicecandidate = (e) => { if (e.candidate && lnPc === pc) send('lnice', { oid: m.oid, cand: e.candidate.toJSON() }); };
+    pc.onconnectionstatechange = () => { if (lnPc === pc && ['failed', 'closed'].includes(pc.connectionState)) { lnDc = null; p2pShow(); } };
+    try {
+      await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+      lnReady = true; for (const c of lnPend) { try { await pc.addIceCandidate(c); } catch (e) {} }
+      await pc.setLocalDescription(await pc.createAnswer());
+      send('lnans', { oid: m.oid, sdp: pc.localDescription.sdp });
+    } catch (e) { if (lnPc === pc) lnPc = null; }
+  }
+  setInterval(p2pShow, 2000);
+  /* ---------- aftellen naar de show + grote meldingen ---------- */
+  let cdSeen = '';
+  const cdFmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  function cdRender() {
+    const c = T && allowed ? T.cd : null, p = $('#cdP');
+    if (!c) { p.hidden = true; $('#cdBig').textContent = T && T.showOn ? 'SHOW LOOPT' : '–'; $('#cdSub').textContent = T && T.tgt ? `Aftrap om ${T.tgt}` : ''; }
+    else {
+      const left = c.at - Date.now(), dl = left - c.doors * 60000;
+      p.hidden = false; p.classList.toggle('soon', left < 300000);
+      p.textContent = left > 0 ? `START ${c.tgt} · ${cdFmt(left)}` : `SHOWTIJD +${cdFmt(-left)}`;
+      $('#cdBig').textContent = left > 0 ? cdFmt(left) : 'SHOWTIJD!';
+      $('#cdSub').textContent = `Aftrap om ${c.tgt}${c.doors > 5 ? (dl > 0 ? ` · deuren open over ${cdFmt(dl)}` : ' · deuren zijn open') : ''}`;
+    }
+    document.querySelectorAll('[data-doors]').forEach((b) => b.classList.toggle('on', T && +b.dataset.doors === T.doors));
+    const al = T && allowed ? T.al : null;
+    if (al && al.id !== cdSeen) {
+      cdSeen = al.id; const el = $('#cdAl');
+      el.innerHTML = `<b>${esc(al.title)}</b><span>${esc(al.sub)}</span>`; el.hidden = false;
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      clearTimeout(cdRender.t); cdRender.t = setTimeout(() => { el.hidden = true; }, 12000);
+    }
+  }
+  setInterval(cdRender, 1000);
+  $('#cdAl').addEventListener('click', () => { $('#cdAl').hidden = true; });
+  document.querySelectorAll('[data-doors]').forEach((b) => b.addEventListener('click', () => send('doors', +b.dataset.doors)));
+  $('#stGo').addEventListener('click', () => send('stest'));
   function thDraw() {
     requestAnimationFrame(thDraw);
     const w = vidEl.videoWidth, h = vidEl.videoHeight;

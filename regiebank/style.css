@@ -443,3 +443,18 @@ body.locked .top button:not(#lockBtn):not(#panicBtn),body.locked .top .dbbar{poi
 .resume{max-width:460px;text-align:center}
 .resume p{color:#bbb;font-size:14px;line-height:1.45;margin:0 0 10px}
 .fresh{background:none;border:0;color:#888;text-decoration:underline;font-size:13px;cursor:pointer}
+/* aftellen naar de showstart */
+.showclk.cd{color:#ffd27a;border-color:#6a5420}.showclk.cd.soon{background:#5a1c10;color:#fff;border-color:#c0392b;animation:cdp 1s steps(2) infinite}
+@keyframes cdp{50%{background:#8a2a14}}
+.cdal{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:150;min-width:min(560px,92vw);background:linear-gradient(180deg,#ffb21a,#e08a00);color:#1a1000;border-radius:10px;padding:16px 26px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.6),0 0 0 3px #000;cursor:pointer;animation:cdin .35s ease-out}
+.cdal b{display:block;font:800 34px "Barlow Semi Condensed",-apple-system,sans-serif;letter-spacing:.08em}
+.cdal span{display:block;font:600 16px -apple-system,system-ui;margin-top:2px}
+@keyframes cdin{from{transform:translate(-50%,-30px);opacity:0}}
+/* volgende beeld klaarzetten */
+.dbcue{font:700 11px "IBM Plex Mono",monospace;color:#9be7a8;background:#0f2a16;border:1px solid #1f6b35;border-radius:3px;padding:2px 6px;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.dblist .cues{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px}
+.dblist .cues em{font-style:normal;font-size:12px;background:#1d3a25;color:#bff0c9;border:1px solid #2c6b3e;border-radius:3px;padding:1px 6px;cursor:pointer}
+.dblist .cues em:hover{background:#5a1c1c;border-color:#a33;color:#fff}
+.dblist .cues i{font-style:normal;color:#666;font-size:11px}
+.dblist .cues select{height:24px;font-size:12px;background:#111;color:#bbb;border:1px solid #333;border-radius:3px}
+.chkshow #stTxt{font-weight:700}
