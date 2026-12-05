@@ -715,6 +715,12 @@ function remoteSet(k, v) {
   else if (k === 'mins') { S.count.mins = Math.round(num(1, 180)); if (!S.count.running) S.count.remain = S.count.mins * 60; }
   else if (k === 'brbT') S.brb.title = str(60);
   else if (k === 'brbS') S.brb.sub = str(80);
+  else if (k === 'accent' && /^#[0-9a-f]{6}$/i.test(v)) S.dsk1.accent = v;
+  else if (k === 'tbg' && /^#[0-9a-f]{6}$/i.test(v)) S.ticker.bg = v;
+  else if (k === 'opacity') S.dsk2.opacity = num(0.1, 1);
+  else if (k === 'master') S.audio.master = Math.round(num(-60, 10));
+  else if (k === 'backup') { makeBackup(true); toast('Back-up gemaakt (via iPad)'); }
+  else if (typeof k === 'string' && k.startsWith('z.') && ZAAL_KEYS.includes(k.slice(2)) && k !== 'z.scene') { const zk = k.slice(2); S.zaal[zk] = zk === 'loc' ? clamp(+v | 0, 0, 4) : str(120); }
   else if (k === 'res' && RES[v]) { if (live.recorder || live.whip) toast('Stop eerst opname/stream'); else setRes(v); }
   else if (k === 'fps' && [25, 30, 60].includes(+v)) { if (!(live.recorder || live.whip)) { S.fps = +v; perfWarned = false; } }
   else if (k === 'lite') { S.lite = !!v; perfWarned = true; }
@@ -800,6 +806,10 @@ function sendTally(force) {
       pos: S.dsk1.pos, ticker: S.ticker.text, speed: S.ticker.speed, corner: S.dsk2.corner, size: S.dsk2.size,
       ctLabel: S.count.label, mins: S.count.mins, brbT: S.brb.title, brbS: S.brb.sub,
       res: S.res, fps: S.fps, lite: S.lite, macCam: S.macCam, tvq: tvQ(), gpu: !!live.gl, tablet: IS_TABLET,
+      accent: S.dsk1.accent, tbg: S.ticker.bg, opacity: S.dsk2.opacity, master: S.audio.master, saved: saveOk,
+      perf: `${fpsReal}/${S.fps} FPS · ${Math.round(((live.perfMs || 0) / (1000 / S.fps)) * 100)}%`,
+      perfLvl: fpsReal < S.fps * 0.55 ? 'bad' : fpsReal < S.fps * 0.8 ? 'warn' : 'ok',
+      ...Object.fromEntries(ZAAL_KEYS.filter((k) => k !== 'scene').map((k) => [`z.${k}`, S.zaal[k]])),
     },
   };
   const k = JSON.stringify(msg);
@@ -3019,7 +3029,7 @@ function frame(now) {
   }
 }
 function frame2(now) {
-  fpsCnt++; if (now - fpsT >= 1000) { fpsReal = Math.round(fpsCnt * 1000 / (now - fpsT)); fpsCnt = 0; fpsT = now; showPerf(); }
+  fpsCnt++; if (now - fpsT >= 1000) { fpsReal = Math.round(fpsCnt * 1000 / (now - fpsT)); fpsCnt = 0; fpsT = now; showPerf(); if (frameNo % 3 === 0) sendTally(); }
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   curT = now / 1000; frameNo++;
   if (S.stingRun) {

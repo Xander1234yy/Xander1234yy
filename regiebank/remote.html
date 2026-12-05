@@ -97,6 +97,8 @@ nav.views button{height:44px}
 .vassign select{height:48px;background:#0d0d0e;color:#eee;border:1px solid #333;border-radius:4px;padding:0 8px;font:15px -apple-system,system-ui;min-width:0}
 .vassign button{height:48px}
 @media (min-width:900px){.set{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}}
+.stat{font-weight:600}.stat.ok{color:#6fbf73}.stat.warn{color:#e0a800}.stat.bad{color:#ff6b62}
+#vSet input[type=color]{width:64px;height:34px;padding:0;border:1px solid #333;background:none;border-radius:4px}
 </style>
 </head>
 <body>
@@ -106,22 +108,45 @@ nav.views button{height:44px}
   <div>
     <div class="card"><h2>PRESENTATOREN</h2><div id="sPeople"></div>
       <div class="f"><button id="pAdd">+ PRESENTATOR</button></div>
-      <div class="f"><label>Plaats</label><button data-set="pos" data-val="left">Links</button><button data-set="pos" data-val="center">Midden</button><button data-set="pos" data-val="right">Rechts</button></div></div>
+      <div class="f"><label>Plaats</label><button data-set="pos" data-val="left">Links</button><button data-set="pos" data-val="center">Midden</button><button data-set="pos" data-val="right">Rechts</button></div>
+      <div class="f"><label>Kleur balk</label><input type="color" data-sk="accent"></div></div>
+    <div class="card"><h2>ZAAL-TV</h2>
+      <div class="f"><label>Brief</label><input type="text" data-sk="z.brief" maxlength="90"></div>
+      <div class="f"><label>Breaking</label><input type="text" data-sk="z.nieuws" maxlength="120"></div>
+      <div class="f"><label>Locatie</label><button data-set="z.loc" data-val="0">Valkenb.</button><button data-set="z.loc" data-val="1">Venlo</button><button data-set="z.loc" data-val="2">Sittard</button><button data-set="z.loc" data-val="3">Maastr.</button><button data-set="z.loc" data-val="4">Baek</button></div>
+      <div class="f"><label>Act-tekst</label><input type="text" data-sk="z.act" maxlength="80" placeholder="leeg = act uit het draaiboek"></div>
+      <div class="f"><label>Reporters</label><input type="text" data-sk="z.rep" maxlength="80"></div>
+      <div class="f"><label>Timelapse</label><input type="text" data-sk="z.tl" maxlength="40"></div>
+      <div class="f"><label>Lotnummer</label><input type="text" data-sk="z.num" maxlength="6" inputmode="numeric"></div>
+      <div class="f"><label>Titel</label><button data-set="z.ptitle" data-val="Jeugprins">Jeugprins</button><button data-set="z.ptitle" data-val="Adjudant">Adjudant</button></div>
+      <div class="f"><label>Naam prins</label><input type="text" data-sk="z.pname" maxlength="40"></div>
+      <div class="f"><label>Applaus voor</label><input type="text" data-sk="z.applaus" maxlength="60"></div>
+      <div class="f"><label>Eigen tekst</label><input type="text" data-sk="z.text" maxlength="90"></div>
+      <p class="hint">Starten doe je bij BEDIENEN › ZAAL-TV.</p></div>
     <div class="card"><h2>NAMEN INGANGEN</h2><div id="sNames"></div></div>
   </div>
   <div>
     <div class="card"><h2>LICHTKRANT</h2>
       <div class="f"><label>Tekst</label><input type="text" data-sk="ticker" maxlength="300"></div>
-      <div class="f"><label>Snelheid</label><input type="range" data-sk="speed" min="30" max="300" step="10"><span class="v" data-v="speed"></span></div></div>
+      <div class="f"><label>Snelheid</label><input type="range" data-sk="speed" min="30" max="300" step="10"><span class="v" data-v="speed"></span></div>
+      <div class="f"><label>Kleur</label><input type="color" data-sk="tbg"></div></div>
     <div class="card"><h2>LOGO</h2>
       <div class="f"><label>Hoek</label><button data-set="corner" data-val="tl">LB</button><button data-set="corner" data-val="tr">RB</button><button data-set="corner" data-val="bl">LO</button><button data-set="corner" data-val="br">RO</button></div>
-      <div class="f"><label>Grootte</label><input type="range" data-sk="size" min="0.05" max="0.4" step="0.01"><span class="v" data-v="size"></span></div></div>
+      <div class="f"><label>Grootte</label><input type="range" data-sk="size" min="0.05" max="0.4" step="0.01"><span class="v" data-v="size"></span></div>
+      <div class="f"><label>Dekking</label><input type="range" data-sk="opacity" min="0.1" max="1" step="0.05"><span class="v" data-v="opacity"></span></div></div>
+    <div class="card"><h2>AUDIO</h2>
+      <div class="f"><label>Master</label><input type="range" data-sk="master" min="-60" max="10" step="1"><span class="v" data-v="master"></span></div></div>
     <div class="card"><h2>AFTELKLOK</h2>
       <div class="f"><label>Tekst</label><input type="text" data-sk="ctLabel" maxlength="60"></div>
       <div class="f"><label>Minuten</label><input type="number" data-sk="mins" min="1" max="180" inputmode="numeric"></div></div>
     <div class="card"><h2>PAUZESCHERM</h2>
       <div class="f"><label>Titel</label><input type="text" data-sk="brbT" maxlength="60"></div>
       <div class="f"><label>Ondertitel</label><input type="text" data-sk="brbS" maxlength="80"></div></div>
+    <div class="card"><h2>STATUS REGIE</h2>
+      <div class="f"><label>Snelheid</label><b id="sPerf" class="stat">–</b></div>
+      <div class="f"><label>Opslaan</label><b id="sSave" class="stat">–</b></div>
+      <div class="f"><label>Back-up</label><button data-set="backup" data-val="1">NU BACK-UP MAKEN</button></div>
+      <p class="hint">Alles wordt automatisch bewaard op de Mac; elke 5 minuten komt er een back-up bij (terugzetten op de Mac bij Uitvoer).</p></div>
     <div class="card"><h2>BEELD</h2>
       <div class="f"><label>Resolutie</label><button data-set="res" data-val="720">720p</button><button data-set="res" data-val="1080">1080p</button><button data-set="res" data-val="2160">4K</button><button data-set="res" data-val="4320">8K</button></div>
       <div class="f"><label>Beelden/sec</label><button data-set="fps" data-val="25">25</button><button data-set="fps" data-val="30">30</button><button data-set="fps" data-val="60">60</button></div>
@@ -241,7 +266,10 @@ nav.views button{height:44px}
       $('#sNames').innerHTML = (T.names || []).map((n, i) => `<div class="f"><label>Ingang ${i + 1}</label><input type="text" data-ni="${i}" maxlength="20" value="${esc(n)}"></div>`).join('');
       document.querySelectorAll('#vSet [data-sk]').forEach((el) => { const v = c[el.dataset.sk]; if (v != null && el !== document.activeElement && !(Date.now() - (pend[el.dataset.sk] || 0) < 2500)) el.value = v; });
     }
-    document.querySelectorAll('#vSet [data-v]').forEach((el) => { const v = c[el.dataset.v]; el.textContent = el.dataset.v === 'size' ? Math.round(v * 100) + '%' : v; });
+    const fmtV = (k, v) => (k === 'size' || k === 'opacity' ? Math.round(v * 100) + '%' : k === 'master' ? (v > 0 ? '+' : '') + v + ' dB' : v);
+    document.querySelectorAll('#vSet [data-v]').forEach((el) => { const v = c[el.dataset.v]; if (v != null) el.textContent = fmtV(el.dataset.v, v); });
+    const sp = $('#sPerf'); if (sp) { sp.textContent = c.perf || '–'; sp.className = 'stat ' + (c.perfLvl || ''); }
+    const ss = $('#sSave'); if (ss) { ss.textContent = c.saved === false ? '! NIET OPGESLAGEN' : '✓ Opgeslagen'; ss.className = 'stat ' + (c.saved === false ? 'bad' : 'ok'); }
     document.querySelectorAll('#vSet [data-set]').forEach((b) => {
       const k = b.dataset.set, v = b.dataset.val;
       b.classList.toggle('on', k === 'lite' || k === 'macCam' ? (v === '1') === !!c[k] : String(c[k]) === v);
@@ -255,8 +283,8 @@ nav.views button{height:44px}
     if (d.pi !== undefined) { people[+d.pi][+d.pf] = el.value; pDirty = Date.now(); clearTimeout(debT.p); debT.p = setTimeout(sendPeople, 400); return; }
     if (d.ni !== undefined) { clearTimeout(debT['n' + d.ni]); const nv = el.value; debT['n' + d.ni] = setTimeout(() => setV('name', [+d.ni, nv]), 400); return; }
     if (d.sk) {
-      if (el.type === 'range') { const s = el.parentNode.querySelector('.v'); if (s) s.textContent = d.sk === 'size' ? Math.round(el.value * 100) + '%' : el.value; }
-      const val = el.type === 'text' ? el.value : +el.value, k = d.sk;
+      if (el.type === 'range') { const s = el.parentNode.querySelector('.v'); if (s) s.textContent = d.sk === 'size' || d.sk === 'opacity' ? Math.round(el.value * 100) + '%' : d.sk === 'master' ? el.value + ' dB' : el.value; }
+      const val = el.type === 'range' || el.type === 'number' ? +el.value : el.value, k = d.sk;
       clearTimeout(debT[k]); pend[k] = Date.now();
       debT[k] = setTimeout(() => { setV(k, val); pend[k] = Date.now(); }, el.type === 'range' ? 120 : 500);
     }
