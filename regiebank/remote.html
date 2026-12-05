@@ -346,7 +346,7 @@ nav.views button{height:44px}
     sig = RBSignal.connect(room, onMsg, (s) => {
       if (s === 'online') {
         hello();
-        if (!allowed) $('#info').textContent = `Verbonden. Kijk nu op de Mac (regie ${room}) en klik daar op Toestaan.`;
+        if (!allowed) $('#info').textContent = `Verbonden. Kijk nu op de Mac (regie ${room}) en klik daar op Toestaan. Zie je niets? Herlaad de regie op de Mac.`;
         /* blijf je melden tot de regie antwoordt (een gemiste melding of een regie die later opstart) */
         clearInterval(window.__hT); window.__hT = setInterval(() => { if (!allowed) hello(); }, 3000);
       } else if (s === 'error') { st('Geen verbinding met internet'); if (!allowed) $('#info').textContent = 'Geen verbinding met internet. Zit de iPad op wifi of de hotspot van je iPhone?'; }

@@ -2993,13 +2993,15 @@ refreshMedia().then(addIntroMedia);
 recoverRecs();
 updateStorage();
 requestAnimationFrame(frame);
+/* meteen online, ook als nog niemand op Start heeft geklikt: dan kan de iPad al verbinden */
+initSignal();
 $('#startBtn').addEventListener('click', async () => {
   $('#splash').hidden = true;
   ensureAudio();
   keepAwake();
   navigator.storage?.persist?.().catch(() => {});
   await listDevices();
-  initSignal();
+  if (!live.sig) initSignal();
   S.inputs.forEach((x, i) => startInput(i));
   if (S.dsk2.mediaId) loadLogo(S.dsk2.mediaId);
   if (S.sting.mediaId) loadSting(S.sting.mediaId);
