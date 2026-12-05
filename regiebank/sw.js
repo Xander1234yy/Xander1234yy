@@ -1,5 +1,5 @@
 /* Regiebank – offline: eerst netwerk, anders uit de cache */
-const CACHE = 'regiebank-v69';
+const CACHE = 'regiebank-v70';
 const CORE = ['./', 'index.html', 'style.css', 'app.js', 'gl.js', 'sig.js', 'pin.js', 'camera.html', 'remote.html', 'tv.html', 'output.html', 'anim.js', 'zaal-logo.png', 'intro.mp4', 'manifest.webmanifest', 'icon.svg',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
   'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',

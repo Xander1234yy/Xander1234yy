@@ -228,7 +228,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
       <div class="f"><label>Snelheid</label><b id="sPerf" class="stat">–</b></div>
       <div class="f"><label>Opslaan</label><b id="sSave" class="stat">–</b></div>
       <div class="f"><label>Back-up</label><button data-set="backup" data-val="1">NU BACK-UP MAKEN</button></div>
-      <div class="f"><label>Probeer</label><button data-db="probe" id="probeBtn">PROBEERMODUS (1 MIN)</button></div>
+      <div class="f"><label>Probeer</label><button data-db="probe" id="probeBtn">PROBEERMODUS (1 MIN)</button> <button data-db="probeinf" id="probeInf">∞ ONEINDIG</button></div>
       <div class="f"><label>Testbeeld</label><button id="testBtn">TESTBEELD + PIEP</button></div>
       <ul id="probeRep" class="probe"></ul>
       <p class="hint">Alles wordt automatisch bewaard op de Mac; elke 5 minuten komt er een back-up bij (terugzetten op de Mac bij Uitvoer).</p></div>
@@ -369,7 +369,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
     const fmtV = (k, v) => (k === 'size' || k === 'opacity' ? Math.round(v * 100) + '%' : k === 'master' ? (v > 0 ? '+' : '') + v + ' dB' : v);
     document.querySelectorAll('#vSet [data-v]').forEach((el) => { const v = c[el.dataset.v]; if (v != null) el.textContent = fmtV(el.dataset.v, v); });
     { const D = T.db || {}, pb = $('#probeBtn'), pr = $('#probeRep');
-      if (pb) { pb.textContent = D.probe ? '■ STOP PROBEERMODUS' : 'PROBEERMODUS (1 MIN)'; pb.classList.toggle('on', !!D.probe); }
+      if (pb) { pb.textContent = D.probe ? '■ STOP PROBEERMODUS' : 'PROBEERMODUS (1 MIN)'; pb.classList.toggle('on', !!D.probe); } { const pi = $('#probeInf'); if (pi) pi.style.display = D.probe ? 'none' : ''; }
       if (pr) pr.innerHTML = D.probe ? '' : D.probeBad ? (D.probeBad.length ? D.probeBad.map((t) => `<li class="bad">✗ ${esc(t)}</li>`).join('') : '<li class="ok">✓ Alles werkt</li>') : ''; }
     const sp = $('#sPerf'); if (sp) { sp.textContent = c.perf || '–'; sp.className = 'stat ' + (c.perfLvl || ''); }
     const ss = $('#sSave'); if (ss) { ss.textContent = c.saved === false ? '! NIET OPGESLAGEN' : '✓ Opgeslagen'; ss.className = 'stat ' + (c.saved === false ? 'bad' : 'ok'); }
@@ -486,7 +486,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
     }
     $('#ftb').classList.toggle('on', !!T.ftb);
     { const D = T.db, el = $('#dbr');
-      if (D && D.probe) el.innerHTML = `<div class="dbt probe"><b>PROBEERMODUS</b> ${esc(D.probe)}</div><button data-db="probe">■ STOP</button>`;
+      if (D && D.probe) el.innerHTML = `<div class="dbt probe"><b>${D.probeInf ? '∞ PROBEERMODUS' : 'PROBEERMODUS'}</b> ${esc(D.probe)}</div><button data-db="probe">■ STOP</button>`;
       else if (D) el.innerHTML = `<button data-db="prev">‹</button><div class="dbt"><b>${D.idx + 1}/${D.n}</b> ${esc(D.t)}${D.next ? `<i>Hierna: ${esc(D.next)}</i>` : ''}${D.cue ? `<em class="cue">PVW ▸ ${esc(D.cue)}</em>` : ''}${D.sk ? `<i>${esc(D.sk)}</i>` : ''}${D.heard ? `<em>hoort: “${esc(D.heard.slice(-40))}”</em>` : ''}</div><button data-db="next">›</button><button data-db="mic" class="${D.listen ? 'mic on' : 'mic'}">🎤</button><button data-db="follow" class="${D.follow ? 'on' : ''}" title="Zaal-tv loopt mee">TV</button><button data-x="cue" class="${D.cueOn ? 'on' : ''}" title="Volgende beeld vanzelf klaar in preview">PVW</button>`;
       el.hidden = !D; }
     { const tb = $('#testBtn'); if (tb) { tb.textContent = T.test ? '■ TESTBEELD UIT' : 'TESTBEELD + PIEP'; tb.classList.toggle('on', !!T.test); } }
