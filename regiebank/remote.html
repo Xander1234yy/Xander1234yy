@@ -29,6 +29,8 @@ button.big{height:64px;font-size:17px}
 div.dbr{display:flex;gap:6px;align-items:stretch;margin:0 0 6px}div.dbr button{min-width:52px;height:auto;font-size:20px}div.dbr button.mic.on{background:#d32f2f;color:#fff}
 div.dbr .dbt{flex:1;min-width:0;background:#15120c;border:1px solid #3a3020;border-radius:4px;padding:6px 10px;font:700 15px 'IBM Plex Sans Condensed',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#f3ead2;display:flex;flex-direction:column;gap:2px}
 div.dbr .dbt b{color:#f2b632}div.dbr .dbt i{font-style:normal;font-size:12px;color:#8a8170}div.dbr .dbt em{font-style:normal;font-size:12px;color:#9ad09d;text-transform:none}
+div.dbr .dbt.probe b{background:#d32f2f;color:#fff;padding:0 6px;border-radius:3px;align-self:flex-start}
+ul.probe{list-style:none;margin:4px 0;padding:0;font-size:13px}ul.probe li.bad{color:#ff8a80}ul.probe li.ok{color:#9ad09d}
 button.panic{width:100%;margin:4px 0 6px;background:#3a0d0d;color:#ff8a80;border:1px solid #7a1c1c;font-weight:700;letter-spacing:.08em}
 button.panic.on{background:#d32f2f;color:#fff;animation:pb 1s steps(2) infinite}
 @keyframes pb{50%{background:#7a1010}}
@@ -152,6 +154,8 @@ nav.views button{height:44px}
       <div class="f"><label>Snelheid</label><b id="sPerf" class="stat">–</b></div>
       <div class="f"><label>Opslaan</label><b id="sSave" class="stat">–</b></div>
       <div class="f"><label>Back-up</label><button data-set="backup" data-val="1">NU BACK-UP MAKEN</button></div>
+      <div class="f"><label>Probeer</label><button data-db="probe" id="probeBtn">PROBEERMODUS (1 MIN)</button></div>
+      <ul id="probeRep" class="probe"></ul>
       <p class="hint">Alles wordt automatisch bewaard op de Mac; elke 5 minuten komt er een back-up bij (terugzetten op de Mac bij Uitvoer).</p></div>
     <div class="card"><h2>BEELD</h2>
       <div class="f"><label>Resolutie</label><button data-set="res" data-val="720">720p</button><button data-set="res" data-val="1080">1080p</button><button data-set="res" data-val="2160">4K</button><button data-set="res" data-val="4320">8K</button></div>
@@ -276,6 +280,9 @@ nav.views button{height:44px}
     }
     const fmtV = (k, v) => (k === 'size' || k === 'opacity' ? Math.round(v * 100) + '%' : k === 'master' ? (v > 0 ? '+' : '') + v + ' dB' : v);
     document.querySelectorAll('#vSet [data-v]').forEach((el) => { const v = c[el.dataset.v]; if (v != null) el.textContent = fmtV(el.dataset.v, v); });
+    { const D = T.db || {}, pb = $('#probeBtn'), pr = $('#probeRep');
+      if (pb) { pb.textContent = D.probe ? '■ STOP PROBEERMODUS' : 'PROBEERMODUS (1 MIN)'; pb.classList.toggle('on', !!D.probe); }
+      if (pr) pr.innerHTML = D.probe ? '' : D.probeBad ? (D.probeBad.length ? D.probeBad.map((t) => `<li class="bad">✗ ${esc(t)}</li>`).join('') : '<li class="ok">✓ Alles werkt</li>') : ''; }
     const sp = $('#sPerf'); if (sp) { sp.textContent = c.perf || '–'; sp.className = 'stat ' + (c.perfLvl || ''); }
     const ss = $('#sSave'); if (ss) { ss.textContent = c.saved === false ? '! NIET OPGESLAGEN' : '✓ Opgeslagen'; ss.className = 'stat ' + (c.saved === false ? 'bad' : 'ok'); }
     document.querySelectorAll('#vSet [data-set]').forEach((b) => {
@@ -336,7 +343,8 @@ nav.views button{height:44px}
     }
     $('#ftb').classList.toggle('on', !!T.ftb);
     { const D = T.db, el = $('#dbr');
-      if (D) el.innerHTML = `<button data-db="prev">‹</button><div class="dbt"><b>${D.idx + 1}/${D.n}</b> ${esc(D.t)}${D.next ? `<i>Hierna: ${esc(D.next)}</i>` : ''}${D.heard ? `<em>hoort: “${esc(D.heard.slice(-40))}”</em>` : ''}</div><button data-db="next">›</button><button data-db="mic" class="${D.listen ? 'mic on' : 'mic'}">🎤</button><button data-db="follow" class="${D.follow ? 'on' : ''}" title="Zaal-tv loopt mee">TV</button>`;
+      if (D && D.probe) el.innerHTML = `<div class="dbt probe"><b>PROBEERMODUS</b> ${esc(D.probe)}</div><button data-db="probe">■ STOP</button>`;
+      else if (D) el.innerHTML = `<button data-db="prev">‹</button><div class="dbt"><b>${D.idx + 1}/${D.n}</b> ${esc(D.t)}${D.next ? `<i>Hierna: ${esc(D.next)}</i>` : ''}${D.heard ? `<em>hoort: “${esc(D.heard.slice(-40))}”</em>` : ''}</div><button data-db="next">›</button><button data-db="mic" class="${D.listen ? 'mic on' : 'mic'}">🎤</button><button data-db="follow" class="${D.follow ? 'on' : ''}" title="Zaal-tv loopt mee">TV</button>`;
       el.hidden = !D; }
     { const pb = $('#panic'); pb.classList.toggle('on', !!T.panic); pb.textContent = T.panic ? 'TERUG NAAR DE SHOW' : 'NOOD: LOGO OP ALLES'; }
     $('#recBtn').classList.toggle('on', !!T.rec); $('#rec').classList.toggle('on', !!T.rec);

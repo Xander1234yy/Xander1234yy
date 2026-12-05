@@ -764,7 +764,7 @@ function handleCtl(m) {
   else if (a === 'scene' && typeof v === 'string') act('scene', v);
   else if (a === 'set') remoteSet(m.k, v);
   else if (a === 'zaal' && typeof v === 'string') { zaalGo(v); }
-  else if (a === 'db') { if (v === 'next') dbGo(DB_.idx + 1); else if (v === 'prev') dbGo(DB_.idx - 1); else if (v === 'mic') dbListen(!(DB_.listen && live.sr)); else if (v === 'follow') { DB_.follow = !DB_.follow; dbSave(); sendTally(true); } else if (typeof v === 'number') dbGo(v, 'force'); }
+  else if (a === 'db') { if (v === 'next') dbGo(DB_.idx + 1); else if (v === 'prev') dbGo(DB_.idx - 1); else if (v === 'mic') dbListen(!(DB_.listen && live.sr)); else if (v === 'probe') probeer(); else if (v === 'follow') { DB_.follow = !DB_.follow; dbSave(); sendTally(true); } else if (typeof v === 'number') dbGo(v, 'force'); }
   else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : String(v[1] ?? '').slice(0, 120); if (paneOn('keys')) renderKeysPane(); save(); }
   else if (a === 'vid' && Array.isArray(v) && S.inputs[v[0]]) {
     const i = v[0], el = live.src[i]?.el;
@@ -3197,23 +3197,26 @@ function dbListen(on) {
   try { r.start(); toast('Draaiboek luistert mee'); } catch (e) { /* */ }
   renderDb(); sendTally(true);
 }
-function dbTally() { const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1]; return { idx: DB_.idx, n: DRAAIBOEK.length, t: it.t, note: it.n, next: nx ? nx.t : '', follow: DB_.follow, listen: !!(DB_.listen && live.sr), can: !!SR, heard: Date.now() - live.heardT < 8000 ? live.heard : '', list: DRAAIBOEK.map((x) => x.t) }; }
+function dbTally() { const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1]; return { probe: live.probe ? `${Math.round((Date.now() - live.probe.t0) / 1000)} s · ${live.probe.step}` : '', probeBad: live.probeRep && !live.probe ? live.probeRep.rep.filter((r) => !r[0]).map((r) => r[1]) : null, idx: DB_.idx, n: DRAAIBOEK.length, t: it.t, note: it.n, next: nx ? nx.t : '', follow: DB_.follow, listen: !!(DB_.listen && live.sr), can: !!SR, heard: Date.now() - live.heardT < 8000 ? live.heard : '', list: DRAAIBOEK.map((x) => x.t) }; }
 /* klein balkje bovenin de regie */
 function renderDb() {
   const el = $('#dbBar'); if (!el) return;
   const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1];
+  if (live.probe) { el.innerHTML = `<span class="dbnow probe"><b>PROBEER ${Math.round((Date.now() - live.probe.t0) / 1000)} s</b> ${esc(live.probe.step)}</span><button data-db="probe" title="Stop de probeermodus">■</button>`; return; }
   el.innerHTML = `<button data-db="prev" title="Vorige onderdeel">‹</button><span class="dbnow" title="${esc(it.n)}${nx ? ' · Hierna: ' + esc(nx.t) : ''}"><b>${DB_.idx + 1}/${DRAAIBOEK.length}</b> ${esc(it.t)}${nx ? `<i> → ${esc(nx.t)}</i>` : ''}</span><button data-db="next" title="Volgende onderdeel">›</button><button data-db="mic" class="dbmic ${DB_.listen && live.sr ? 'on' : ''}" title="Meeluisteren: springt vanzelf door als hij een woord uit het draaiboek hoort">🎤</button><span class="dbheard" id="dbHeard"></span>`;
   renderDbHeard();
 }
 function renderDbHeard() { const h = $('#dbHeard'); if (h) h.textContent = DB_.listen && live.sr && Date.now() - live.heardT < 6000 ? `“${live.heard.slice(-28)}”` : ''; }
-setInterval(renderDbHeard, 1500);
+setInterval(() => { if (live.probe) renderDb(); else renderDbHeard(); }, 1000);
 $('#dbBar')?.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.db === 'prev') dbGo(DB_.idx - 1); else if (b.dataset.db === 'next') dbGo(DB_.idx + 1); else if (b.dataset.db === 'mic') dbListen(!(DB_.listen && live.sr));
+  if (b.dataset.db === 'prev') dbGo(DB_.idx - 1); else if (b.dataset.db === 'next') dbGo(DB_.idx + 1); else if (b.dataset.db === 'mic') dbListen(!(DB_.listen && live.sr)); else if (b.dataset.db === 'probe') probeer();
 });
 function dbCard() {
   return `<div class="card" data-g="db"><h3>Draaiboek <span class="note" style="margin-left:auto">${DB_.idx + 1} van ${DRAAIBOEK.length}</span></h3>
     <div class="row"><button class="sbtn big2" data-dbk="prev">◀ Vorige</button><button class="sbtn big2" data-dbk="next">Volgende ▶</button></div>
+    <div class="row"><button class="sbtn red ${live.probe ? 'on' : ''}" data-dbk="probe">${live.probe ? '■ Stop probeermodus' : '▶ Probeermodus (1 minuut)'}</button></div>
+    ${live.probeRep ? `<ul class="probe">${live.probeRep.rep.map(([g, t]) => `<li class="${g ? 'ok' : 'bad'}">${g ? '✓' : '✗'} ${esc(t)}</li>`).join('')}</ul><p class="note">Probeer van ${new Date(live.probeRep.t).toLocaleTimeString('nl-NL', { hour12: false })}${live.probeRep.stopped ? ' (halverwege gestopt)' : ''} · ${live.probeRep.secs} s</p>` : '<p class="note">Probeermodus = alle ingangen, overgangen, graphics, het hele draaiboek met de zaal-tv en de noodknop één keer achter elkaar, in ongeveer een minuut. Gaat ook naar de tv\'s: doe het vóór de show. Daarna staat alles weer terug en zie je hier wat werkt.</p>'}
     <div class="row"><button class="sbtn ${DB_.follow ? 'on' : ''}" data-dbk="follow">Zaal-tv loopt mee</button><button class="sbtn ${DB_.listen && live.sr ? 'on' : ''}" data-dbk="mic">🎤 Meeluisteren</button></div>
     <ol class="steps dblist">${DRAAIBOEK.map((x, i) => `<li class="${i === DB_.idx ? 'on' : i < DB_.idx ? 'done' : ''}" data-dbi="${i}"><b>${esc(x.t)}</b><span>${esc(x.n)}</span></li>`).join('')}</ol>
     <p class="note">Tik een onderdeel om erheen te springen. <b>Zaal-tv loopt mee</b> = bij elk onderdeel start de bijpassende animatie (bij een act met de juiste plaats). <b>Meeluisteren</b> = de Mac luistert via de microfoon en springt vanzelf naar het volgende onderdeel als hij een woord hoort zoals de plaatsnaam (Valkenburg, Venlo, …), "flashmob" of "kluis". Hij kijkt alleen vooruit.</p>
@@ -3225,8 +3228,70 @@ $('#keyForm').addEventListener('click', (e) => {
   if (t.dataset.dbi !== undefined) dbGo(+t.dataset.dbi, 'force');
   else if (k === 'prev') dbGo(DB_.idx - 1); else if (k === 'next') dbGo(DB_.idx + 1);
   else if (k === 'follow') { DB_.follow = !DB_.follow; dbSave(); renderKeysPane(); sendTally(true); }
+  else if (k === 'probe') { probeer(); setTimeout(renderKeysPane, 50); }
   else if (k === 'mic') { dbListen(!(DB_.listen && live.sr)); renderKeysPane(); }
 });
+
+/* ================= probeermodus: in 1 minuut alles één keer laten zien en controleren ================= */
+async function probeer() {
+  if (live.probe) { live.probe.stop = true; return; }
+  if (live.recorder || live.whip) { toast('Stop eerst de opname/stream: de probeermodus gaat ook naar programma'); return; }
+  if (live.panic) panic();
+  const P = live.probe = { stop: false, t0: Date.now(), step: 'Start', fps: [], rep: [] };
+  const snap = { pgm: S.pgm, pvw: S.pvw, style: S.trans.style, rate: S.trans.rate, keys: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])), zscene: S.zaal.scene, zloc: S.zaal.loc, db: DB_.idx, follow: DB_.follow };
+  const wait = async (ms) => { const end = Date.now() + ms; while (Date.now() < end) { if (P.stop) throw new Error('stop'); P.fps.push(fpsReal); await sleep(100); } };
+  const step = (s) => { P.step = s; renderDb(); sendTally(true); };
+  const ok = (good, txt) => P.rep.push([good, txt]);
+  toast('Probeermodus: 1 minuut lang alles proberen (nog een keer drukken = stoppen)');
+  logEv('Probeermodus gestart');
+  try {
+    /* 1. alle ingangen met verschillende overgangen (± 18 s) */
+    const styles = ['mix', 'dip', 'wipe', 'push'];
+    S.trans.rate = 0.5;
+    for (let i = 0; i < N; i++) {
+      step(`Ingang ${i + 1} · ${S.inputs[i].name}`);
+      S.trans.style = styles[i % styles.length];
+      setPvw(i); auto(); await wait(2200);
+      const t = S.inputs[i].type, has = t === 'none' ? null : MEDIA_TYPES.includes(t) ? !!srcReady(i) : true;
+      if (has !== null) ok(has, `Ingang ${i + 1} (${S.inputs[i].name}): ${has ? 'beeld' : 'geen beeld – ' + (live.src[i]?.status || 'controleer de bron')}`);
+    }
+    /* 2. graphics één voor één (± 11 s) */
+    for (const k of ['dsk1', 'dsk2', 'ticker', 'count', 'brb']) {
+      step(`Graphics · ${KEYER_NAMES[k]}`);
+      setKeyer(k, true); await wait(1500); setKeyer(k, false); await wait(600);
+    }
+    ok(!!live.logo?.naturalWidth || !S.dsk2.mediaId, S.dsk2.mediaId ? 'Logo: geladen' : 'Logo: geen logo gekozen (Graphics › Logo)');
+    /* 3. zaal-tv op programma en het hele draaiboek door (± 25 s) */
+    const zi = zaalIn();
+    if (zi >= 0) { S.trans.style = 'mix'; setPvw(zi); auto(); }
+    DB_.follow = true;
+    for (let i = 0; i < DRAAIBOEK.length; i++) { step(`Draaiboek ${i + 1}/${DRAAIBOEK.length} · ${DRAAIBOEK[i].t}`); DB_.idx = -1; dbGo(i, 'force'); await wait(1150); }
+    ok(zi >= 0, zi >= 0 ? `Zaal-tv: op ingang ${zi + 1}` : 'Zaal-tv: geen ingang met Zaal-tv');
+    /* 4. noodknop (± 3 s) */
+    step('Noodknop'); panic(); await wait(1800); panic(); await wait(800);
+  } catch (e) { if (e.message !== 'stop') console.warn(e); }
+  /* alles terug zoals het was */
+  if (live.panic) panic();
+  stopSting(); S.prog = 0; S.auto = false;
+  KEYERS.forEach((k) => { if (S[k].on !== snap.keys[k]) setKeyer(k, snap.keys[k]); });
+  Object.assign(S.trans, { style: snap.style, rate: snap.rate });
+  DB_.idx = snap.db; DB_.follow = snap.follow; dbSave();
+  S.zaal.loc = snap.zloc; if (S.zaal.scene !== snap.zscene) zaalGo(snap.zscene);
+  S.pvw = snap.pvw; setPgm(snap.pgm);
+  const outs = (live.outs || []).filter((o) => !o.win.closed);
+  const f = P.fps.filter((x) => x > 0), avg = f.length ? Math.round(f.reduce((s, x) => s + x, 0) / f.length) : 0, min = f.length ? Math.min(...f) : 0;
+  ok(avg >= S.fps * 0.8, `Snelheid: gemiddeld ${avg} van ${S.fps} beelden/s (laagste ${min})${avg < S.fps * 0.8 ? ' – zet de tv op 1080p of de lichte modus aan' : ''}`);
+  ok(outs.some((o) => !o.mv && !o.zaal), outs.some((o) => !o.mv && !o.zaal) ? 'Tv-venster (programma): open' : 'Tv-venster (programma): niet open (knop Tv-venster)');
+  ok(outs.some((o) => o.zaal), outs.some((o) => o.zaal) ? 'Zaal-tv-venster: open' : 'Zaal-tv-venster: niet open (Graphics › Zaal-tv › Zaal-tv venster)');
+  ok(!!SR, SR ? 'Meeluisteren: kan in deze browser' : 'Meeluisteren: niet in deze browser');
+  const secs = Math.round((Date.now() - P.t0) / 1000);
+  live.probeRep = { t: Date.now(), stopped: P.stop, secs, rep: P.rep };
+  live.probe = null;
+  const bad = P.rep.filter((r) => !r[0]).length;
+  toast(P.stop ? 'Probeermodus gestopt: alles staat weer terug' : bad ? `Probeermodus klaar: ${bad} punt(en) om na te kijken (Graphics › Draaiboek)` : 'Probeermodus klaar: alles werkt ✓');
+  logEv(`Probeermodus ${P.stop ? 'gestopt' : 'klaar'} (${secs} s, ${bad} aandachtspunten)`);
+  renderDb(); renderAll(); updateTbar(); sendTally(true); save();
+}
 
 /* ================= start ================= */
 load();
