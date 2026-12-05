@@ -108,11 +108,55 @@ nav.views button{height:44px}
 @media (min-width:900px){.set{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}}
 .stat{font-weight:600}.stat.ok{color:#6fbf73}.stat.warn{color:#e0a800}.stat.bad{color:#ff6b62}
 #vSet input[type=color]{width:64px;height:34px;padding:0;border:1px solid #333;background:none;border-radius:4px}
+/* live beeldjes */
+.thumbs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 6px}
+.thumbs figure{margin:0;position:relative;background:#000;border:3px solid #333;border-radius:4px;aspect-ratio:16/9;overflow:hidden}
+.thumbs figure.p{border-color:#ff2b20}.thumbs figure.v{border-color:#1fd660}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.thumbs figcaption{position:absolute;left:4px;top:4px;font:700 10px -apple-system,system-ui;letter-spacing:.1em;background:rgba(0,0,0,.65);padding:2px 5px;border-radius:2px}
+.thumbs.off{display:none}
+/* verbinding weg */
+#lost{position:fixed;left:0;right:0;top:0;z-index:9;background:#c62828;color:#fff;text-align:center;font:700 14px -apple-system,system-ui;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;letter-spacing:.04em;animation:pb 1s steps(2) infinite}
+body.lost #vCtl,body.lost #vSet,body.lost #vMore{opacity:.45}
+/* vasthouden */
+.holding{position:relative;overflow:hidden}
+.holding::after{content:'';position:absolute;left:0;bottom:0;height:100%;width:0;background:rgba(255,60,40,.6);animation:holdfill 700ms linear forwards}
+@keyframes holdfill{to{width:100%}}
+/* meer */
+nav.views{grid-template-columns:1fr 1fr 1fr}
+.dbl{display:flex;flex-direction:column;gap:4px;max-height:46vh;overflow:auto}
+.dbl button{height:44px;text-align:left;padding:0 12px;text-transform:none;font-size:15px}
+.dbl button.cur{background:radial-gradient(ellipse at 50% 40%,#ffe39a,#ffb21a 50%,#c77c00);color:#2a1a00}
+.dbl button.done{opacity:.55}
+.aud{display:grid;grid-template-columns:110px 1fr 54px 70px 70px;gap:6px;align-items:center;margin:6px 0}
+.aud b{font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.aud input{height:40px;accent-color:#ffb21a;min-width:0}
+.aud span{font-size:12px;color:#aaa;text-align:right}
+.aud button{height:42px;font-size:12px}
+button.mute.on{background:#d32f2f;color:#fff}
+ul.chk{list-style:none;margin:6px 0;padding:0}
+ul.chk li{padding:6px 0;border-bottom:1px solid #222;font-size:13px}ul.chk li b{display:block;font-size:14px}
+ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{color:#999}
+.chks{font:700 16px -apple-system,system-ui;letter-spacing:.06em}.chks.ok{color:#6fbf73}.chks.warn{color:#e0a800}.chks.bad{color:#ff6b62}
 </style>
 </head>
 <body>
 <header><b>REGIEBANK</b><span id="rec" class="rec"></span><span id="st">Verbinden…</span></header>
-<nav class="views"><button id="tCtl" class="on">BEDIENEN</button><button id="tSet">INSTELLINGEN</button></nav>
+<div id="lost" hidden></div>
+<nav class="views"><button id="tCtl" class="on">BEDIENEN</button><button id="tMore">MEER</button><button id="tSet">INSTELLINGEN</button></nav>
+<div id="vMore" class="set" hidden>
+  <div>
+    <div class="card"><h2>DRAAIBOEK · TIK OM ERHEEN TE SPRINGEN</h2><div id="dbl" class="dbl"></div></div>
+    <div class="card"><h2>STARTCONTROLE</h2><div id="chkS" class="chks">–</div><ul id="chkL" class="chk"></ul></div>
+  </div>
+  <div>
+    <div class="card"><h2>GELUID</h2><div id="audL"></div><p class="hint">EQ en vertraging stel je in op de Mac (tab Audio).</p></div>
+    <div class="card"><h2>REGIE (MAC)</h2>
+      <div class="f"><label>Showklok</label><button data-x="show" data-v="start" id="showGo">START SHOW</button><button data-x="show" data-v="reset" id="showRst">WISSEN</button></div>
+      <div class="f"><label>Mac-scherm</label><button data-x="dark" id="xDark">DONKER</button><button data-x="lock" id="xLock">OP SLOT</button></div>
+      <p class="hint">Op slot: niemand kan per ongeluk op de Mac klikken. De iPad werkt gewoon door.</p></div>
+  </div>
+</div>
 <div id="vSet" class="set" hidden>
   <div>
     <div class="card"><h2>PRESENTATOREN</h2><div id="sPeople"></div>
@@ -176,6 +220,7 @@ nav.views button{height:44px}
 </div>
 <div id="vCtl"><div class="cols"><div>
 <button class="big panic" data-a="panic" id="panic">NOOD: LOGO OP ALLES</button>
+<div id="thumbs" class="thumbs off"><figure class="p"><img id="thP" alt="Programma"><figcaption>PROGRAMMA</figcaption></figure><figure class="v"><img id="thV" alt="Preview"><figcaption>PREVIEW</figcaption></figure></div>
 <div class="dbr" id="dbr"></div>
 <h2>PROGRAMMA</h2><div id="pgm" class="grid bus"></div>
 <h2>PREVIEW</h2><div id="pvw" class="grid bus"></div>
@@ -236,7 +281,9 @@ nav.views button{height:44px}
     if (a !== 'tbar' && navigator.vibrate) navigator.vibrate(10);
   }
   /* hartslag: de regie ziet zo dat de iPad verbonden is (startcontrole) */
-  setInterval(() => { if (allowed && sig) sig.send({ type: 'ctl', from: cid, a: 'ping' }); }, 5000);
+  const wantThumbs = () => document.visibilityState === 'visible' && !$('#vCtl').hidden;
+  const ping = () => { if (allowed && sig) sig.send({ type: 'ctl', from: cid, a: 'ping', thumbs: wantThumbs() }); };
+  setInterval(ping, 4000);
   const STYLES = [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH'], ['sting', 'STING']], RATES = [0.5, 1, 2];
   /* T-bar zoals op een echte regietafel: omhoog of omlaag schuiven, na een volledige overgang begin je aan de andere kant */
   const tbv = document.getElementById('tbarv'), th = tbv.querySelector('.th'), tfill = tbv.querySelector('.tfill');
@@ -316,16 +363,50 @@ nav.views button{height:44px}
   });
   $('#pAdd').addEventListener('click', () => { if (!people) return; people.push(['', '']); sendPeople(); renderSet(); const ins = document.querySelectorAll('#sPeople [data-pf="0"]'); ins[ins.length - 1]?.focus(); });
   function view(set) {
-    $('#vSet').hidden = !set; $('#vCtl').hidden = set;
-    $('#tSet').classList.toggle('on', set); $('#tCtl').classList.toggle('on', !set);
-    if (set) renderSet();
+    const w = set === true ? 'set' : set || 'ctl';
+    $('#vSet').hidden = w !== 'set'; $('#vCtl').hidden = w !== 'ctl'; $('#vMore').hidden = w !== 'more';
+    $('#tSet').classList.toggle('on', w === 'set'); $('#tCtl').classList.toggle('on', w === 'ctl'); $('#tMore').classList.toggle('on', w === 'more');
+    if (w === 'set') renderSet(); if (w === 'more') renderMore(); if (w === 'ctl') ping();
+    window.scrollTo(0, 0);
   }
+  $('#tMore').addEventListener('click', () => view('more'));
+  /* ---------- MEER: draaiboek, geluid, startcontrole, regie ---------- */
+  let audHold = {}, audT = {};
+  function renderMore() {
+    if (!T || $('#vMore').hidden) return;
+    const D = T.db;
+    if (D && D.list) { const h = D.list.map((t, k) => `<button data-dbj="${k}" class="${k === D.idx ? 'cur' : k < D.idx ? 'done' : ''}">${k + 1}. ${esc(t)}</button>`).join(''); const el = $('#dbl'); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; el.querySelector('.cur')?.scrollIntoView({ block: 'nearest' }); } }
+    const C = T.chk;
+    if (C) { const s2 = $('#chkS'); s2.textContent = C.txt; s2.className = 'chks ' + C.st; $('#chkL').innerHTML = C.items.length ? C.items.map(([st, t, d]) => `<li class="${st}"><b>${st === 'bad' ? '✗' : '!'} ${esc(t)}</b><span>${esc(d)}</span></li>`).join('') : '<li class="ok"><span>Alles staat klaar.</span></li>'; }
+    const A = T.aud || [];
+    if (!document.activeElement || !document.activeElement.closest || !document.activeElement.closest('#audL') || document.activeElement.type !== 'range') {
+      $('#audL').innerHTML = A.map(([id, n, db, mute, afv, on]) => {
+        const v = Date.now() - (audHold[id] || 0) < 2000 ? audHold['v' + id] : db;
+        return `<div class="aud" data-id="${id}"><b>${esc(n)}</b><input type="range" min="-60" max="10" step="1" value="${v}" aria-label="Volume ${esc(n)}"><span>${v > 0 ? '+' : ''}${v} dB</span>${id === 'master' ? '<i></i><i></i>' : `<button class="mute ${mute ? 'on' : ''}" data-ak="mute">DEMP</button>${id === 'mic' ? `<button class="${on ? 'on' : ''}" data-ak="on">${on ? 'AAN' : 'UIT'}</button>` : `<button class="${afv ? 'on' : ''}" data-ak="afv">VOLGT</button>`}`}</div>`;
+      }).join('') || '<div class="none">Nog geen geluidskanalen</div>';
+    }
+    $('#xDark').classList.toggle('on', !!T.dark); $('#xLock').classList.toggle('on', !!T.locked); $('#xLock').textContent = T.locked ? 'ONTGRENDEL' : 'OP SLOT';
+    $('#showGo').classList.toggle('on', !!T.showOn);
+  }
+  $('#audL').addEventListener('input', (e) => {
+    const row = e.target.closest('.aud'); if (!row) return;
+    const id = row.dataset.id === 'master' || row.dataset.id === 'mic' ? row.dataset.id : +row.dataset.id, v = +e.target.value;
+    row.querySelector('span').textContent = `${v > 0 ? '+' : ''}${v} dB`; audHold[id] = Date.now(); audHold['v' + id] = v;
+    clearTimeout(audT[id]); audT[id] = setTimeout(() => send('aud', [id, 'db', v]), 80);
+  });
+  $('#vMore').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.dbj !== undefined) { send('db', +b.dataset.dbj); return; }
+    if (b.dataset.ak) { const id = b.closest('.aud').dataset.id; send('aud', [id === 'master' || id === 'mic' ? id : +id, b.dataset.ak]); return; }
+    if (b.dataset.x === 'show' && b.dataset.v === 'reset') { if (!confirm('Showklok wissen?')) return; }
+    if (b.dataset.x) send(b.dataset.x, b.dataset.v);
+  });
   $('#testBtn').addEventListener('click', () => send('test'));
   $('#tCtl').addEventListener('click', () => view(false));
   $('#tSet').addEventListener('click', () => view(true));
   function render() {
     if (!T) return;
-    renderSet();
+    renderSet(); renderMore();
     busBtns('pgm', T.bus.pgm, 'pgm'); busBtns('pvw', T.bus.pvw, 'pvw');
     $('#keys').innerHTML = KEYS.map(([k, n]) => `<button data-k="${k}" class="${T.keyers[k] ? 'on' : ''}">${n}</button>`).join('');
     $('#macros').innerHTML = (T.macros || []).map((m, i) => `<button data-m="${i}" class="${m ? '' : 'empty'}">M${i + 1}<small>${esc(m || 'leeg')}</small></button>`).join('');
@@ -364,13 +445,15 @@ nav.views button{height:44px}
     $('#score').textContent = T.pres && T.pres.n ? `${T.pres.name || 'Presentatie'} · dia ${T.pres.idx + 1} van ${T.pres.n}` : 'Geen presentatie geladen (laad hem op de regie bij Graphics)';
   }
   function onMsg(m) {
-    if (m.type === 'go' && m.to === cid) { allowed = true; $('#wait').hidden = true; st(LOCAL ? (navigator.maxTouchPoints > 0 ? 'Let op: verbonden met de regie op DEZE iPad, niet met de Mac. Scan de QR-code op de Mac.' : 'Zelfde computer · verbonden (via kabel, geen internet nodig)') : `Regie ${room} · verbonden`); }
+    if (m.type === 'go' && m.to === cid) { allowed = true; lastT = Date.now(); try { localStorage.setItem('regiebank-ok', room); } catch (e) {} ping(); $('#wait').hidden = true; st(LOCAL ? (navigator.maxTouchPoints > 0 ? 'Let op: verbonden met de regie op DEZE iPad, niet met de Mac. Scan de QR-code op de Mac.' : 'Zelfde computer · verbonden (via kabel, geen internet nodig)') : `Regie ${room} · verbonden`); }
     else if (m.type === 'deny' && m.to === cid) { allowed = false; $('#wait').hidden = false; $('#info').textContent = 'Geweigerd door de regie.'; }
     else if (m.type === 'request' && m.slot === 'all') hello();
-    else if (m.type === 'tally' && m.bus) { T = m; if (allowed) render(); }
+    else if (m.type === 'tally' && m.bus) { T = m; lastT = Date.now(); if (allowed) { lostOff(); render(); } }
+    else if (m.type === 'thumb' && allowed && m.p) { lastTh = Date.now(); $('#thP').src = m.p; $('#thV').src = m.v; $('#thumbs').classList.remove('off'); }
   }
   document.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b || b.id === 'go' || b.id === 'pAdd' || b.id === 'vGo' || b.id === 'zNameGo' || b.closest('nav.views')) return;
+    const b = e.target.closest('button'); if (!b || b.id === 'go' || b.id === 'pAdd' || b.id === 'vGo' || b.id === 'zNameGo' || b.closest('nav.views') || b.closest('#vMore')) return;
+    if (b.dataset.a && holdDone === b) { holdDone = null; return; } else if (b.dataset.a && danger(b.dataset.a)) { st('Houd de knop even ingedrukt (veiligheid)'); setTimeout(() => stNow(), 2500); return; }
     const d = b.dataset;
     if (d.set) { setV(d.set, d.set === 'lite' || d.set === 'macCam' ? d.val === '1' : d.set === 'fps' ? +d.val : d.val); return; }
     if (d.pdel !== undefined) { if (people && people.length > 1) { people.splice(+d.pdel, 1); sendPeople(); renderSet(); } return; }
@@ -404,6 +487,11 @@ nav.views button{height:44px}
     if (LOCAL) { goLocal(); return; }
     if (!room) return;
     $('#info').textContent = 'Wacht op toestemming van de regie…';
+    connectSig();
+    try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
+  });
+  function connectSig() {
+    try { sig && sig.close && sig.close(); } catch (e) {}
     sig = RBSignal.connect(room, onMsg, (s) => {
       if (s === 'online') {
         hello();
@@ -413,8 +501,35 @@ nav.views button{height:44px}
       } else if (s === 'error') { st('Geen verbinding met internet'); if (!allowed) $('#info').textContent = 'Geen verbinding met internet. Zit de iPad op wifi of de hotspot van je iPhone?'; }
     });
     if (!sig) st('Signaalserver niet bereikbaar');
-    try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
+  }
+  /* ---------- verbinding bewaken: rode balk + vanzelf opnieuw verbinden ---------- */
+  let lastT = 0, lastTh = 0, lostSince = 0, lastRe = 0, stTxt = '';
+  const stNow = () => st(stTxt || (LOCAL ? 'Zelfde computer · verbonden' : `Regie ${room} · verbonden`));
+  function lostOff() { if (!lostSince) return; lostSince = 0; $('#lost').hidden = true; document.body.classList.remove('lost'); st('Weer verbonden ✓'); setTimeout(stNow, 2500); if (navigator.vibrate) navigator.vibrate([30, 60, 30]); }
+  setInterval(() => {
+    if (Date.now() - lastTh > 6000) $('#thumbs').classList.add('off');
+    if (!allowed || !sig) return;
+    const gap = Date.now() - lastT;
+    if (gap < 7000) return;
+    if (!lostSince) { lostSince = Date.now(); document.body.classList.add('lost'); if (navigator.vibrate) navigator.vibrate(200); }
+    const s = Math.round((Date.now() - lostSince) / 1000);
+    $('#lost').hidden = false; $('#lost').textContent = `⚠ VERBINDING MET DE REGIE WEG · opnieuw verbinden… (${s} s)`;
+    hello(); ping();
+    if (!LOCAL && Date.now() - lastRe > 12000 && gap > 12000) { lastRe = Date.now(); connectSig(); }
+  }, 1000);
+  window.addEventListener('online', () => { if (allowed && !LOCAL) { lastRe = Date.now(); connectSig(); } });
+  /* eerder toegestaan? dan meteen verbinden, zonder op Verbinden te tikken */
+  try { if (!LOCAL && room && localStorage.getItem('regiebank-ok') === room) setTimeout(() => $('#go').click(), 50); } catch (e) {}
+  /* ---------- gevaarlijke knoppen vasthouden ---------- */
+  const danger = (a) => (a === 'ftb' && T && !T.ftb) || (a === 'rec' && T && T.rec);
+  let holdT = 0, holdEl = null, holdDone = null;
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest && e.target.closest('button[data-a]'); if (!b || !danger(b.dataset.a)) return;
+    holdEl = b; b.classList.add('holding');
+    holdT = setTimeout(() => { b.classList.remove('holding'); holdDone = b; holdEl = null; if (navigator.vibrate) navigator.vibrate(40); send(b.dataset.a); setTimeout(() => { if (holdDone === b) holdDone = null; }, 1500); }, 700);
   });
+  const holdStop = () => { clearTimeout(holdT); if (holdEl) holdEl.classList.remove('holding'); holdEl = null; };
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => document.addEventListener(ev, holdStop, true));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && sig) hello(); });
 }
 </script>

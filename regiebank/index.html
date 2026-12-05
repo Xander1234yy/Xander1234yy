@@ -23,6 +23,7 @@
       <span id="onAir" class="onair">ON AIR</span>
       <span id="streamSt" class="onair live" hidden>STREAM</span>
       <span id="autoSt" class="onair auto" hidden>AUTO-REGIE</span>
+      <button id="srBtn" class="tbtn" title="Zoeken: typ een naam, camera, animatie of draaiboekpunt (⌘K of /)">🔍</button>
       <button id="chkBtn" class="tbtn chk" title="Startcontrole: staat alles klaar voor de show?">CHECK</button>
       <button id="lockBtn" class="tbtn lock" title="Regie op slot zetten (tegen per ongeluk klikken)">🔓</button>
       <button id="darkBtn" class="tbtn" title="Donkere regiestand: de regie wordt gedimd zodat hij in een donkere zaal niet opvalt">☾</button>
@@ -110,6 +111,7 @@
     <div class="splash-card">
       <b>REGIEBANK</b>
       <button id="startBtn" class="start">Start</button>
+      <div id="resumeBox" class="resume" hidden><p id="resumeTxt"></p><button id="freshBtn" class="fresh">of: opnieuw beginnen (niets terugzetten)</button></div>
     </div>
   </div>
 
@@ -138,6 +140,7 @@
       <div class="chkshow"><b>ZONDER INTERNET</b><ul id="chkOff" class="chklist"></ul><div class="row"><button id="chkOffBtn" class="sbtn">Werkt het zonder internet? Test</button></div></div>
       <div class="row"><button id="chkClose" class="sbtn on">Sluiten</button></div></div>
   </div>
+  <div id="sr" class="srov" hidden><div class="srcard"><input id="srIn" type="text" placeholder="Zoek: camera, naam, animatie, draaiboek, macro…" autocomplete="off" spellcheck="false" aria-label="Zoeken"><ul id="srList"></ul><p class="srhint">↑↓ kiezen · ↵ uitvoeren · ⇧↵ camera direct live · Esc sluiten</p></div></div>
   <div id="lockOv" class="lockov" hidden><span>🔒 REGIE OP SLOT</span></div>
   <div id="toast" class="toast" role="status" hidden></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>

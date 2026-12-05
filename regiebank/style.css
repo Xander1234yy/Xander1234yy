@@ -422,3 +422,24 @@ body.dark .toast{filter:brightness(.7)}
 .lockov span{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font:700 12px "IBM Plex Sans Condensed",sans-serif;letter-spacing:.12em;color:#fff;background:#5a1210cc;padding:4px 12px;border-radius:3px}
 body.locked .top button:not(#lockBtn):not(#panicBtn),body.locked .top .dbbar{pointer-events:none;opacity:.45}
 .chkshow ul.chklist{margin:4px 0}.chkshow ul.chklist:empty{display:none}
+/* vasthouden bij gevaarlijke knoppen */
+.holding{position:relative;overflow:hidden}
+.holding::after{content:'';position:absolute;left:0;bottom:0;height:100%;width:0;background:rgba(255,60,40,.55);animation:holdfill var(--hold,700ms) linear forwards;pointer-events:none}
+@keyframes holdfill{to{width:100%}}
+/* zoeken */
+.srov{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);display:flex;justify-content:center;align-items:flex-start;padding-top:10vh}
+.srov[hidden]{display:none}
+.srcard{width:min(640px,92vw);background:#18181a;border:1px solid #333;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.7);overflow:hidden}
+.srcard input{width:100%;height:54px;border:0;border-bottom:1px solid #2c2c2c;background:#0f0f10;color:#eee;font:500 19px var(--sc,system-ui);padding:0 16px;outline:none}
+#srList{list-style:none;margin:0;padding:4px 0;max-height:52vh;overflow:auto}
+#srList li{display:grid;grid-template-columns:96px 1fr auto;gap:10px;align-items:center;padding:8px 14px;cursor:pointer;font-size:14px}
+#srList li i{font-style:normal;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#888}
+#srList li b{font-weight:600;color:#ddd;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#srList li span{font-size:11px;color:#777;white-space:nowrap}
+#srList li.sel{background:#2d4a2f}#srList li.sel b{color:#fff}
+#srList li.none{display:block;color:#777}
+.srhint{margin:0;padding:8px 14px;font-size:11px;color:#777;border-top:1px solid #2a2a2a}
+/* verder waar je was */
+.resume{max-width:460px;text-align:center}
+.resume p{color:#bbb;font-size:14px;line-height:1.45;margin:0 0 10px}
+.fresh{background:none;border:0;color:#888;text-decoration:underline;font-size:13px;cursor:pointer}

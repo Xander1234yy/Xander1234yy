@@ -754,7 +754,8 @@ function openPanel() {
 }
 function handleCtl(m) {
   const { a, v } = m;
-  live.ctlLast = Date.now(); if (a === 'ping') return;
+  live.ctlLast = Date.now(); if (m.thumbs) live.thumbWant = Date.now(); if (a === 'ping') return;
+  if (ctlExtra(a, v)) { sendTally(true); return; }
   if (a === 'test') { testCard(!live.test); return; }
   if (['pvw', 'pgm'].includes(a)) act(a, typeof v === 'string' && /^\d$/.test(v) ? +v : v);
   else if (['cut', 'auto', 'ftb', 'rec', 'replay', 'panic'].includes(a)) act(a);
@@ -795,7 +796,7 @@ function sendTally(force) {
   const msg = {
     type: 'tally', pgm, pvw, names: S.inputs.map((x) => x.name),
     bus: { pgm: S.pgm, pvw: S.pvw }, keyers: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
-    ftb: S.ftb.on, panic: !!live.panic, test: !!live.test, db: typeof dbTally === 'function' ? dbTally() : null, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
+    ftb: S.ftb.on, panic: !!live.panic, test: !!live.test, ...(Date.now() - (live.ctlLast || 0) < 20000 && typeof ctlTally === 'function' ? ctlTally() : {}), db: typeof dbTally === 'function' ? dbTally() : null, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(S.prog * 100) / 100, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
@@ -2207,8 +2208,6 @@ function renderKeys() { $$('.key[data-k]').forEach((b) => b.classList.toggle('on
 $$('.key[data-k]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.k; act(S[k].on ? 'off' : 'on', k); }));
 $('#cutBtn').addEventListener('click', () => act('cut'));
 $('#autoBtn').addEventListener('click', () => act('auto'));
-$('#ftbBtn').addEventListener('click', () => act('ftb'));
-$('#recBtn').addEventListener('click', () => act('rec'));
 $('#panicBtn').addEventListener('click', () => act('panic'));
 $('#fullBtn').addEventListener('click', openFs);
 /* alleen beeld: de Mac toont alleen de multiview, bedienen doe je op de iPad (afstandsbediening) */
@@ -3046,7 +3045,7 @@ function keyHints() {
 function kbRun(id) {
   const [a, v] = id.split(':');
   if (a === 'pvw' || a === 'pgm') act(a, parseSrc(v));
-  else if (['cut', 'auto', 'ftb', 'rec', 'replay', 'panic'].includes(a)) act(a);
+  else if (['cut', 'auto', 'ftb', 'rec', 'replay', 'panic'].includes(a)) { if ((a === 'ftb' || a === 'rec') && !kbTwice(a)) return; act(a); }
   else if (a === 'tog') act(S[v].on ? 'off' : 'on', v);
   else if (a === 'style') act('style', v);
   else if (a === 'rate') act('rate', +v);
@@ -3196,6 +3195,7 @@ function frame2(now) {
     drawPgmTo(fsX, fw, fh);
   }
   pushOuts();
+  sendThumbs(now);
   applyAudio();
   if (paneOn('audio')) updateMeters();
   const cv = $('#ctView'); if (cv) cv.textContent = mmss(countRemain());
@@ -3562,7 +3562,6 @@ $('#chk').addEventListener('click', (e) => {
 });
 $('#chkEnd').addEventListener('change', (e) => { const v = e.target.value.trim().replace(':', '.'); SHOW.end = /^\d{1,2}\.\d{2}$/.test(v) ? v : ''; e.target.value = SHOW.end; showSave(); showTick(); });
 $('#chkStart').addEventListener('click', () => { SHOW.start = Date.now(); SHOW.marks = { [DB_.idx]: SHOW.start }; showSave(); showTick(); renderChk(); });
-$('#chkReset').addEventListener('click', () => { SHOW.start = 0; SHOW.marks = {}; showSave(); showLastHtml = ''; showTick(); renderChk(); });
 /* Esc sluit eerst dit venster (en zet dan niet per ongeluk de noodknop aan) */
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#chk').hidden) { e.preventDefault(); e.stopImmediatePropagation(); openChk(false); } }, true);
 setInterval(chkBadge, 2000);
@@ -3658,6 +3657,172 @@ function setDark(on) { document.body.classList.toggle('dark', on); $('#darkBtn')
 $('#darkBtn').addEventListener('click', () => { const on = !document.body.classList.contains('dark'); setDark(on); toast(on ? 'Donkere regiestand aan' : 'Donkere regiestand uit'); });
 try { setDark(!!localStorage.getItem('regiebank-dark')); } catch (e) { /* */ }
 
+/* ================= gevaarlijke knoppen: even vasthouden ================= */
+function dangerNeed(a) { return a === 'ftb' ? !S.ftb.on : a === 'rec' ? !!live.recorder : a === 'showreset' ? !!SHOW.start : false; }
+const DANGER_TXT = { ftb: 'ALLES ZWART', rec: 'OPNAME STOPPEN', showreset: 'SHOWKLOK WISSEN' };
+function holdify(el, a, run, ms = 700) {
+  if (!el) return;
+  let t = 0, done = false;
+  const stop = () => { clearTimeout(t); el.classList.remove('holding'); };
+  el.addEventListener('pointerdown', () => {
+    done = false; if (!dangerNeed(a)) return;
+    el.style.setProperty('--hold', ms + 'ms'); el.classList.add('holding');
+    t = setTimeout(() => { done = true; stop(); run(); }, ms);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => el.addEventListener(ev, stop));
+  el.addEventListener('click', (e) => {
+    if (done) { done = false; return; }
+    if (!dangerNeed(a)) { run(); return; }
+    toast(`${DANGER_TXT[a]}: houd de knop even ingedrukt (veiligheid)`);
+  });
+}
+holdify($('#ftbBtn'), 'ftb', () => act('ftb'));
+holdify($('#recBtn'), 'rec', () => act('rec'));
+holdify($('#chkReset'), 'showreset', () => { SHOW.start = 0; SHOW.marks = {}; showSave(); showLastHtml = ''; showTick(); renderChk(); toast('Showklok gewist'); });
+/* via het toetsenbord: twee keer drukken */
+function kbTwice(a) {
+  if (!dangerNeed(a)) return true;
+  if (live.kb2 === a && Date.now() - live.kb2t < 1500) { live.kb2 = ''; return true; }
+  live.kb2 = a; live.kb2t = Date.now(); toast(`${DANGER_TXT[a]}? Druk nog een keer om te bevestigen`); return false;
+}
+
+/* ================= zoeken (⌘K of /) ================= */
+const SR_ = { open: false, sel: 0, list: [] };
+function srcItems() {
+  const L = [], add = (g, t, run, hint = '') => L.push({ g, t, run, hint });
+  S.inputs.forEach((x, i) => add('Ingang', `${i + 1} ${x.name}`, (sh) => act(sh ? 'pgm' : 'pvw', i), '↵ preview · ⇧↵ programma'));
+  [['bars', 'Testbeeld (BARS)'], ['black', 'Zwart (BLK)'], ['ss', 'SuperSource'], ['rpl', 'Replay']].forEach(([v, n]) => add('Ingang', n, (sh) => act(sh ? 'pgm' : 'pvw', v), '↵ preview · ⇧↵ programma'));
+  DRAAIBOEK.forEach((d, k) => add('Draaiboek', `${k + 1}. ${d.t}`, () => dbGo(k, 'force'), d.n || ''));
+  (window.ZaalAnim?.SCENES || []).forEach(([k, n]) => add('Zaal-tv', n, () => zaalGo(k), 'start op de zaal-tv'));
+  [['key', 'Key 1'], ['dsk1', 'Naambalk'], ['dsk2', 'Logo'], ['ticker', 'Lichtkrant / tekst'], ['pres', 'Dia / presentatie'], ['count', 'Aftelklok'], ['brb', 'Pauzescherm']].forEach(([k, n]) => add('Graphics', n, () => act(S[k].on ? 'off' : 'on', k), S[k].on ? 'staat AAN · ↵ uit' : '↵ aan'));
+  (S.dsk1.people || []).forEach((p, i) => add('Presentator', `${p.name || '(leeg)'}${p.sub ? ' · ' + p.sub : ''}`, (sh) => { act('person', i); if (sh && !S.dsk1.on) act('on', 'dsk1'); }, '↵ kiezen · ⇧↵ meteen live'));
+  S.macros.forEach((m, i) => { if (m.steps.length) add('Macro', `M${i + 1} ${m.name}`, () => runMacro(i)); });
+  scenes.forEach((s) => add('Scène', s.name, () => act('scene', s.name)));
+  [['inputs', 'Ingangen'], ['audio', 'Audio'], ['keys', 'Graphics'], ['macros', "Macro's"], ['scenes', 'Scènes'], ['dir', 'Regie'], ['out', 'Uitvoer'], ['kb', 'Toetsen']].forEach(([t, n]) => add('Tabblad', n, () => $(`.tab[data-tab="${t}"]`)?.click()));
+  add('Regie', 'Startcontrole (CHECK)', () => openChk(true));
+  add('Regie', 'Tv-venster openen', () => openWin());
+  add('Regie', 'Testbeeld + piep', () => testCard(!live.test));
+  add('Regie', 'Donkere regiestand', () => setDark(!document.body.classList.contains('dark')));
+  add('Regie', 'Regie op slot', () => setLock(true));
+  add('Regie', 'NOODKNOP: logo op alles', () => act('panic'));
+  add('Regie', 'Aftelklok start', () => { countStart(); sendTally(true); });
+  add('Regie', 'Aftelklok pauze', () => { countPause(); sendTally(true); });
+  return L;
+}
+const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function srFilter() {
+  const q = norm($('#srIn').value).split(/\s+/).filter(Boolean), all = srcItems();
+  SR_.list = (q.length ? all.filter((it) => { const h = norm(it.g + ' ' + it.t); return q.every((w) => h.includes(w)); }) : all).slice(0, 40);
+  SR_.sel = Math.min(SR_.sel, Math.max(0, SR_.list.length - 1));
+  $('#srList').innerHTML = SR_.list.length ? SR_.list.map((it, k) => `<li data-k="${k}" class="${k === SR_.sel ? 'sel' : ''}"><i>${esc(it.g)}</i><b>${esc(it.t)}</b><span>${esc(it.hint)}</span></li>`).join('') : '<li class="none">Niets gevonden</li>';
+  $('#srList .sel')?.scrollIntoView({ block: 'nearest' });
+}
+function srOpen(on) {
+  SR_.open = on; $('#sr').hidden = !on;
+  if (on) { $('#srIn').value = ''; SR_.sel = 0; srFilter(); setTimeout(() => $('#srIn').focus(), 0); } else $('#srIn').blur();
+}
+function srRun(k, sh) { const it = SR_.list[k]; if (!it) return; srOpen(false); it.run(sh); toast(`${it.g}: ${it.t}`); sendTally(true); }
+$('#srBtn').addEventListener('click', () => srOpen(true));
+$('#srIn').addEventListener('input', () => { SR_.sel = 0; srFilter(); });
+$('#srList').addEventListener('click', (e) => { const li = e.target.closest('li[data-k]'); if (li) srRun(+li.dataset.k, e.shiftKey); });
+$('#sr').addEventListener('pointerdown', (e) => { if (e.target.id === 'sr') srOpen(false); });
+window.addEventListener('keydown', (e) => {
+  if (!SR_.open) {
+    if (live.locked || e.target.matches?.('input, select, textarea') || !$('#chk').hidden || !$('#ask').hidden) return;
+    if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey) || e.key === '/' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); e.stopImmediatePropagation(); srOpen(true); }
+    return;
+  }
+  /* zolang het zoekvenster open is: geen sneltoetsen (Esc sluit alleen het venster, geen noodknop) */
+  e.stopImmediatePropagation();
+  if (e.key === 'Escape') { e.preventDefault(); srOpen(false); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = SR_.list.length; if (n) { SR_.sel = (SR_.sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; srFilter(); } }
+  else if (e.key === 'Enter') { e.preventDefault(); srRun(SR_.sel, e.shiftKey); }
+}, true);
+
+/* ================= verder waar je was (na herladen of een crash) ================= */
+const SESS_KEY = 'regiebank-sess';
+function sessSave() {
+  if (!$('#splash').hidden || window.__rbNoSave) return;
+  const d = {
+    t: Date.now(), keys: KEYERS.filter((k) => k !== 'zaal' && S[k].on), ftb: !!S.ftb.on, mic: !!S.audio.mic.on, rec: !!live.recorder, lock: !!live.locked,
+    outs: (live.outs || []).filter((o) => !o.win.closed).map((o) => (o.mv ? 'mv' : o.zaal ? 'zaal' : 'pgm')),
+    count: { running: S.count.running, end: S.count.end, remain: S.count.remain }, listen: !!DB_.listen,
+  };
+  try { localStorage.setItem(SESS_KEY, JSON.stringify(d)); } catch (e) { /* */ }
+}
+setInterval(sessSave, 2000);
+window.addEventListener('pagehide', sessSave);
+const SESS = (() => { try { const d = JSON.parse(localStorage.getItem(SESS_KEY) || 'null'); return d && Date.now() - d.t < 3 * 3600e3 ? d : null; } catch (e) { return null; } })();
+if (SESS) {
+  const bits = [];
+  if (SESS.outs.length) bits.push(SESS.outs.length > 1 ? `${SESS.outs.length} tv-vensters` : 'tv-venster');
+  if (SESS.keys.length) bits.push(`${SESS.keys.length} graphic${SESS.keys.length > 1 ? 's' : ''} aan`);
+  if (SESS.rec) bits.push('opname');
+  if (SESS.mic) bits.push('microfoon');
+  if (SESS.count.running) bits.push('aftelklok');
+  if (SESS.ftb) bits.push('zwart (FTB)');
+  bits.push(`draaiboek ${DB_.idx + 1}. ${DRAAIBOEK[DB_.idx]?.t || ''}`);
+  $('#startBtn').textContent = 'Verder waar je was';
+  $('#resumeTxt').textContent = `Laatst bezig om ${new Date(SESS.t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}: ${bits.join(' · ')}`;
+  $('#resumeBox').hidden = false;
+}
+$('#freshBtn')?.addEventListener('click', () => { try { localStorage.removeItem(SESS_KEY); } catch (e) { /* */ } live.sessSkip = true; $('#startBtn').click(); });
+/* uitgevoerd bij de Start-klik (een klik is nodig voor vensters, geluid en camera's) */
+function sessOpenWins() { if (!SESS || live.sessSkip) return; [...new Set(SESS.outs)].forEach((k) => openWin(k === 'pgm' ? undefined : k)); }
+function sessRestore() {
+  if (!SESS || live.sessSkip) return;
+  const d = SESS;
+  d.keys.forEach((k) => { if (KEYERS.includes(k) && !S[k].on) act('on', k); });
+  if (d.count.running && d.count.end > Date.now()) Object.assign(S.count, { running: true, end: d.count.end });
+  else if (!d.count.running && d.count.remain >= 0) S.count.remain = d.count.remain;
+  if (d.mic && !S.audio.mic.on) setMic(true);
+  if (d.ftb && !S.ftb.on) act('ftb');
+  if (d.lock) setLock(true);
+  if (d.rec && !live.recorder) setTimeout(() => { if (!live.recorder) { act('rec'); toast('Opname loopt weer (nieuw bestand; het vorige is bewaard)'); } }, 2500);
+  toast('Verder waar je was ✓');
+  sendTally(true);
+}
+
+/* ================= live beeldjes voor de iPad ================= */
+const thC = mk(320, 180), thX = thC.getContext('2d'), thC2 = mk(320, 180), thX2 = thC2.getContext('2d');
+let thLast = 0;
+function sendThumbs(now) {
+  if (!live.thumbWant || Date.now() - live.thumbWant > 12000 || now - thLast < 900 || (!live.sig && !live.bc)) return;
+  thLast = now;
+  try {
+    drawPgmTo(thX, 320, 180);
+    const pc = live.fromGL && mv.width && mvLayout.find((c) => c.id === 'pvw');
+    if (pc) thX2.drawImage(glC, pc.x, H + pc.y, pc.w, pc.h, 0, 0, 320, 180);
+    else if (!live.fromGL) thX2.drawImage(pvwC, 0, 0, 320, 180);
+    else compose(thX2, 320, 180, curT, false);
+    const msg = { type: 'thumb', p: thC.toDataURL('image/jpeg', 0.5), v: thC2.toDataURL('image/jpeg', 0.5) };
+    live.sig?.send(msg); try { live.bc?.postMessage(msg); } catch (e) { /* */ }
+  } catch (e) { /* */ }
+}
+
+/* ================= extra bediening vanaf de iPad ================= */
+function ctlExtra(a, v) {
+  if (a === 'aud' && Array.isArray(v)) {
+    const [id, k, val] = v, c = id === 'master' ? null : id === 'mic' ? S.audio.mic : S.audio.ch[id];
+    if (id === 'master' && k === 'db') S.audio.master = clamp(Math.round(+val || 0), -60, 10);
+    else if (c && k === 'db') c.db = clamp(Math.round(+val || 0), -60, 10);
+    else if (c && (k === 'mute' || k === 'afv')) c[k] = !c[k];
+    else if (id === 'mic' && k === 'on') { setMic(!S.audio.mic.on); return true; }
+    applyAudio(); save(); if (paneOn('audio')) renderAudio(); return true;
+  }
+  if (a === 'dark') { setDark(!document.body.classList.contains('dark')); return true; }
+  if (a === 'lock') { setLock(!live.locked); return true; }
+  if (a === 'show') { if (v === 'start') { SHOW.start = Date.now(); SHOW.marks = { [DB_.idx]: SHOW.start }; } else if (v === 'reset') { SHOW.start = 0; SHOW.marks = {}; showLastHtml = ''; } showSave(); showTick(); return true; }
+  if (a === 'win') { openWin(v || undefined); return true; }
+  return false;
+}
+function ctlTally() {
+  const C = checks(), sm = chkSummary(C);
+  const aud = [['master', 'Master', S.audio.master, false, false], ['mic', 'Microfoon', S.audio.mic.db, !!S.audio.mic.mute, false, !!S.audio.mic.on]];
+  S.inputs.forEach((x, i) => { const c = S.audio.ch[i]; if (live.nodes[i] && c) aud.push([i, `${i + 1} ${x.name}`, c.db, !!c.mute, !!c.afv]); });
+  return { chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start };
+}
+
 fixPeople();
 initGL();
 setRes(S.res);
@@ -3682,6 +3847,7 @@ window.addEventListener('pagehide', flushSave);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
 showSaved();
 $('#startBtn').addEventListener('click', async () => {
+  if (!$('#splash').hidden) sessOpenWins();
   $('#splash').hidden = true;
   ensureAudio();
   keepAwake();
@@ -3694,6 +3860,7 @@ $('#startBtn').addEventListener('click', async () => {
   if (S.sting.mediaId) loadSting(S.sting.mediaId);
   if (S.audio.mic.on) setMic(true);
   renderAll();
+  sessRestore();
 });
 document.addEventListener('pointerdown', () => { if (live.ac && live.ac.state === 'suspended') live.ac.resume(); }, { passive: true });
 navigator.mediaDevices?.addEventListener?.('devicechange', async () => { await listDevices(); renderInputs(); });
