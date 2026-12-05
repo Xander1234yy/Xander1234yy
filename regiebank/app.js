@@ -753,7 +753,7 @@ function openPanel() {
 function handleCtl(m) {
   const { a, v } = m;
   if (['pvw', 'pgm'].includes(a)) act(a, typeof v === 'string' && /^\d$/.test(v) ? +v : v);
-  else if (['cut', 'auto', 'ftb', 'rec', 'replay'].includes(a)) act(a);
+  else if (['cut', 'auto', 'ftb', 'rec', 'replay', 'panic'].includes(a)) act(a);
   else if (a === 'ptz') act('ptz', v);
   else if ((a === 'on' || a === 'off') && KEYERS.includes(v)) act(a, v);
   else if (a === 'macro' && v >= 0 && v < 8) runMacro(v);
@@ -790,7 +790,7 @@ function sendTally(force) {
   const msg = {
     type: 'tally', pgm, pvw, names: S.inputs.map((x) => x.name),
     bus: { pgm: S.pgm, pvw: S.pvw }, keyers: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
-    ftb: S.ftb.on, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
+    ftb: S.ftb.on, panic: !!live.panic, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(S.prog * 100) / 100, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
@@ -1649,6 +1649,7 @@ function exec(a, v) {
     case 'pvw': setPvw(v); break;
     case 'pgm': setPgm(v); break;
     case 'cut': cut(); break;
+    case 'panic': panic(); break;
     case 'auto': auto(); break;
     case 'ftb': S.ftb.on = !S.ftb.on; break;
     case 'on': if (KEYERS.includes(v)) setKeyer(v, true); break;
@@ -1663,6 +1664,27 @@ function exec(a, v) {
     default: break;
   }
 }
+/* NOODKNOP: alles in één keer veilig — logo op programma én zaal-tv, graphics weg. Nog een keer = terug zoals het was. */
+function panic() {
+  const z = zaalIn();
+  if (live.panic) {
+    const p = live.panic; live.panic = null;
+    if (S.stingRun) stopSting(); S.prog = 0; S.auto = false;
+    if (p.pgm != null) setPgm(p.pgm);
+    KEYERS.forEach((k) => { if (p.keys[k]) setKeyer(k, true); });
+    if (p.zscene && p.zscene !== 'logo') zaalGo(p.zscene);
+    logEv('Noodknop uit: terug naar de show'); toast('Terug naar de show');
+  } else {
+    live.panic = { pgm: S.pgm, keys: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])), zscene: S.zaal.scene };
+    if (S.stingRun) stopSting(); S.prog = 0; S.auto = false; S.ftb.on = false; S.ftb.a = 0;
+    KEYERS.forEach((k) => { if (S[k].on) setKeyer(k, false); S[k].a = 0; });
+    if (S.zaal.scene !== 'logo') zaalGo('logo');
+    setPgm(z >= 0 ? z : 'black');
+    logEv('NOODKNOP: logo op alle schermen'); toast('NOODKNOP: logo op alle schermen. Nog een keer = terug');
+  }
+  renderPanic(); renderAll(); updateTbar(); sendTally(true);
+}
+function renderPanic() { const b = $('#panicBtn'); if (b) { b.classList.toggle('on', !!live.panic); b.textContent = live.panic ? 'TERUG NAAR SHOW' : 'NOOD: LOGO'; } }
 function act(a, v) {
   const r = live.mrec;
   if (r) {
@@ -2120,6 +2142,7 @@ $('#cutBtn').addEventListener('click', () => act('cut'));
 $('#autoBtn').addEventListener('click', () => act('auto'));
 $('#ftbBtn').addEventListener('click', () => act('ftb'));
 $('#recBtn').addEventListener('click', () => act('rec'));
+$('#panicBtn').addEventListener('click', () => act('panic'));
 $('#fullBtn').addEventListener('click', openFs);
 /* alleen beeld: de Mac toont alleen de multiview, bedienen doe je op de iPad (afstandsbediening) */
 function setMvOnly(on) {
@@ -2894,7 +2917,7 @@ const KB_ACTIONS = (() => {
   [['ss', 'SSRC'], ['rpl', 'RPL'], ['black', 'BLK'], ['bars', 'BARS']].forEach(([v, n]) => L.push([`pvw:${v}`, `Preview ${n}`, 'Preview']));
   for (let i = 0; i < N; i++) L.push([`pgm:${i}`, `Program ${i + 1}`, 'Program']);
   [['ss', 'SSRC'], ['rpl', 'RPL'], ['black', 'BLK'], ['bars', 'BARS']].forEach(([v, n]) => L.push([`pgm:${v}`, `Program ${n}`, 'Program']));
-  L.push(['cut', 'CUT', 'Overgang'], ['auto', 'AUTO', 'Overgang'], ['ftb', 'FTB', 'Overgang'], ['tbar:+', 'T-bar omlaag', 'Overgang'], ['tbar:-', 'T-bar omhoog', 'Overgang']);
+  L.push(['panic', 'NOODKNOP (logo op alles)', 'Overgang'], ['cut', 'CUT', 'Overgang'], ['auto', 'AUTO', 'Overgang'], ['ftb', 'FTB', 'Overgang'], ['tbar:+', 'T-bar omlaag', 'Overgang'], ['tbar:-', 'T-bar omhoog', 'Overgang']);
   [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH'], ['sting', 'STING']].forEach(([v, n]) => L.push([`style:${v}`, n, 'Overgang']));
   [0.5, 1, 2].forEach((r) => L.push([`rate:${r}`, `Duur ${String(r).replace('.', ',')} s`, 'Overgang']));
   [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']].forEach(([v, n]) => L.push([`tog:${v}`, n, 'Keys']));
@@ -2912,12 +2935,12 @@ const KB_DEFAULT = (() => {
     KeyZ: 'rate:0.5', KeyX: 'rate:1', KeyV: 'rate:2',
     KeyK: 'tog:key', KeyN: 'tog:dsk1', KeyL: 'tog:dsk2', KeyT: 'tog:ticker', KeyS: 'tog:pres', KeyC: 'tog:count', KeyB: 'tog:brb',
     'Alt+Digit1': 'macro:0', 'Alt+Digit2': 'macro:1', 'Alt+Digit3': 'macro:2', 'Alt+Digit4': 'macro:3', 'Alt+Digit5': 'macro:4', 'Alt+Digit6': 'macro:5', 'Alt+Digit7': 'macro:6', 'Alt+Digit8': 'macro:7',
-    KeyP: 'replay', KeyR: 'rec', KeyG: 'still', KeyO: 'fs', BracketLeft: 'pres:prev', BracketRight: 'pres:next', PageUp: 'pres:prev', PageDown: 'pres:next', ArrowLeft: 'pres:prev', ArrowRight: 'pres:next', Home: 'pres:first',
+    Escape: 'panic', KeyP: 'replay', KeyR: 'rec', KeyG: 'still', KeyO: 'fs', BracketLeft: 'pres:prev', BracketRight: 'pres:next', PageUp: 'pres:prev', PageDown: 'pres:next', ArrowLeft: 'pres:prev', ArrowRight: 'pres:next', Home: 'pres:first',
   });
   return m;
 })();
 let kbMap = { ...KB_DEFAULT }, kbShow = true, kbLearn = null;
-try { const k = JSON.parse(localStorage.getItem('regiebank-keys') || 'null'); if (k && k.map) { kbMap = k.map; kbShow = k.show !== false; for (const [c, v] of Object.entries(kbMap)) { if (v === 'tog:score') kbMap[c] = 'tog:pres'; else if (v === 'score:p0') kbMap[c] = 'pres:prev'; else if (v === 'score:p1') kbMap[c] = 'pres:next'; else if (/^score:/.test(v)) delete kbMap[c]; } for (const c of ['PageUp', 'PageDown', 'ArrowLeft', 'ArrowRight', 'Home']) if (!kbMap[c]) kbMap[c] = KB_DEFAULT[c]; } } catch (e) { /* */ }
+try { const k = JSON.parse(localStorage.getItem('regiebank-keys') || 'null'); if (k && k.map) { kbMap = k.map; kbShow = k.show !== false; for (const [c, v] of Object.entries(kbMap)) { if (v === 'tog:score') kbMap[c] = 'tog:pres'; else if (v === 'score:p0') kbMap[c] = 'pres:prev'; else if (v === 'score:p1') kbMap[c] = 'pres:next'; else if (/^score:/.test(v)) delete kbMap[c]; } for (const c of ['PageUp', 'PageDown', 'ArrowLeft', 'ArrowRight', 'Home', 'Escape']) if (!kbMap[c] && !Object.values(kbMap).includes(KB_DEFAULT[c])) kbMap[c] = KB_DEFAULT[c]; } } catch (e) { /* */ }
 const kbSave = () => { try { localStorage.setItem('regiebank-keys', JSON.stringify({ map: kbMap, show: kbShow })); } catch (e) { /* */ } };
 const kbCombo = (e) => `${e.ctrlKey ? 'Ctrl+' : ''}${e.metaKey ? 'Cmd+' : ''}${e.altKey ? 'Alt+' : ''}${e.shiftKey ? 'Shift+' : ''}${e.code}`;
 const KB_NAMES = { Space: 'Spatie', Enter: '↵', NumpadEnter: 'Num↵', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backspace: '⌫', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`', Escape: 'Esc', Tab: 'Tab' };
@@ -2949,7 +2972,7 @@ function keyHints() {
 function kbRun(id) {
   const [a, v] = id.split(':');
   if (a === 'pvw' || a === 'pgm') act(a, parseSrc(v));
-  else if (['cut', 'auto', 'ftb', 'rec', 'replay'].includes(a)) act(a);
+  else if (['cut', 'auto', 'ftb', 'rec', 'replay', 'panic'].includes(a)) act(a);
   else if (a === 'tog') act(S[v].on ? 'off' : 'on', v);
   else if (a === 'style') act('style', v);
   else if (a === 'rate') act('rate', +v);

@@ -26,6 +26,9 @@ button.pgm{background:var(--red);color:#fff}button.pgm small{color:#fde}
 button.pvw{background:var(--green);color:#fff}button.pvw small{color:#dfe}
 button.on{background:var(--amber);color:#1a1000}
 button.big{height:64px;font-size:17px}
+button.panic{width:100%;margin:4px 0 6px;background:#3a0d0d;color:#ff8a80;border:1px solid #7a1c1c;font-weight:700;letter-spacing:.08em}
+button.panic.on{background:#d32f2f;color:#fff;animation:pb 1s steps(2) infinite}
+@keyframes pb{50%{background:#7a1010}}
 button:active{filter:brightness(1.3)}
 button.empty{opacity:.4}
 .score{font:500 15px ui-monospace,Menlo,monospace;background:#0c0c0c;padding:8px 10px;border-radius:2px;margin-bottom:6px;white-space:pre}
@@ -157,6 +160,7 @@ nav.views button{height:44px}
   </div>
 </div>
 <div id="vCtl"><div class="cols"><div>
+<button class="big panic" data-a="panic" id="panic">NOOD: LOGO OP ALLES</button>
 <h2>PROGRAMMA</h2><div id="pgm" class="grid bus"></div>
 <h2>PREVIEW</h2><div id="pvw" class="grid bus"></div>
 <h2>OVERGANG</h2>
@@ -327,6 +331,7 @@ nav.views button{height:44px}
       if (keepM) selM.value = keepM; if (keepI) selI.value = keepI;
     }
     $('#ftb').classList.toggle('on', !!T.ftb);
+    { const pb = $('#panic'); pb.classList.toggle('on', !!T.panic); pb.textContent = T.panic ? 'TERUG NAAR DE SHOW' : 'NOOD: LOGO OP ALLES'; }
     $('#recBtn').classList.toggle('on', !!T.rec); $('#rec').classList.toggle('on', !!T.rec);
     $('#ctStart').classList.toggle('on', !!T.count);
     $('#score').textContent = T.pres && T.pres.n ? `${T.pres.name || 'Presentatie'} · dia ${T.pres.idx + 1} van ${T.pres.n}` : 'Geen presentatie geladen (laad hem op de regie bij Graphics)';
