@@ -26,7 +26,7 @@ const defMacros = () => Array.from({ length: 8 }, (_, i) => ({ name: `Macro ${i 
 const S = {
   inputs: defInputs(),
   pgm: 6, pvw: 0, prog: 0, auto: false, tFromTop: true, stingRun: false,
-  trans: { style: 'mix', wipe: 'h', dip: '#000000', rate: 1 },
+  trans: { style: 'mix', wipe: 'h', dip: '#000000', rate: 1, dve: 'slide', dir: 'l', soft: 0, bw: 0, bc: '#ffffff' },
   sting: { mediaId: '', cut: 0.5, luma: false },
   ftb: { on: false, a: 0 },
   key: { on: false, a: 0, src: 0, mode: 'pip', size: 0.33, x: 0.62, y: -0.55, border: 4, bcolor: '#ffffff', kcolor: '#00ff00', sim: 0.18, smooth: 0.10, spill: 0.5 },
@@ -785,12 +785,8 @@ function handleCtl(m) {
   else if (a === 'assign' && Array.isArray(v) && S.inputs[v[0]] && (live.media || []).some((m) => m.id === v[1])) {
     const i = v[0]; S.inputs[i].type = 'video'; attachMedia(i, v[1]).then(() => { renderAll(); sendTally(true); }); save(); renderAll();
   }
-  else if (a === 'tbar' && !S.stingRun) {
-    const p = clamp(+v || 0, 0, 1);
-    if (S.prog === 0 && p > 0) onAirStart(S.pvw);
-    S.auto = false; S.prog = p;
-    if (p >= 0.999) finishTrans(); else updateTbar();
-  }
+  else if (a === 'tbar' && !S.stingRun) tbarSet(clamp(+v || 0, 0, 1));
+  else if (a === 'pt') ptToggle(v === undefined || v === null ? !live.pt : !!v);
   else if (a === 'count') { if (v === 'start') countStart(); else if (v === 'pause') countPause(); else if (v === 'reset') countReset(); if (paneOn('keys')) renderKeysPane(); }
   sendTally(true);
 }
@@ -804,7 +800,7 @@ function sendTally(force) {
     bus: { pgm: S.pgm, pvw: S.pvw }, keyers: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
     ftb: S.ftb.on, panic: !!live.panic, test: !!live.test, ...(Date.now() - (live.ctlLast || 0) < 20000 && typeof ctlTally === 'function' ? ctlTally() : {}), db: typeof dbTally === 'function' ? dbTally() : null, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
-    style: S.trans.style, rate: S.trans.rate, prog: Math.round(S.prog * 100) / 100, tTop: S.tFromTop,
+    style: S.trans.style, rate: S.trans.rate, prog: Math.round(curP() * 100) / 100, pt: !!live.pt, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
     zaal: { scene: S.zaal.scene, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief },
     vids: S.inputs.map((x, i) => {
@@ -1135,22 +1131,55 @@ function noSignal(x, w, h, msg) {
 const involves = (src, i) => src === i || (src === 'ss' && ssBoxes().includes(i));
 
 /* ================= transitions (2D) ================= */
-function drawAt(x, src, w, h, t, ox) { x.save(); x.translate(ox, 0); drawSrc(x, src, w, h, t); x.restore(); }
+function drawAt(x, src, w, h, t, ox, oy = 0) { x.save(); x.translate(ox, oy); drawSrc(x, src, w, h, t); x.restore(); }
+/* DVE: per beeld een verschuiving, schaal, draaiing en doorzichtigheid (zelfde voor 2D en GPU) */
+const DIRS = { l: [-1, 0], r: [1, 0], u: [0, -1], d: [0, 1] };
+const easeIO = (p) => (p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p));
+function dvePlan(style, p, w, h) {
+  const tr = S.trans, [dx, dy] = DIRS[tr.dir] || DIRS.l, e = easeIO(p), A = { ox: 0, oy: 0, s: 1, r: 0, a: 1 }, B = { ...A };
+  let back = 'A', dark = 0;
+  if (style === 'push') { Object.assign(A, { ox: dx * w * e, oy: dy * h * e }); Object.assign(B, { ox: dx * w * (e - 1), oy: dy * h * (e - 1) }); }
+  else switch (tr.dve) {
+    case 'zoom': { const q = 1 - (1 - p) ** 3; Object.assign(B, { s: 0.05 + 0.95 * q, a: Math.min(1, p * 3) }); dark = 0.4 * e; break; }
+    case 'spin': Object.assign(B, { s: 0.02 + 0.98 * e, r: (1 - e) * Math.PI * 1.5, a: Math.min(1, p * 4) }); dark = 0.45 * e; break;
+    case 'swoosh': back = 'B'; Object.assign(A, { ox: dx * w * 1.15 * p * p, oy: dy * h * 1.15 * p * p, s: 1 - 0.3 * p, r: (dx || dy) * 0.12 * p }); dark = 0.45 * (1 - e); break;
+    case 'squeeze': back = 'B'; Object.assign(A, { s: Math.max(0.001, 1 - e), a: Math.min(1, (1 - p) * 3) }); dark = 0.45 * (1 - e); break;
+    default: Object.assign(B, { ox: -dx * w * (1 - e), oy: -dy * h * (1 - e) }); dark = 0.35 * e; /* slide: nieuw beeld schuift over het oude */
+  }
+  return { A, B, back, dark };
+}
+function drawXf(x, src, w, h, t, f) {
+  if (f.a <= 0 || f.s <= 0) return;
+  x.save(); x.globalAlpha = f.a; x.translate(w / 2 + f.ox, h / 2 + f.oy); if (f.r) x.rotate(f.r); if (f.s !== 1) x.scale(f.s, f.s); x.translate(-w / 2, -h / 2);
+  drawSrc(x, src, w, h, t); x.restore();
+}
+function wipePath(x, w, h, p, pad) {
+  const tr = S.trans, m = (a, b) => a + (b - a) * p; x.beginPath();
+  if (tr.wipe === 'h') x.rect(0, 0, m(-pad, w + pad), h);
+  else if (tr.wipe === 'v') x.rect(0, 0, w, m(-pad, h + pad));
+  else if (tr.wipe === 'circle') x.arc(w / 2, h / 2, Math.max(0, m(-pad, Math.hypot(w, h) / 2 + pad)), 0, Math.PI * 2);
+  else if (tr.wipe === 'barn') { const hw = Math.max(0, m(-pad, w / 2 + pad)); x.rect(w / 2 - hw, 0, hw * 2, h); }
+  else if (tr.wipe === 'box') { const hw = Math.max(0, m(-pad, w / 2 + pad)), hh = hw * h / w; x.rect(w / 2 - hw, h / 2 - hh, hw * 2, hh * 2); }
+  else { const r = Math.max(0, m(-pad, (w + h) / 2 + pad)); x.moveTo(w / 2, h / 2 - r); x.lineTo(w / 2 + r, h / 2); x.lineTo(w / 2, h / 2 + r); x.lineTo(w / 2 - r, h / 2); x.closePath(); }
+}
 function drawTransition(x, a, b, p, w, h, t) {
   const tr = S.trans, style = tr.style === 'sting' ? 'mix' : tr.style;
   if (style === 'mix') { drawSrc(x, a, w, h, t); x.globalAlpha = p; drawSrc(x, b, w, h, t); x.globalAlpha = 1; }
   else if (style === 'dip') {
     drawSrc(x, p < 0.5 ? a : b, w, h, t);
     x.globalAlpha = p < 0.5 ? p * 2 : (1 - p) * 2; x.fillStyle = tr.dip; x.fillRect(0, 0, w, h); x.globalAlpha = 1;
-  } else if (style === 'push') { drawAt(x, a, w, h, t, -w * p); drawAt(x, b, w, h, t, w * (1 - p)); }
-  else {
+  } else if (style === 'push' || style === 'dve') {
+    const P = dvePlan(style, p, w, h), bg = P.back === 'A' ? [a, P.A] : [b, P.B], fg = P.back === 'A' ? [b, P.B] : [a, P.A];
+    x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
+    drawXf(x, bg[0], w, h, t, bg[1]);
+    if (P.dark > 0) { x.globalAlpha = P.dark; x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.globalAlpha = 1; }
+    drawXf(x, fg[0], w, h, t, fg[1]);
+  } else {
+    const k = w / 1920, soft = (tr.soft || 0) * k, bw = (tr.bw || 0) * k, pad = soft + bw + 1;
     drawSrc(x, a, w, h, t);
-    x.save(); x.beginPath();
-    if (tr.wipe === 'h') x.rect(0, 0, w * p, h);
-    else if (tr.wipe === 'v') x.rect(0, 0, w, h * p);
-    else if (tr.wipe === 'circle') x.arc(w / 2, h / 2, Math.hypot(w, h) / 2 * p, 0, Math.PI * 2);
-    else { const r = (w + h) / 2 * p * 1.05; x.moveTo(w / 2, h / 2 - r); x.lineTo(w / 2 + r, h / 2); x.lineTo(w / 2, h / 2 + r); x.lineTo(w / 2 - r, h / 2); x.closePath(); }
+    x.save(); wipePath(x, w, h, p, pad);
     x.clip(); drawSrc(x, b, w, h, t); x.restore();
+    if (bw > 0) { x.save(); wipePath(x, w, h, p, pad); x.lineWidth = bw; x.strokeStyle = tr.bc || '#fff'; x.stroke(); x.restore(); }
   }
 }
 
@@ -1426,6 +1455,7 @@ function compose(x, w, h, t, isPgm) {
     const el = live.sting?.el;
     if (el) { x.save(); if (S.sting.luma) x.globalCompositeOperation = 'screen'; x.drawImage(el, 0, 0, w, h); x.restore(); }
   } else if (isPgm) { if (S.prog > 0) drawTransition(x, S.pgm, S.pvw, S.prog, w, h, t); else drawSrc(x, S.pgm, w, h, t); }
+  else if (live.pt && live.ptP > 0) drawTransition(x, S.pgm, S.pvw, live.ptP, w, h, t);
   else drawSrc(x, S.pvw, w, h, t);
   drawKey(x, w, h, t, isPgm ? S.key.a : (S.key.on ? 1 : 0));
   drawOverlays(x, w, h, t, isPgm);
@@ -1482,6 +1512,22 @@ function srcGL(src, x, y, w, h, alpha, extra = {}) {
   const gc = genCanvas(src), tex = g.tex('gen' + String(src), gc, gen[String(src)]?.v ?? undefined);
   return tex ? g.draw({ tex, x, y, w, h, alpha, ...extra }) : black();
 }
+function transGL(a, b, p, vw, vh) {
+  const g = live.gl, tr = S.trans, style = tr.style === 'sting' ? 'mix' : tr.style;
+  const full = (src, alpha, extra) => srcGL(src, 0, 0, vw, vh, alpha, extra);
+  if (style === 'mix') { full(a, 1); full(b, p); }
+  else if (style === 'dip') { full(p < 0.5 ? a : b, 1); const [r, gg, bb] = hexRgb(tr.dip); g.draw({ color: [r / 255, gg / 255, bb / 255, 1], alpha: p < 0.5 ? p * 2 : (1 - p) * 2 }); }
+  else if (style === 'push' || style === 'dve') {
+    const P = dvePlan(style, p, vw, vh);
+    const put = (src, f) => { if (f.a <= 0 || f.s <= 0) return; const w2 = vw * f.s, h2 = vh * f.s; srcGL(src, (vw - w2) / 2 + f.ox, (vh - h2) / 2 + f.oy, w2, h2, f.a, f.r ? { rot: f.r } : undefined); };
+    if (P.back === 'A') put(a, P.A); else put(b, P.B);
+    if (P.dark > 0) g.draw({ color: [0, 0, 0, 1], alpha: P.dark });
+    if (P.back === 'A') put(b, P.B); else put(a, P.A);
+  } else {
+    const k = vw / 1920, [r, gg, bb] = hexRgb(tr.bc || '#ffffff');
+    full(a, 1); full(b, 1, { wipe: { type: tr.wipe, p, soft: (tr.soft || 0) * k, bw: (tr.bw || 0) * k, bc: [r / 255, gg / 255, bb / 255] } });
+  }
+}
 function composeGL(isPgm, rx = 0, ry = 0, vw = W, vh = H, main = true) {
   const g = live.gl;
   g.viewport(rx, ry, vw, vh, glC.height);
@@ -1490,13 +1536,9 @@ function composeGL(isPgm, rx = 0, ry = 0, vw = W, vh = H, main = true) {
     full(stingBg(), 1);
     const el = live.sting?.el;
     if (el && el.readyState >= 2) { const tex = g.tex('sting', el, frameVer(el)); if (tex) g.draw({ tex, luma: S.sting.luma }); }
-  } else if (isPgm && S.prog > 0) {
-    const p = S.prog, a = S.pgm, b = S.pvw, tr = S.trans, style = tr.style === 'sting' ? 'mix' : tr.style;
-    if (style === 'mix') { full(a, 1); full(b, p); }
-    else if (style === 'dip') { full(p < 0.5 ? a : b, 1); const [r, gg, bb] = hexRgb(tr.dip); g.draw({ color: [r / 255, gg / 255, bb / 255, 1], alpha: p < 0.5 ? p * 2 : (1 - p) * 2 }); }
-    else if (style === 'push') { srcGL(a, -vw * p, 0, vw, vh, 1); srcGL(b, vw * (1 - p), 0, vw, vh, 1); }
-    else { full(a, 1); full(b, 1, { wipe: { type: tr.wipe, p } }); }
-  } else full(isPgm ? S.pgm : S.pvw, 1);
+  } else if (isPgm && S.prog > 0) transGL(S.pgm, S.pvw, S.prog, vw, vh);
+  else if (!isPgm && live.pt && live.ptP > 0) transGL(S.pgm, S.pvw, live.ptP, vw, vh);
+  else full(isPgm ? S.pgm : S.pvw, 1);
   const ka = isPgm ? S.key.a : (S.key.on ? 1 : 0), k = S.key;
   if (ka > 0 && k.src != null) {
     const [rx, ry, rw, rh] = keyRect(vw, vh);
@@ -1679,6 +1721,7 @@ function setPgm(src) { if (live.test && src !== 'bars') { const t = live.test; l
 function cut() { if (live.test) testCard(false); stopSting(); const a = S.pgm; S.pgm = S.pvw; S.pvw = a; S.prog = 0; S.auto = false; onAirStart(S.pgm); cueAfterCut(); renderBuses(); updateTbar(); logPgm(); }
 function finishTrans() { stopSting(); const a = S.pgm; S.pgm = S.pvw; S.pvw = a; S.prog = 0; S.auto = false; S.tFromTop = !S.tFromTop; cueAfterCut(); renderBuses(); updateTbar(); logPgm(); }
 function auto() {
+  if (live.pt) { if (S.prog > 0 || S.stingRun) return; if (live.ptP >= 0.999) live.ptP = 0; live.ptAuto = true; updateTbar(); return; }
   if (S.auto || S.stingRun) return;
   if (S.trans.style === 'sting' && S.prog === 0) {
     if (live.sting?.ready) { const v = live.sting.el; v.currentTime = 0; v.play().catch(() => {}); S.stingRun = true; onAirStart(S.pvw); $('#autoBtn').classList.add('lit'); return; }
@@ -1763,11 +1806,30 @@ function act(a, v) {
 
 /* ================= T-bar ================= */
 const tbar = $('#tbar'), thandle = $('.thandle', tbar);
+/* PREV TRANS: AUTO en de hendel spelen de overgang af op het previewscherm; programma blijft staan */
+const curP = () => (live.pt ? live.ptP || 0 : S.prog);
+function tbarSet(p) {
+  if (live.pt) { live.ptAuto = false; live.ptP = p; if (p >= 0.999) ptDone(); else updateTbar(); return; }
+  if (S.prog === 0 && p > 0) onAirStart(S.pvw);
+  S.auto = false; S.prog = p;
+  if (p >= 0.999) finishTrans(); else updateTbar();
+}
+function ptDone() { live.ptP = 0; live.ptAuto = false; S.tFromTop = !S.tFromTop; updateTbar(); sendTally(true); }
+function ptToggle(on) {
+  on = !!on; if (!!live.pt === on) return;
+  if (on && (S.prog > 0 || S.auto || S.stingRun)) { toast('Wacht tot de overgang klaar is'); return; }
+  live.pt = on; live.ptP = 0; live.ptAuto = false;
+  logEv(`PREV TRANS ${on ? 'aan' : 'uit'}`);
+  if (on) toast('PREV TRANS aan: AUTO en de hendel proberen de overgang op preview. CUT gaat wél live.');
+  updateTbar(); sendTally(true);
+}
 function updateTbar() {
-  const p = S.prog, pos = S.tFromTop ? p : 1 - p;
+  const p = curP(), pos = S.tFromTop ? p : 1 - p;
   thandle.style.top = `${pos * (tbar.clientHeight - thandle.offsetHeight)}px`;
   tbar.setAttribute('aria-valuenow', Math.round(p * 100));
-  $('#autoBtn').classList.toggle('lit', S.auto || S.stingRun);
+  $('#autoBtn').classList.toggle('lit', S.auto || S.stingRun || !!live.ptAuto);
+  $('#autoBtn').classList.toggle('pt', !!live.pt); tbar.classList.toggle('pt', !!live.pt);
+  const pb = $('#ptBtn'); if (pb) pb.classList.toggle('on', !!live.pt);
 }
 let tbDrag = null;
 function tbarMove(e) {
@@ -1775,11 +1837,10 @@ function tbarMove(e) {
   const pos0 = S.tFromTop ? tbDrag.p : 1 - tbDrag.p;
   const pos = clamp(pos0 + (e.clientY - tbDrag.y) / range, 0, 1);
   const p = S.tFromTop ? pos : 1 - pos;
-  if (S.prog === 0 && p > 0) onAirStart(S.pvw);
-  S.auto = false; S.prog = p;
-  if (p >= 0.999) { tbDrag = null; finishTrans(); } else updateTbar();
+  if (p >= 0.999) tbDrag = null;
+  tbarSet(p);
 }
-tbar.addEventListener('pointerdown', (e) => { if (S.stingRun) return; tbar.setPointerCapture(e.pointerId); S.auto = false; tbDrag = { y: e.clientY, p: S.prog }; updateTbar(); });
+tbar.addEventListener('pointerdown', (e) => { if (S.stingRun) return; tbar.setPointerCapture(e.pointerId); if (live.pt) live.ptAuto = false; else S.auto = false; tbDrag = { y: e.clientY, p: curP() }; updateTbar(); });
 tbar.addEventListener('pointermove', (e) => { if (tbDrag) tbarMove(e); });
 tbar.addEventListener('pointerup', () => { tbDrag = null; });
 tbar.addEventListener('pointercancel', () => { tbDrag = null; });
@@ -2206,7 +2267,8 @@ function keyHintsSoon() { if (khT) return; khT = requestAnimationFrame(() => { k
 const parseSrc = (v) => (/^\d$/.test(v) ? +v : v);
 $('#pgmBus').addEventListener('click', (e) => { const b = e.target.closest('.bk'); if (b) act('pgm', parseSrc(b.dataset.s)); });
 $('#pvwBus').addEventListener('click', (e) => { const b = e.target.closest('.bk'); if (b) act('pvw', parseSrc(b.dataset.s)); });
-const STYLES = [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH'], ['sting', 'STING']];
+const STYLES = [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH'], ['dve', 'DVE'], ['sting', 'STING']];
+const DVES = [['slide', 'Inschuiven'], ['zoom', 'Inzoomen'], ['spin', 'Draaien'], ['swoosh', 'Wegzwiepen'], ['squeeze', 'Wegknijpen']];
 const RATES = [0.5, 1, 2];
 function renderTransSel() {
   $('#styles').innerHTML = STYLES.map(([k, n]) => `<button data-st="${k}" class="${S.trans.style === k ? 'on' : ''}">${n}</button>`).join('');
@@ -2218,6 +2280,7 @@ function renderMacroBtns() {
   keyHintsSoon();
 }
 $('#styles').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act('style', b.dataset.st); });
+$('#ptBtn')?.addEventListener('click', () => { ptToggle(!live.pt); if (paneOn('keys')) renderKeysPane(); });
 $('#rates').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act('rate', +b.dataset.r); });
 $('#macroBtns').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) runMacro(+b.dataset.m); });
 function renderKeys() { $$('.key[data-k]').forEach((b) => b.classList.toggle('on', S[b.dataset.k].on)); }
@@ -2581,13 +2644,20 @@ function renderKeysPane() {
     <div class="row"><label>Achtergrond</label><input type="color" data-f="bg" value="${esc(bb.bg)}"></div>
   </div>
   <div class="card" data-g="trans"><h3>Overgang</h3>
-    ${tr.style === 'wipe' ? `<div class="row"><label>Patroon</label>${[['h', 'Horizontaal'], ['v', 'Verticaal'], ['circle', 'Cirkel'], ['diamond', 'Ruit']].map(([v, n]) => `<button class="sbtn ${tr.wipe === v ? 'on' : ''}" data-wipe="${v}">${n}</button>`).join('')}</div>` : ''}
+    ${tr.style === 'wipe' ? `<div class="row"><label>Patroon</label>${[['h', 'Horizontaal'], ['v', 'Verticaal'], ['circle', 'Cirkel'], ['diamond', 'Ruit'], ['barn', 'Deur'], ['box', 'Kader']].map(([v, n]) => `<button class="sbtn ${tr.wipe === v ? 'on' : ''}" data-wipe="${v}">${n}</button>`).join('')}</div>
+      ${rng('soft', 'Zachte rand', 0, 300, 5, tr.soft || 0, 'px')}
+      ${rng('bw', 'Kader', 0, 60, 1, tr.bw || 0, 'px')}
+      ${(tr.bw || 0) > 0 ? `<div class="row"><label>Kaderkleur</label><input type="color" data-f="bc" value="${esc(tr.bc || '#ffffff')}"></div>` : ''}
+      ${!live.gl && (tr.soft || 0) > 0 ? '<p class="note warn">Zachte rand werkt alleen met de grafische chip aan (Instellingen).</p>' : ''}` : ''}
+    ${tr.style === 'dve' ? `<div class="row"><label>Beweging</label>${DVES.map(([v, n]) => `<button class="sbtn ${(tr.dve || 'slide') === v ? 'on' : ''}" data-dve="${v}">${n}</button>`).join('')}</div>` : ''}
+    ${tr.style === 'push' || (tr.style === 'dve' && ['slide', 'swoosh'].includes(tr.dve || 'slide')) ? `<div class="row"><label>Richting</label>${[['l', '← Links'], ['r', 'Rechts →'], ['u', '↑ Omhoog'], ['d', 'Omlaag ↓']].map(([v, n]) => `<button class="sbtn ${(tr.dir || 'l') === v ? 'on' : ''}" data-dir="${v}">${n}</button>`).join('')}</div>` : ''}
     ${tr.style === 'dip' ? `<div class="row"><label>Dipkleur</label><input type="color" data-f="dip" value="${esc(tr.dip)}"></div>` : ''}
     ${tr.style === 'sting' ? `<div class="row"><label>Stinger</label>${mediaSel('video', S.sting.mediaId, 'sting')}</div>
       <div class="row"><label>Wisselpunt</label><input type="range" data-sf="cut" min="0.1" max="0.9" step="0.05" value="${S.sting.cut}"><span class="val">${Math.round(S.sting.cut * 100)}%</span></div>
       <div class="row"><button class="sbtn ${S.sting.luma ? 'on' : ''}" data-sluma>Zwart doorzichtig</button><span class="note">${live.sting?.ready ? 'Klaar' : S.sting.mediaId ? 'Laden…' : 'Geen video gekozen'}</span></div>
       <p class="note">Gebruik een video met een doorzichtige achtergrond, of met een zwarte achtergrond en "Zwart doorzichtig". Start met AUTO.</p>` : ''}
-    ${['mix', 'push'].includes(tr.style) ? '<p class="note">Geen extra instellingen.</p>' : ''}
+    ${tr.style === 'mix' ? '<p class="note">Geen extra instellingen.</p>' : ''}
+    <div class="row"><button class="sbtn ${live.pt ? 'on pt' : ''}" data-ptk>PREV TRANS</button><span class="note">Overgang eerst op het previewscherm proberen; er gaat niets live.</span></div>
     <p class="note">Sneltoetsen: zie het tabblad Toetsen.</p>
   </div>`;
 }
@@ -2666,6 +2736,7 @@ keyForm.addEventListener('input', (e) => {
   o[f] = e.target.type === 'range' ? +e.target.value : e.target.value;
   if (e.target.type === 'range') e.target.nextElementSibling.textContent = FMT[e.target.dataset.fmt](+e.target.value);
   if (g === 'count' && f === 'mins' && !S.count.running) S.count.remain = S.count.mins * 60;
+  if (g === 'trans' && f === 'bw' && (o.bw > 0) !== !!keyForm.querySelector('[data-f="bc"]')) setTimeout(renderKeysPane, 0);
   save();
 });
 async function loadLogo(id) {
@@ -2717,6 +2788,9 @@ keyForm.addEventListener('click', (e) => {
   else if (ds.zpt) S.zaal.ptitle = ds.zpt;
   else if (ds.corner) S.dsk2.corner = ds.corner;
   else if (ds.wipe) S.trans.wipe = ds.wipe;
+  else if (ds.dve) S.trans.dve = ds.dve;
+  else if (ds.dir) S.trans.dir = ds.dir;
+  else if (ds.ptk !== undefined) { ptToggle(!live.pt); renderKeysPane(); return; }
   else if (ds.sluma !== undefined) S.sting.luma = !S.sting.luma;
   else if (ds.pmode) S.pres.mode = ds.pmode;
   else if (ds.psrc === 'file') S.pres.src = 'file';
@@ -3040,7 +3114,8 @@ const KB_ACTIONS = (() => {
   for (let i = 0; i < N; i++) L.push([`pgm:${i}`, `Program ${i + 1}`, 'Program']);
   [['ss', 'SSRC'], ['rpl', 'RPL'], ['black', 'BLK'], ['bars', 'BARS']].forEach(([v, n]) => L.push([`pgm:${v}`, `Program ${n}`, 'Program']));
   L.push(['db:next', 'Draaiboek volgende', 'Draaiboek'], ['db:prev', 'Draaiboek vorige', 'Draaiboek'], ['panic', 'NOODKNOP (logo op alles)', 'Overgang'], ['cut', 'CUT', 'Overgang'], ['auto', 'AUTO', 'Overgang'], ['ftb', 'FTB', 'Overgang'], ['tbar:+', 'T-bar omlaag', 'Overgang'], ['tbar:-', 'T-bar omhoog', 'Overgang']);
-  [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH'], ['sting', 'STING']].forEach(([v, n]) => L.push([`style:${v}`, n, 'Overgang']));
+  STYLES.forEach(([v, n]) => L.push([`style:${v}`, n, 'Overgang']));
+  L.push(['pt', 'PREV TRANS aan/uit', 'Overgang']);
   [0.5, 1, 2].forEach((r) => L.push([`rate:${r}`, `Duur ${String(r).replace('.', ',')} s`, 'Overgang']));
   [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']].forEach(([v, n]) => L.push([`tog:${v}`, n, 'Keys']));
   for (let i = 0; i < 8; i++) L.push([`macro:${i}`, `Macro ${i + 1}`, "Macro's"]);
@@ -3053,7 +3128,7 @@ const KB_DEFAULT = (() => {
   Object.assign(m, {
     Digit9: 'pvw:ss', 'Shift+Digit9': 'pgm:ss', Digit0: 'pvw:black', 'Shift+Digit0': 'pgm:black', Minus: 'pvw:rpl', 'Shift+Minus': 'pgm:rpl',
     Space: 'cut', Enter: 'auto', NumpadEnter: 'auto', Numpad0: 'cut', KeyF: 'ftb', ArrowDown: 'tbar:+', ArrowUp: 'tbar:-',
-    KeyQ: 'style:mix', KeyW: 'style:dip', KeyE: 'style:wipe', KeyA: 'style:push', KeyD: 'style:sting',
+    KeyQ: 'style:mix', KeyW: 'style:dip', KeyE: 'style:wipe', KeyA: 'style:push', KeyD: 'style:sting', KeyY: 'style:dve', KeyU: 'pt',
     KeyZ: 'rate:0.5', KeyX: 'rate:1', KeyV: 'rate:2',
     KeyK: 'tog:key', KeyN: 'tog:dsk1', KeyL: 'tog:dsk2', KeyT: 'tog:ticker', KeyS: 'tog:pres', KeyC: 'tog:count', KeyB: 'tog:brb',
     'Alt+Digit1': 'macro:0', 'Alt+Digit2': 'macro:1', 'Alt+Digit3': 'macro:2', 'Alt+Digit4': 'macro:3', 'Alt+Digit5': 'macro:4', 'Alt+Digit6': 'macro:5', 'Alt+Digit7': 'macro:6', 'Alt+Digit8': 'macro:7',
@@ -3103,10 +3178,9 @@ function kbRun(id) {
   else if (a === 'tbar') {
     if (S.stingRun) return;
     const dpos = v === '+' ? 0.1 : -0.1, dp = S.tFromTop ? dpos : -dpos;
-    if (S.prog === 0 && dp > 0) onAirStart(S.pvw);
-    S.auto = false; S.prog = clamp(S.prog + dp, 0, 1);
-    if (S.prog >= 0.999) finishTrans(); else updateTbar();
+    tbarSet(clamp(curP() + dp, 0, 1));
   }
+  else if (a === 'pt') ptToggle(!live.pt);
   else if (a === 'still') still();
   else if (a === 'fs') { if ($('#fs').hidden) openFs(); else closeFs(); }
   else if (a === 'pres') presGo(v);
@@ -3210,6 +3284,7 @@ function frame2(now) {
     if (!v || v.ended || (isFinite(d) && v.currentTime >= d - 0.04)) finishTrans();
     else { S.prog = isFinite(d) && d > 0 ? clamp(v.currentTime / d, 0, 0.999) : 0; updateTbar(); }
   } else if (S.auto) { S.prog += dt / S.trans.rate; if (S.prog >= 1) finishTrans(); else updateTbar(); }
+  if (live.ptAuto) { live.ptP = (live.ptP || 0) + dt / S.trans.rate; if (live.ptP >= 1) ptDone(); else updateTbar(); }
   approach(S.ftb, dt, S.trans.rate);
   for (const k of KEYERS) approach(S[k], dt, k === 'brb' ? 0.6 : 0.35);
   setCls('#ftbBtn', 'blink', S.ftb.on);
