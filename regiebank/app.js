@@ -755,6 +755,7 @@ function openPanel() {
 function handleCtl(m) {
   const { a, v } = m;
   live.ctlLast = Date.now(); if (a === 'ping') return;
+  if (a === 'test') { testCard(!live.test); return; }
   if (['pvw', 'pgm'].includes(a)) act(a, typeof v === 'string' && /^\d$/.test(v) ? +v : v);
   else if (['cut', 'auto', 'ftb', 'rec', 'replay', 'panic'].includes(a)) act(a);
   else if (a === 'ptz') act('ptz', v);
@@ -794,7 +795,7 @@ function sendTally(force) {
   const msg = {
     type: 'tally', pgm, pvw, names: S.inputs.map((x) => x.name),
     bus: { pgm: S.pgm, pvw: S.pvw }, keyers: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
-    ftb: S.ftb.on, panic: !!live.panic, db: typeof dbTally === 'function' ? dbTally() : null, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
+    ftb: S.ftb.on, panic: !!live.panic, test: !!live.test, db: typeof dbTally === 'function' ? dbTally() : null, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(S.prog * 100) / 100, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
@@ -1015,6 +1016,47 @@ function drawBars(x, w, h) {
   x.fillStyle = '#fff'; x.fillRect(w * 0.18, h * 0.83, w * 0.18, h);
   x.fillStyle = '#32006a'; x.fillRect(w * 0.36, h * 0.83, w * 0.18, h);
   x.fillStyle = '#131313'; x.fillRect(w * 0.54, h * 0.83, w, h);
+  if (live.test) testOverlay(x, w, h);
+}
+/* testkaart: randen (valt er iets weg op de tv?), veilige zones, cirkel (scheef/uitgerekt?) en fijne lijnen (scherp?) */
+function testOverlay(x, w, h) {
+  const u = h / 1080; x.save();
+  x.strokeStyle = '#fff'; x.lineWidth = Math.max(2, 3 * u); x.strokeRect(x.lineWidth / 2, x.lineWidth / 2, w - x.lineWidth, h - x.lineWidth);
+  x.setLineDash([12 * u, 10 * u]); x.lineWidth = 2 * u;
+  for (const f of [0.05, 0.1]) { x.strokeStyle = f === 0.05 ? '#fff' : '#ffd23f'; x.strokeRect(w * f, h * f, w * (1 - 2 * f), h * (1 - 2 * f)); }
+  x.setLineDash([]);
+  x.fillStyle = '#fff'; const a = 46 * u;
+  for (const [cx, cy, dx, dy] of [[0, 0, 1, 1], [w, 0, -1, 1], [0, h, 1, -1], [w, h, -1, -1]]) { x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + dx * a, cy); x.lineTo(cx, cy + dy * a); x.closePath(); x.fill(); }
+  x.strokeStyle = '#fff'; x.lineWidth = 4 * u; x.beginPath(); x.arc(w / 2, h / 2, h * 0.36, 0, 7); x.stroke();
+  x.beginPath(); x.moveTo(w / 2 - 40 * u, h / 2); x.lineTo(w / 2 + 40 * u, h / 2); x.moveTo(w / 2, h / 2 - 40 * u); x.lineTo(w / 2, h / 2 + 40 * u); x.stroke();
+  /* fijne lijnen: 1, 2 en 4 pixels breed */
+  const gx = w / 2 - 330 * u, gy = h / 2 + 70 * u;
+  [1, 2, 4].forEach((lw, k) => { for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#000' : '#fff'; x.fillRect(Math.round(gx + k * 230 * u + i * lw), gy, lw, 70 * u); } x.fillStyle = '#fff'; x.font = `600 ${18 * u}px "IBM Plex Sans Condensed",sans-serif`; x.textAlign = 'left'; x.textBaseline = 'top'; x.fillText(`${lw} px`, gx + k * 230 * u, gy + 76 * u); });
+  const pw = 760 * u, ph = 120 * u; x.fillStyle = 'rgba(0,0,0,.82)'; x.fillRect(w / 2 - pw / 2, h / 2 - ph - 20 * u, pw, ph);
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `700 ${44 * u}px "IBM Plex Sans Condensed",sans-serif`; x.fillText('REGIEBANK · TESTBEELD', w / 2, h / 2 - ph * 0.68 - 20 * u);
+  x.font = `500 ${26 * u}px "IBM Plex Mono",monospace`; x.fillText(`${w}×${h} · toon 1 kHz −18 dB`, w / 2, h / 2 - ph * 0.26 - 20 * u);
+  x.restore();
+}
+/* testbeeld + toon aan/uit: zet het testbeeld op programma met een 1 kHz-piep, en daarna weer terug zoals het was */
+function testCard(on) {
+  if (!!live.test === !!on) return;
+  if (on) {
+    live.test = { prev: S.pgm };
+    setPgm('bars');
+    try {
+      const ac = ensureAudio(), o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = 1000; g.gain.value = dbToGain(-18); o.connect(g); g.connect(live.nodes.master.gain); o.start();
+      Object.assign(live.test, { o, g });
+    } catch (e) { /* geen geluid */ }
+    logEv('Testbeeld + toon aan'); toast('Testbeeld + toon (1 kHz) staan op programma. Nog een keer = terug');
+  } else {
+    const t = live.test; live.test = null;
+    try { t.o?.stop(); t.g?.disconnect(); } catch (e) { /* */ }
+    if (S.pgm === 'bars' && t.prev !== 'bars') setPgm(t.prev);
+    logEv('Testbeeld uit'); toast('Testbeeld uit');
+  }
+  $('#testBtn')?.classList.toggle('on', !!live.test); sendTally(true);
 }
 function drawClock(x, w, h) {
   x.fillStyle = '#0a0a0a'; x.fillRect(0, 0, w, h);
@@ -1386,7 +1428,7 @@ function genCanvas(src) {
 /* stilstaande bronnen (testbeeld) maar één keer tekenen; de klok alleen als de tijd verspringt */
 function genVer(src) {
   const inp = typeof src === 'number' ? S.inputs[src] : null;
-  if (src === 'bars' || inp?.type === 'bars') return 'bars';
+  if (src === 'bars' || inp?.type === 'bars') return live.test ? 'bars-t' : 'bars';
   if (inp?.type === 'demo') { const d = new Date(); return Math.floor(d.getTime() / 40); }
   return null;
 }
@@ -1616,8 +1658,8 @@ function onAirStart(src) {
 }
 function stopSting() { if (S.stingRun) { S.stingRun = false; live.sting?.el.pause(); } }
 function setPvw(src) { if (S.prog > 0) return; S.pvw = src; renderBuses(); }
-function setPgm(src) { stopSting(); S.prog = 0; S.auto = false; S.pgm = src; onAirStart(src); renderBuses(); updateTbar(); logPgm(); }
-function cut() { stopSting(); const a = S.pgm; S.pgm = S.pvw; S.pvw = a; S.prog = 0; S.auto = false; onAirStart(S.pgm); renderBuses(); updateTbar(); logPgm(); }
+function setPgm(src) { if (live.test && src !== 'bars') { const t = live.test; live.test = null; try { t.o?.stop(); t.g?.disconnect(); } catch (e) { /* */ } $('#testBtn')?.classList.remove('on'); } stopSting(); S.prog = 0; S.auto = false; S.pgm = src; onAirStart(src); renderBuses(); updateTbar(); logPgm(); }
+function cut() { if (live.test) testCard(false); stopSting(); const a = S.pgm; S.pgm = S.pvw; S.pvw = a; S.prog = 0; S.auto = false; onAirStart(S.pgm); renderBuses(); updateTbar(); logPgm(); }
 function finishTrans() { stopSting(); const a = S.pgm; S.pgm = S.pvw; S.pvw = a; S.prog = 0; S.auto = false; S.tFromTop = !S.tFromTop; renderBuses(); updateTbar(); logPgm(); }
 function auto() {
   if (S.auto || S.stingRun) return;
@@ -3471,6 +3513,7 @@ function checks() {
   add(net ? 'ok' : 'warn', 'Netwerk', net ? 'Online (nodig voor iPhones en iPad)' : "Geen netwerk: kabels en opnemen werken wel, iPhones en iPad niet");
   const pe = $('#perfSt'), pc = pe?.className || '';
   add(pc.includes('bad') ? 'bad' : pc.includes('warn') ? 'warn' : 'ok', 'Snelheid', pe?.textContent || '');
+  add(live.test ? 'warn' : 'ok', 'Testbeeld en toon', live.test ? 'Staat nu op programma, met piep. Zet uit voor de show' : 'Kleurenbalk met piep: stel vooraf tv/beamer (randen, scherpte, kleur) en het geluid af', live.test ? ['Testbeeld uit', 'test'] : ['Testbeeld + toon', 'test']);
   add(live.panic || S.ftb.on ? 'bad' : 'ok', 'Noodknop en zwart', live.panic ? 'De noodknop staat aan' : S.ftb.on ? 'Het beeld staat op zwart (FTB)' : 'Allebei uit', live.panic ? ['Terug naar de show', 'panic'] : S.ftb.on ? ['Zwart uit', 'ftb'] : null);
   add(DB_.idx === 0 ? 'ok' : 'warn', 'Draaiboek', DB_.idx === 0 ? 'Staat op het begin' : `Staat op stap ${DB_.idx + 1}: ${DRAAIBOEK[DB_.idx].t}`, DB_.idx === 0 ? null : ['Naar het begin', 'db0']);
   const pr = live.probeRep, prBad = pr ? pr.rep.filter((r) => !r[0]).length : 0;
@@ -3514,6 +3557,7 @@ $('#chk').addEventListener('click', (e) => {
   else if (k === 'panic') panic();
   else if (k === 'ftb') { if (S.ftb.on) act('ftb'); }
   else if (k === 'probe') { openChk(false); probeer(); }
+  else if (k === 'test') testCard(!live.test);
   setTimeout(renderChk, 300);
 });
 $('#chkEnd').addEventListener('change', (e) => { const v = e.target.value.trim().replace(':', '.'); SHOW.end = /^\d{1,2}\.\d{2}$/.test(v) ? v : ''; e.target.value = SHOW.end; showSave(); showTick(); });
