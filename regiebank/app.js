@@ -679,7 +679,7 @@ async function onSig(m) {
     const e = live.pcs[m.slot];
     if (!e || e.cid !== m.from) return;
     if (e.ready) { try { await e.pc.addIceCandidate(m.cand); } catch (err) { /* */ } } else e.pending.push(m.cand);
-  } else if (m.type === 'ctl' && isApproved(m.from, 'ctl')) { if (!live.pin || live.pinOk[m.from]) handleCtl(m); else live.sig.send({ type: 'pinask', to: m.from }); }
+  } else if (m.type === 'ctl' && isApproved(m.from, 'ctl')) { m._bc = false; if (!live.pin || live.pinOk[m.from]) handleCtl(m); else live.sig.send({ type: 'pinask', to: m.from }); }
   else if (m.type === 'tvanswer' && live.tvs[m.from]) {
     const tv = live.tvs[m.from];
     if (m.oid && m.oid !== tv.oid) return;
@@ -744,7 +744,7 @@ try {
   live.bc.onmessage = (e) => {
     const m = e.data || {};
     if (m.type === 'hello' && m.kind === 'ctl') { live.bc.postMessage({ type: 'go', to: m.from }); sendTally(true); }
-    else if (m.type === 'ctl') handleCtl(m);
+    else if (m.type === 'ctl') { m._bc = true; handleCtl(m); }
   };
 } catch (e) { live.bc = null; }
 const panelLink = () => `${baseUrl()}remote.html#local`;
@@ -755,7 +755,9 @@ function openPanel() {
 }
 function handleCtl(m) {
   const { a, v } = m;
-  live.ctlLast = Date.now(); if (m.thumbs) live.thumbWant = Date.now(); if (a === 'ping') return;
+  live.ctlLast = Date.now(); if (m.thumbs) live.thumbWant = Date.now();
+  if (thCtl(m)) return;
+  if (a === 'ping') return;
   if (ctlExtra(a, v)) { sendTally(true); return; }
   if (a === 'test') { testCard(!live.test); return; }
   if (['pvw', 'pgm'].includes(a)) act(a, typeof v === 'string' && /^\d$/.test(v) ? +v : v);
@@ -3786,21 +3788,75 @@ function sessRestore() {
   sendTally(true);
 }
 
-/* ================= live beeldjes voor de iPad ================= */
-const thC = mk(320, 180), thX = thC.getContext('2d'), thC2 = mk(320, 180), thX2 = thC2.getContext('2d');
+/* ================= live beeld voor de iPad ================= */
+/* 1) echte live video (WebRTC, rechtstreeks over de wifi, ±25 beelden/s): programma en preview naast elkaar in één klein beeld
+   2) reserve als video niet lukt: losse foto's via internet (±4 per seconde) */
+const TW = 384, TH = 216;
+const thC = mk(TW, TH), thX = thC.getContext('2d'), thC2 = mk(TW, TH), thX2 = thC2.getContext('2d');
+const thV = mk(TW * 2, TH), thVX = thV.getContext('2d');
+live.thPcs = {};
 let thLast = 0;
+function drawThumbs(xp, xv, ox) {
+  drawPgmTo(xp, TW, TH);
+  const pc = live.fromGL && mv.width && mvLayout.find((c) => c.id === 'pvw');
+  if (ox) xv.save(), xv.translate(ox, 0);
+  if (pc) xv.drawImage(glC, pc.x, H + pc.y, pc.w, pc.h, 0, 0, TW, TH);
+  else if (!live.fromGL) xv.drawImage(pvwC, 0, 0, TW, TH);
+  else compose(xv, TW, TH, curT, false);
+  if (ox) xv.restore();
+}
 function sendThumbs(now) {
-  if (!live.thumbWant || Date.now() - live.thumbWant > 12000 || now - thLast < 900 || (!live.sig && !live.bc)) return;
+  const want = live.thumbWant && Date.now() - live.thumbWant < 12000;
+  const ids = Object.keys(live.thPcs);
+  if (ids.length) {
+    /* video-beeld elke frame bijwerken (programma links, preview rechts) */
+    try { drawThumbs(thVX, thVX, TW); } catch (e) { /* */ }
+    ids.forEach((id) => { const t = live.thPcs[id]; if (Date.now() - t.seen > 15000 || ['failed', 'closed'].includes(t.pc.connectionState)) thStop(id); });
+  }
+  if (!want || live.thumbVid || now - thLast < 250 || (!live.sig && !live.bc)) return;
   thLast = now;
   try {
-    drawPgmTo(thX, 320, 180);
-    const pc = live.fromGL && mv.width && mvLayout.find((c) => c.id === 'pvw');
-    if (pc) thX2.drawImage(glC, pc.x, H + pc.y, pc.w, pc.h, 0, 0, 320, 180);
-    else if (!live.fromGL) thX2.drawImage(pvwC, 0, 0, 320, 180);
-    else compose(thX2, 320, 180, curT, false);
-    const msg = { type: 'thumb', p: thC.toDataURL('image/jpeg', 0.5), v: thC2.toDataURL('image/jpeg', 0.5) };
+    drawThumbs(thX, thX2, 0);
+    const msg = { type: 'thumb', p: thC.toDataURL('image/jpeg', 0.45), v: thC2.toDataURL('image/jpeg', 0.45) };
     live.sig?.send(msg); try { live.bc?.postMessage(msg); } catch (e) { /* */ }
   } catch (e) { /* */ }
+}
+function thSend(t, msg) { if (t.bc) { try { live.bc?.postMessage(msg); } catch (e) { /* */ } } else live.sig?.send(msg); }
+function thStop(id) { const t = live.thPcs[id]; if (!t) return; delete live.thPcs[id]; try { t.pc.close(); } catch (e) { /* */ } }
+async function thStart(id, bc) {
+  thStop(id);
+  if (!window.RTCPeerConnection || !thV.captureStream) return;
+  if (!bc) await RBSignal.unlockIce();
+  const pc = new RTCPeerConnection({ iceServers: bc ? [] : iceServers() });
+  const stream = thV.captureStream(25);
+  stream.getVideoTracks().forEach((tr) => { try { tr.contentHint = 'motion'; } catch (e) { /* */ } pc.addTrack(tr, stream); });
+  RBSignal.preferH264(pc);
+  try { const s = pc.getSenders()[0], p = s.getParameters(); p.encodings = p.encodings?.length ? p.encodings : [{}]; Object.assign(p.encodings[0], { maxBitrate: 1500e3, maxFramerate: 25 }); p.degradationPreference = 'maintain-framerate'; await s.setParameters(p).catch(() => {}); } catch (e) { /* */ }
+  const t = { pc, bc, oid: RBSignal.rid(6), t: Date.now(), seen: Date.now(), ready: false, pending: [] };
+  live.thPcs[id] = t;
+  pc.onicecandidate = (e) => { if (e.candidate && live.thPcs[id] === t) thSend(t, { type: 'thice', to: id, oid: t.oid, cand: e.candidate.toJSON() }); };
+  await pc.setLocalDescription(await pc.createOffer());
+  await gather(pc, bc ? 300 : 1500);
+  if (live.thPcs[id] !== t) return;
+  thSend(t, { type: 'thoff', to: id, oid: t.oid, sdp: pc.localDescription.sdp, ice: bc ? [] : iceServers() });
+}
+/* berichten van de iPad hierover (komen via handleCtl, dus alleen van een toegestane iPad met de juiste code) */
+function thCtl(m) {
+  const id = m.from, t = live.thPcs[id];
+  if (m.a === 'ping' && m.thumbs) {
+    live.thumbVid = !!m.vid;
+    if (t) t.seen = Date.now();
+    const stale = t && !m.vid && Date.now() - t.t > 9000;
+    if ((!t || stale) && m.rtc) thStart(id, !!m._bc);
+    return false;
+  }
+  if (m.a === 'thans' && t && m.v && m.v.oid === t.oid && !t.ready) {
+    t.ready = true;
+    t.pc.setRemoteDescription({ type: 'answer', sdp: String(m.v.sdp || '') }).then(async () => { for (const c of t.pending) { try { await t.pc.addIceCandidate(c); } catch (e) { /* */ } } }).catch(() => thStop(id));
+    return true;
+  }
+  if (m.a === 'thice' && t && m.v && m.v.oid === t.oid) { if (t.ready) t.pc.addIceCandidate(m.v.cand).catch(() => {}); else t.pending.push(m.v.cand); return true; }
+  return m.a === 'thans' || m.a === 'thice';
 }
 
 /* ================= extra bediening vanaf de iPad ================= */

@@ -112,7 +112,9 @@ nav.views button{height:44px}
 .thumbs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 6px}
 .thumbs figure{margin:0;position:relative;background:#000;border:3px solid #333;border-radius:4px;aspect-ratio:16/9;overflow:hidden}
 .thumbs figure.p{border-color:#ff2b20}.thumbs figure.v{border-color:#1fd660}
-.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.thumbs img,.thumbs canvas{width:100%;height:100%;object-fit:cover;display:block}
+.thumbs canvas{position:absolute;inset:0;display:none}.thumbs.vid canvas{display:block}
+.thumbs figcaption{z-index:1}
 .thumbs figcaption{position:absolute;left:4px;top:4px;font:700 10px -apple-system,system-ui;letter-spacing:.1em;background:rgba(0,0,0,.65);padding:2px 5px;border-radius:2px}
 .thumbs.off{display:none}
 /* verbinding weg */
@@ -224,7 +226,8 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
 </div>
 <div id="vCtl"><div class="cols"><div>
 <button class="big panic" data-a="panic" id="panic">NOOD: LOGO OP ALLES</button>
-<div id="thumbs" class="thumbs off"><figure class="p"><img id="thP" alt="Programma"><figcaption>PROGRAMMA</figcaption></figure><figure class="v"><img id="thV" alt="Preview"><figcaption>PREVIEW</figcaption></figure></div>
+<div id="thumbs" class="thumbs off"><figure class="p"><img id="thP" alt="Programma"><canvas id="cvP" width="384" height="216"></canvas><figcaption>PROGRAMMA</figcaption></figure><figure class="v"><img id="thV" alt="Preview"><canvas id="cvV" width="384" height="216"></canvas><figcaption>PREVIEW</figcaption></figure></div>
+<video id="thVid" muted playsinline autoplay style="position:absolute;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 <div class="dbr" id="dbr"></div>
 <h2>PROGRAMMA</h2><div id="pgm" class="grid bus"></div>
 <h2>PREVIEW</h2><div id="pvw" class="grid bus"></div>
@@ -283,11 +286,11 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
   function send(a, v, extra) {
     if (!allowed || !sig) return;
     sig.send({ type: 'ctl', from: cid, a, v, ...extra });
-    if (a !== 'tbar' && navigator.vibrate) navigator.vibrate(10);
+    if (!['tbar', 'thans', 'thice'].includes(a) && navigator.vibrate) navigator.vibrate(10);
   }
   /* hartslag: de regie ziet zo dat de iPad verbonden is (startcontrole) */
   const wantThumbs = () => document.visibilityState === 'visible' && !$('#vCtl').hidden;
-  const ping = () => { if (allowed && sig) sig.send({ type: 'ctl', from: cid, a: 'ping', thumbs: wantThumbs() }); };
+  const ping = () => { if (allowed && sig) sig.send({ type: 'ctl', from: cid, a: 'ping', thumbs: wantThumbs(), rtc: !!window.RTCPeerConnection, vid: vidOk() }); };
   setInterval(ping, 4000);
   const STYLES = [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH'], ['sting', 'STING']], RATES = [0.5, 1, 2];
   /* T-bar zoals op een echte regietafel: omhoog of omlaag schuiven, na een volledige overgang begin je aan de andere kant */
@@ -465,7 +468,9 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
     else if (m.type === 'deny' && m.to === cid) { allowed = false; $('#wait').hidden = false; $('#info').textContent = 'Geweigerd door de regie.'; }
     else if (m.type === 'request' && m.slot === 'all') hello();
     else if (m.type === 'tally' && m.bus) { T = m; lastT = Date.now(); if (allowed) { lostOff(); render(); } }
-    else if (m.type === 'thumb' && allowed && m.p) { lastTh = Date.now(); $('#thP').src = m.p; $('#thV').src = m.v; $('#thumbs').classList.remove('off'); }
+    else if (m.type === 'thoff' && m.to === cid && allowed) thOffer(m);
+    else if (m.type === 'thice' && m.to === cid && thPc && m.oid === thOid) { if (thReady) thPc.addIceCandidate(m.cand).catch(() => {}); else thPend.push(m.cand); }
+    else if (m.type === 'thumb' && allowed && m.p && !vidOk()) { lastTh = Date.now(); $('#thP').src = m.p; $('#thV').src = m.v; $('#thumbs').classList.remove('off'); }
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.id === 'go' || b.id === 'pAdd' || b.id === 'vGo' || b.id === 'zNameGo' || b.closest('nav.views') || b.closest('#vMore')) return;
@@ -518,6 +523,38 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
     });
     if (!sig) st('Signaalserver niet bereikbaar');
   }
+  /* ---------- live video van programma + preview (rechtstreeks over de wifi) ---------- */
+  let thPc = null, thOid = '', thReady = false, thPend = [], thFrame = 0;
+  const vidEl = document.getElementById('thVid'), cvP = document.getElementById('cvP'), cvV = document.getElementById('cvV');
+  const cxP = cvP.getContext('2d'), cxV = cvV.getContext('2d');
+  function vidOk() { return !!(thPc && thPc.connectionState === 'connected' && vidEl.videoWidth && Date.now() - thFrame < 3000); }
+  async function thOffer(m) {
+    try { thPc && thPc.close(); } catch (e) {}
+    const pc = new RTCPeerConnection({ iceServers: m.ice || RBSignal.ICE });
+    thPc = pc; thOid = m.oid; thReady = false; thPend = [];
+    pc.ontrack = (e) => { vidEl.srcObject = e.streams[0] || new MediaStream([e.track]); vidEl.play().catch(() => {}); };
+    pc.onicecandidate = (e) => { if (e.candidate && thPc === pc) send('thice', { oid: m.oid, cand: e.candidate.toJSON() }); };
+    pc.onconnectionstatechange = () => { if (thPc === pc && pc.connectionState === 'connected') ping(); };
+    try {
+      await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+      thReady = true; for (const c of thPend) { try { await pc.addIceCandidate(c); } catch (e) {} }
+      await pc.setLocalDescription(await pc.createAnswer());
+      send('thans', { oid: m.oid, sdp: pc.localDescription.sdp });
+    } catch (e) { thPc = null; }
+  }
+  function thDraw() {
+    requestAnimationFrame(thDraw);
+    const w = vidEl.videoWidth, h = vidEl.videoHeight;
+    if (!w || $('#vCtl').hidden || vidEl.readyState < 2) return;
+    if (!vidEl.requestVideoFrameCallback) thFrame = Date.now();
+    cxP.drawImage(vidEl, 0, 0, w / 2, h, 0, 0, 384, 216);
+    cxV.drawImage(vidEl, w / 2, 0, w / 2, h, 0, 0, 384, 216);
+    const th = $('#thumbs'); if (!th.classList.contains('vid')) { th.classList.add('vid'); th.classList.remove('off'); }
+    lastTh = Date.now();
+  }
+  if (vidEl.requestVideoFrameCallback) { const f = () => { thFrame = Date.now(); vidEl.requestVideoFrameCallback(f); }; vidEl.requestVideoFrameCallback(f); }
+  requestAnimationFrame(thDraw);
+  setInterval(() => { if (!vidOk()) $('#thumbs').classList.remove('vid'); }, 1000);
   /* ---------- verbinding bewaken: rode balk + vanzelf opnieuw verbinden ---------- */
   let lastT = 0, lastTh = 0, lostSince = 0, lastRe = 0, stTxt = '';
   const stNow = () => st(stTxt || (LOCAL ? 'Zelfde computer · verbonden' : `Regie ${room} · verbonden`));
