@@ -764,6 +764,7 @@ function handleCtl(m) {
   else if (a === 'scene' && typeof v === 'string') act('scene', v);
   else if (a === 'set') remoteSet(m.k, v);
   else if (a === 'zaal' && typeof v === 'string') { zaalGo(v); }
+  else if (a === 'db') { if (v === 'next') dbGo(DB_.idx + 1); else if (v === 'prev') dbGo(DB_.idx - 1); else if (v === 'mic') dbListen(!(DB_.listen && live.sr)); else if (v === 'follow') { DB_.follow = !DB_.follow; dbSave(); sendTally(true); } else if (typeof v === 'number') dbGo(v, 'force'); }
   else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : String(v[1] ?? '').slice(0, 120); if (paneOn('keys')) renderKeysPane(); save(); }
   else if (a === 'vid' && Array.isArray(v) && S.inputs[v[0]]) {
     const i = v[0], el = live.src[i]?.el;
@@ -790,7 +791,7 @@ function sendTally(force) {
   const msg = {
     type: 'tally', pgm, pvw, names: S.inputs.map((x) => x.name),
     bus: { pgm: S.pgm, pvw: S.pvw }, keyers: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
-    ftb: S.ftb.on, panic: !!live.panic, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
+    ftb: S.ftb.on, panic: !!live.panic, db: typeof dbTally === 'function' ? dbTally() : null, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(S.prog * 100) / 100, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
@@ -1606,6 +1607,8 @@ function onAirStart(src) {
   for (const i of list) {
     const inp = S.inputs[i], el = live.src[i]?.el;
     if ((inp.type === 'video' || inp.type === 'playlist') && el && inp.startOnAir) { el.currentTime = 0; el.play().catch(() => {}); }
+    /* zaal-tv gaat live: de animatie begint van voren af aan */
+    if (inp.type === 'zaal') { const z = S.zaal; z.prev = ''; z.t0 = Date.now(); }
   }
 }
 function stopSting() { if (S.stingRun) { S.stingRun = false; live.sting?.el.pause(); } }
@@ -2440,7 +2443,7 @@ function renderKeysPane() {
   if (typing('#keyForm')) return;
   const k = S.key, d1 = S.dsk1, d2 = S.dsk2, tr = S.trans, ss = S.ss, tk = S.ticker, pr = S.pres, ct = S.count, bb = S.brb;
   const nBox = SS_LAYOUTS[ss.layout].length;
-  $('#keyForm').innerHTML = `
+  $('#keyForm').innerHTML = `${dbCard()}
   <div class="card" data-g="pres"><h3>Presentatie ${onBtn('pres')}</h3>
     <div class="row"><label>Bron</label><button class="sbtn ${pr.src === 'file' ? 'on' : ''}" data-psrc="file">Bestand</button><button class="sbtn ${typeof pr.src === 'number' ? 'on' : ''}" data-psrc="live">PowerPoint live (exact)</button></div>
     ${typeof pr.src === 'number' ? `<p class="note">${live.src[pr.src]?.stream ? '<span class="ok">● PowerPoint-venster verbonden</span> (ingang ' + (pr.src + 1) + ')' : 'Nog geen venster gekozen'}. Dit is je echte PowerPoint: lettertypes, animaties, overgangen en video's precies zoals jij ze gemaakt hebt.</p>
@@ -2917,7 +2920,7 @@ const KB_ACTIONS = (() => {
   [['ss', 'SSRC'], ['rpl', 'RPL'], ['black', 'BLK'], ['bars', 'BARS']].forEach(([v, n]) => L.push([`pvw:${v}`, `Preview ${n}`, 'Preview']));
   for (let i = 0; i < N; i++) L.push([`pgm:${i}`, `Program ${i + 1}`, 'Program']);
   [['ss', 'SSRC'], ['rpl', 'RPL'], ['black', 'BLK'], ['bars', 'BARS']].forEach(([v, n]) => L.push([`pgm:${v}`, `Program ${n}`, 'Program']));
-  L.push(['panic', 'NOODKNOP (logo op alles)', 'Overgang'], ['cut', 'CUT', 'Overgang'], ['auto', 'AUTO', 'Overgang'], ['ftb', 'FTB', 'Overgang'], ['tbar:+', 'T-bar omlaag', 'Overgang'], ['tbar:-', 'T-bar omhoog', 'Overgang']);
+  L.push(['db:next', 'Draaiboek volgende', 'Draaiboek'], ['db:prev', 'Draaiboek vorige', 'Draaiboek'], ['panic', 'NOODKNOP (logo op alles)', 'Overgang'], ['cut', 'CUT', 'Overgang'], ['auto', 'AUTO', 'Overgang'], ['ftb', 'FTB', 'Overgang'], ['tbar:+', 'T-bar omlaag', 'Overgang'], ['tbar:-', 'T-bar omhoog', 'Overgang']);
   [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH'], ['sting', 'STING']].forEach(([v, n]) => L.push([`style:${v}`, n, 'Overgang']));
   [0.5, 1, 2].forEach((r) => L.push([`rate:${r}`, `Duur ${String(r).replace('.', ',')} s`, 'Overgang']));
   [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']].forEach(([v, n]) => L.push([`tog:${v}`, n, 'Keys']));
@@ -2977,6 +2980,7 @@ function kbRun(id) {
   else if (a === 'style') act('style', v);
   else if (a === 'rate') act('rate', +v);
   else if (a === 'macro') runMacro(+v);
+  else if (a === 'db') dbGo(DB_.idx + (v === 'next' ? 1 : -1));
   else if (a === 'tbar') {
     if (S.stingRun) return;
     const dpos = v === '+' ? 0.1 : -0.1, dp = S.tFromTop ? dpos : -dpos;
@@ -3128,6 +3132,102 @@ function frame2(now) {
   if (live.recorder) { const s = Math.floor((Date.now() - live.recStart) / 1000); $('#recTime').textContent = `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`; }
 }
 
+/* ================= draaiboek (loopt mee met de show, kan meeluisteren) ================= */
+/* elk onderdeel: titel, korte notitie, zaal-tv-animatie (+ plaats), en woorden waarop hij vanzelf doorspringt */
+const DRAAIBOEK = [
+  { t: 'Aftrap Jeugzitting', n: '14.11 u · BG + CLD in hun kamertje, FF + SS in de zaal', z: 'intro', w: ['welkom', 'jeugzitting', 'aftrap'] },
+  { t: 'Brief uit Den Haag', n: 'CLD schrijft, brief valt bij BG door de brievenbus', z: 'brief', w: ['brief', 'den haag', 'brievenbus', 'minister'] },
+  { t: 'Wat is loos in Baek', n: 'Elmar&Co + FF/SS komen de bühne op: Vastelaovend afgeschaft!', z: 'nieuws', w: ['afgeschaft', 'elmar', 'wat is er loos'] },
+  { t: 'Jeugraad als paparazzi', n: 'Jeugraad voorstellen; Bink en Senn bij de burgemeester', z: 'allewiel', w: ['jeugdraad', 'jeugraad', 'paparazzi', 'bink', 'senn'] },
+  { t: 'Timelapse', n: 'Reporters op pad door Limburg', z: 'timelapse', w: ['timelapse', 'even later', 'op pad'] },
+  { t: 'Act 1 · Valkenburg', n: 'Auw wieverbal: schminken en pakjes', z: 'live', loc: 0, w: ['valkenburg', 'wieverbal', 'wijverbal'] },
+  { t: 'Intermezzo', n: 'Burgemeester + CLD (+ Bink/Senn), loterijnummer', z: 'logo', w: [] },
+  { t: 'Act 2 · Venlo', n: 'Boerenbruiloft · ca. 5 min · kar, hooibalen, bloemenboog', z: 'live', loc: 1, w: ['venlo', 'boerenbruiloft', 'boerebroelof', 'bruiloft'] },
+  { t: 'Brief: best verklede', n: 'Nieuwe brief: best verklede jongen/meisje', z: 'brief', w: ['verklede', 'verkleed', 'best verklede'] },
+  { t: 'Act 3 · Sittard', n: 'Appelsienesjmiete', z: 'live', loc: 2, w: ['sittard', 'appelsien', 'sinaasappel'] },
+  { t: 'Intermezzo', n: 'Niet Carnaval maar Vastelaovend!', z: 'logo', w: ['vastelaovend', 'vastelaovend'] },
+  { t: 'Act 4 · Maastricht', n: 'Zaate hermenie / Mooswief, door de zaal naar het Vrijthof', z: 'live', loc: 3, w: ['maastricht', 'vrijthof', 'hermenie', 'harmonie', 'mooswief'] },
+  { t: 'Intermezzo', n: 'Donkere straten, prachtige wagens…', z: 'logo', w: ['wagens', 'donkere straten'] },
+  { t: 'Act 5 · Baek', n: 'Leechstoet', z: 'live', loc: 4, w: ['leechstoet', 'lichtstoet', 'optocht'] },
+  { t: 'Brief: lootjes en prijzen', n: 'Bink en Senn · prijzen winnen', z: 'loterij', w: ['lootjes', 'loterij', 'prijzen', 'prijs'] },
+  { t: 'Flashmob', n: 'Iedereen dansen!', z: 'allewiel', w: ['flashmob', 'flash mob'] },
+  { t: 'Intermezzo + Elmar&Co', n: 'CLD andere inzichten; Elmar mist één belangrijk item', z: 'logo', w: ['belangrijk item', 'inzichten'] },
+  { t: 'Aftreden Bink en Senn', n: 'Afscheid jeugprins en adjudant', z: 'applaus', w: ['aftreden', 'afscheid'] },
+  { t: 'Kluis: 11 punten', n: 'Moment suprême: de 11 punten draaiend van de kluis', z: 'prins', w: ['kluis', 'elf punten', '11 punten', 'moment suprême'] },
+  { t: 'Uitroepen Jeugprins + Adjudant', n: 'Ouders/verzorgers naar voren', z: '', w: ['jeugdprins', 'jeugprins', 'adjudant', 'nieuwe prins'] },
+  { t: 'Bedankjes en medailles', n: 'Eerst de vrijwilligers van de Jeugzitting!', z: 'tekst', w: ['medaille', 'medailles', 'bedankt', 'vrijwilligers'] },
+];
+const DB_ = { idx: 0, follow: true, listen: false };
+try { Object.assign(DB_, JSON.parse(localStorage.getItem('regiebank-draaiboek') || '{}')); } catch (e) { /* */ }
+DB_.idx = clamp(DB_.idx | 0, 0, DRAAIBOEK.length - 1);
+const dbSave = () => { try { localStorage.setItem('regiebank-draaiboek', JSON.stringify({ idx: DB_.idx, follow: DB_.follow, listen: DB_.listen })); } catch (e) { /* */ } };
+live.heard = ''; live.heardT = 0;
+/* naar een onderdeel springen: zaal-tv volgt (als meelopen aan staat) */
+function dbGo(i, why) {
+  i = clamp(i | 0, 0, DRAAIBOEK.length - 1);
+  if (i === DB_.idx && why !== 'force') return;
+  DB_.idx = i; dbSave();
+  const it = DRAAIBOEK[i];
+  if (DB_.follow && it.z) { if (it.loc != null) S.zaal.loc = it.loc; zaalGo(it.z); }
+  logEv(`Draaiboek: ${it.t}${why === 'gehoord' ? ' (gehoord)' : ''}`);
+  if (why === 'gehoord') toast(`Draaiboek → ${it.t} (gehoord: "${live.heard}")`);
+  renderDb(); if (paneOn('keys')) renderKeysPane(); sendTally(true); save();
+}
+/* meeluisteren met de microfoon van de Mac (spraakherkenning van de browser, Nederlands) */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function dbListen(on) {
+  DB_.listen = !!on; dbSave();
+  if (!SR) { if (on) toast('Meeluisteren werkt niet in deze browser (gebruik Safari of Chrome)'); DB_.listen = false; renderDb(); return; }
+  if (!on) { if (live.sr) { live.sr.onend = null; try { live.sr.stop(); } catch (e) { /* */ } live.sr = null; } renderDb(); sendTally(true); return; }
+  if (live.sr) return;
+  const r = new SR(); live.sr = r;
+  r.lang = 'nl-NL'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  r.onresult = (e) => {
+    let txt = '';
+    for (let k = e.resultIndex; k < e.results.length; k++) txt += ' ' + e.results[k][0].transcript;
+    txt = txt.toLowerCase().trim(); if (!txt) return;
+    live.heard = txt.slice(-60); live.heardT = Date.now(); renderDbHeard();
+    /* alleen vooruit kijken (de volgende 3 onderdelen), zodat een woord van eerder hem niet terugzet */
+    for (let j = DB_.idx + 1; j <= Math.min(DRAAIBOEK.length - 1, DB_.idx + 3); j++) {
+      if (DRAAIBOEK[j].w.some((w) => txt.includes(w))) { if (Date.now() - (live.dbHeardGo || 0) > 8000) { live.dbHeardGo = Date.now(); dbGo(j, 'gehoord'); } break; }
+    }
+  };
+  r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Microfoon niet toegestaan: sta hem toe om mee te luisteren'); live.sr = null; DB_.listen = false; dbSave(); renderDb(); } };
+  r.onend = () => { if (live.sr === r && DB_.listen) setTimeout(() => { try { r.start(); } catch (e) { /* */ } }, 300); };
+  try { r.start(); toast('Draaiboek luistert mee'); } catch (e) { /* */ }
+  renderDb(); sendTally(true);
+}
+function dbTally() { const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1]; return { idx: DB_.idx, n: DRAAIBOEK.length, t: it.t, note: it.n, next: nx ? nx.t : '', follow: DB_.follow, listen: !!(DB_.listen && live.sr), can: !!SR, heard: Date.now() - live.heardT < 8000 ? live.heard : '', list: DRAAIBOEK.map((x) => x.t) }; }
+/* klein balkje bovenin de regie */
+function renderDb() {
+  const el = $('#dbBar'); if (!el) return;
+  const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1];
+  el.innerHTML = `<button data-db="prev" title="Vorige onderdeel">‹</button><span class="dbnow" title="${esc(it.n)}${nx ? ' · Hierna: ' + esc(nx.t) : ''}"><b>${DB_.idx + 1}/${DRAAIBOEK.length}</b> ${esc(it.t)}${nx ? `<i> → ${esc(nx.t)}</i>` : ''}</span><button data-db="next" title="Volgende onderdeel">›</button><button data-db="mic" class="dbmic ${DB_.listen && live.sr ? 'on' : ''}" title="Meeluisteren: springt vanzelf door als hij een woord uit het draaiboek hoort">🎤</button><span class="dbheard" id="dbHeard"></span>`;
+  renderDbHeard();
+}
+function renderDbHeard() { const h = $('#dbHeard'); if (h) h.textContent = DB_.listen && live.sr && Date.now() - live.heardT < 6000 ? `“${live.heard.slice(-28)}”` : ''; }
+setInterval(renderDbHeard, 1500);
+$('#dbBar')?.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.db === 'prev') dbGo(DB_.idx - 1); else if (b.dataset.db === 'next') dbGo(DB_.idx + 1); else if (b.dataset.db === 'mic') dbListen(!(DB_.listen && live.sr));
+});
+function dbCard() {
+  return `<div class="card" data-g="db"><h3>Draaiboek <span class="note" style="margin-left:auto">${DB_.idx + 1} van ${DRAAIBOEK.length}</span></h3>
+    <div class="row"><button class="sbtn big2" data-dbk="prev">◀ Vorige</button><button class="sbtn big2" data-dbk="next">Volgende ▶</button></div>
+    <div class="row"><button class="sbtn ${DB_.follow ? 'on' : ''}" data-dbk="follow">Zaal-tv loopt mee</button><button class="sbtn ${DB_.listen && live.sr ? 'on' : ''}" data-dbk="mic">🎤 Meeluisteren</button></div>
+    <ol class="steps dblist">${DRAAIBOEK.map((x, i) => `<li class="${i === DB_.idx ? 'on' : i < DB_.idx ? 'done' : ''}" data-dbi="${i}"><b>${esc(x.t)}</b><span>${esc(x.n)}</span></li>`).join('')}</ol>
+    <p class="note">Tik een onderdeel om erheen te springen. <b>Zaal-tv loopt mee</b> = bij elk onderdeel start de bijpassende animatie (bij een act met de juiste plaats). <b>Meeluisteren</b> = de Mac luistert via de microfoon en springt vanzelf naar het volgende onderdeel als hij een woord hoort zoals de plaatsnaam (Valkenburg, Venlo, …), "flashmob" of "kluis". Hij kijkt alleen vooruit.</p>
+  </div>`;
+}
+$('#keyForm').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-dbk],[data-dbi]'); if (!t) return;
+  const k = t.dataset.dbk;
+  if (t.dataset.dbi !== undefined) dbGo(+t.dataset.dbi, 'force');
+  else if (k === 'prev') dbGo(DB_.idx - 1); else if (k === 'next') dbGo(DB_.idx + 1);
+  else if (k === 'follow') { DB_.follow = !DB_.follow; dbSave(); renderKeysPane(); sendTally(true); }
+  else if (k === 'mic') { dbListen(!(DB_.listen && live.sr)); renderKeysPane(); }
+});
+
 /* ================= start ================= */
 load();
 /* nieuwe indeling (eenmalig, ook voor bewaarde regies): 3 = intro-film, 7 = testbeeld, 8 = klok */
@@ -3169,6 +3269,7 @@ setRes(S.res);
 restorePres().then(() => { if (paneOn('keys')) renderKeysPane(); });
 S.count.remain = S.count.mins * 60;
 renderAll();
+renderDb();
 renderAutoSt();
 refreshMedia().then(addIntroMedia);
 recoverRecs();
@@ -3189,6 +3290,7 @@ $('#startBtn').addEventListener('click', async () => {
   $('#splash').hidden = true;
   ensureAudio();
   keepAwake();
+  if (DB_.listen) { DB_.listen = false; dbListen(true); }
   navigator.storage?.persist?.().catch(() => {});
   await listDevices();
   if (!live.sig) initSignal();

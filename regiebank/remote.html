@@ -26,6 +26,9 @@ button.pgm{background:var(--red);color:#fff}button.pgm small{color:#fde}
 button.pvw{background:var(--green);color:#fff}button.pvw small{color:#dfe}
 button.on{background:var(--amber);color:#1a1000}
 button.big{height:64px;font-size:17px}
+div.dbr{display:flex;gap:6px;align-items:stretch;margin:0 0 6px}div.dbr button{min-width:52px;height:auto;font-size:20px}div.dbr button.mic.on{background:#d32f2f;color:#fff}
+div.dbr .dbt{flex:1;min-width:0;background:#15120c;border:1px solid #3a3020;border-radius:4px;padding:6px 10px;font:700 15px 'IBM Plex Sans Condensed',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#f3ead2;display:flex;flex-direction:column;gap:2px}
+div.dbr .dbt b{color:#f2b632}div.dbr .dbt i{font-style:normal;font-size:12px;color:#8a8170}div.dbr .dbt em{font-style:normal;font-size:12px;color:#9ad09d;text-transform:none}
 button.panic{width:100%;margin:4px 0 6px;background:#3a0d0d;color:#ff8a80;border:1px solid #7a1c1c;font-weight:700;letter-spacing:.08em}
 button.panic.on{background:#d32f2f;color:#fff;animation:pb 1s steps(2) infinite}
 @keyframes pb{50%{background:#7a1010}}
@@ -161,6 +164,7 @@ nav.views button{height:44px}
 </div>
 <div id="vCtl"><div class="cols"><div>
 <button class="big panic" data-a="panic" id="panic">NOOD: LOGO OP ALLES</button>
+<div class="dbr" id="dbr"></div>
 <h2>PROGRAMMA</h2><div id="pgm" class="grid bus"></div>
 <h2>PREVIEW</h2><div id="pvw" class="grid bus"></div>
 <h2>OVERGANG</h2>
@@ -331,6 +335,9 @@ nav.views button{height:44px}
       if (keepM) selM.value = keepM; if (keepI) selI.value = keepI;
     }
     $('#ftb').classList.toggle('on', !!T.ftb);
+    { const D = T.db, el = $('#dbr');
+      if (D) el.innerHTML = `<button data-db="prev">‹</button><div class="dbt"><b>${D.idx + 1}/${D.n}</b> ${esc(D.t)}${D.next ? `<i>Hierna: ${esc(D.next)}</i>` : ''}${D.heard ? `<em>hoort: “${esc(D.heard.slice(-40))}”</em>` : ''}</div><button data-db="next">›</button><button data-db="mic" class="${D.listen ? 'mic on' : 'mic'}">🎤</button><button data-db="follow" class="${D.follow ? 'on' : ''}" title="Zaal-tv loopt mee">TV</button>`;
+      el.hidden = !D; }
     { const pb = $('#panic'); pb.classList.toggle('on', !!T.panic); pb.textContent = T.panic ? 'TERUG NAAR DE SHOW' : 'NOOD: LOGO OP ALLES'; }
     $('#recBtn').classList.toggle('on', !!T.rec); $('#rec').classList.toggle('on', !!T.rec);
     $('#ctStart').classList.toggle('on', !!T.count);
@@ -349,6 +356,7 @@ nav.views button{height:44px}
     if (d.pdel !== undefined) { if (people && people.length > 1) { people.splice(+d.pdel, 1); sendPeople(); renderSet(); } return; }
     if (d.bus) send(d.bus, /^\d$/.test(d.s) ? +d.s : d.s);
     else if (d.a) send(d.a);
+    else if (d.db) send('db', d.db);
     else if (d.k) send(T && T.keyers[d.k] ? 'off' : 'on', d.k);
     else if (d.m) send('macro', +d.m);
     else if (d.pr) send('pres', d.pr);

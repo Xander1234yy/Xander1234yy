@@ -361,3 +361,18 @@ body.mvonly #padBtn{display:inline-flex;align-items:center}
 .tbtn.panic{background:#3a0d0d;color:#ff8a80;border-color:#7a1c1c;font-weight:700}
 .tbtn.panic.on{background:var(--red);color:#fff;animation:panicBlink 1s steps(2) infinite}
 @keyframes panicBlink{50%{background:#7a1010}}
+
+/* draaiboek: klein balkje bovenin */
+.dbbar{display:inline-flex;align-items:center;gap:4px;height:24px;max-width:430px;min-width:0;font:600 11px "IBM Plex Sans Condensed",sans-serif;letter-spacing:.04em;color:#e8e2d0;background:#1a1610;border:1px solid #3a3020;border-radius:3px;padding:0 3px;align-self:center}
+.dbbar button{background:#2b2418;color:#f2b632;border:0;border-radius:2px;height:18px;min-width:18px;padding:0 4px;font:700 12px sans-serif;cursor:pointer}
+.dbbar button.dbmic{font-size:10px;color:#888}.dbbar button.dbmic.on{background:#b3261e;color:#fff}
+.dbbar .dbnow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;text-transform:uppercase}
+.dbbar .dbnow b{color:#f2b632;margin-right:3px}.dbbar .dbnow i{font-style:normal;color:#8a8170}
+.dbbar .dbheard{color:#9ad09d;font-weight:500;white-space:nowrap;overflow:hidden;max-width:120px;text-overflow:ellipsis}
+.dbbar .dbheard:empty{display:none}
+@media (max-width:1100px){.dbbar .dbnow i{display:none}}
+.dblist li{cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:1px;padding:4px 6px;border-radius:2px}
+.dblist li span{font-size:11px;color:#8a8a8a}
+.dblist li.done{opacity:.45}
+.dblist li.on{background:#3a2c0a;outline:1px solid #f2b632}
+.dblist li.on b{color:#f2b632}
