@@ -1194,9 +1194,14 @@
     if (st.scene !== 'intro' && st.prev !== 'intro') stopIntro();
     else if (st.scene !== 'intro' && (t - (st.t0 || 0)) > 450) stopIntro();
     const tc = st.t0 || 0, fade = (t - tc) / 450;
+    /* tekst aangepast terwijl de animatie loopt: oude tekst zacht laten overvloeien in de nieuwe (animatie loopt gewoon door) */
+    const tx = st.tx && t - st.tx.t < 600 && !(st.prev && fade < 1) ? st.tx : null;
     if (st.prev && fade < 1) {
       scene(x, w, h, t, st, st.prev, st.prevT0 || 0);
       x.save(); x.globalAlpha = clamp(fade, 0, 1); scene(x, w, h, t, st, st.scene, tc); x.restore();
+    } else if (tx) {
+      scene(x, w, h, t, { ...st, ...tx.old }, st.scene, tc);
+      x.save(); x.globalAlpha = eOut(clamp((t - tx.t) / 600, 0, 1)); scene(x, w, h, t, st, st.scene, tc); x.restore();
     } else scene(x, w, h, t, st, st.scene, tc);
   }
   window.ZaalAnim = { draw, SCENES, LOCS, ready, stopIntro, CREDITS, feed: null };

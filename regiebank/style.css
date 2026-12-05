@@ -460,3 +460,6 @@ body.locked .top button:not(#lockBtn):not(#panicBtn),body.locked .top .dbbar{poi
 .chkshow #stTxt{font-weight:700}
 .dblist input.dbw{display:block;width:100%;margin-top:4px;height:24px;font-size:12px;background:#111;color:#ccc;border:1px solid #2c2c2c;border-radius:3px;padding:0 6px}
 .dblist input.dbw::placeholder{color:#666}
+/* zaal-tv-tekst: eerst typen, dan live zetten */
+#keyForm input.zpend,#keyForm textarea.zpend{border-color:#ffb21a!important;box-shadow:0 0 0 2px rgba(255,178,26,.3)}
+.sbtn.zapply{flex:none;background:#ffb21a;color:#1a1000;border-color:#000;font-weight:700;white-space:nowrap}

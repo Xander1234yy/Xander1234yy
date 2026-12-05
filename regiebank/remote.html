@@ -148,6 +148,8 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
 .cdal b{display:block;font:800 36px "Barlow Semi Condensed",-apple-system,sans-serif;letter-spacing:.08em}.cdal span{display:block;font:600 16px -apple-system,system-ui}
 div.dbr .dbt em.cue{color:#9be7a8;font-weight:700}
 #stGo{width:100%}
+input.zpend,textarea.zpend{border-color:#ffb21a!important;box-shadow:0 0 0 2px rgba(255,178,26,.35)}
+button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;background:radial-gradient(ellipse at 50% 40%,#ffe39a,#ffb21a 50%,#c77c00);color:#2a1a00}
 </style>
 </head>
 <body>
@@ -362,7 +364,7 @@ div.dbr .dbt em.cue{color:#9be7a8;font-weight:700}
       if (Date.now() - pDirty > 1500) people = (T.people || []).map((p) => [p[0], p[1]]);
       $('#sPeople').innerHTML = (people || []).map(([n, f], i) => `<div class="prow ${i === T.pcur ? 'cur' : ''}"><b>${i + 1}</b><input type="text" data-pi="${i}" data-pf="0" maxlength="40" placeholder="Naam" value="${esc(n)}"><input type="text" data-pi="${i}" data-pf="1" maxlength="60" placeholder="Functie" value="${esc(f)}"><button data-pdel="${i}" ${people.length < 2 ? 'disabled' : ''}>×</button></div>`).join('');
       $('#sNames').innerHTML = (T.names || []).map((n, i) => `<div class="f"><label>Ingang ${i + 1}</label><input type="text" data-ni="${i}" maxlength="20" value="${esc(n)}"></div>`).join('');
-      document.querySelectorAll('#vSet [data-sk]').forEach((el) => { const v = c[el.dataset.sk]; if (v != null && el !== document.activeElement && !(Date.now() - (pend[el.dataset.sk] || 0) < 2500)) el.value = v; });
+      document.querySelectorAll('#vSet [data-sk]').forEach((el) => { const v = c[el.dataset.sk]; if (v != null && el !== document.activeElement && !el.classList.contains('zpend') && !(Date.now() - (pend[el.dataset.sk] || 0) < 2500)) el.value = v; });
     }
     const fmtV = (k, v) => (k === 'size' || k === 'opacity' ? Math.round(v * 100) + '%' : k === 'master' ? (v > 0 ? '+' : '') + v + ' dB' : v);
     document.querySelectorAll('#vSet [data-v]').forEach((el) => { const v = c[el.dataset.v]; if (v != null) el.textContent = fmtV(el.dataset.v, v); });
@@ -386,9 +388,24 @@ div.dbr .dbt em.cue{color:#9be7a8;font-weight:700}
     if (d.sk) {
       if (el.type === 'range') { const s = el.parentNode.querySelector('.v'); if (s) s.textContent = d.sk === 'size' || d.sk === 'opacity' ? Math.round(el.value * 100) + '%' : d.sk === 'master' ? el.value + ' dB' : el.value; }
       const val = el.type === 'range' || el.type === 'number' ? +el.value : el.value, k = d.sk;
+      /* zaal-tv-teksten: eerst typen, dan pas met "Zet live" (of Enter) naar de zaal */
+      if (zText(el)) { zPend(el); return; }
       clearTimeout(debT[k]); pend[k] = Date.now();
       debT[k] = setTimeout(() => { setV(k, val); pend[k] = Date.now(); }, el.type === 'range' ? 120 : 500);
     }
+  });
+  function zText(el) { return el.dataset.sk && el.dataset.sk.startsWith('z.') && (el.type === 'text' || el.tagName === 'TEXTAREA'); }
+  function zPend(el) {
+    const cur = T && T.cfg ? String(T.cfg[el.dataset.sk] ?? '') : '';
+    const on = el.value !== cur; el.classList.toggle('zpend', on);
+    let b = el.parentNode.querySelector('.zapply');
+    if (on && !b) { b = document.createElement('button'); b.className = 'zapply'; b.type = 'button'; b.textContent = '✓ ZET LIVE'; b.addEventListener('click', () => zGo(el)); el.after(b); }
+    if (!on && b) b.remove();
+  }
+  function zGo(el) { setV(el.dataset.sk, el.value); pend[el.dataset.sk] = Date.now(); el.classList.remove('zpend'); el.parentNode.querySelector('.zapply')?.remove(); st('Tekst staat op de zaal-tv ✓'); setTimeout(stNow, 2000); }
+  $('#vSet').addEventListener('keydown', (e) => {
+    const el = e.target; if (!zText(el)) return;
+    if (e.key === 'Enter' && (el.tagName !== 'TEXTAREA' || e.metaKey || e.ctrlKey)) { e.preventDefault(); zGo(el); }
   });
   $('#pAdd').addEventListener('click', () => { if (!people) return; people.push(['', '']); sendPeople(); renderSet(); const ins = document.querySelectorAll('#sPeople [data-pf="0"]'); ins[ins.length - 1]?.focus(); });
   function view(set) {

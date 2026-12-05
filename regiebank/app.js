@@ -723,6 +723,7 @@ function remoteSet(k, v) {
   else if (k === 'opacity') S.dsk2.opacity = num(0.1, 1);
   else if (k === 'master') S.audio.master = Math.round(num(-60, 10));
   else if (k === 'backup') { makeBackup(true); toast('Back-up gemaakt (via iPad)'); }
+  else if (typeof k === 'string' && k.startsWith('z.') && zTextKey(k.slice(2))) { zaalText(k.slice(2), v); if (paneOn('keys')) renderKeysPane(); return; }
   else if (typeof k === 'string' && k.startsWith('z.') && ZAAL_KEYS.includes(k.slice(2)) && k !== 'z.scene') { const zk = k.slice(2); S.zaal[zk] = zk === 'loc' ? clamp(+v | 0, 0, 4) : zk === 'callIn' ? clamp(+v | 0, 0, N) : String(v ?? '').slice(0, zLen(zk)); }
   else if (k === 'res' && RES[v]) { if (live.recorder || live.whip) toast('Stop eerst opname/stream'); else setRes(v); }
   else if (k === 'fps' && [25, 30, 60].includes(+v)) { if (!(live.recorder || live.whip)) { S.fps = +v; perfWarned = false; } }
@@ -774,6 +775,7 @@ function handleCtl(m) {
   else if (a === 'set') remoteSet(m.k, v);
   else if (a === 'zaal' && typeof v === 'string') { zaalGo(v); }
   else if (a === 'db') { if (v === 'next') dbGo(DB_.idx + 1); else if (v === 'prev') dbGo(DB_.idx - 1); else if (v === 'mic') dbListen(!(DB_.listen && live.sr)); else if (v === 'probe') probeer(); else if (v === 'follow') { DB_.follow = !DB_.follow; dbSave(); sendTally(true); } else if (typeof v === 'number') dbGo(v, 'force'); }
+  else if (a === 'zaalset' && Array.isArray(v) && zTextKey(v[0])) { zaalText(v[0], v[1]); if (paneOn('keys')) renderKeysPane(); }
   else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : v[0] === 'callIn' ? clamp(+v[1] | 0, 0, N) : String(v[1] ?? '').slice(0, zLen(v[0])); if (paneOn('keys')) renderKeysPane(); save(); }
   else if (a === 'vid' && Array.isArray(v) && S.inputs[v[0]]) {
     const i = v[0], el = live.src[i]?.el;
@@ -2517,7 +2519,7 @@ const txt = (f, lbl, val, max = 60) => `<div class="row"><label>${lbl}</label><i
 const onBtn = (k) => `<button class="sbtn red ${S[k].on ? 'on' : ''}" data-onair="${k}" style="margin-left:auto">${S[k].on ? 'LIVE' : 'Uit'}</button>`;
 const inSel = (f, cur, attr = 'data-f') => `<select ${attr}="${f}">${S.inputs.map((x, i) => `<option value="${i}" ${cur === i ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select>`;
 function renderKeysPane() {
-  if (typing('#keyForm')) return;
+  if (typing('#keyForm') || document.querySelector('#keyForm .zpend')) return;
   const k = S.key, d1 = S.dsk1, d2 = S.dsk2, tr = S.trans, ss = S.ss, tk = S.ticker, pr = S.pres, ct = S.count, bb = S.brb;
   const nBox = SS_LAYOUTS[ss.layout].length;
   $('#keyForm').innerHTML = `${dbCard()}
@@ -2591,6 +2593,37 @@ function renderKeysPane() {
 }
 const keyForm = $('#keyForm');
 const zaalIn = () => S.inputs.findIndex((x) => x.type === 'zaal');
+const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'loc', 'callIn'].includes(k);
+function zPendMark(el, k) {
+  const same = el.value === String(S.zaal[k] ?? '');
+  el.classList.toggle('zpend', !same);
+  let b = el.parentNode.querySelector(`[data-zapply="${k}"]`);
+  if (!same && !b) { b = document.createElement('button'); b.className = 'sbtn zapply'; b.dataset.zapply = k; b.type = 'button'; b.title = 'Zet deze tekst op de zaal-tv (Enter). Esc = terug naar wat er nu staat'; b.textContent = '✓ Zet live'; el.after(b); }
+  if (same && b) b.remove();
+}
+/* tekst op de zaal-tv aanpassen zonder dat de animatie opnieuw begint: zacht overvloeien */
+function zaalText(k, v) {
+  if (!zTextKey(k)) return;
+  v = String(v ?? '').slice(0, zLen(k));
+  if (String(S.zaal[k] ?? '') === v) return;
+  S.zaal.tx = { old: { [k]: S.zaal[k] }, t: Date.now() };
+  S.zaal[k] = v; save(); sendTally(true);
+  logEv(`Zaal-tv tekst aangepast (${k})`);
+}
+function zApplyEl(el) {
+  const k = el.dataset.f; if (!k) return;
+  zaalText(k, el.value); el.value = String(S.zaal[k] ?? ''); zPendMark(el, k);
+  toast('Tekst staat op de zaal-tv');
+}
+keyForm.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-zapply]'); if (!b) return;
+  const el = b.parentNode.querySelector(`[data-f="${b.dataset.zapply}"]`); if (el) zApplyEl(el);
+});
+keyForm.addEventListener('keydown', (e) => {
+  const el = e.target; if (!el.dataset || !el.dataset.f || grp(e) !== 'zaal' || !zTextKey(el.dataset.f)) return;
+  if (e.key === 'Enter' && (el.tagName !== 'TEXTAREA' || e.metaKey || e.ctrlKey)) { e.preventDefault(); zApplyEl(el); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); el.value = String(S.zaal[el.dataset.f] ?? ''); zPendMark(el, el.dataset.f); }
+});
 function zaalCard() {
   const z = S.zaal, A = window.ZaalAnim; if (!A) return '';
   const f = (k, lbl, max = 80) => `<div class="row"><label>${lbl}</label><input type="text" data-f="${k}" maxlength="${max}" value="${esc(z[k] || '')}"></div>`;
@@ -2627,6 +2660,8 @@ keyForm.addEventListener('input', (e) => {
   if (e.target.dataset.sf === 'cut') { S.sting.cut = +e.target.value; e.target.nextElementSibling.textContent = `${Math.round(S.sting.cut * 100)}%`; save(); return; }
   const g = grp(e), f = e.target.dataset.f; if (!g || !f || ['logo', 'logomedia', 'sting'].includes(f)) return;
   if (e.target.tagName === 'SELECT') return;
+  /* zaal-tv-teksten: eerst rustig typen, pas bij "Zet live" (of Enter) naar de zaal */
+  if (g === 'zaal' && zTextKey(f)) { zPendMark(e.target, f); return; }
   const o = grpObj(g);
   o[f] = e.target.type === 'range' ? +e.target.value : e.target.value;
   if (e.target.type === 'range') e.target.nextElementSibling.textContent = FMT[e.target.dataset.fmt](+e.target.value);
