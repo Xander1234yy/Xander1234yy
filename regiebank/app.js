@@ -17,15 +17,15 @@ const sc = (w) => w / 1280;
 const TYPES = { none: 'Leeg', camera: 'Camera (iPad)', remote: 'iPhone / laptop', screen: 'Scherm / venster (bv. PowerPoint live)', video: 'Videobestand', playlist: 'Afspeellijst', image: 'Afbeelding', color: 'Kleur', bars: 'Testbeeld', demo: 'Klok' };
 const MEDIA_TYPES = ['image', 'camera', 'remote', 'video', 'playlist', 'screen'];
 const defInputs = () => [
-  { name: 'CAM 1', type: 'camera' }, { name: 'CAM 2', type: 'remote' }, { name: 'Bars', type: 'bars' },
-  { name: 'Klok', type: 'demo' }, { name: 'In 5' }, { name: 'In 6' }, { name: 'In 7' }, { name: 'In 8' },
+  { name: 'CAM 1', type: 'camera' }, { name: 'CAM 2', type: 'remote' }, { name: 'INTRO', type: 'video', loop: false, startOnAir: true },
+  { name: 'In 4' }, { name: 'In 5' }, { name: 'In 6' }, { name: 'Bars', type: 'bars' }, { name: 'Klok', type: 'demo' },
 ].map((o, i) => ({ type: 'none', color: '#000000', fit: 'cover', deviceId: '', loop: true, startOnAir: false, mirror: false, mediaId: '', list: [], ptz: [null, null, null, null], ...o, i }));
 const defEq = () => ({ hp: false, low: 0, mid: 0, high: 0, comp: false });
 const defMacros = () => Array.from({ length: 8 }, (_, i) => ({ name: `Macro ${i + 1}`, steps: [] }));
 
 const S = {
   inputs: defInputs(),
-  pgm: 2, pvw: 0, prog: 0, auto: false, tFromTop: true, stingRun: false,
+  pgm: 6, pvw: 0, prog: 0, auto: false, tFromTop: true, stingRun: false,
   trans: { style: 'mix', wipe: 'h', dip: '#000000', rate: 1 },
   sting: { mediaId: '', cut: 0.5, luma: false },
   ftb: { on: false, a: 0 },
@@ -248,11 +248,20 @@ async function addMedia(file) {
 /* de intro-film van de Jeugdzitting staat standaard in de media pool (één keer toevoegen) */
 async function addIntroMedia() {
   try {
-    if (localStorage.getItem('regiebank-intro')) return;
-    if ((live.media || []).some((m) => m.name === 'Intro Vastelaovend.mp4')) { localStorage.setItem('regiebank-intro', '1'); return; }
-    const r = await fetch('intro.mp4'); if (!r.ok) return;
-    const b = await r.blob(), m = await addMedia(new File([b], 'Intro Vastelaovend.mp4', { type: 'video/mp4' }));
-    if (m?.id) localStorage.setItem('regiebank-intro', '1');
+    let id = (live.media || []).find((m) => m.name === 'Intro Vastelaovend.mp4')?.id;
+    if (!id && !localStorage.getItem('regiebank-intro')) {
+      const r = await fetch('intro.mp4'); if (!r.ok) return;
+      const b = await r.blob(), m = await addMedia(new File([b], 'Intro Vastelaovend.mp4', { type: 'video/mp4' }));
+      id = m?.id;
+    }
+    if (id) localStorage.setItem('regiebank-intro', '1');
+    /* intro op ingang 3 zetten als die daarvoor klaarstaat */
+    const inp = S.inputs[2];
+    if (id && inp.type === 'video' && !inp.mediaId && inp.name === 'INTRO') {
+      inp.mediaId = id;
+      if (!$('#splash').hidden) { save(); return; }
+      await attachMedia(2, id); inp.name = 'INTRO'; renderAll(); save();
+    }
   } catch (e) { /* offline: later opnieuw */ }
 }
 async function mediaBlob(id) { try { return await DB.get('media', id); } catch (e) { return null; } }
@@ -399,7 +408,8 @@ function useVideoBlob(i, blob, name) {
   v.autoplay = false; v.src = url; v.loop = S.inputs[i].loop; v.preload = 'auto';
   live.src[i] = { el: v, url, file: name, status: '' };
   connectChannel(i, v);
-  v.play().catch(() => {});
+  /* 'start bij live' (zoals de intro): stil op het eerste beeld wachten tot de ingang op programma gaat */
+  if (!S.inputs[i].startOnAir || S.pgm === i) v.play().catch(() => {});
 }
 function useImageBlob(i, blob, name) {
   stopSource(i);
@@ -2803,7 +2813,7 @@ $('#outForm').addEventListener('click', async (e) => {
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Zeker weten?'; return; }
     for (let i = 0; i < N; i++) stopSource(i);
     try { localStorage.removeItem('regiebank'); localStorage.removeItem('regiebank-macros'); } catch (err) { /* */ }
-    S.inputs = defInputs(); S.macros = defMacros(); S.pgm = 2; S.pvw = 0;
+    S.inputs = defInputs(); S.macros = defMacros(); S.pgm = 6; S.pvw = 0;
     S.inputs.forEach((x, i) => startInput(i));
     renderAll(); toast('Instellingen hersteld');
   }
@@ -3027,6 +3037,17 @@ function frame2(now) {
 
 /* ================= start ================= */
 load();
+/* nieuwe indeling (eenmalig, ook voor bewaarde regies): 3 = intro-film, 7 = testbeeld, 8 = klok */
+(function layout2() {
+  try {
+    if (localStorage.getItem('regiebank-layout2')) return;
+    const I = S.inputs, blank = (i) => I[i].type === 'none';
+    if (I[2].type === 'bars' && blank(6)) { Object.assign(I[6], { type: 'bars', name: 'Bars' }); Object.assign(I[2], { type: 'none', name: 'In 3' }); if (S.pgm === 2) S.pgm = 6; if (S.pvw === 2) S.pvw = 6; }
+    if (I[3].type === 'demo' && blank(7)) { Object.assign(I[7], { type: 'demo', name: 'Klok' }); Object.assign(I[3], { type: 'none', name: 'In 4' }); if (S.pgm === 3) S.pgm = 7; if (S.pvw === 3) S.pvw = 7; }
+    if (blank(2)) Object.assign(I[2], { type: 'video', name: 'INTRO', loop: false, startOnAir: true, mediaId: '' });
+    localStorage.setItem('regiebank-layout2', '1'); save();
+  } catch (e) { /* */ }
+})();
 fixPeople();
 initGL();
 setRes(S.res);
