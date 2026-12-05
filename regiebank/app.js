@@ -14,10 +14,10 @@ const FONT = '"IBM Plex Sans Condensed", sans-serif';
 const sc = (w) => w / 1280;
 
 /* ================= state ================= */
-const TYPES = { none: 'Leeg', camera: 'Camera (iPad)', remote: 'iPhone / laptop', screen: 'Scherm / venster (bv. PowerPoint live)', video: 'Videobestand', playlist: 'Afspeellijst', image: 'Afbeelding', color: 'Kleur', bars: 'Testbeeld', demo: 'Klok' };
+const TYPES = { none: 'Leeg', camera: 'Camera (iPad)', remote: 'iPhone / laptop', screen: 'Scherm / venster (bv. PowerPoint live)', video: 'Videobestand', playlist: 'Afspeellijst', image: 'Afbeelding', color: 'Kleur', bars: 'Testbeeld', demo: 'Klok', zaal: 'Zaal-tv (animaties)' };
 const MEDIA_TYPES = ['image', 'camera', 'remote', 'video', 'playlist', 'screen'];
 const defInputs = () => [
-  { name: 'CAM 1', type: 'camera' }, { name: 'CAM 2', type: 'remote' }, { name: 'INTRO', type: 'video', loop: true, startOnAir: false, fit: 'contain' },
+  { name: 'CAM 1', type: 'camera' }, { name: 'CAM 2', type: 'remote' }, { name: 'ZAAL-TV', type: 'zaal' },
   { name: 'In 4' }, { name: 'In 5' }, { name: 'In 6' }, { name: 'Bars', type: 'bars' }, { name: 'Klok', type: 'demo' },
 ].map((o, i) => ({ type: 'none', color: '#000000', fit: 'cover', deviceId: '', loop: true, startOnAir: false, mirror: false, mediaId: '', list: [], ptz: [null, null, null, null], ...o, i }));
 const defEq = () => ({ hp: false, low: 0, mid: 0, high: 0, comp: false });
@@ -763,7 +763,7 @@ function handleCtl(m) {
   else if (a === 'person') { act('person', +v); if (m.live && !S.dsk1.on) act('on', 'dsk1'); }
   else if (a === 'scene' && typeof v === 'string') act('scene', v);
   else if (a === 'set') remoteSet(m.k, v);
-  else if (a === 'zaal' && typeof v === 'string') { zaalGo(v); if (m.live && !S.zaal.on) act('on', 'zaal'); }
+  else if (a === 'zaal' && typeof v === 'string') { zaalGo(v); }
   else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : String(v[1] ?? '').slice(0, 120); if (paneOn('keys')) renderKeysPane(); save(); }
   else if (a === 'vid' && Array.isArray(v) && S.inputs[v[0]]) {
     const i = v[0], el = live.src[i]?.el;
@@ -1051,6 +1051,7 @@ function drawSrc(x, src, w, h, t, forMv) {
   if (inp.type === 'color') { x.fillStyle = inp.color; x.fillRect(0, 0, w, h); return; }
   if (inp.type === 'bars') { drawBars(x, w, h); return; }
   if (inp.type === 'demo') { drawClock(x, w, h); return; }
+  if (inp.type === 'zaal') { if (window.ZaalAnim) ZaalAnim.draw(x, w, h, Date.now(), S.zaal); else { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); } return; }
   x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
   if (MEDIA_TYPES.includes(inp.type)) {
     const el = srcReady(src);
@@ -1370,7 +1371,7 @@ function compose(x, w, h, t, isPgm) {
 
 /* ================= compose: GPU (WebGL) ================= */
 function genCanvas(src) {
-  const key = String(src), [cw, ch] = src === 'ss' ? [W, H] : [960, 540];
+  const zl = typeof src === 'number' && S.inputs[src]?.type === 'zaal', key = String(src), [cw, ch] = src === 'ss' ? [W, H] : zl ? [Math.min(W, 1920), Math.min(H, 1080)] : [960, 540];
   let g = gen[key];
   if (!g || g.c.width !== cw) { g = gen[key] = { c: mk(cw, ch), f: -1 }; g.x = g.c.getContext('2d'); }
   const v = genVer(src);
@@ -1486,7 +1487,7 @@ function composeMvGL() {
 }
 function noSigMsg(i) {
   const inp = S.inputs[i], s = live.src[i];
-  if (!inp || ['color', 'bars', 'demo'].includes(inp.type)) return null;
+  if (!inp || ['color', 'bars', 'demo', 'zaal'].includes(inp.type)) return null;
   if (MEDIA_TYPES.includes(inp.type)) return srcReady(i) ? null : s?.status || (inp.type === 'camera' ? 'Camera starten…' : inp.type === 'remote' ? 'Wacht op iPhone…' : 'Kies een bestand');
   return 'Geen signaal';
 }
@@ -2486,6 +2487,7 @@ function renderKeysPane() {
   </div>`;
 }
 const keyForm = $('#keyForm');
+const zaalIn = () => S.inputs.findIndex((x) => x.type === 'zaal');
 function zaalCard() {
   const z = S.zaal, A = window.ZaalAnim; if (!A) return '';
   const f = (k, lbl, max = 80) => `<div class="row"><label>${lbl}</label><input type="text" data-f="${k}" maxlength="${max}" value="${esc(z[k] || '')}"></div>`;
@@ -2497,11 +2499,11 @@ function zaalCard() {
     prins: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}
       <p class="note">Eerst draait de kluis de 11 punten af, daarna volgt het uitroepen. Vul de naam pas vlak voor het moment in.</p>`,
   };
-  return `<div class="card" data-g="zaal"><h3>Zaal-tv ${onBtn('zaal')}</h3>
+  return `<div class="card" data-g="zaal"><h3>Zaal-tv <span class="note" style="margin-left:auto">staat altijd aan op ingang ${zaalIn() + 1 || '–'}</span></h3>
     <div class="zgrid">${A.SCENES.map(([k, n]) => `<button class="sbtn ${z.scene === k ? 'on' : ''}" data-zs="${k}">${esc(n)}</button>`).join('')}</div>
     ${per[z.scene] || ''}
     <div class="row"><button class="sbtn" data-zgo>↻ Opnieuw</button><button class="sbtn" data-zwin>Zaal-tv venster</button></div>
-    <p class="note">Elke knop start de animatie direct. <b>Zaal-tv venster</b> = apart beeld voor de grote tv in de zaal (los van de uitzending). <b>LIVE</b> zet de animatie ook in het programma. <b>Intro-film</b> speelt je intro (met geluid) en gaat daarna vanzelf over in het bewegende logo. De intro staat ook in de media pool als <i>Intro Vastelaovend.mp4</i>.</p>
+    <p class="note">Elke knop start de animatie direct. <b>Zaal-tv venster</b> = apart beeld voor de grote tv in de zaal (los van de uitzending). Wat je hier kiest zie je ook op <b>ingang ${zaalIn() + 1 || '3'}</b>: kies die in het programma om het in de uitzending te zetten. <b>Intro-film</b> speelt je intro (met geluid) en gaat daarna vanzelf over in het bewegende logo. De intro staat ook in de media pool als <i>Intro Vastelaovend.mp4</i>.</p>
   </div>`;
 }
 const grp = (e) => e.target.closest('.card')?.dataset.g;
@@ -2895,7 +2897,7 @@ const KB_ACTIONS = (() => {
   L.push(['cut', 'CUT', 'Overgang'], ['auto', 'AUTO', 'Overgang'], ['ftb', 'FTB', 'Overgang'], ['tbar:+', 'T-bar omlaag', 'Overgang'], ['tbar:-', 'T-bar omhoog', 'Overgang']);
   [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH'], ['sting', 'STING']].forEach(([v, n]) => L.push([`style:${v}`, n, 'Overgang']));
   [0.5, 1, 2].forEach((r) => L.push([`rate:${r}`, `Duur ${String(r).replace('.', ',')} s`, 'Overgang']));
-  [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE'], ['zaal', 'ZAAL']].forEach(([v, n]) => L.push([`tog:${v}`, n, 'Keys']));
+  [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']].forEach(([v, n]) => L.push([`tog:${v}`, n, 'Keys']));
   for (let i = 0; i < 8; i++) L.push([`macro:${i}`, `Macro ${i + 1}`, "Macro's"]);
   L.push(['replay', 'REPLAY', 'Overig'], ['rec', 'Opname start/stop', 'Overig'], ['still', 'Still maken', 'Overig'], ['fs', 'Schermvullend', 'Overig'], ['pres:prev', 'Vorige dia', 'Presentatie'], ['pres:next', 'Volgende dia', 'Presentatie'], ['pres:first', 'Eerste dia', 'Presentatie']);
   return L;
@@ -3123,6 +3125,16 @@ load();
 /* intro (vierkant) passend tonen in plaats van afsnijden (eenmalig) */
 (function introFit() {
   try { if (localStorage.getItem('regiebank-introfit')) return; const I = S.inputs[2]; if (I.name === 'INTRO' && I.fit === 'cover') I.fit = 'contain'; localStorage.setItem('regiebank-introfit', '1'); save(); } catch (e) { /* */ }
+})();
+/* zaal-tv als vaste ingang 3 (eenmalig): de animaties staan daar altijd aan, de losse ZAAL-knop bij graphics is weg */
+(function zaalIn3() {
+  try {
+    if (localStorage.getItem('regiebank-zaal3')) return;
+    const I = S.inputs[2];
+    if (!S.inputs.some((x) => x.type === 'zaal')) Object.assign(I, { type: 'zaal', name: 'ZAAL-TV', mediaId: '', list: [] });
+    S.zaal.on = false; S.zaal.a = 0;
+    localStorage.setItem('regiebank-zaal3', '1'); save();
+  } catch (e) { /* */ }
 })();
 /* snel én scherp (eenmalig): replay-geheugen uit, 1080p, lichte modus uit (de zware delen zijn nu weg; wordt het toch te zwaar, dan springt de lichte modus vanzelf weer aan) */
 (function perf3() {

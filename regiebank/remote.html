@@ -171,7 +171,7 @@ nav.views button{height:44px}
 <h2>ZAAL-TV</h2><div id="zaal" class="grid c5"></div>
 <div id="zloc" class="grid c5" style="margin-top:6px"></div>
 <div id="zprins" class="vassign" hidden><input id="zName" type="text" maxlength="40" placeholder="Naam Jeugprins / Adjudant" aria-label="Naam"><button id="zNameGo">ZET NAAM</button></div>
-<p class="hint">Tik een animatie om hem te starten op de zaal-tv. Nog eens tikken = opnieuw.</p>
+<p class="hint">Tik een animatie om hem te starten op de zaal-tv. Nog eens tikken = opnieuw. Staat altijd aan op ingang 3: kies 3 bij programma om het in de uitzending te zetten.</p>
 <h2>PRESENTATIE</h2>
 <div id="score" class="score">Geen presentatie geladen</div>
 <div class="grid" style="grid-template-columns:1fr 1fr"><button class="big" data-pr="prev">◀ VORIGE</button><button class="big" data-pr="next">VOLGENDE ▶</button></div>
@@ -205,7 +205,7 @@ nav.views button{height:44px}
   if (!cid) { cid = RBSignal.rid(10); try { localStorage.setItem('regiebank-cid', cid); } catch (e) {} }
   let sig = null, allowed = false, T = null;
   const st = (t) => { $('#st').textContent = t; };
-  const KEYS = [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE'], ['zaal', 'ZAAL']];
+  const KEYS = [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']];
   const ZS = [['intro', 'INTRO-FILM'], ['logo', 'LOGO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['live', 'LIVE VANUIT'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'KLUIS + PRINS'], ['applaus', 'APPLAUS'], ['tekst', 'TEKST']];
   const ZL = ['Valkenburg', 'Venlo', 'Sittard', 'Maastricht', 'Baek'];
   $('#info').textContent = room ? `Regie ${room}. De regie krijgt de vraag om deze telefoon toe te staan.` : 'Ongeldige link. Scan de QR-code in de regie (Uitvoer) opnieuw.';
