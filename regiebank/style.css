@@ -405,3 +405,20 @@ body.dark .top,body.dark .panel,body.dark .side{filter:brightness(.55) saturate(
 body.dark #mv{filter:brightness(.8)}
 body.dark .mv-wrap{background:#000}
 body.dark .toast{filter:brightness(.7)}
+
+/* mini-monitor uitgangen */
+.mv-wrap{position:relative}
+.outmon{position:absolute;right:8px;bottom:8px;display:flex;gap:6px;z-index:5}
+.outmon .om{position:relative;width:192px;border:2px solid #14a84b;border-radius:3px;background:#000;cursor:pointer;box-shadow:0 2px 10px #000a}
+.outmon .om.warn{border-color:#e0a800}
+.outmon canvas{display:block;width:100%;height:auto}
+.outmon span{position:absolute;left:0;right:0;bottom:0;font:700 9.5px "IBM Plex Sans Condensed",sans-serif;letter-spacing:.06em;color:#fff;background:#000c;padding:2px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.outmon .om.warn span{color:#ffcf5a}
+/* slot */
+.tbtn.lock.on{background:#5a1210;color:#fff;position:relative;overflow:hidden}
+.tbtn.lock.hold::after{content:"";position:absolute;inset:0;background:#fff4;transform-origin:left;animation:lockhold 1s linear forwards}
+@keyframes lockhold{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.lockov{position:fixed;inset:calc(44px + env(safe-area-inset-top)) 0 0 0;z-index:60;background:rgba(0,0,0,.12);cursor:not-allowed}
+.lockov span{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font:700 12px "IBM Plex Sans Condensed",sans-serif;letter-spacing:.12em;color:#fff;background:#5a1210cc;padding:4px 12px;border-radius:3px}
+body.locked .top button:not(#lockBtn):not(#panicBtn),body.locked .top .dbbar{pointer-events:none;opacity:.45}
+.chkshow ul.chklist{margin:4px 0}.chkshow ul.chklist:empty{display:none}

@@ -1999,19 +1999,38 @@ function setStreamState(s) { streamState = s; const el = $('#streamState'); if (
 window.regiebankOutput = pgmC;
 window.regiebankMV = mv;
 /* kabel-uitgang: venster voor een tv/beamer via HDMI/USB-C of een iPad via Sidecar. Werkt zonder wifi of internet. */
-function openWin(kind) {
+async function extScreen() {
+  /* Chrome/Edge: het tweede scherm (tv) opzoeken; alleen zonder vraag als er al toestemming is */
+  if (!window.getScreenDetails) return { can: false };
+  let st = 'prompt';
+  try { st = (await navigator.permissions.query({ name: 'window-management' })).state; } catch (e) { /* oudere Chrome */ }
+  if (st !== 'granted') return { can: true, st };
+  try { const d = await window.getScreenDetails(); return { can: true, st, ext: d.screens.find((x) => x !== d.currentScreen && !x.isPrimary) || d.screens.find((x) => x !== d.currentScreen) || null }; } catch (e) { return { can: true, st: 'denied' }; }
+}
+async function openWin(kind) {
   const mvw = kind === 'mv', zw = kind === 'zaal';
-  const w = window.open(mvw ? 'output.html#mv' : zw ? 'output.html#zaal' : 'output.html', mvw ? 'regiebank-uit-mv' : zw ? 'regiebank-zaal' : 'regiebank-uit', 'popup,width=1280,height=720');
+  const url = mvw ? 'output.html#mv' : zw ? 'output.html#zaal' : 'output.html', name = mvw ? 'regiebank-uit-mv' : zw ? 'regiebank-zaal' : 'regiebank-uit';
+  const sc = await extScreen(), ext = sc.ext;
+  const feat = ext ? `popup,left=${ext.availLeft},top=${ext.availTop},width=${ext.availWidth},height=${ext.availHeight},fullscreen` : 'popup,width=1280,height=720';
+  const w = window.open(url, name, feat);
   if (!w) { toast('Venster geblokkeerd: sta pop-ups toe voor deze site'); return; }
   live.outs = (live.outs || []).filter((o) => o.win !== w && !o.win.closed);
   live.outs.push({ win: w, mv: mvw, zaal: zw, x: null });
   setTimeout(sizeMv, 50);
-  toast('Sleep het venster naar de tv en klik erin voor schermvullend');
-  /* Chrome/Edge: direct naar het tweede scherm verplaatsen */
-  if (window.getScreenDetails) window.getScreenDetails().then((d) => {
-    const ext = d.screens.find((x) => x !== d.currentScreen);
-    if (ext) { try { w.moveTo(ext.availLeft, ext.availTop); w.resizeTo(ext.availWidth, ext.availHeight); } catch (e) { /* */ } }
-  }).catch(() => {});
+  if (ext) {
+    toast(`${zw ? 'Zaal-tv' : mvw ? 'Multiview' : 'Tv-beeld'} staat schermvullend op ${ext.label || 'het tweede scherm'}`);
+    /* voor de zekerheid: na het laden nog een keer schermvullend vragen */
+    w.addEventListener?.('load', () => { try { if (!w.document.fullscreenElement) w.document.documentElement.requestFullscreen?.({ screen: ext })?.catch?.(() => {}); } catch (e) { /* */ } });
+    return;
+  }
+  if (sc.can && sc.st !== 'denied') {
+    toast('Klik op "Toestaan" (vensters beheren): dan gaat het tv-beeld voortaan vanzelf schermvullend naar de tv');
+    try {
+      const d = await window.getScreenDetails(), e2 = d.screens.find((x) => x !== d.currentScreen);
+      if (e2) { w.moveTo(e2.availLeft, e2.availTop); w.resizeTo(e2.availWidth, e2.availHeight); toast('Op de tv gezet. Klik één keer in het tv-beeld voor schermvullend'); }
+      else toast('Geen tweede scherm gevonden. Sluit de tv aan en klik nog een keer op Tv-venster');
+    } catch (e) { toast('Sleep het venster naar de tv en klik erin voor schermvullend'); }
+  } else toast(sc.can ? 'Sleep het venster naar de tv en klik erin voor schermvullend (of sta "vensters beheren" toe in de adresbalk)' : 'Sleep het venster naar de tv en klik erin voor schermvullend');
 }
 /* kabel-uitgang: elk nieuw beeld direct in het venster op de tv zetten, in hetzelfde ritme als de regie (geen haperingen door twee klokken) */
 function pgmNeeded() {
@@ -2178,7 +2197,7 @@ $('#padBtn').addEventListener('click', () => showPadHint($('#mvHint').hidden));
 $('#mvHintClose').addEventListener('click', () => { live.ctlSeen = true; showPadHint(false); });
 try { if (localStorage.getItem('regiebank-view') === 'mv') setTimeout(() => setMvOnly(true), 0); } catch (e) { /* */ }
 $('#rplBtn').addEventListener('click', () => act('replay'));
-$('#winBtn').addEventListener('click', openWin);
+$('#winBtn').addEventListener('click', () => openWin());
 $('#fsClose').addEventListener('click', closeFs);
 
 /* ================= UI: tabs ================= */
@@ -3433,7 +3452,8 @@ function checks() {
   const awake = !!(live.wake && !live.wake.released);
   add(awake ? 'ok' : 'warn', 'Mac blijft wakker', awake ? 'Scherm en Mac gaan niet in slaap' : 'Nog niet actief', awake ? null : ['Aanzetten', 'wake']);
   const outs = (live.outs || []).filter((o) => !o.win.closed && !o.mv && !o.zaal), tvs = Object.keys(live.tvs || {}).length, ext = window.screen.isExtended;
-  add(outs.length || tvs ? 'ok' : 'bad', 'Tv-uitgang', outs.length ? `Tv-venster open${tvs ? ` + ${tvs} draadloze tv` : ''}. Staat het schermvullend op de tv?` : tvs ? `${tvs} draadloze tv verbonden` : ext === false ? 'Geen tv-venster en geen tweede scherm gevonden' : 'Nog geen tv-venster open', outs.length || tvs ? null : ['Tv-venster openen', 'win']);
+  const os = outs[0] ? outStatus(outs[0]) : null, osBad = os && (!os.fs || os.other === false);
+  add(outs.length || tvs ? (osBad ? 'warn' : 'ok') : 'bad', 'Tv-uitgang', outs.length ? `Tv-venster ${os.other === false ? 'staat nog op dit scherm' : os.other ? 'staat op de tv' : 'open'}${os.fs ? ', schermvullend' : ', nog niet schermvullend (klik erin)'}${tvs ? ` + ${tvs} draadloze tv` : ''}` : tvs ? `${tvs} draadloze tv verbonden` : ext === false ? 'Geen tv-venster en geen tweede scherm gevonden' : 'Nog geen tv-venster open', outs.length || tvs ? null : ['Tv-venster openen', 'win']);
   const list = (types) => S.inputs.map((x, i) => i).filter((i) => types.includes(S.inputs[i].type));
   const cams = list(['camera', 'remote', 'screen']), coff = cams.filter((i) => !srcReady(i));
   add(!cams.length ? 'warn' : coff.length ? (coff.length === cams.length ? 'bad' : 'warn') : 'ok', "Camera's", !cams.length ? 'Geen camera-ingangen ingesteld' : coff.length ? `Geen beeld: ${coff.map(inName).join(', ')}` : `${cams.length} ${cams.length === 1 ? 'camera geeft' : "camera's geven"} beeld`, coff.length || !cams.length ? ['Ingangen', 'inputs'] : null);
@@ -3502,6 +3522,92 @@ $('#chkReset').addEventListener('click', () => { SHOW.start = 0; SHOW.marks = {}
 /* Esc sluit eerst dit venster (en zet dan niet per ongeluk de noodknop aan) */
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#chk').hidden) { e.preventDefault(); e.stopImmediatePropagation(); openChk(false); } }, true);
 setInterval(chkBadge, 2000);
+
+
+/* ================= wat staat er op de tv: mini-monitor van de echte uitgangen ================= */
+function outStatus(o) {
+  const w = o.win; let fs = false, other = null;
+  try { fs = !!(w.document.fullscreenElement || w.document.webkitFullscreenElement); } catch (e) { /* */ }
+  try { const sx = w.screenX + w.outerWidth / 2, L = window.screen.availLeft ?? 0; other = sx < L || sx > L + window.screen.width; } catch (e) { /* */ }
+  return { fs, other, label: o.zaal ? 'ZAAL-TV' : o.mv ? 'MULTIVIEW' : 'TV-BEELD' };
+}
+function renderOutMon() {
+  const box = $('#outMon'); if (!box) return;
+  const outs = (live.outs || []).filter((o) => !o.win.closed);
+  if (!outs.length) { if (!box.hidden) { box.hidden = true; box.innerHTML = ''; } return; }
+  box.hidden = false;
+  if (box.childElementCount !== outs.length) {
+    box.innerHTML = outs.map((o, k) => `<div class="om" data-om="${k}" title="Dit staat nu echt in het uitgangsvenster. Klik om dat venster naar voren te halen."><canvas width="192" height="108"></canvas><span></span></div>`).join('');
+  }
+  outs.forEach((o, k) => {
+    const d = box.children[k]; if (!d) return;
+    const cv = d.querySelector('canvas'), g = cv.getContext('2d');
+    try { const c = o.win.document.getElementById('c'); if (c && c.width) g.drawImage(c, 0, 0, cv.width, cv.height); } catch (e) { g.fillStyle = '#300'; g.fillRect(0, 0, cv.width, cv.height); }
+    const st = outStatus(o), sp = d.querySelector('span');
+    const bad = !st.fs || st.other === false;
+    const t = `${st.label} · ${st.other === false ? 'OP DIT SCHERM' : st.other ? 'OP DE TV' : ''}${st.fs ? ' · VOL' : ' · NIET VOL'}`;
+    if (sp.textContent !== t) sp.textContent = t;
+    d.classList.toggle('warn', bad);
+  });
+}
+setInterval(renderOutMon, 500);
+document.addEventListener('click', (e) => {
+  const om = e.target.closest?.('[data-om]'); if (!om) return;
+  const o = (live.outs || []).filter((x) => !x.win.closed)[+om.dataset.om]; try { o?.win.focus(); } catch (er) { /* */ }
+});
+
+/* ================= vergrendelen tegen per ongeluk klikken ================= */
+function setLock(on) {
+  live.locked = on; document.body.classList.toggle('locked', on);
+  const b = $('#lockBtn'); b.textContent = on ? '🔒 OP SLOT' : '🔓'; b.classList.toggle('on', on);
+  b.title = on ? 'Regie staat op slot. Houd deze knop 1 seconde ingedrukt om te ontgrendelen. De noodknop en de iPad werken gewoon.' : 'Regie op slot zetten (tegen per ongeluk klikken)';
+  $('#lockOv').hidden = !on;
+}
+{
+  const b = $('#lockBtn'); let holdT = 0;
+  const cancel = () => { clearTimeout(holdT); b.classList.remove('hold'); };
+  b.addEventListener('pointerdown', (e) => {
+    if (!live.locked) return;
+    e.preventDefault(); b.classList.add('hold');
+    holdT = setTimeout(() => { b.classList.remove('hold'); setLock(false); b.dataset.just = '1'; setTimeout(() => { delete b.dataset.just; }, 600); toast('Regie ontgrendeld'); }, 1000);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, cancel));
+  b.addEventListener('click', () => { if (!live.locked && !b.dataset.just) { setLock(true); toast('Regie op slot. Ontgrendelen: houd 🔒 1 seconde ingedrukt'); } });
+  let lastWarn = 0;
+  const warn = () => { if (Date.now() - lastWarn > 2500) { lastWarn = Date.now(); toast('Regie staat op slot: houd 🔒 1 seconde ingedrukt om te ontgrendelen'); } };
+  $('#lockOv').addEventListener('pointerdown', (e) => { e.preventDefault(); warn(); });
+  window.addEventListener('keydown', (e) => {
+    if (!live.locked || e.key === 'Escape' || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+    if (!$('#chk').hidden || !$('#ask').hidden) return;
+    e.preventDefault(); e.stopImmediatePropagation(); warn();
+  }, true);
+}
+
+/* ================= werkt het zonder internet? ================= */
+async function offlineReport() {
+  const R = [], add = (st, t, d) => R.push({ st, t, d });
+  let core = [], have = 0, fonts = 0;
+  try {
+    const txt = await (await fetch('sw.js', { cache: 'no-store' })).text(), m = /const CORE = \[([\s\S]*?)\];/.exec(txt);
+    core = m ? [...m[1].matchAll(/'([^']+)'/g)].map((x) => new URL(x[1], location.href).href) : [];
+    const cn = (/const CACHE = '([^']+)'/.exec(txt) || [])[1], c = cn && await caches.open(cn);
+    if (c) { for (const u of core) if (await c.match(u, { ignoreVary: true })) have++; fonts = (await c.keys()).filter((r) => /fonts\.gstatic\.com/.test(r.url)).length; }
+  } catch (e) { /* */ }
+  const sw = !!navigator.serviceWorker?.controller;
+  add(sw && core.length && have === core.length ? 'ok' : sw && have >= core.length - 2 ? 'warn' : 'bad', 'Regie start zonder internet', !sw ? 'Offline-opslag nog niet actief: herlaad de regie één keer' : `${have} van ${core.length} bestanden staan op deze Mac`);
+  add(fonts ? 'ok' : 'warn', 'Lettertypes', fonts ? 'Opgeslagen op deze Mac' : 'Nog niet opgeslagen: herlaad de regie één keer met internet');
+  add('ok', 'Werkt altijd zonder internet', 'Kabel-camera\'s, tv-uitgang (HDMI), zaal-tv, animaties, opnemen, draaiboek, noodknop, video\'s en de intro');
+  add('warn', 'iPhone-camera\'s en iPad', 'Hebben internet nodig om te verbinden. Al verbonden? Dan blijven ze meestal werken zolang de wifi in de zaal aan blijft. Koppel ze dus vóór de show');
+  add('warn', 'Draaiboek-meeluisteren', 'De spraakherkenning van Chrome heeft internet nodig; zonder internet gewoon met › of de iPad verder');
+  if (S.stream?.url) add('bad', 'Livestream', 'Stopt zonder internet; de opname op de Mac loopt gewoon door');
+  return R;
+}
+$('#chkOffBtn').addEventListener('click', async () => {
+  const b = $('#chkOffBtn'); b.disabled = true; b.textContent = 'Bezig met testen…';
+  const R = await offlineReport();
+  $('#chkOff').innerHTML = R.map((c) => `<li class="${c.st}"><i>${c.st === 'ok' ? '✓' : '!'}</i><b>${esc(c.t)}</b><span>${esc(c.d)}</span><em></em></li>`).join('');
+  b.disabled = false; b.textContent = 'Opnieuw testen';
+});
 
 /* ================= donkere regiestand ================= */
 function setDark(on) { document.body.classList.toggle('dark', on); $('#darkBtn').classList.toggle('on', on); try { localStorage.setItem('regiebank-dark', on ? '1' : ''); } catch (e) { /* */ } }

@@ -24,6 +24,7 @@
       <span id="streamSt" class="onair live" hidden>STREAM</span>
       <span id="autoSt" class="onair auto" hidden>AUTO-REGIE</span>
       <button id="chkBtn" class="tbtn chk" title="Startcontrole: staat alles klaar voor de show?">CHECK</button>
+      <button id="lockBtn" class="tbtn lock" title="Regie op slot zetten (tegen per ongeluk klikken)">🔓</button>
       <button id="darkBtn" class="tbtn" title="Donkere regiestand: de regie wordt gedimd zodat hij in een donkere zaal niet opvalt">☾</button>
       <button id="panicBtn" class="tbtn panic" title="Noodknop (Esc): direct het logo op programma en zaal-tv, graphics weg. Nog een keer = terug zoals het was">NOOD: LOGO</button>
       <button id="recBtn" class="rec" title="Opnemen (R)"><i></i><span id="recTime">REC</span></button>
@@ -39,6 +40,7 @@
   <main class="app">
     <section class="mv-wrap">
       <canvas id="mv" aria-label="Multiview: preview, programma en ingangen"></canvas>
+      <div id="outMon" class="outmon" hidden aria-label="Wat er nu echt op de tv staat"></div>
     </section>
 
     <section class="panel" aria-label="Schakelpaneel">
@@ -133,8 +135,10 @@
       <div class="chkshow"><b>SHOWKLOK</b><span id="chkShowTxt"></span>
         <div class="row"><label for="chkEnd">Gepland einde</label><input id="chkEnd" type="text" inputmode="numeric" placeholder="bv. 17.00" maxlength="5"><button id="chkStart" class="sbtn">Start nu</button><button id="chkReset" class="sbtn">Reset</button></div>
         <p class="note">De showklok start vanzelf zodra het draaiboek van "Aftellen" naar de aftrap gaat. Terug naar stap 1 zet hem weer op nul.</p></div>
+      <div class="chkshow"><b>ZONDER INTERNET</b><ul id="chkOff" class="chklist"></ul><div class="row"><button id="chkOffBtn" class="sbtn">Werkt het zonder internet? Test</button></div></div>
       <div class="row"><button id="chkClose" class="sbtn on">Sluiten</button></div></div>
   </div>
+  <div id="lockOv" class="lockov" hidden><span>🔒 REGIE OP SLOT</span></div>
   <div id="toast" class="toast" role="status" hidden></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
