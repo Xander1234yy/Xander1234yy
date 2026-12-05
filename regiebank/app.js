@@ -3261,6 +3261,67 @@ const DRAAIBOEK = [
   { t: 'Bedankjes en medailles', n: 'Eerst de vrijwilligers van de Jeugzitting!', z: 'tekst', w: ['medaille', 'medailles', 'bedankt', 'vrijwilligers'] },
   { t: 'Aftiteling', n: 'Alle namen rollen voorbij', z: 'aftiteling', w: ['tot volgend jaar', 'aftiteling', 'tot ziens'] },
 ];
+/* Limburgse (en verhaspelde) varianten: de spraakherkenning is Nederlands, dus Limburgs komt er soms anders uit */
+const DB_LIMB = {
+  'Aftrap Jeugzitting': ['wilkom', 'zitting', 'aaftrap', 'jeugdzitting'],
+  'Brief uit Den Haag': ['breef', 'brif', 'de haag', 'haag'],
+  'Wat is loos in Baek': ['wat is los', 'aafgesjaf', 'afgesjaf', 'afgesjaft', 'loos in baek'],
+  'Jeugraad als paparazzi': ['jeugraod', 'jeugdraod', 'paparazi'],
+  'Timelapse': ['efkes later', 'efkes', 'op paad', 'onderweg'],
+  'Act 1 · Valkenburg': ['valkeberg', 'valkebörg', 'valkeburg', 'wiever'],
+  'Act 2 · Venlo': ['broelof', 'boerebrulof', 'boerebroelf', 'venloo'],
+  'Brief: best verklede': ['bès verkleid', 'bes verkleid', 'verkleide', 'kostuum'],
+  'Act 3 · Sittard': ['zittert', 'sitterd', 'zitterd', 'appelsiene', 'sjmiete'],
+  'Act 4 · Maastricht': ['mestreech', 'mestreeg', 'maastreech', 'vriethof', 'zaate', 'zate hermenie'],
+  'Intermezzo': [],
+  'Act 5 · Baek': ['lichstoet', 'leegstoet', 'leechsjtoet', 'stoet', 'optoch'],
+  'Brief: lootjes en prijzen': ['leutjes', 'loetjes', 'lötjes', 'prieze', 'priezen', 'tombola'],
+  'Flashmob': ['flesjmob', 'flashmop', 'danse', 'dansen'],
+  'Intermezzo + Elmar&Co': ['inzichte', 'belangriek'],
+  'Aftreden Bink en Senn': ['aaftreje', 'aftreje', 'aafsjeid', 'afsjeid', 'aafscheid'],
+  'Kluis: 11 punten': ['kluus', 'kloes', 'ellef punte', 'elf punte', 'ellef punten'],
+  'Uitroepen Jeugprins + Adjudant': ['nuuje prins', 'nieje prins', 'nieuwe prins', 'prinske'],
+  'Bedankjes en medailles': ['merci', 'medalje', 'medaljes', 'vriewilligers'],
+  'Aftiteling': ['tot volgend jaor', 'houdoe', 'adjuu', 'aaftiteling'],
+};
+/* eigen woorden per onderdeel (in te vullen in het draaiboek) */
+let DB_OWN = {};
+try { DB_OWN = JSON.parse(localStorage.getItem('regiebank-dbwords') || '{}') || {}; } catch (e) { /* */ }
+function dbWords(j) {
+  const it = DRAAIBOEK[j]; if (!it) return [];
+  const own = String(DB_OWN[j] || '').split(',').map((x) => x.trim().toLowerCase()).filter((x) => x.length > 1);
+  return [...it.w, ...(DB_LIMB[it.t] || []), ...own];
+}
+/* klanken gelijk trekken: Limburgs, Nederlands en wat de herkenning ervan maakt komen zo dichter bij elkaar */
+function dbNorm(t) {
+  return ' ' + String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/ij|ei|y/g, 'i').replace(/sch|sj/g, 's').replace(/ch/g, 'g').replace(/oe/g, 'u').replace(/ao|oa|ae/g, 'a').replace(/ie/g, 'i').replace(/eu|ui|ö|ü/g, 'u')
+    .replace(/dt\b|d\b/g, 't').replace(/[^a-z0-9 ]+/g, ' ').replace(/([a-z])\1+/g, '$1').replace(/ +/g, ' ').trim() + ' ';
+}
+function dbLev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; }
+  return p[b.length];
+}
+function dbMatch(txt, words) {
+  const T = dbNorm(txt), toks = T.trim().split(' ');
+  return words.some((w) => {
+    if (txt.includes(w)) return true;
+    const W = dbNorm(w).trim(); if (!W) return false;
+    if (T.includes(' ' + W + ' ') || (W.length >= 6 && T.includes(W))) return true;
+    const Wj = W.replace(/ /g, ''), n = W.split(' ').length;
+    if (Wj.length < 5) return false;
+    const max = Wj.length >= 8 ? 2 : 1;
+    /* losse woorden, en woorden die de herkenning in stukken hakt (flash mob, valken burg) */
+    for (let i = 0; i < toks.length; i++) for (const m of new Set([n, n + 1])) {
+      if (i + m > toks.length) continue;
+      const k = toks.slice(i, i + m).join('');
+      if (k.length >= 4 && dbLev(k, Wj) <= max) return true;
+    }
+    return false;
+  });
+}
 const DB_ = { idx: 0, follow: true, listen: false };
 try { Object.assign(DB_, JSON.parse(localStorage.getItem('regiebank-draaiboek') || '{}')); } catch (e) { /* */ }
 DB_.idx = clamp(DB_.idx | 0, 0, DRAAIBOEK.length - 1);
@@ -3337,15 +3398,18 @@ function dbListen(on) {
   if (!on) { if (live.sr) { live.sr.onend = null; try { live.sr.stop(); } catch (e) { /* */ } live.sr = null; } renderDb(); sendTally(true); return; }
   if (live.sr) return;
   const r = new SR(); live.sr = r;
-  r.lang = 'nl-NL'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  r.lang = 'nl-NL'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 3;
   r.onresult = (e) => {
     let txt = '';
     for (let k = e.resultIndex; k < e.results.length; k++) txt += ' ' + e.results[k][0].transcript;
+    /* ook de andere gissingen van de spraakherkenning meenemen: Limburgs wordt vaak net anders verstaan */
+    let alt = txt;
+    for (let k = e.resultIndex; k < e.results.length; k++) for (let a = 1; a < e.results[k].length; a++) alt += ' | ' + e.results[k][a].transcript;
     txt = txt.toLowerCase().trim(); if (!txt) return;
     live.heard = txt.slice(-60); live.heardT = Date.now(); renderDbHeard();
     /* alleen vooruit kijken (de volgende 3 onderdelen), zodat een woord van eerder hem niet terugzet */
     for (let j = DB_.idx + 1; j <= Math.min(DRAAIBOEK.length - 1, DB_.idx + 3); j++) {
-      if (DRAAIBOEK[j].w.some((w) => txt.includes(w))) { if (Date.now() - (live.dbHeardGo || 0) > 8000) { live.dbHeardGo = Date.now(); dbGo(j, 'gehoord'); } break; }
+      if (dbMatch(alt.toLowerCase(), dbWords(j))) { if (Date.now() - (live.dbHeardGo || 0) > 8000) { live.dbHeardGo = Date.now(); dbGo(j, 'gehoord'); } break; }
     }
   };
   r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Microfoon niet toegestaan: sta hem toe om mee te luisteren'); live.sr = null; DB_.listen = false; dbSave(); renderDb(); } };
@@ -3374,12 +3438,12 @@ function dbCard() {
     <div class="row"><button class="sbtn red ${live.probe ? 'on' : ''}" data-dbk="probe">${live.probe ? '■ Stop probeermodus' : '▶ Probeermodus (1 minuut)'}</button></div>
     ${live.probeRep ? `<ul class="probe">${live.probeRep.rep.map(([g, t]) => `<li class="${g ? 'ok' : 'bad'}">${g ? '✓' : '✗'} ${esc(t)}</li>`).join('')}</ul><p class="note">Probeer van ${new Date(live.probeRep.t).toLocaleTimeString('nl-NL', { hour12: false })}${live.probeRep.stopped ? ' (halverwege gestopt)' : ''} · ${live.probeRep.secs} s</p>` : '<p class="note">Probeermodus = alle ingangen, overgangen, graphics, het hele draaiboek met de zaal-tv en de noodknop één keer achter elkaar, in ongeveer een minuut. Gaat ook naar de tv\'s: doe het vóór de show. Daarna staat alles weer terug en zie je hier wat werkt.</p>'}
     <div class="row"><button class="sbtn ${DB_.follow ? 'on' : ''}" data-dbk="follow">Zaal-tv loopt mee</button><button class="sbtn ${DB_.listen && live.sr ? 'on' : ''}" data-dbk="mic">🎤 Meeluisteren</button><button class="sbtn ${CUE.on ? 'on' : ''}" data-dbk="cue">Volgende beeld klaarzetten</button></div>
-    <ol class="steps dblist">${DRAAIBOEK.map((x, i) => `<li class="${i === DB_.idx ? 'on' : i < DB_.idx ? 'done' : ''}" data-dbi="${i}"><b>${esc(x.t)}</b><span>${esc(x.n)}</span>${cueHtml(i)}</li>`).join('')}</ol>
-    <p class="note">Tik een onderdeel om erheen te springen. <b>Zaal-tv loopt mee</b> = bij elk onderdeel start de bijpassende animatie (bij een act met de juiste plaats). <b>Meeluisteren</b> = de Mac luistert via de microfoon en springt vanzelf naar het volgende onderdeel als hij een woord hoort zoals de plaatsnaam (Valkenburg, Venlo, …), "flashmob" of "kluis". Hij kijkt alleen vooruit. <b>Volgende beeld klaarzetten</b> = kies per onderdeel met <b>+ beeld</b> welke beelden je na elkaar gebruikt (bv. 1 CAM › 2 CAM › 3 ZAAL-TV). Na elke CUT of AUTO staat het volgende beeld vanzelf in preview; na het laatste beeld van een onderdeel het eerste van het volgende.</p>
+    <ol class="steps dblist">${DRAAIBOEK.map((x, i) => `<li class="${i === DB_.idx ? 'on' : i < DB_.idx ? 'done' : ''}" data-dbi="${i}"><b>${esc(x.t)}</b><span>${esc(x.n)}</span>${cueHtml(i)}${i ? `<input class="dbw" data-dbw="${i}" type="text" maxlength="200" value="${esc(DB_OWN[i] || '')}" placeholder="Eigen woorden (komma ertussen) · hoort al: ${esc([...x.w, ...(DB_LIMB[x.t] || [])].slice(0, 5).join(', '))}…">` : ''}</li>`).join('')}</ol>
+    <p class="note">Tik een onderdeel om erheen te springen. <b>Zaal-tv loopt mee</b> = bij elk onderdeel start de bijpassende animatie (bij een act met de juiste plaats). <b>Meeluisteren</b> = de Mac luistert via de microfoon en springt vanzelf naar het volgende onderdeel als hij een woord hoort zoals de plaatsnaam (Valkenburg, Venlo, …), "flashmob" of "kluis". Hij kijkt alleen vooruit en verstaat ook Limburgs (Mestreech, Zittert, Valkeberg, kluus, aafsjeid, …). Hoort hij een woord niet goed? Kijk wat er bij 🎤 staat en zet dat bij <b>Eigen woorden</b>. <b>Volgende beeld klaarzetten</b> = kies per onderdeel met <b>+ beeld</b> welke beelden je na elkaar gebruikt (bv. 1 CAM › 2 CAM › 3 ZAAL-TV). Na elke CUT of AUTO staat het volgende beeld vanzelf in preview; na het laatste beeld van een onderdeel het eerste van het volgende.</p>
   </div>`;
 }
 $('#keyForm').addEventListener('click', (e) => {
-  if (e.target.closest('select')) return;
+  if (e.target.closest('select,input.dbw')) return;
   const rm = e.target.closest('[data-cuerm]');
   if (rm) { const [i, k] = rm.dataset.cuerm.split(':').map(Number); (CUE.list[i] || []).splice(k, 1); if (!(CUE.list[i] || []).length) delete CUE.list[i]; cueSave(); cueFrom(DB_.idx); renderKeysPane(); renderDb(); sendTally(true); return; }
   const t = e.target.closest('[data-dbk],[data-dbi]'); if (!t) return;
@@ -3392,6 +3456,8 @@ $('#keyForm').addEventListener('click', (e) => {
   else if (k === 'cue') { ctlExtra('cue'); sendTally(true); }
 });
 $('#keyForm').addEventListener('change', (e) => {
+  const dw = e.target.closest('[data-dbw]');
+  if (dw) { const i = +dw.dataset.dbw, v = dw.value.trim().slice(0, 200); if (v) DB_OWN[i] = v; else delete DB_OWN[i]; try { localStorage.setItem('regiebank-dbwords', JSON.stringify(DB_OWN)); } catch (er) { /* */ } toast(`Woorden bewaard voor: ${DRAAIBOEK[i].t}`); return; }
   const sel = e.target.closest('[data-cueadd]'); if (!sel || sel.value === '') return;
   const i = +sel.dataset.cueadd, v = +sel.value;
   if (!(i >= 0 && i < DRAAIBOEK.length) || !S.inputs[v]) return;

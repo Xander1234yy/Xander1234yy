@@ -458,3 +458,5 @@ body.locked .top button:not(#lockBtn):not(#panicBtn),body.locked .top .dbbar{poi
 .dblist .cues i{font-style:normal;color:#666;font-size:11px}
 .dblist .cues select{height:24px;font-size:12px;background:#111;color:#bbb;border:1px solid #333;border-radius:3px}
 .chkshow #stTxt{font-weight:700}
+.dblist input.dbw{display:block;width:100%;margin-top:4px;height:24px;font-size:12px;background:#111;color:#ccc;border:1px solid #2c2c2c;border-radius:3px;padding:0 6px}
+.dblist input.dbw::placeholder{color:#666}
