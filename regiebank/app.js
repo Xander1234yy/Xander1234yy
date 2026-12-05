@@ -17,7 +17,7 @@ const sc = (w) => w / 1280;
 const TYPES = { none: 'Leeg', camera: 'Camera (iPad)', remote: 'iPhone / laptop', screen: 'Scherm / venster (bv. PowerPoint live)', video: 'Videobestand', playlist: 'Afspeellijst', image: 'Afbeelding', color: 'Kleur', bars: 'Testbeeld', demo: 'Klok' };
 const MEDIA_TYPES = ['image', 'camera', 'remote', 'video', 'playlist', 'screen'];
 const defInputs = () => [
-  { name: 'CAM 1', type: 'camera' }, { name: 'CAM 2', type: 'remote' }, { name: 'INTRO', type: 'video', loop: false, startOnAir: true, fit: 'contain' },
+  { name: 'CAM 1', type: 'camera' }, { name: 'CAM 2', type: 'remote' }, { name: 'INTRO', type: 'video', loop: true, startOnAir: false, fit: 'contain' },
   { name: 'In 4' }, { name: 'In 5' }, { name: 'In 6' }, { name: 'Bars', type: 'bars' }, { name: 'Klok', type: 'demo' },
 ].map((o, i) => ({ type: 'none', color: '#000000', fit: 'cover', deviceId: '', loop: true, startOnAir: false, mirror: false, mediaId: '', list: [], ptz: [null, null, null, null], ...o, i }));
 const defEq = () => ({ hp: false, low: 0, mid: 0, high: 0, comp: false });
@@ -3057,9 +3057,13 @@ load();
     const I = S.inputs, blank = (i) => I[i].type === 'none';
     if (I[2].type === 'bars' && blank(6)) { Object.assign(I[6], { type: 'bars', name: 'Bars' }); Object.assign(I[2], { type: 'none', name: 'In 3' }); if (S.pgm === 2) S.pgm = 6; if (S.pvw === 2) S.pvw = 6; }
     if (I[3].type === 'demo' && blank(7)) { Object.assign(I[7], { type: 'demo', name: 'Klok' }); Object.assign(I[3], { type: 'none', name: 'In 4' }); if (S.pgm === 3) S.pgm = 7; if (S.pvw === 3) S.pvw = 7; }
-    if (blank(2)) Object.assign(I[2], { type: 'video', name: 'INTRO', loop: false, startOnAir: true, mediaId: '' });
+    if (blank(2)) Object.assign(I[2], { type: 'video', name: 'INTRO', loop: true, startOnAir: false, mediaId: '' });
     localStorage.setItem('regiebank-layout2', '1'); save();
   } catch (e) { /* */ }
+})();
+/* intro gewoon laten doorspelen (op verzoek): niet wachten tot live, wel herhalen (eenmalig) */
+(function introPlay() {
+  try { if (localStorage.getItem('regiebank-introplay')) return; const I = S.inputs[2]; if (I.name === 'INTRO') { I.startOnAir = false; I.loop = true; } localStorage.setItem('regiebank-introplay', '1'); save(); } catch (e) { /* */ }
 })();
 /* intro (vierkant) passend tonen in plaats van afsnijden (eenmalig) */
 (function introFit() {
