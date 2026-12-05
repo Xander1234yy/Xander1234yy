@@ -1021,6 +1021,16 @@ function drawBars(x, w, h) {
   x.fillStyle = '#fff'; x.fillRect(w * 0.18, h * 0.83, w * 0.18, h);
   x.fillStyle = '#32006a'; x.fillRect(w * 0.36, h * 0.83, w * 0.18, h);
   x.fillStyle = '#131313'; x.fillRect(w * 0.54, h * 0.83, w, h);
+  /* beweging: zo zie je meteen of het beeld nog loopt (staat het stil, dan hapert er iets) */
+  const now = Date.now(), d = new Date(now), u = h / 1080, sy = h * 0.75, sh = h * 0.08;
+  { const q = (now % 3000) / 3000, k = q < 0.5 ? q * 2 : 2 - q * 2, bw2 = Math.max(8, 70 * u); x.fillStyle = '#fff'; x.fillRect(k * (w - bw2), sy, bw2, sh); }
+  { const cx = w * 0.6, cy = h * 0.915, r = h * 0.055, a = (now / 1000) * Math.PI * 2;
+    x.strokeStyle = '#444'; x.lineWidth = Math.max(2, 6 * u); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke();
+    x.strokeStyle = '#ffd23f'; x.beginPath(); x.arc(cx, cy, r, a, a + 1.6); x.stroke();
+    x.fillStyle = d.getMilliseconds() < 500 ? '#ff3b30' : '#5a1210'; x.beginPath(); x.arc(cx, cy, r * 0.32, 0, 7); x.fill(); }
+  { const tc = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}:${pad2(Math.floor(d.getMilliseconds() / 40))}`;
+    x.fillStyle = '#fff'; x.font = `600 ${Math.round(h * 0.075)}px "IBM Plex Mono", ui-monospace, Menlo, monospace`; x.textAlign = 'left'; x.textBaseline = 'middle';
+    x.fillText(tc, w * 0.66, h * 0.9); x.fillStyle = '#9a9a9a'; x.font = `600 ${Math.round(h * 0.03)}px "IBM Plex Sans Condensed", sans-serif`; x.fillText('TESTBEELD · LIVE', w * 0.66, h * 0.96); }
   if (live.test) testOverlay(x, w, h);
 }
 /* testkaart: randen (valt er iets weg op de tv?), veilige zones, cirkel (scheef/uitgerekt?) en fijne lijnen (scherp?) */
@@ -1433,7 +1443,7 @@ function genCanvas(src) {
 /* stilstaande bronnen (testbeeld) maar één keer tekenen; de klok alleen als de tijd verspringt */
 function genVer(src) {
   const inp = typeof src === 'number' ? S.inputs[src] : null;
-  if (src === 'bars' || inp?.type === 'bars') return live.test ? 'bars-t' : 'bars';
+  if (src === 'bars' || inp?.type === 'bars') return (live.test ? 't' : 'b') + Math.floor(Date.now() / 40);
   if (inp?.type === 'demo') { const d = new Date(); return Math.floor(d.getTime() / 40); }
   return null;
 }
