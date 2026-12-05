@@ -79,6 +79,7 @@ nav.views button{height:44px}
 .f{display:flex;align-items:center;gap:8px;margin:6px 0}
 .f label{width:96px;flex:none;font-size:12px;color:#999;text-transform:uppercase;letter-spacing:.08em}
 .f input[type=text],.f input[type=number]{flex:1;min-width:0;height:44px;background:#0d0d0e;color:#eee;border:1px solid #333;border-radius:4px;padding:0 10px;font:15px -apple-system,system-ui;-webkit-user-select:text;user-select:text}
+.f textarea{flex:1;min-width:0;background:#0d0d0e;color:#eee;border:1px solid #333;border-radius:4px;padding:8px 10px;font:15px -apple-system,system-ui;-webkit-user-select:text;user-select:text;resize:vertical}
 .f input[type=range]{flex:1;height:40px;accent-color:#ffb21a}
 .f .v{width:48px;text-align:right;font-size:13px;color:#aaa}
 .f button{height:44px;flex:1}
@@ -130,6 +131,12 @@ nav.views button{height:44px}
       <div class="f"><label>Naam prins</label><input type="text" data-sk="z.pname" maxlength="40"></div>
       <div class="f"><label>Applaus voor</label><input type="text" data-sk="z.applaus" maxlength="60"></div>
       <div class="f"><label>Eigen tekst</label><input type="text" data-sk="z.text" maxlength="90"></div>
+      <div class="f"><label>Aftrap om</label><input type="text" data-sk="z.tgt" maxlength="5" placeholder="14:11"></div>
+      <div class="f"><label>Brievenbus</label><input type="text" data-sk="z.post" maxlength="90"></div>
+      <div class="f"><label>Applausmeter</label><input type="text" data-sk="z.mtitle" maxlength="40"></div>
+      <div class="f"><label>Wie belt</label><input type="text" data-sk="z.caller" maxlength="50"></div>
+      <div class="f"><label>Onderregel</label><input type="text" data-sk="z.csub" maxlength="70"></div>
+      <div class="f"><label>Aftiteling</label><textarea data-sk="z.credits" rows="6" maxlength="3000" placeholder="Leeg = standaard. Kopje eindigt op : · HOOFDLETTERS = grote titel"></textarea></div>
       <p class="hint">Starten doe je bij BEDIENEN › ZAAL-TV.</p></div>
     <div class="card"><h2>NAMEN INGANGEN</h2><div id="sNames"></div></div>
   </div>
@@ -218,7 +225,7 @@ nav.views button{height:44px}
   let sig = null, allowed = false, T = null;
   const st = (t) => { $('#st').textContent = t; };
   const KEYS = [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']];
-  const ZS = [['intro', 'INTRO-FILM'], ['logo', 'LOGO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['live', 'LIVE VANUIT'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'KLUIS + PRINS'], ['applaus', 'APPLAUS'], ['tekst', 'TEKST']];
+  const ZS = [['intro', 'INTRO-FILM'], ['logo', 'LOGO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['live', 'LIVE VANUIT'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'KLUIS + PRINS'], ['applaus', 'APPLAUS'], ['tekst', 'TEKST'], ['elfelf', 'AFTELLEN 14.11'], ['brievenbus', 'BRIEVENBUS'], ['onthul', 'ONTHULLING'], ['meter', 'APPLAUSMETER'], ['videobel', 'VIDEOBEL'], ['aftiteling', 'AFTITELING']];
   const ZL = ['Valkenburg', 'Venlo', 'Sittard', 'Maastricht', 'Baek'];
   $('#info').textContent = room ? `Regie ${room}. De regie krijgt de vraag om deze telefoon toe te staan.` : 'Ongeldige link. Scan de QR-code in de regie (Uitvoer) opnieuw.';
 

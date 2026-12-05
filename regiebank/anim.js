@@ -23,6 +23,7 @@
   const SCENES = [
     ['intro', 'Intro-film'], ['logo', 'Logo'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanuit…'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Kluis + uitroepen'], ['applaus', 'Applaus'], ['tekst', 'Eigen tekst'],
+    ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Prins-onthulling'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['aftiteling', 'Aftiteling'],
   ];
   const img = new Image(); img.src = 'zaal-logo.png';
   try { document.fonts?.load(`80px ${SLAB}`); } catch (e) { /* */ }
@@ -758,6 +759,234 @@
       lights(x, w, h, t, 0.9 * k, (1 - k) * h * 0.4);
     },
   };
+  /* ===== 1. aftellen naar 14.11 u, daarna knal + ALLEWIEL! ===== */
+  SC.elfelf = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = t / 1000, [hh, mm] = String(st.tgt || '14:11').split(/[:.]/).map((n) => +n || 0);
+    const tg = new Date(t); tg.setHours(hh, mm, 0, 0); const rem = (tg.getTime() - t) / 1000;
+    if (rem > 0) {
+      const cx = w * 0.26, cy = h * 0.52, r = h * 0.31, k = eBack(seg(u, 0, 0.7)), d = new Date(t);
+      x.save(); x.translate(cx, cy); x.scale(k, k);
+      for (let i = 0; i < 3; i++) { x.globalAlpha = 0.1 - i * 0.025; x.fillStyle = O; x.beginPath(); x.arc(0, 0, r * (1.12 + i * 0.1), 0, 7); x.fill(); }
+      x.globalAlpha = 1; x.fillStyle = '#fffaf0'; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); x.lineWidth = r * 0.07; x.strokeStyle = R; x.stroke();
+      /* het stuk tot de aftrap oplichten */
+      const mNow = d.getMinutes() + d.getSeconds() / 60, left = Math.min(rem / 60, 59.9);
+      if (left > 0) { x.fillStyle = 'rgba(224,123,46,.22)'; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, r * 0.9, (mNow / 60) * Math.PI * 2 - Math.PI / 2, ((mNow + left) / 60) * Math.PI * 2 - Math.PI / 2); x.closePath(); x.fill(); }
+      for (let i = 0; i < 60; i++) { x.save(); x.rotate(i / 60 * Math.PI * 2); x.fillStyle = i % 5 ? '#b8b0a0' : G; x.fillRect(-r * (i % 5 ? 0.008 : 0.022), -r * 0.92, r * (i % 5 ? 0.016 : 0.044), r * (i % 5 ? 0.05 : 0.12)); x.restore(); }
+      x.fillStyle = INK; x.font = font(r * 0.13); x.textAlign = 'center'; x.textBaseline = 'middle';
+      for (const n of [12, 3, 6, 9]) { const a = n / 12 * Math.PI * 2 - Math.PI / 2; x.fillText(String(n), Math.cos(a) * r * 0.68, Math.sin(a) * r * 0.68); }
+      const hr = ((d.getHours() % 12) + mNow / 60) / 12 * Math.PI * 2, mn = mNow / 60 * Math.PI * 2, sc2 = (d.getSeconds() + d.getMilliseconds() / 1000) / 60 * Math.PI * 2;
+      x.lineCap = 'round';
+      x.save(); x.rotate(hr); x.strokeStyle = INK; x.lineWidth = r * 0.07; x.beginPath(); x.moveTo(0, r * 0.08); x.lineTo(0, -r * 0.48); x.stroke(); x.restore();
+      x.save(); x.rotate(mn); x.strokeStyle = G; x.lineWidth = r * 0.045; x.beginPath(); x.moveTo(0, r * 0.1); x.lineTo(0, -r * 0.78); x.stroke(); x.restore();
+      x.save(); x.rotate(sc2); x.strokeStyle = R; x.lineWidth = r * 0.016; x.beginPath(); x.moveTo(0, r * 0.15); x.lineTo(0, -r * 0.85); x.stroke(); x.restore();
+      x.fillStyle = R; x.beginPath(); x.arc(0, 0, r * 0.05, 0, 7); x.fill();
+      x.restore();
+      const tx = w * 0.71, a1 = eOut(seg(u, 0.3, 0.8));
+      x.save(); x.globalAlpha = a1; x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText('NOG', tx, h * 0.3); x.restore();
+      const S0 = Math.ceil(rem), hs = Math.floor(S0 / 3600), ms = Math.floor((S0 % 3600) / 60), ss = S0 % 60;
+      const txt = hs > 0 ? `${hs}:${String(ms).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${String(ms).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+      if (a1 > 0) slab(x, txt, tx, h * 0.47, h * (hs > 0 ? 0.15 : 0.2), R, { s: lerp(1.4, 1, eBack(seg(u, 0.4, 0.9))), max: w * 0.36 });
+      x.save(); x.globalAlpha = eOut(seg(u, 0.7, 1.2)); x.font = font(48 * s); x.fillStyle = O; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(`tot de aftrap om ${hh}.${String(mm).padStart(2, '0')} u`, tx, h * 0.64, w * 0.4); x.restore();
+      /* de laatste 11 seconden: groot aftellen over het hele beeld */
+      if (rem <= 11) { const n = Math.ceil(rem), f = rem - Math.floor(rem); x.save(); x.fillStyle = 'rgba(251,243,230,.92)'; x.fillRect(0, 0, w, h); x.restore(); slab(x, String(n), w / 2, h * 0.5, h * 0.55, n === 11 ? G : R, { s: 0.7 + 0.5 * f, depth: 0.06 }); }
+    } else {
+      const v = -rem, tb = tg.getTime();
+      rays(x, w / 2, h * 0.45, Math.hypot(w, h), t, 22, 'rgba(242,182,50,.25)', eOut(seg(v, 0, 0.5)));
+      for (let i = 0; i < 3; i++) { burst(x, w, h, t, tb + i * 700, 90, 0, h, -1.0, 40 + i, i === 1); burst(x, w, h, t, tb + i * 700, 90, w, h, -Math.PI + 1.0, 50 + i, i !== 1); }
+      if (v < 0.4) { x.fillStyle = `rgba(255,255,255,${1 - v / 0.4})`; x.fillRect(0, 0, w, h); }
+      slab(x, 'ALLEWIEL!', w / 2, h * 0.44, h * 0.24, R, { s: lerp(2.4, 1, eBack(seg(v, 0, 0.6))) * (1 + 0.02 * Math.sin(sec * 4)), r: -0.04, max: w * 0.9 });
+      const a2 = eOut(seg(v, 0.6, 1.1)); if (a2 > 0) { x.save(); x.globalAlpha = a2; x.font = `700 ${50 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${10 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('DE JEUGZITTING IS BEGONNEN!', w / 2, h * 0.68); x.restore(); }
+      if (v > 1.5) rain(x, w, h, t, 60);
+    }
+  };
+
+  /* ===== 2. brievenbus: envelop valt binnen, gaat open, brief komt eruit ===== */
+  SC.brievenbus = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = t / 1000, sy = h * 0.2, sw = w * 0.34;
+    /* deur met koperen brievenbus */
+    const dk = 1 - eOut(seg(u, 2.2, 2.8));
+    if (dk > 0) {
+      x.save(); x.globalAlpha = dk;
+      x.fillStyle = '#7a4a2a'; x.fillRect(w * 0.25, 0, w * 0.5, h); x.fillStyle = '#6a3e22';
+      x.fillRect(w * 0.28, h * 0.42, w * 0.44, h * 0.5); x.fillRect(w * 0.28, h * 0.05, w * 0.44, h * 0.08);
+      x.fillStyle = '#c9a24a'; rrect(x, w / 2 - sw / 2 - 18 * s, sy - 40 * s, sw + 36 * s, 80 * s, 14 * s); x.fill();
+      x.fillStyle = '#2b1a10'; x.fillRect(w / 2 - sw / 2, sy - 12 * s, sw, 24 * s);
+      const fl = Math.sin(seg(u, 0.2, 0.5) * Math.PI) * 0.9 + (u > 0.5 && u < 1.0 ? 0.6 * Math.sin((u - 0.5) * 12) * (1 - seg(u, 0.5, 1)) : 0);
+      x.save(); x.translate(w / 2, sy - 12 * s); x.scale(1, Math.cos(fl)); x.fillStyle = '#e0bb5c'; x.fillRect(-sw / 2, 0, sw, 30 * s); x.restore();
+      x.font = `700 ${28 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${6 * s}px`; x.fillStyle = '#e0bb5c'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BURGEMEESTER · BAEK', w / 2, h * 0.09);
+      x.restore();
+    }
+    /* envelop */
+    const ew = w * 0.3, eh = ew * 0.62;
+    const fall = seg(u, 0.35, 1.3), ey = lerp(sy - eh, h * 0.6, eOut(fall)) + (fall >= 1 ? Math.sin((u - 1.3) * 14) * 10 * s * (1 - seg(u, 1.3, 1.8)) : 0);
+    const er = (1 - eOut(fall)) * 0.5 + Math.sin(u * 3) * 0.03 * (1 - seg(u, 1.3, 2));
+    const big = eOut(seg(u, 2.3, 3.0));
+    if (u > 0.3 && big < 1) {
+      x.save(); if (u < 0.9) { x.beginPath(); x.rect(0, sy, w, h); x.clip(); }
+      x.translate(w / 2, ey); x.rotate(er); x.globalAlpha = 1 - big;
+      x.fillStyle = '#f3e3c3'; x.strokeStyle = '#b89a6a'; x.lineWidth = 4 * s; x.fillRect(-ew / 2, -eh / 2, ew, eh); x.strokeRect(-ew / 2, -eh / 2, ew, eh);
+      x.beginPath(); x.moveTo(-ew / 2, eh / 2); x.lineTo(0, 0); x.lineTo(ew / 2, eh / 2); x.stroke();
+      const op = eOut(seg(u, 1.6, 2.1));
+      x.save(); x.translate(0, -eh / 2); x.scale(1, 1 - op * 2); x.fillStyle = '#ead6ae'; x.beginPath(); x.moveTo(-ew / 2, 0); x.lineTo(0, eh * 0.55); x.lineTo(ew / 2, 0); x.closePath(); x.fill(); x.stroke(); x.restore();
+      if (op < 0.5) { x.fillStyle = R; x.beginPath(); x.arc(0, eh * 0.05, 26 * s, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = font(26 * s); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('B', 0, eh * 0.06); }
+      x.restore();
+    }
+    /* de brief zelf */
+    if (u > 1.9) {
+      const up = eOut(seg(u, 1.9, 2.5)), lw = lerp(ew * 0.9, w * 0.62, big), lh = lerp(eh * 0.9, h * 0.72, big);
+      const ly = lerp(ey - eh * 0.2 - up * eh * 0.6, h * 0.52, big);
+      x.save(); x.translate(w / 2, ly); x.rotate(lerp(-0.02, -0.015, big)); x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 30 * s; x.shadowOffsetY = 12 * s;
+      x.fillStyle = '#fffdf6'; x.fillRect(-lw / 2, -lh / 2, lw, lh); x.shadowColor = 'transparent';
+      if (big > 0.6) {
+        x.globalAlpha = seg(big, 0.6, 1);
+        x.font = `600 ${26 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillStyle = G; x.textAlign = 'left'; x.textBaseline = 'top'; x.fillText('Aan: de burgemeester van Baek', -lw / 2 + 40 * s, -lh / 2 + 34 * s);
+        const f = fit(x, st.post || 'En de best verklede jongen of meisje is…', lw * 0.84, lh * 0.62, h * 0.11);
+        f.L.forEach((l, i) => slab(x, l, 0, (i - (f.L.length - 1) / 2) * f.size * 1.08 + lh * 0.05, f.size, R, { depth: 0.05 }));
+      }
+      x.restore();
+      if (big >= 1) { burst(x, w, h, t, st.t0 + 3000, 70, 0, h, -1.0, 61); burst(x, w, h, t, st.t0 + 3000, 70, w, h, -Math.PI + 1.0, 62); }
+    }
+  };
+
+  /* ===== 3. prins-onthulling: kluisdeur zwaait open, goud licht, naam letter voor letter, kroon, vuurwerk ===== */
+  SC.onthul = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = t / 1000, cx = w / 2, cy = h * 0.5, dw = h * 0.62, dh = h * 0.72;
+    const open = eOut(seg(u, 1.6, 2.6)), glow = seg(u, 1.6, 2.8);
+    /* gouden gloed uit de kluis */
+    if (glow > 0) {
+      const g = x.createRadialGradient(cx, cy, 10 * s, cx, cy, Math.hypot(w, h) * 0.6 * glow);
+      g.addColorStop(0, 'rgba(255,236,160,.95)'); g.addColorStop(0.35, 'rgba(242,182,50,.45)'); g.addColorStop(1, 'rgba(242,182,50,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+      rays(x, cx, cy, Math.hypot(w, h), t, 28, 'rgba(242,182,50,.3)', glow);
+    }
+    if (open < 1) {
+      const shake = u < 1.6 ? Math.sin(sec * 60) * 3 * s * seg(u, 0.8, 1.6) : 0;
+      x.save(); x.translate(cx - dw / 2 + shake, cy - dh / 2);
+      x.fillStyle = '#4a4744'; x.fillRect(-20 * s, -20 * s, dw + 40 * s, dh + 40 * s); // kozijn
+      x.fillStyle = '#1a1208'; x.fillRect(0, 0, dw, dh); // binnenkant
+      x.scale(1 - open, 1); // deur draait open (scharnier links)
+      const g = x.createLinearGradient(0, 0, dw, dh); g.addColorStop(0, '#bdb8ad'); g.addColorStop(1, '#8e8a82'); x.fillStyle = g; x.fillRect(0, 0, dw, dh);
+      x.lineWidth = 8 * s; x.strokeStyle = '#6e6a63'; x.strokeRect(24 * s, 24 * s, dw - 48 * s, dh - 48 * s);
+      for (const [a, b] of [[40, 40], [dw / s - 40, 40], [40, dh / s - 40], [dw / s - 40, dh / s - 40]]) { x.fillStyle = '#6e6a63'; x.beginPath(); x.arc(a * s, b * s, 10 * s, 0, 7); x.fill(); }
+      x.save(); x.translate(dw / 2, dh / 2); x.rotate(eOut(seg(u, 0.2, 1.5)) * Math.PI * 3);
+      x.strokeStyle = '#4a4744'; x.lineWidth = 16 * s; x.beginPath(); x.arc(0, 0, dw * 0.22, 0, 7); x.stroke();
+      for (let i = 0; i < 4; i++) { x.rotate(Math.PI / 2); x.fillRect(-7 * s, 0, 14 * s, dw * 0.3); x.beginPath(); x.arc(0, dw * 0.3, 16 * s, 0, 7); x.fillStyle = '#4a4744'; x.fill(); }
+      x.fillStyle = GOLD; x.beginPath(); x.arc(0, 0, 30 * s, 0, 7); x.fill(); x.restore();
+      x.restore();
+      x.save(); x.globalAlpha = 1 - seg(u, 1.4, 1.8); x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EN DE NIEUWE ' + String(st.ptitle || 'Jeugprins').toUpperCase() + ' IS…', w / 2, h * 0.07); x.restore();
+    }
+    if (u < 2.4) return;
+    const v = u - 2.4;
+    const a1 = eOut(seg(v, 0, 0.4)); if (a1 > 0) { x.save(); x.globalAlpha = a1; x.font = `700 ${50 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${10 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ONZE NIEUWE ' + String(st.ptitle || 'Jeugprins').toUpperCase(), w / 2, h * 0.36); x.restore(); }
+    /* naam letter voor letter */
+    const name = st.pname || 'Naam', f = fit(x, name, w * 0.88, h * 0.26, h * 0.22), size = f.size, line = f.L.join(' ');
+    x.save(); x.font = font(size); const full = x.measureText(line).width, sc0 = Math.min(1, (w * 0.9) / full); x.restore();
+    const n = line.length, per = 0.11; let shown = 0;
+    for (let i = 0; i < n; i++) {
+      const k = eBack(seg(v, 0.4 + i * per, 0.4 + i * per + 0.35)); if (k <= 0) continue; shown = i + 1;
+      x.save(); x.font = font(size); const px = w / 2 + (x.measureText(line.slice(0, i)).width - full / 2) * sc0, pw = x.measureText(line[i]).width * sc0; x.restore();
+      slab(x, line[i], px + pw / 2, h * 0.58 - (1 - k) * h * 0.25, size * sc0, R, { s: lerp(2, 1, k) * (1 + 0.02 * Math.sin(sec * 3 + i)) });
+    }
+    const done = 0.4 + n * per + 0.3;
+    /* kroon zakt neer */
+    const ck = eBack(seg(v, done, done + 0.6)); if (ck > 0) {
+      x.save(); x.translate(w / 2, lerp(-h * 0.2, h * 0.17, ck) + Math.sin(sec * 2) * 6 * s); const cw = 240 * s, ch = 150 * s;
+      x.fillStyle = GOLD; x.strokeStyle = '#9c6a0a'; x.lineWidth = 7 * s; x.lineJoin = 'round';
+      x.beginPath(); x.moveTo(-cw / 2, ch / 2); x.lineTo(-cw / 2, -ch * 0.25); x.lineTo(-cw / 4, ch * 0.08); x.lineTo(0, -ch / 2); x.lineTo(cw / 4, ch * 0.08); x.lineTo(cw / 2, -ch * 0.25); x.lineTo(cw / 2, ch / 2); x.closePath(); x.fill(); x.stroke();
+      [[-cw / 2, -ch * 0.25], [0, -ch / 2], [cw / 2, -ch * 0.25]].forEach(([a, b]) => { x.fillStyle = R; x.beginPath(); x.arc(a, b, 15 * s, 0, 7); x.fill(); x.stroke(); });
+      x.restore();
+    }
+    if (v > done) { fireworks(x, w, h, t, seg(v, done, done + 0.5)); for (let i = 0; i < 3; i++) { const tb = st.t0 + (2.4 + done + i * 1.4) * 1000; burst(x, w, h, t, tb, 80, 0, h, -1.0, 70 + i, true); burst(x, w, h, t, tb, 80, w, h, -Math.PI + 1.0, 75 + i, true); } }
+    if (v > done + 1.5) rain(x, w, h, t, 60, true);
+  };
+
+  /* ===== 6. applausmeter: de microfoon van de regie meet hoe hard de zaal klapt ===== */
+  SC.meter = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = t / 1000, lv = clamp(st.lvl ?? 0, 0, 1), pk = clamp(st.peak ?? 0, 0, 1);
+    slab(x, String(st.mtitle || 'Applausmeter').toUpperCase(), w / 2, h * 0.12, h * 0.1, R, { s: lerp(1.5, 1, eBack(seg(u, 0, 0.5))), max: w * 0.8, r: -0.02 });
+    const x0 = w * 0.12, x1 = w * 0.88, y0 = h * 0.42, th = h * 0.16, bw = x1 - x0;
+    x.save(); x.fillStyle = '#fffaf0'; rrect(x, x0 - 12 * s, y0 - 12 * s, bw + 24 * s, th + 24 * s, (th + 24 * s) / 2); x.fill(); x.lineWidth = 8 * s; x.strokeStyle = INK; x.stroke();
+    x.beginPath(); rrect(x, x0, y0, bw, th, th / 2); x.clip();
+    const g = x.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, '#2e7d32'); g.addColorStop(0.5, GOLD); g.addColorStop(0.8, O); g.addColorStop(1, '#c8102e');
+    x.fillStyle = g; x.fillRect(x0, y0, bw * lv, th);
+    x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(x0, y0 + th * 0.12, bw * lv, th * 0.18);
+    x.restore();
+    for (let i = 0; i <= 10; i++) { const px = x0 + bw * i / 10; x.fillStyle = INK; x.fillRect(px - 2 * s, y0 + th + 18 * s, 4 * s, i % 5 ? 16 * s : 30 * s); }
+    if (pk > 0.02) { const px = x0 + bw * pk; x.fillStyle = R; x.beginPath(); x.moveTo(px, y0 - 16 * s); x.lineTo(px - 18 * s, y0 - 50 * s); x.lineTo(px + 18 * s, y0 - 50 * s); x.closePath(); x.fill(); x.font = `700 ${30 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'bottom'; x.fillText('RECORD', px, y0 - 56 * s); }
+    slab(x, `${Math.round(lv * 100)}%`, w / 2, h * 0.78, h * 0.17, lv > 0.85 ? '#c8102e' : lv > 0.5 ? O : G, { s: 1 + lv * 0.08 * Math.sin(sec * 20) });
+    x.save(); x.font = font(44 * s); x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(st.lvl == null ? 'Zet de microfoon aan op de regie' : lv > 0.85 ? 'WAUW! Nog harder!' : lv > 0.5 ? 'Harder!' : 'Klappen maar!', w / 2, h * 0.93); x.restore();
+    if (lv > 0.85) rain(x, w, h, t, 40, true);
+  };
+
+  /* ===== 8. videobel met Den Haag ===== */
+  SC.videobel = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = t / 1000, ring = 3.2, who = st.caller || 'Minister Christine Le Duc', sub = st.csub || 'Ministerie van Vastelaovend-zaken · Den Haag';
+    const ini = who.replace(/^(minister|burgemeester|mw\.?|dhr\.?)\s+/i, '').split(/\s+/).map((p) => p[0]).filter(Boolean).slice(0, 3).join('').toUpperCase();
+    const cw = lerp(w * 0.34, w * 0.8, eOut(seg(u, ring, ring + 0.5))), ch = lerp(h * 0.78, h * 0.8, eOut(seg(u, ring, ring + 0.5))), cx = w / 2, cy = h * 0.5;
+    const k = eBack(seg(u, 0, 0.5));
+    x.save(); x.translate(cx, cy); x.scale(k, k);
+    x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 40 * s; x.fillStyle = '#1d2330'; rrect(x, -cw / 2, -ch / 2, cw, ch, 34 * s); x.fill(); x.shadowColor = 'transparent';
+    if (u < ring) {
+      const sh = Math.sin(sec * 30) * (Math.sin(sec * 3) > 0 ? 4 : 0) * s;
+      for (let i = 0; i < 3; i++) { const ph = ((sec * 0.8) + i / 3) % 1; x.globalAlpha = (1 - ph) * 0.5; x.strokeStyle = '#7ad3a0'; x.lineWidth = 6 * s; x.beginPath(); x.arc(0, -ch * 0.12, 110 * s * (1 + ph * 0.9), 0, 7); x.stroke(); }
+      x.globalAlpha = 1; x.fillStyle = '#c0402a'; x.beginPath(); x.arc(sh, -ch * 0.12, 110 * s, 0, 7); x.fill();
+      x.fillStyle = '#fff'; x.font = font(80 * s); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ini, sh, -ch * 0.12);
+      x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText(who, 0, ch * 0.1, cw * 0.9);
+      x.font = `500 ${28 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillStyle = '#aab3c5'; x.fillText(sub, 0, ch * 0.17, cw * 0.9);
+      x.fillStyle = '#e8edf5'; x.font = `600 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText('belt' + '.'.repeat(1 + Math.floor(sec * 2.5) % 3), 0, ch * 0.25);
+      for (const [bx, col] of [[-0.18, '#e53935'], [0.18, '#43a047']]) { x.fillStyle = col; x.beginPath(); x.arc(cw * bx, ch * 0.38, 46 * s, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = `700 ${40 * s}px sans-serif`; x.fillText(bx < 0 ? '✕' : '✆', cw * bx, ch * 0.38 + 2 * s); }
+    } else {
+      const v = u - ring, vw = cw - 40 * s, vh = ch - 130 * s, vx = -vw / 2, vy = -ch / 2 + 90 * s;
+      x.fillStyle = '#e8edf5'; x.font = `700 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(who, -cw / 2 + 36 * s, -ch / 2 + 46 * s, cw * 0.5);
+      const tm = Math.floor(v), tt = `${String(Math.floor(tm / 60)).padStart(2, '0')}:${String(tm % 60).padStart(2, '0')}`;
+      x.textAlign = 'right'; x.fillStyle = '#aab3c5'; x.fillText(tt, cw / 2 - 150 * s, -ch / 2 + 46 * s);
+      x.fillStyle = '#e53935'; x.globalAlpha = Math.sin(sec * 5) > -0.3 ? 1 : 0.3; x.beginPath(); x.arc(cw / 2 - 110 * s, -ch / 2 + 46 * s, 10 * s, 0, 7); x.fill(); x.globalAlpha = 1; x.fillStyle = '#e8edf5'; x.font = `700 ${26 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'left'; x.fillText('REC', cw / 2 - 92 * s, -ch / 2 + 47 * s);
+      for (let i = 0; i < 4; i++) { x.fillStyle = i < 3 + (Math.sin(sec) > 0 ? 1 : 0) ? '#7ad3a0' : '#445'; x.fillRect(-cw / 2 + cw * 0.55 + i * 12 * s, -ch / 2 + 56 * s - i * 7 * s, 8 * s, 8 * s + i * 7 * s); }
+      x.save(); rrect(x, vx, vy, vw, vh, 20 * s); x.clip();
+      const feed = window.ZaalAnim && window.ZaalAnim.feed ? window.ZaalAnim.feed() : null;
+      if (feed && (feed.videoWidth || feed.naturalWidth)) { const fw = feed.videoWidth || feed.naturalWidth, fh = feed.videoHeight || feed.naturalHeight, r = Math.max(vw / fw, vh / fh); x.drawImage(feed, vx + (vw - fw * r) / 2, vy + (vh - fh * r) / 2, fw * r, fh * r); }
+      else {
+        const g = x.createLinearGradient(0, vy, 0, vy + vh); g.addColorStop(0, '#d9e2ec'); g.addColorStop(1, '#b9c6d6'); x.fillStyle = g; x.fillRect(vx, vy, vw, vh);
+        x.save(); x.translate(vx, vy); x.globalAlpha = 0.5; sil2(x, vw, vh, 'denhaag', '#33506e', 1, 0, false); x.restore();
+        const bob = Math.sin(sec * 1.4) * 6 * s; x.fillStyle = '#c0402a'; x.beginPath(); x.ellipse(0, vy + vh + 40 * s, 190 * s, 230 * s, 0, Math.PI, 0); x.fill();
+        x.fillStyle = '#f2c9a5'; x.beginPath(); x.arc(0, vy + vh * 0.48 + bob, 90 * s, 0, 7); x.fill(); x.fillStyle = '#5a3a22'; x.beginPath(); x.arc(0, vy + vh * 0.44 + bob, 96 * s, Math.PI * 1.05, Math.PI * 1.95); x.fill();
+        x.fillStyle = INK; x.beginPath(); x.arc(-30 * s, vy + vh * 0.47 + bob, 8 * s, 0, 7); x.arc(30 * s, vy + vh * 0.47 + bob, 8 * s, 0, 7); x.fill();
+        const talk = Math.abs(Math.sin(sec * 9)) * (Math.sin(sec * 1.7) > 0 ? 1 : 0.2); x.fillStyle = '#7a2418'; x.beginPath(); x.ellipse(0, vy + vh * 0.55 + bob, 22 * s, 6 * s + talk * 12 * s, 0, 0, 7); x.fill();
+      }
+      /* eigen beeld rechtsonder: Baek */
+      const pw = vw * 0.22, ph = pw * 9 / 16, px = vx + vw - pw - 20 * s, py = vy + vh - ph - 20 * s;
+      x.fillStyle = '#f3e7c4'; rrect(x, px, py, pw, ph, 12 * s); x.fill(); x.save(); x.beginPath(); rrect(x, px, py, pw, ph, 12 * s); x.clip(); x.translate(px, py); sil2(x, pw, ph, 4, '#24492e', 0.6, 0, false); x.restore();
+      x.fillStyle = '#fff'; x.font = `700 ${22 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'left'; x.fillText('Burgemeester · Baek', px + 12 * s, py + 18 * s);
+      x.restore();
+      x.fillStyle = '#e53935'; x.beginPath(); x.arc(0, ch / 2 - 22 * s, 0, 0, 7); x.fill();
+    }
+    x.restore();
+  };
+
+  /* ===== 9. aftiteling ===== */
+  const CREDITS = 'JEUGZITTING 2027\nVastelaovend blif van os\n\nPresentatoren:\nRalph Huntjens – Burgemeester Gullit\nNoor Wishaupt – Minister Christine Le Duc\nFinn Rutten – Freddy Flits\nEsmee – Sofie Sensatie\n\nPaparazzi:\nBink en Senn\nDe Jeugraad\n\nActs:\nValkenburg – Auw wieverbal\nVenlo – Boerenbruiloft\nSittard – Appelsienesjmiete\nMaastricht – Zaate hermenie\nBaek – Leechstoet\n\nMet dank aan:\nElmar & Co\nAlle ouders en verzorgers\nAlle vrijwilligers\n\nALLEWIEL!';
+  SC.aftiteling = (x, w, h, t, st, u) => {
+    const s = h / 1080, lines = String(st.credits || CREDITS).split('\n'), sp = 70 * s;
+    const items = []; let y = 0;
+    for (const raw of lines) {
+      const l = raw.trim();
+      if (!l) { y += 50 * s; continue; }
+      if (/:$/.test(l)) { y += 20 * s; items.push({ k: 'h', l: l.slice(0, -1).toUpperCase(), y }); y += 64 * s; }
+      else if (l === l.toUpperCase() && /[A-Z]{3}/.test(l)) { items.push({ k: 'b', l, y: y + 60 * s }); y += 150 * s; }
+      else { items.push({ k: 'n', l, y }); y += 70 * s; }
+    }
+    const total = y + h, off = ((u * sp) % (total + h * 0.2)) - h * 0.05;
+    for (const it of items) {
+      const py = h - off + it.y; if (py < -120 * s || py > h + 120 * s) continue;
+      if (it.k === 'h') { x.save(); x.font = `700 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(it.l, w / 2, py); x.restore(); }
+      else if (it.k === 'b') slab(x, it.l, w / 2, py, h * 0.11, R, { max: w * 0.85, depth: 0.05 });
+      else { x.save(); x.font = font(50 * s); x.fillStyle = INK; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(it.l, w / 2, py, w * 0.86); x.restore(); }
+    }
+    /* zacht weg boven en onder */
+    for (const [a, b] of [[0, h * 0.16], [h, h * 0.84]]) { const g = x.createLinearGradient(0, a, 0, b); g.addColorStop(0, 'rgba(251,240,220,1)'); g.addColorStop(1, 'rgba(251,240,220,0)'); x.fillStyle = g; x.fillRect(0, Math.min(a, b), w, Math.abs(b - a)); }
+  };
   function scene(x, w, h, t, st, name, t0) {
     const fn = SC[name] || SC.logo, u = (t - t0) / 1000;
     bg(x, w, h, t);
@@ -775,5 +1004,5 @@
       x.save(); x.globalAlpha = clamp(fade, 0, 1); scene(x, w, h, t, st, st.scene, tc); x.restore();
     } else scene(x, w, h, t, st, st.scene, tc);
   }
-  window.ZaalAnim = { draw, SCENES, LOCS, ready, stopIntro };
+  window.ZaalAnim = { draw, SCENES, LOCS, ready, stopIntro, CREDITS, feed: null };
 })();

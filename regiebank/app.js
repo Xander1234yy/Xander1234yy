@@ -38,7 +38,8 @@ const S = {
   count: { on: false, a: 0, label: 'We beginnen over', mins: 5, remain: 300, end: 0, running: false },
   brb: { on: false, a: 0, title: 'Zo terug', sub: 'De uitzending gaat zo verder', bg: '#101010' },
   zaal: { on: false, a: 0, scene: 'logo', t0: 0, prev: '', prevT0: 0, loc: 0, act: '', rep: 'Freddy Flits & Sofie Sensatie', brief: 'Vastelaovend wordt afgeschaft!',
-    nieuws: 'Brief uit Den Haag: Vastelaovend in gevaar!', tl: 'Even later…', num: '11', ptitle: 'Jeugprins', pname: '', applaus: '', text: 'Bedankt vrijwilligers!' },
+    nieuws: 'Brief uit Den Haag: Vastelaovend in gevaar!', tl: 'Even later…', num: '11', ptitle: 'Jeugprins', pname: '', applaus: '', text: 'Bedankt vrijwilligers!',
+    tgt: '14:11', post: 'En de best verklede jongen of meisje is…', mtitle: 'Applausmeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie van Vastelaovend-zaken · Den Haag', callIn: 0, credits: '' },
   audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
   macros: defMacros(),
   iso: false, res: '1080', gpu: true,
@@ -49,7 +50,8 @@ const S = {
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
-const ZAAL_KEYS = ['scene', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'applaus', 'text'];
+const ZAAL_KEYS = ['scene', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'credits'];
+const zLen = (k) => (k === 'credits' ? 3000 : 120);
 const live = { tvs: {}, zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
 let room = '';
 try { room = localStorage.getItem('regiebank-room') || ''; } catch (e) { /* */ }
@@ -720,7 +722,7 @@ function remoteSet(k, v) {
   else if (k === 'opacity') S.dsk2.opacity = num(0.1, 1);
   else if (k === 'master') S.audio.master = Math.round(num(-60, 10));
   else if (k === 'backup') { makeBackup(true); toast('Back-up gemaakt (via iPad)'); }
-  else if (typeof k === 'string' && k.startsWith('z.') && ZAAL_KEYS.includes(k.slice(2)) && k !== 'z.scene') { const zk = k.slice(2); S.zaal[zk] = zk === 'loc' ? clamp(+v | 0, 0, 4) : str(120); }
+  else if (typeof k === 'string' && k.startsWith('z.') && ZAAL_KEYS.includes(k.slice(2)) && k !== 'z.scene') { const zk = k.slice(2); S.zaal[zk] = zk === 'loc' ? clamp(+v | 0, 0, 4) : zk === 'callIn' ? clamp(+v | 0, 0, N) : String(v ?? '').slice(0, zLen(zk)); }
   else if (k === 'res' && RES[v]) { if (live.recorder || live.whip) toast('Stop eerst opname/stream'); else setRes(v); }
   else if (k === 'fps' && [25, 30, 60].includes(+v)) { if (!(live.recorder || live.whip)) { S.fps = +v; perfWarned = false; } }
   else if (k === 'lite') { S.lite = !!v; perfWarned = true; }
@@ -765,7 +767,7 @@ function handleCtl(m) {
   else if (a === 'set') remoteSet(m.k, v);
   else if (a === 'zaal' && typeof v === 'string') { zaalGo(v); }
   else if (a === 'db') { if (v === 'next') dbGo(DB_.idx + 1); else if (v === 'prev') dbGo(DB_.idx - 1); else if (v === 'mic') dbListen(!(DB_.listen && live.sr)); else if (v === 'probe') probeer(); else if (v === 'follow') { DB_.follow = !DB_.follow; dbSave(); sendTally(true); } else if (typeof v === 'number') dbGo(v, 'force'); }
-  else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : String(v[1] ?? '').slice(0, 120); if (paneOn('keys')) renderKeysPane(); save(); }
+  else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : v[0] === 'callIn' ? clamp(+v[1] | 0, 0, N) : String(v[1] ?? '').slice(0, zLen(v[0])); if (paneOn('keys')) renderKeysPane(); save(); }
   else if (a === 'vid' && Array.isArray(v) && S.inputs[v[0]]) {
     const i = v[0], el = live.src[i]?.el;
     if (v[1] === 'play') el?.play?.().catch(() => {}); else if (v[1] === 'pause') el?.pause?.(); else if (v[1] === 'rewind' && el) el.currentTime = 0;
@@ -2522,6 +2524,12 @@ function zaalCard() {
       ${f('act', 'Act-tekst')}<p class="note">Leeg = ${esc(A.LOCS[z.loc]?.act || '')}</p>${f('rep', 'Reporters')}`,
     brief: f('brief', 'Tekst brief', 90), nieuws: f('nieuws', 'Breaking-balk', 120), timelapse: f('tl', 'Tekst', 40),
     loterij: f('num', 'Nummer', 6), applaus: f('applaus', 'Onderregel', 60), tekst: f('text', 'Tekst', 90),
+    elfelf: `${f('tgt', 'Aftrap om', 5)}<p class="note">Telt af tot deze tijd (bv. 14:11). De laatste 11 seconden groot in beeld, daarna knal + ALLEWIEL!</p>`,
+    brievenbus: f('post', 'Tekst brief', 90),
+    onthul: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}<p class="note">Kluisdeur zwaait open, de naam komt letter voor letter. Vul de naam pas vlak voor het moment in.</p>`,
+    meter: `${f('mtitle', 'Titel', 40)}<p class="note">${live.meter?.an ? '<span class="ok">● Microfoon meet mee</span>' : live.meter?.err ? '<span class="warn">' + esc(live.meter.err) + '</span>' : 'Microfoon start vanzelf zodra je de applausmeter kiest.'} Gemeten met de microfoon van deze Mac. Opnieuw kiezen = record wissen.</p>`,
+    videobel: `${f('caller', 'Wie belt', 50)}${f('csub', 'Onderregel', 70)}<div class="row"><label>Beeld</label><select data-zcall><option value="0">Getekende minister</option>${S.inputs.map((x, i) => `<option value="${i + 1}" ${+z.callIn === i + 1 ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div><p class="note">Eerst gaat de telefoon over, na 3 seconden is er verbinding. Kies een camera (bv. de iPhone bij de minister) om haar echt in beeld te hebben.</p>`,
+    aftiteling: `<div class="row"><textarea data-f="credits" rows="10" style="width:100%" placeholder="Leeg = standaard aftiteling">${esc(z.credits || '')}</textarea></div><p class="note">Eén naam per regel. Regel die eindigt op <b>:</b> = kopje. Regel in HOOFDLETTERS = grote titel. Lege regel = ruimte. Leeg laten = standaard (uit het draaiboek).</p>`,
     prins: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}
       <p class="note">Eerst draait de kluis de 11 punten af, daarna volgt het uitroepen. Vul de naam pas vlak voor het moment in.</p>`,
   };
@@ -2557,6 +2565,7 @@ async function loadLogo(id) {
   img.onerror = () => { if (live.logo === img) toast('Logo kan niet geladen worden: kies het opnieuw bij Graphics › Logo (of open de show opnieuw)'); };
   img.src = URL.createObjectURL(rec.blob); live.logo = img;
 }
+keyForm.addEventListener('change', (e) => { if (e.target.dataset.zcall !== undefined) { S.zaal.callIn = +e.target.value | 0; save(); sendTally(true); } });
 keyForm.addEventListener('change', async (e) => {
   const f = e.target.dataset.f, g = grp(e);
   if (e.target.dataset.box !== undefined) { S.ss.boxes[+e.target.dataset.box] = +e.target.value; renderBuses(); save(); return; }
@@ -3098,6 +3107,7 @@ function frame2(now) {
   if (S.count.running && countRemain() <= 0) { S.count.running = false; S.count.remain = 0; }
   live.keyFrameDone = false;
   stepZoom(dt);
+  meterTick();
   replayStep(dt);
   autoDirector(now);
   let done = false, mvGpu = false;
@@ -3132,30 +3142,58 @@ function frame2(now) {
   if (live.recorder) { const s = Math.floor((Date.now() - live.recStart) / 1000); $('#recTime').textContent = `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`; }
 }
 
+/* ================= applausmeter: microfoon van de Mac meet het geklap ================= */
+async function startMeter() {
+  const m = live.meter = { last: Date.now() };
+  try {
+    const dev = S.audio?.mic?.deviceId;
+    const st = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: dev ? { ideal: dev } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    if (live.meter !== m) { st.getTracks().forEach((tr) => tr.stop()); return; }
+    const ac = ensureAudio(); const src = ac.createMediaStreamSource(st), an = ac.createAnalyser(); an.fftSize = 1024; src.connect(an);
+    Object.assign(m, { st, src, an, buf: new Float32Array(an.fftSize), lvl: 0 });
+  } catch (e) { m.err = 'Microfoon niet toegestaan: sta hem toe in Safari'; S.zaal.lvl = undefined; }
+  if (paneOn('keys')) renderKeysPane();
+}
+function stopMeter() { const m = live.meter; if (!m) return; m.st?.getTracks().forEach((tr) => tr.stop()); try { m.src?.disconnect(); } catch (e) { /* */ } live.meter = null; delete S.zaal.lvl; delete S.zaal.peak; }
+function meterTick() {
+  const z = S.zaal, want = z.scene === 'meter';
+  if (want) { if (!live.meter) startMeter(); else live.meter.last = Date.now(); }
+  else if (live.meter && Date.now() - live.meter.last > 5000) stopMeter();
+  const m = live.meter; if (!m?.an) return;
+  m.an.getFloatTimeDomainData(m.buf); let sum = 0; for (let i = 0; i < m.buf.length; i++) sum += m.buf[i] * m.buf[i];
+  const db = 20 * Math.log10(Math.sqrt(sum / m.buf.length) + 1e-9), target = clamp((db + 52) / 42, 0, 1);
+  m.lvl = target > m.lvl ? m.lvl + (target - m.lvl) * 0.5 : m.lvl + (target - m.lvl) * 0.06;
+  if (m.t0 !== z.t0) { m.t0 = z.t0; z.peak = 0; }
+  z.lvl = m.lvl; z.peak = Math.max(z.peak || 0, m.lvl);
+}
+if (window.ZaalAnim) ZaalAnim.feed = () => { const i = (S.zaal.callIn | 0) - 1; return i >= 0 && S.inputs[i] && MEDIA_TYPES.includes(S.inputs[i].type) ? srcReady(i) : null; };
+
 /* ================= draaiboek (loopt mee met de show, kan meeluisteren) ================= */
 /* elk onderdeel: titel, korte notitie, zaal-tv-animatie (+ plaats), en woorden waarop hij vanzelf doorspringt */
 const DRAAIBOEK = [
+  { t: 'Aftellen naar 14.11', n: 'Klok telt af; om 14.11 u knal + ALLEWIEL!', z: 'elfelf', w: [] },
   { t: 'Aftrap Jeugzitting', n: '14.11 u · BG + CLD in hun kamertje, FF + SS in de zaal', z: 'intro', w: ['welkom', 'jeugzitting', 'aftrap'] },
   { t: 'Brief uit Den Haag', n: 'CLD schrijft, brief valt bij BG door de brievenbus', z: 'brief', w: ['brief', 'den haag', 'brievenbus', 'minister'] },
   { t: 'Wat is loos in Baek', n: 'Elmar&Co + FF/SS komen de bühne op: Vastelaovend afgeschaft!', z: 'nieuws', w: ['afgeschaft', 'elmar', 'wat is er loos'] },
   { t: 'Jeugraad als paparazzi', n: 'Jeugraad voorstellen; Bink en Senn bij de burgemeester', z: 'allewiel', w: ['jeugdraad', 'jeugraad', 'paparazzi', 'bink', 'senn'] },
   { t: 'Timelapse', n: 'Reporters op pad door Limburg', z: 'timelapse', w: ['timelapse', 'even later', 'op pad'] },
   { t: 'Act 1 · Valkenburg', n: 'Auw wieverbal: schminken en pakjes', z: 'live', loc: 0, w: ['valkenburg', 'wieverbal', 'wijverbal'] },
-  { t: 'Intermezzo', n: 'Burgemeester + CLD (+ Bink/Senn), loterijnummer', z: 'logo', w: [] },
+  { t: 'Intermezzo', n: 'Burgemeester + CLD (+ Bink/Senn), loterijnummer · minister belt', z: 'videobel', w: [] },
   { t: 'Act 2 · Venlo', n: 'Boerenbruiloft · ca. 5 min · kar, hooibalen, bloemenboog', z: 'live', loc: 1, w: ['venlo', 'boerenbruiloft', 'boerebroelof', 'bruiloft'] },
-  { t: 'Brief: best verklede', n: 'Nieuwe brief: best verklede jongen/meisje', z: 'brief', w: ['verklede', 'verkleed', 'best verklede'] },
+  { t: 'Brief: best verklede', n: 'Nieuwe brief door de brievenbus: best verklede jongen/meisje', z: 'brievenbus', w: ['verklede', 'verkleed', 'best verklede'] },
   { t: 'Act 3 · Sittard', n: 'Appelsienesjmiete', z: 'live', loc: 2, w: ['sittard', 'appelsien', 'sinaasappel'] },
-  { t: 'Intermezzo', n: 'Niet Carnaval maar Vastelaovend!', z: 'logo', w: ['vastelaovend', 'vastelaovend'] },
+  { t: 'Intermezzo', n: 'Niet Carnaval maar Vastelaovend! · minister belt', z: 'videobel', w: ['vastelaovend', 'vastelaovend'] },
   { t: 'Act 4 · Maastricht', n: 'Zaate hermenie / Mooswief, door de zaal naar het Vrijthof', z: 'live', loc: 3, w: ['maastricht', 'vrijthof', 'hermenie', 'harmonie', 'mooswief'] },
   { t: 'Intermezzo', n: 'Donkere straten, prachtige wagens…', z: 'logo', w: ['wagens', 'donkere straten'] },
   { t: 'Act 5 · Baek', n: 'Leechstoet', z: 'live', loc: 4, w: ['leechstoet', 'lichtstoet', 'optocht'] },
-  { t: 'Brief: lootjes en prijzen', n: 'Bink en Senn · prijzen winnen', z: 'loterij', w: ['lootjes', 'loterij', 'prijzen', 'prijs'] },
+  { t: 'Brief: lootjes en prijzen', n: 'Bink en Senn · prijzen winnen', z: 'brievenbus', w: ['lootjes', 'loterij', 'prijzen', 'prijs'] },
   { t: 'Flashmob', n: 'Iedereen dansen!', z: 'allewiel', w: ['flashmob', 'flash mob'] },
   { t: 'Intermezzo + Elmar&Co', n: 'CLD andere inzichten; Elmar mist één belangrijk item', z: 'logo', w: ['belangrijk item', 'inzichten'] },
   { t: 'Aftreden Bink en Senn', n: 'Afscheid jeugprins en adjudant', z: 'applaus', w: ['aftreden', 'afscheid'] },
   { t: 'Kluis: 11 punten', n: 'Moment suprême: de 11 punten draaiend van de kluis', z: 'prins', w: ['kluis', 'elf punten', '11 punten', 'moment suprême'] },
-  { t: 'Uitroepen Jeugprins + Adjudant', n: 'Ouders/verzorgers naar voren', z: '', w: ['jeugdprins', 'jeugprins', 'adjudant', 'nieuwe prins'] },
+  { t: 'Uitroepen Jeugprins + Adjudant', n: 'Kluisdeur open · ouders/verzorgers naar voren', z: 'onthul', w: ['jeugdprins', 'jeugprins', 'adjudant', 'nieuwe prins'] },
   { t: 'Bedankjes en medailles', n: 'Eerst de vrijwilligers van de Jeugzitting!', z: 'tekst', w: ['medaille', 'medailles', 'bedankt', 'vrijwilligers'] },
+  { t: 'Aftiteling', n: 'Alle namen rollen voorbij', z: 'aftiteling', w: ['tot volgend jaar', 'aftiteling', 'tot ziens'] },
 ];
 const DB_ = { idx: 0, follow: true, listen: false };
 try { Object.assign(DB_, JSON.parse(localStorage.getItem('regiebank-draaiboek') || '{}')); } catch (e) { /* */ }
