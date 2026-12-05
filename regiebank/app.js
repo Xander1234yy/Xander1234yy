@@ -38,8 +38,8 @@ const S = {
   count: { on: false, a: 0, label: 'We beginnen over', mins: 5, remain: 300, end: 0, running: false },
   brb: { on: false, a: 0, title: 'Zo terug', sub: 'De uitzending gaat zo verder', bg: '#101010' },
   zaal: { on: false, a: 0, scene: 'logo', t0: 0, prev: '', prevT0: 0, loc: 0, act: '', rep: 'Freddy Flits & Sofie Sensatie', brief: 'Vastelaovend wordt afgeschaft!',
-    nieuws: 'Brief uit Den Haag: Vastelaovend in gevaar!', tl: 'Even later…', num: '11', ptitle: 'Jeugprins', pname: '', applaus: '', text: 'Bedankt vrijwilligers!',
-    tgt: '14:11', post: 'En de best verklede jongen of meisje is…', mtitle: 'Applausmeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie van Vastelaovend-zaken · Den Haag', callIn: 0, credits: '' },
+    nieuws: 'Brief uit Den Haag: Vastelaovend in gevaar!', tl: 'Efkes later…', num: '11', ptitle: 'Jeugprins', pname: '', applaus: '', text: 'Merci vriewilligers!',
+    tgt: '14:11', post: 'En ’t bès verkleide kindj is…', mtitle: 'Klappemeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie van Vastelaovend-zaken · Den Haag', callIn: 0, credits: '' },
   audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
   macros: defMacros(),
   iso: false, res: '1080', gpu: true,
@@ -3180,7 +3180,7 @@ const DRAAIBOEK = [
   { t: 'Act 1 · Valkenburg', n: 'Auw wieverbal: schminken en pakjes', z: 'live', loc: 0, w: ['valkenburg', 'wieverbal', 'wijverbal'] },
   { t: 'Intermezzo', n: 'Burgemeester + CLD (+ Bink/Senn), loterijnummer · minister belt', z: 'videobel', w: [] },
   { t: 'Act 2 · Venlo', n: 'Boerenbruiloft · ca. 5 min · kar, hooibalen, bloemenboog', z: 'live', loc: 1, w: ['venlo', 'boerenbruiloft', 'boerebroelof', 'bruiloft'] },
-  { t: 'Brief: best verklede', n: 'Nieuwe brief door de brievenbus: best verklede jongen/meisje', z: 'brievenbus', w: ['verklede', 'verkleed', 'best verklede'] },
+  { t: 'Brief: best verklede', n: 'Nieuwe brief door de brievenbus: best verklede jongen/meisje', z: 'brievenbus', w: ['verklede', 'verkleed', 'best verklede', 'verkleid'] },
   { t: 'Act 3 · Sittard', n: 'Appelsienesjmiete', z: 'live', loc: 2, w: ['sittard', 'appelsien', 'sinaasappel'] },
   { t: 'Intermezzo', n: 'Niet Carnaval maar Vastelaovend! · minister belt', z: 'videobel', w: ['vastelaovend', 'vastelaovend'] },
   { t: 'Act 4 · Maastricht', n: 'Zaate hermenie / Mooswief, door de zaal naar het Vrijthof', z: 'live', loc: 3, w: ['maastricht', 'vrijthof', 'hermenie', 'harmonie', 'mooswief'] },
@@ -3365,6 +3365,15 @@ load();
 /* snel én scherp (eenmalig): replay-geheugen uit, 1080p, lichte modus uit (de zware delen zijn nu weg; wordt het toch te zwaar, dan springt de lichte modus vanzelf weer aan) */
 (function perf3() {
   try { if (localStorage.getItem('regiebank-perf3')) return; S.replay.on = false; if (S.res === '720') S.res = '1080'; S.lite = false; perfWarned = false; localStorage.setItem('regiebank-perf3', '1'); save(); } catch (e) { /* */ }
+})();
+/* zaal-tv in het Limburgs (eenmalig): oude standaardteksten omzetten */
+(function limb1() {
+  try {
+    if (localStorage.getItem('regiebank-limb1')) return; const z = S.zaal;
+    const M = { tl: ['Even later…', 'Efkes later…'], text: ['Bedankt vrijwilligers!', 'Merci vriewilligers!'], post: ['En de best verklede jongen of meisje is…', 'En ’t bès verkleide kindj is…'], mtitle: ['Applausmeter', 'Klappemeter'] };
+    for (const k in M) if (z[k] === M[k][0]) z[k] = M[k][1];
+    localStorage.setItem('regiebank-limb1', '1'); save();
+  } catch (e) { /* */ }
 })();
 fixPeople();
 initGL();
