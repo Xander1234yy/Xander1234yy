@@ -637,6 +637,7 @@ async function onSig(m) {
     if (kind === 'cam' && !(m.slot >= 0 && m.slot < N)) return;
     m.kind = kind;
     if (kind === 'cam') live.camNames = { ...live.camNames, [m.from]: String(m.name || '') };
+    if (!pinCheckHello(m)) return;
     const busy = kind === 'tv' && live.tvs[m.from];
     if (busy && (busy.pc.connectionState === 'connected' || Date.now() - busy.t < 10000)) return;
     if (isApproved(m.from, kind)) welcome(m);
@@ -678,7 +679,7 @@ async function onSig(m) {
     const e = live.pcs[m.slot];
     if (!e || e.cid !== m.from) return;
     if (e.ready) { try { await e.pc.addIceCandidate(m.cand); } catch (err) { /* */ } } else e.pending.push(m.cand);
-  } else if (m.type === 'ctl' && isApproved(m.from, 'ctl')) handleCtl(m);
+  } else if (m.type === 'ctl' && isApproved(m.from, 'ctl')) { if (!live.pin || live.pinOk[m.from]) handleCtl(m); else live.sig.send({ type: 'pinask', to: m.from }); }
   else if (m.type === 'tvanswer' && live.tvs[m.from]) {
     const tv = live.tvs[m.from];
     if (m.oid && m.oid !== tv.oid) return;
@@ -3489,6 +3490,7 @@ storeCheck();
 function checks() {
   const C = [], add = (st, t, d, a) => C.push({ st, t, d, a });
   const inName = (i) => `${i + 1} ${S.inputs[i].name || ''}`.trim();
+  add(live.pin ? 'ok' : 'warn', 'Code op regie en iPad', live.pin ? 'Aan: openen, ontgrendelen en iPad koppelen gaan met je code' : 'Nog geen code ingesteld', [live.pin ? 'Wijzigen' : 'Instellen', 'pin']);
   add(saveOk ? 'ok' : 'bad', 'Instellingen opgeslagen', saveOk ? 'Alles staat veilig in deze browser' : 'Opslaan lukt niet (browseropslag vol of geblokkeerd)');
   if (live.batt) { const pc = Math.round(live.batt.level * 100); add(live.batt.charging ? 'ok' : pc < 50 ? 'bad' : 'warn', 'Mac aan de lader', live.batt.charging || pc >= 100 ? `Aan de lader (${pc}%)` : `Op de accu: ${pc}%. Steek de lader erin`); }
   const awake = !!(live.wake && !live.wake.released);
@@ -3558,6 +3560,7 @@ $('#chk').addEventListener('click', (e) => {
   else if (k === 'ftb') { if (S.ftb.on) act('ftb'); }
   else if (k === 'probe') { openChk(false); probeer(); }
   else if (k === 'test') testCard(!live.test);
+  else if (k === 'pin') { openChk(false); pinAsk('Huidige code', 'Eerst je huidige code, daarna kies je een nieuwe.', () => pinSet(null)); }
   setTimeout(renderChk, 300);
 });
 $('#chkEnd').addEventListener('change', (e) => { const v = e.target.value.trim().replace(':', '.'); SHOW.end = /^\d{1,2}\.\d{2}$/.test(v) ? v : ''; e.target.value = SHOW.end; showSave(); showTick(); });
@@ -3603,25 +3606,25 @@ document.addEventListener('click', (e) => {
 function setLock(on) {
   live.locked = on; document.body.classList.toggle('locked', on);
   const b = $('#lockBtn'); b.textContent = on ? '🔒 OP SLOT' : '🔓'; b.classList.toggle('on', on);
-  b.title = on ? 'Regie staat op slot. Houd deze knop 1 seconde ingedrukt om te ontgrendelen. De noodknop en de iPad werken gewoon.' : 'Regie op slot zetten (tegen per ongeluk klikken)';
+  b.title = on ? (live.pin ? 'Regie staat op slot. Klik hier en tik de code om te ontgrendelen. De noodknop en de iPad werken gewoon.' : 'Regie staat op slot. Houd deze knop 1 seconde ingedrukt om te ontgrendelen. De noodknop en de iPad werken gewoon.') : 'Regie op slot zetten (tegen per ongeluk klikken)';
   $('#lockOv').hidden = !on;
 }
 {
   const b = $('#lockBtn'); let holdT = 0;
   const cancel = () => { clearTimeout(holdT); b.classList.remove('hold'); };
   b.addEventListener('pointerdown', (e) => {
-    if (!live.locked) return;
+    if (!live.locked || live.pin) return;
     e.preventDefault(); b.classList.add('hold');
     holdT = setTimeout(() => { b.classList.remove('hold'); setLock(false); b.dataset.just = '1'; setTimeout(() => { delete b.dataset.just; }, 600); toast('Regie ontgrendeld'); }, 1000);
   });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, cancel));
-  b.addEventListener('click', () => { if (!live.locked && !b.dataset.just) { setLock(true); toast('Regie op slot. Ontgrendelen: houd 🔒 1 seconde ingedrukt'); } });
+  b.addEventListener('click', () => { if (live.locked && live.pin) { pinAsk('Regie ontgrendelen', 'Tik de code om de regie van het slot te halen.', () => { setLock(false); toast('Regie ontgrendeld'); }); return; } if (!live.locked && !b.dataset.just) { setLock(true); toast(live.pin ? 'Regie op slot. Ontgrendelen: klik op 🔒 en tik de code' : 'Regie op slot. Ontgrendelen: houd 🔒 1 seconde ingedrukt'); } });
   let lastWarn = 0;
-  const warn = () => { if (Date.now() - lastWarn > 2500) { lastWarn = Date.now(); toast('Regie staat op slot: houd 🔒 1 seconde ingedrukt om te ontgrendelen'); } };
+  const warn = () => { if (Date.now() - lastWarn > 2500) { lastWarn = Date.now(); toast(live.pin ? 'Regie staat op slot: klik op 🔒 en tik de code' : 'Regie staat op slot: houd 🔒 1 seconde ingedrukt om te ontgrendelen'); } };
   $('#lockOv').addEventListener('pointerdown', (e) => { e.preventDefault(); warn(); });
   window.addEventListener('keydown', (e) => {
     if (!live.locked || e.key === 'Escape' || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
-    if (!$('#chk').hidden || !$('#ask').hidden) return;
+    if (!$('#chk').hidden || !$('#ask').hidden || window.RBPin?.open()) return;
     e.preventDefault(); e.stopImmediatePropagation(); warn();
   }, true);
 }
@@ -3821,6 +3824,74 @@ function ctlTally() {
   const aud = [['master', 'Master', S.audio.master, false, false], ['mic', 'Microfoon', S.audio.mic.db, !!S.audio.mic.mute, false, !!S.audio.mic.on]];
   S.inputs.forEach((x, i) => { const c = S.audio.ch[i]; if (live.nodes[i] && c) aud.push([i, `${i + 1} ${x.name}`, c.db, !!c.mute, !!c.afv]); });
   return { chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start };
+}
+
+/* ================= code op de regie en de iPad ================= */
+live.pin = (() => { try { const d = JSON.parse(localStorage.getItem('regiebank-pin') || 'null'); return d && d.h ? d : null; } catch (e) { return null; } })();
+live.pinOk = {}; live.pinBad = {};
+let pinFails = 0, pinWait = 0;
+function pinSave(d) { live.pin = d; try { if (d) localStorage.setItem('regiebank-pin', JSON.stringify(d)); else localStorage.removeItem('regiebank-pin'); } catch (e) { /* */ } live.pinOk = {}; try { live.sig?.send({ type: 'pinask', to: '*' }); } catch (e) { /* */ } }
+/* nieuwe code kiezen (2× intikken), daarna een herstelcode laten opschrijven */
+function pinSet(done, first) {
+  RBPin.pad({
+    title: first ? 'Kies een code voor de Regiebank' : 'Kies een nieuwe code', min: 4, max: 6,
+    sub: 'Kies 4 tot 6 cijfers. Je hebt deze code nodig om de regie te openen, te ontgrendelen en om de iPad te koppelen.',
+    submit: async (c1) => {
+      RBPin.pad({
+        title: 'Tik de code nog een keer', n: c1.length, sub: 'Ter controle.',
+        extra: [['Opnieuw kiezen', () => pinSet(done, first)]],
+        submit: async (c2) => {
+          if (c2 !== c1) return 'Niet hetzelfde. Probeer opnieuw';
+          let rc = ''; const b = new Uint8Array(8); crypto.getRandomValues(b); rc = [...b].map((x) => x % 10).join('');
+          pinSave({ h: await RBPin.hash(c1), n: c1.length, r: await RBPin.hash('herstel:' + rc) });
+          RBPin.note('Code ingesteld ✓', `<p class="sub">Schrijf deze <b>herstelcode</b> op en bewaar hem goed (niet bij de laptop). Ben je je code vergeten? Dan kom je hiermee weer binnen.</p><div class="rbpin-code">${rc.slice(0, 4)} ${rc.slice(4)}</div>`, 'Ik heb hem opgeschreven', () => { toast('Code staat aan op de regie en de iPad'); done && done(); });
+          return true;
+        },
+      });
+      return true;
+    },
+  });
+}
+/* code vragen; fn() als hij klopt */
+function pinAsk(title, sub, fn) {
+  if (!live.pin) { fn(); return; }
+  RBPin.pad({
+    title, sub, n: live.pin.n,
+    extra: [['Code vergeten?', () => pinForgot(fn)]],
+    submit: async (c) => {
+      if (Date.now() < pinWait) return `Even wachten: nog ${Math.ceil((pinWait - Date.now()) / 1000)} s`;
+      if (await RBPin.hash(c) === live.pin.h) { pinFails = 0; RBPin.close(); fn(); return true; }
+      if (++pinFails >= 5) { pinFails = 0; pinWait = Date.now() + 30000; return 'Te vaak fout: 30 seconden wachten'; }
+      return 'Verkeerde code';
+    },
+  });
+}
+function pinForgot(fn) {
+  RBPin.pad({
+    title: 'Herstelcode', n: 8, sub: 'Tik de herstelcode van 8 cijfers die je bij het instellen hebt opgeschreven. Daarna kies je een nieuwe code.',
+    extra: [['Terug', () => pinAsk('Code van de regie', '', fn)]],
+    submit: async (c) => {
+      if (Date.now() < pinWait) return `Even wachten: nog ${Math.ceil((pinWait - Date.now()) / 1000)} s`;
+      if (await RBPin.hash('herstel:' + c) === live.pin.r) { pinSet(fn); return true; }
+      if (++pinFails >= 5) { pinFails = 0; pinWait = Date.now() + 60000; return 'Te vaak fout: 1 minuut wachten'; }
+      return 'Verkeerde herstelcode';
+    },
+  });
+}
+/* bij openen: code vragen (of de eerste keer: kiezen) */
+if (window.RBPin && window.crypto?.subtle) {
+  if (live.pin) pinAsk('Code van de regie', 'Tik de code om de Regiebank te openen.', () => {});
+  else pinSet(null, true);
+}
+/* iPad (bedieningspaneel via internet): code meesturen */
+function pinCheckHello(m) {
+  if (!live.pin || m.kind !== 'ctl') return true;
+  const b = live.pinBad[m.from] || { n: 0, t: 0 };
+  if (b.n >= 5 && Date.now() - b.t < 30000) { live.sig.send({ type: 'pinbad', to: m.from, wait: Math.ceil((30000 - (Date.now() - b.t)) / 1000) }); return false; }
+  if (m.pin === live.pin.h) { live.pinOk[m.from] = 1; delete live.pinBad[m.from]; return true; }
+  if (m.pin) { b.n = b.t && Date.now() - b.t > 30000 ? 1 : b.n + 1; b.t = Date.now(); live.pinBad[m.from] = b; }
+  live.sig.send({ type: 'pinbad', to: m.from, wrong: !!m.pin, n: live.pin.n });
+  return false;
 }
 
 fixPeople();

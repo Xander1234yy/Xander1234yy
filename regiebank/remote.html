@@ -257,6 +257,7 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="pin.js"></script>
 <script src="sig.js"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 <script>
@@ -314,7 +315,9 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
   const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   /* video's */
   $('#vGo').addEventListener('click', () => { const id = $('#vMedia').value, i = +$('#vIn').value; if (id && i >= 0) send('assign', [i, id]); });
-  function hello() { if (sig) sig.send({ type: 'hello', from: cid, kind: 'ctl', name: /iPhone/.test(navigator.userAgent) ? 'iPhone (afstandsbediening)' : /iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0 ? 'iPad (bedieningspaneel)' : 'Tablet/telefoon (afstandsbediening)' }); }
+  const PINK = 'regiebank-pinh-' + room;
+  let pinh = ''; try { pinh = sessionStorage.getItem(PINK) || ''; } catch (e) {}
+  function hello() { if (window.RBPin && RBPin.open()) return; if (sig) sig.send({ type: 'hello', from: cid, kind: 'ctl', pin: pinh, name: /iPhone/.test(navigator.userAgent) ? 'iPhone (afstandsbediening)' : /iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0 ? 'iPad (bedieningspaneel)' : 'Tablet/telefoon (afstandsbediening)' }); }
   function busBtns(id, cur, cls) {
     const srcs = [0, 1, 2, 3, 4, 5, 6, 7, 'ss', 'rpl', 'black'];
     $('#' + id).innerHTML = srcs.map((s) => {
@@ -445,7 +448,15 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
     $('#score').textContent = T.pres && T.pres.n ? `${T.pres.name || 'Presentatie'} · dia ${T.pres.idx + 1} van ${T.pres.n}` : 'Geen presentatie geladen (laad hem op de regie bij Graphics)';
   }
   function onMsg(m) {
-    if (m.type === 'go' && m.to === cid) { allowed = true; lastT = Date.now(); try { localStorage.setItem('regiebank-ok', room); } catch (e) {} ping(); $('#wait').hidden = true; st(LOCAL ? (navigator.maxTouchPoints > 0 ? 'Let op: verbonden met de regie op DEZE iPad, niet met de Mac. Scan de QR-code op de Mac.' : 'Zelfde computer · verbonden (via kabel, geen internet nodig)') : `Regie ${room} · verbonden`); }
+    if (m.type === 'go' && m.to === cid) { allowed = true; if (window.RBPin) RBPin.close(); lastT = Date.now(); try { localStorage.setItem('regiebank-ok', room); } catch (e) {} ping(); $('#wait').hidden = true; st(LOCAL ? (navigator.maxTouchPoints > 0 ? 'Let op: verbonden met de regie op DEZE iPad, niet met de Mac. Scan de QR-code op de Mac.' : 'Zelfde computer · verbonden (via kabel, geen internet nodig)') : `Regie ${room} · verbonden`); }
+    else if (m.type === 'pinbad' && m.to === cid && !LOCAL) {
+      allowed = false;
+      const msg = m.wait ? `Te vaak fout: nog ${m.wait} s wachten` : m.wrong ? 'Verkeerde code' : '';
+      if (!RBPin.open()) RBPin.pad({ title: 'Code van de regie', sub: 'Tik de code die op de regie (Mac) is ingesteld.', n: m.n || undefined, min: 4, max: 6,
+        submit: async (c) => { pinh = await RBPin.hash(c); try { sessionStorage.setItem(PINK, pinh); } catch (e) {} RBPin.close(); $('#info').textContent = 'Code verstuurd, even wachten…'; hello(); return true; } });
+      if (msg) setTimeout(() => { const e = document.querySelector('.rbpin-err'); if (e) e.textContent = msg; }, 0);
+    }
+    else if (m.type === 'pinask' && (m.to === cid || m.to === '*') && !LOCAL) hello();
     else if (m.type === 'deny' && m.to === cid) { allowed = false; $('#wait').hidden = false; $('#info').textContent = 'Geweigerd door de regie.'; }
     else if (m.type === 'request' && m.slot === 'all') hello();
     else if (m.type === 'tally' && m.bus) { T = m; lastT = Date.now(); if (allowed) { lostOff(); render(); } }
