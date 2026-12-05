@@ -1112,7 +1112,7 @@ function drawSrc(x, src, w, h, t, forMv) {
   if (inp.type === 'color') { x.fillStyle = inp.color; x.fillRect(0, 0, w, h); return; }
   if (inp.type === 'bars') { drawBars(x, w, h); return; }
   if (inp.type === 'demo') { drawClock(x, w, h); return; }
-  if (inp.type === 'zaal') { if (window.ZaalAnim) ZaalAnim.draw(x, w, h, Date.now(), S.zaal); else { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); } return; }
+  if (inp.type === 'zaal') { let ok = false; if (window.ZaalAnim) { x.save(); try { ZaalAnim.draw(x, w, h, Date.now(), S.zaal); ok = true; } catch (e) { console.warn(e); } x.restore(); } if (!ok) { x.fillStyle = '#fbf0dc'; x.fillRect(0, 0, w, h); } return; }
   x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
   if (MEDIA_TYPES.includes(inp.type)) {
     const el = srcReady(src);
@@ -1395,7 +1395,7 @@ function drawBrb(x, w, h, a) {
 /* Zaal-tv: animaties met het logo (anim.js), schermvullend */
 function drawZaal(x, w, h, a) {
   if (a <= 0 || !window.ZaalAnim) return;
-  x.save(); x.globalAlpha = a; ZaalAnim.draw(x, w, h, Date.now(), S.zaal); x.restore();
+  x.save(); x.globalAlpha = a; try { ZaalAnim.draw(x, w, h, Date.now(), S.zaal); } catch (e) { console.warn(e); } x.restore();
 }
 function zaalGo(scene) {
   if (!window.ZaalAnim?.SCENES.some(([k]) => k === scene)) return;

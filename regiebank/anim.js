@@ -815,7 +815,7 @@
       const s = h / 1080, ox = (w - 1920 * s) / 2;
       c = document.createElement('canvas'); c.width = w; c.height = Math.round(h * 0.55);
       const g = c.getContext('2d'); g.translate(ox, c.height - h); g.scale(s, s); g.fillStyle = col; g.beginPath();
-      (SIL2[key] || SIL[key])(g, B(g));
+      if (SIL2[key]) SIL2[key](g, B(g)); else SIL[key](g, B2(g));
       g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,240,200,.25)';
       for (let i = 0; i < 220; i++) g.fillRect(rnd(i + 7) * 1920, 760 + rnd(i + 51) * 300, 7, 11);
       if (fadeMid) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-out'; const mg = g.createLinearGradient(0, 0, 0, c.height * 0.6); mg.addColorStop(0, 'rgba(0,0,0,.9)'); mg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = mg; g.fillRect(w * 0.25, 0, w * 0.5, c.height * 0.6); }
@@ -1177,11 +1177,16 @@
     /* zacht weg boven en onder */
     for (const [a, b] of [[0, h * 0.16], [h, h * 0.84]]) { const g = x.createLinearGradient(0, a, 0, b); g.addColorStop(0, 'rgba(251,240,220,1)'); g.addColorStop(1, 'rgba(251,240,220,0)'); x.fillStyle = g; x.fillRect(0, Math.min(a, b), w, Math.abs(b - a)); }
   };
+  const BROKEN = {};
   function scene(x, w, h, t, st, name, t0) {
-    const fn = SC[name] || SC.logo, u = (t - t0) / 1000;
+    const fn = (!BROKEN[name] && SC[name]) || SC.logo, u = (t - t0) / 1000;
     bg(x, w, h, t);
     if (DECOR[name]) { x.save(); try { DECOR[name](x, w, h, t, u); } catch (e) { /* decor mag nooit de animatie breken */ } x.restore(); }
-    x.save(); fn(x, w, h, t, { ...st, t0 }, u); x.restore();
+    /* een fout in één animatie mag nooit de zaal-tv of de regie op zwart zetten: dan het logo laten zien */
+    x.save();
+    try { fn(x, w, h, t, { ...st, t0 }, u); }
+    catch (e) { BROKEN[name] = String(e && e.message || e); console.warn('Zaal-tv animatie', name, 'faalt:', e); x.restore(); x.save(); try { SC.logo(x, w, h, t, st, u); } catch (e2) { /* */ } }
+    x.restore();
   }
   /** teken de huidige scène (met overvloeier van de vorige) */
   function draw(x, w, h, t, st) {
