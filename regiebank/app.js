@@ -17,7 +17,7 @@ const sc = (w) => w / 1280;
 const TYPES = { none: 'Leeg', camera: 'Camera (iPad)', remote: 'iPhone / laptop', screen: 'Scherm / venster (bv. PowerPoint live)', video: 'Videobestand', playlist: 'Afspeellijst', image: 'Afbeelding', color: 'Kleur', bars: 'Testbeeld', demo: 'Klok' };
 const MEDIA_TYPES = ['image', 'camera', 'remote', 'video', 'playlist', 'screen'];
 const defInputs = () => [
-  { name: 'CAM 1', type: 'camera' }, { name: 'CAM 2', type: 'remote' }, { name: 'INTRO', type: 'video', loop: false, startOnAir: true },
+  { name: 'CAM 1', type: 'camera' }, { name: 'CAM 2', type: 'remote' }, { name: 'INTRO', type: 'video', loop: false, startOnAir: true, fit: 'contain' },
   { name: 'In 4' }, { name: 'In 5' }, { name: 'In 6' }, { name: 'Bars', type: 'bars' }, { name: 'Klok', type: 'demo' },
 ].map((o, i) => ({ type: 'none', color: '#000000', fit: 'cover', deviceId: '', loop: true, startOnAir: false, mirror: false, mediaId: '', list: [], ptz: [null, null, null, null], ...o, i }));
 const defEq = () => ({ hp: false, low: 0, mid: 0, high: 0, comp: false });
@@ -1480,6 +1480,19 @@ function drawMv(t, gpu) {
         const tw = x.measureText(txt).width + ls * 0.8;
         x.fillStyle = rem < 10 && !el.paused ? '#c8141a' : '#000'; x.fillRect(c.x + 4 * lw, c.y + 4 * lw, tw, ls * 1.4);
         x.fillStyle = '#fff'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(txt, c.x + 4 * lw + ls * 0.4, c.y + 4 * lw + ls * 0.7);
+      }
+    }
+    /* video met 'start bij live' die nog wacht: duidelijk laten zien dat hij klaarstaat */
+    const wid = num ? c.id : c.id === 'pvw' && typeof S.pvw === 'number' ? S.pvw : null;
+    if (wid != null && S.inputs[wid]?.startOnAir && ['video', 'playlist'].includes(S.inputs[wid].type) && !(onAirWeight(wid) > 0)) {
+      const el = live.src[wid]?.el;
+      if (el && el.paused && el.currentTime < 0.2) {
+        const big = c.id === 'pvw', fs = big ? ls * 1.5 : ls, t1 = '▶ KLAAR · START BIJ LIVE', t2 = big ? 'Druk op CUT of AUTO' : 'CUT / AUTO';
+        x.font = `600 ${fs}px ${FONT}`; const bw = Math.max(x.measureText(t1).width, x.measureText(t2).width) + fs * 1.6, bh = fs * 3.2;
+        const bx = c.x + (c.w - bw) / 2, by = c.y + (c.h - bh) / 2 - fs * 0.6;
+        x.fillStyle = 'rgba(11,138,62,.92)'; x.fillRect(bx, by, bw, bh);
+        x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t1, c.x + c.w / 2, by + bh * 0.33);
+        x.font = `500 ${fs * 0.8}px ${FONT}`; x.fillStyle = '#d6ffe2'; x.fillText(t2, c.x + c.w / 2, by + bh * 0.72);
       }
     }
   }
@@ -3047,6 +3060,10 @@ load();
     if (blank(2)) Object.assign(I[2], { type: 'video', name: 'INTRO', loop: false, startOnAir: true, mediaId: '' });
     localStorage.setItem('regiebank-layout2', '1'); save();
   } catch (e) { /* */ }
+})();
+/* intro (vierkant) passend tonen in plaats van afsnijden (eenmalig) */
+(function introFit() {
+  try { if (localStorage.getItem('regiebank-introfit')) return; const I = S.inputs[2]; if (I.name === 'INTRO' && I.fit === 'cover') I.fit = 'contain'; localStorage.setItem('regiebank-introfit', '1'); save(); } catch (e) { /* */ }
 })();
 fixPeople();
 initGL();
