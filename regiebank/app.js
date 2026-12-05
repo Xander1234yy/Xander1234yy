@@ -754,6 +754,7 @@ function openPanel() {
 }
 function handleCtl(m) {
   const { a, v } = m;
+  live.ctlLast = Date.now(); if (a === 'ping') return;
   if (['pvw', 'pgm'].includes(a)) act(a, typeof v === 'string' && /^\d$/.test(v) ? +v : v);
   else if (['cut', 'auto', 'ftb', 'rec', 'replay', 'panic'].includes(a)) act(a);
   else if (a === 'ptz') act('ptz', v);
@@ -3138,7 +3139,7 @@ function frame2(now) {
   if (paneOn('audio')) updateMeters();
   const cv = $('#ctView'); if (cv) cv.textContent = mmss(countRemain());
   const d = new Date(), tc = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
-  if (clockEl.textContent !== tc) clockEl.textContent = tc;
+  if (clockEl.textContent !== tc) { clockEl.textContent = tc; showTick(); }
   if (live.recorder) { const s = Math.floor((Date.now() - live.recStart) / 1000); $('#recTime').textContent = `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`; }
 }
 
@@ -3200,11 +3201,56 @@ try { Object.assign(DB_, JSON.parse(localStorage.getItem('regiebank-draaiboek') 
 DB_.idx = clamp(DB_.idx | 0, 0, DRAAIBOEK.length - 1);
 const dbSave = () => { try { localStorage.setItem('regiebank-draaiboek', JSON.stringify({ idx: DB_.idx, follow: DB_.follow, listen: DB_.listen })); } catch (e) { /* */ } };
 live.heard = ''; live.heardT = 0;
+/* ================= showklok ================= */
+const SHOW = { start: 0, marks: {}, end: '' };
+try { Object.assign(SHOW, JSON.parse(localStorage.getItem('regiebank-show') || '{}')); } catch (e) { /* */ }
+const showSave = () => { try { localStorage.setItem('regiebank-show', JSON.stringify(SHOW)); } catch (e) { /* */ } };
+function showMark(i) {
+  if (live.probe) return; /* probeermodus loopt het draaiboek door: telt niet mee */
+  const now = Date.now();
+  if (i === 0) { SHOW.start = 0; SHOW.marks = {}; } else if (!SHOW.start) SHOW.start = now;
+  SHOW.marks[i] = now; showSave();
+}
+const shms = (ms) => { const t = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(t / 3600)}:${pad2(Math.floor(t / 60) % 60)}:${pad2(t % 60)}`; };
+const mss = (ms) => { const t = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(t / 60)}:${pad2(t % 60)}`; };
+const hhmm = (t) => { const d = new Date(t); return `${d.getHours()}.${pad2(d.getMinutes())}`; };
+function showInfo() {
+  if (!SHOW.start) return null;
+  const now = Date.now(), N = DRAAIBOEK.length, i = DB_.idx, cur = Math.min(now, SHOW.marks[i] || now);
+  const done = Math.max(0, i - 1), avg = done > 0 ? (cur - SHOW.start) / done : 8 * 60000;
+  const est = Math.max(now, cur + avg * (N - i));
+  let late = null;
+  const m = /^(\d{1,2})[:.](\d{2})$/.exec(String(SHOW.end || '').trim());
+  if (m) { const d = new Date(SHOW.start); d.setHours(+m[1], +m[2], 0, 0); if (d.getTime() < SHOW.start - 3 * 3600e3) d.setDate(d.getDate() + 1); late = Math.round((est - d.getTime()) / 60000); }
+  return { el: now - SHOW.start, item: now - cur, est, late };
+}
+function showText(plain) {
+  const I = showInfo();
+  if (!I) return plain ? '' : null;
+  const lt = I.late == null ? '' : I.late > 1 ? ` (+${I.late} min)` : I.late < -1 ? ` (${I.late} min)` : ' (op schema)';
+  return plain ? `Show ${shms(I.el)} · dit onderdeel ${mss(I.item)} · einde ±${hhmm(I.est)}${lt}` : { I, lt };
+}
+let showLastHtml = '';
+function showTick() {
+  const el = $('#showClk'); if (!el) return;
+  const r = showText();
+  let h, cls = 'showclk';
+  if (!r) h = 'SHOW –';
+  else {
+    const { I, lt } = r; cls += ' run' + (I.late > 5 ? ' late' : '');
+    const lm = I.late == null || Math.abs(I.late) <= 1 ? '' : I.late > 0 ? ` +${I.late}m` : ` ${I.late}m`;
+    h = `<b>SHOW</b> ${shms(I.el).replace(/:\d\d$/, '')} ▸${mss(I.item)} →${hhmm(I.est)}${lm ? `<span class="${I.late > 1 ? 'late' : 'ok'}">${lm}</span>` : ''}`;
+    el.title = `Showklok · ${showText(true)}. Klik voor de startcontrole.`;
+  }
+  if (h !== showLastHtml) { el.innerHTML = h; el.className = cls; showLastHtml = h; }
+  if (!$('#chk').hidden) renderChk();
+}
+
 /* naar een onderdeel springen: zaal-tv volgt (als meelopen aan staat) */
 function dbGo(i, why) {
   i = clamp(i | 0, 0, DRAAIBOEK.length - 1);
   if (i === DB_.idx && why !== 'force') return;
-  DB_.idx = i; dbSave();
+  DB_.idx = i; dbSave(); showMark(i);
   const it = DRAAIBOEK[i];
   if (DB_.follow && it.z) { if (it.loc != null) S.zaal.loc = it.loc; zaalGo(it.z); }
   logEv(`Draaiboek: ${it.t}${why === 'gehoord' ? ' (gehoord)' : ''}`);
@@ -3235,7 +3281,7 @@ function dbListen(on) {
   try { r.start(); toast('Draaiboek luistert mee'); } catch (e) { /* */ }
   renderDb(); sendTally(true);
 }
-function dbTally() { const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1]; return { probe: live.probe ? `${Math.round((Date.now() - live.probe.t0) / 1000)} s · ${live.probe.step}` : '', probeBad: live.probeRep && !live.probe ? live.probeRep.rep.filter((r) => !r[0]).map((r) => r[1]) : null, idx: DB_.idx, n: DRAAIBOEK.length, t: it.t, note: it.n, next: nx ? nx.t : '', follow: DB_.follow, listen: !!(DB_.listen && live.sr), can: !!SR, heard: Date.now() - live.heardT < 8000 ? live.heard : '', list: DRAAIBOEK.map((x) => x.t) }; }
+function dbTally() { const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1]; return { probe: live.probe ? `${Math.round((Date.now() - live.probe.t0) / 1000)} s · ${live.probe.step}` : '', probeBad: live.probeRep && !live.probe ? live.probeRep.rep.filter((r) => !r[0]).map((r) => r[1]) : null, idx: DB_.idx, n: DRAAIBOEK.length, t: it.t, note: it.n, next: nx ? nx.t : '', sk: showText(true), follow: DB_.follow, listen: !!(DB_.listen && live.sr), can: !!SR, heard: Date.now() - live.heardT < 8000 ? live.heard : '', list: DRAAIBOEK.map((x) => x.t) }; }
 /* klein balkje bovenin de regie */
 function renderDb() {
   const el = $('#dbBar'); if (!el) return;
@@ -3375,6 +3421,93 @@ load();
     localStorage.setItem('regiebank-limb1', '1'); save();
   } catch (e) { /* */ }
 })();
+/* ================= startcontrole ================= */
+try { navigator.getBattery?.().then((b) => { live.batt = b; }).catch(() => {}); } catch (e) { /* */ }
+function storeCheck() { try { navigator.storage?.estimate?.().then((e) => { live.store = Math.max(0, (e.quota || 0) - (e.usage || 0)); }).catch(() => {}); } catch (e) { /* */ } }
+storeCheck();
+function checks() {
+  const C = [], add = (st, t, d, a) => C.push({ st, t, d, a });
+  const inName = (i) => `${i + 1} ${S.inputs[i].name || ''}`.trim();
+  add(saveOk ? 'ok' : 'bad', 'Instellingen opgeslagen', saveOk ? 'Alles staat veilig in deze browser' : 'Opslaan lukt niet (browseropslag vol of geblokkeerd)');
+  if (live.batt) { const pc = Math.round(live.batt.level * 100); add(live.batt.charging ? 'ok' : pc < 50 ? 'bad' : 'warn', 'Mac aan de lader', live.batt.charging || pc >= 100 ? `Aan de lader (${pc}%)` : `Op de accu: ${pc}%. Steek de lader erin`); }
+  const awake = !!(live.wake && !live.wake.released);
+  add(awake ? 'ok' : 'warn', 'Mac blijft wakker', awake ? 'Scherm en Mac gaan niet in slaap' : 'Nog niet actief', awake ? null : ['Aanzetten', 'wake']);
+  const outs = (live.outs || []).filter((o) => !o.win.closed && !o.mv && !o.zaal), tvs = Object.keys(live.tvs || {}).length, ext = window.screen.isExtended;
+  add(outs.length || tvs ? 'ok' : 'bad', 'Tv-uitgang', outs.length ? `Tv-venster open${tvs ? ` + ${tvs} draadloze tv` : ''}. Staat het schermvullend op de tv?` : tvs ? `${tvs} draadloze tv verbonden` : ext === false ? 'Geen tv-venster en geen tweede scherm gevonden' : 'Nog geen tv-venster open', outs.length || tvs ? null : ['Tv-venster openen', 'win']);
+  const list = (types) => S.inputs.map((x, i) => i).filter((i) => types.includes(S.inputs[i].type));
+  const cams = list(['camera', 'remote', 'screen']), coff = cams.filter((i) => !srcReady(i));
+  add(!cams.length ? 'warn' : coff.length ? (coff.length === cams.length ? 'bad' : 'warn') : 'ok', "Camera's", !cams.length ? 'Geen camera-ingangen ingesteld' : coff.length ? `Geen beeld: ${coff.map(inName).join(', ')}` : `${cams.length} ${cams.length === 1 ? 'camera geeft' : "camera's geven"} beeld`, coff.length || !cams.length ? ['Ingangen', 'inputs'] : null);
+  const med = list(['video', 'image', 'playlist']), moff = med.filter((i) => !srcReady(i));
+  if (med.length) add(moff.length ? 'warn' : 'ok', "Video's en beelden", moff.length ? `Niet geladen: ${moff.map(inName).join(', ')}` : `${med.length} klaar`, moff.length ? ['Ingangen', 'inputs'] : null);
+  const zi = S.inputs.findIndex((x) => x.type === 'zaal');
+  add(zi >= 0 ? 'ok' : 'bad', 'Zaal-tv', zi >= 0 ? `Op ingang ${zi + 1} (${S.zaal.scene})` : 'Geen zaal-tv-ingang', zi >= 0 ? null : ['Ingangen', 'inputs']);
+  const mic = S.audio.mic;
+  add(mic.on && !mic.mute ? 'ok' : 'warn', 'Microfoon', mic.on ? (mic.mute ? 'Staat aan maar is gedempt' : 'Aan') : 'Staat uit', mic.on && !mic.mute ? null : ['Audio', 'audio']);
+  add(live.recorder ? 'ok' : window.MediaRecorder ? 'ok' : 'bad', 'Opnemen', live.recorder ? 'Opname loopt' : window.MediaRecorder ? 'Klaar: druk op REC (of R) bij de start' : 'Opnemen kan niet in deze browser');
+  if (live.store != null) { const gb = live.store / 1e9; add(gb > 10 ? 'ok' : gb > 3 ? 'warn' : 'bad', 'Opslagruimte', `± ${gb >= 10 ? Math.round(gb) : gb.toFixed(1)} GB vrij voor opnames`); }
+  const pad = Date.now() - (live.ctlLast || 0) < 15000;
+  add(pad ? 'ok' : 'warn', 'iPad', pad ? 'Verbonden' : 'Niet verbonden (of nog niet herladen)', pad ? null : ['iPad koppelen', 'pad']);
+  const net = netLast === 'online' && navigator.onLine;
+  add(net ? 'ok' : 'warn', 'Netwerk', net ? 'Online (nodig voor iPhones en iPad)' : "Geen netwerk: kabels en opnemen werken wel, iPhones en iPad niet");
+  const pe = $('#perfSt'), pc = pe?.className || '';
+  add(pc.includes('bad') ? 'bad' : pc.includes('warn') ? 'warn' : 'ok', 'Snelheid', pe?.textContent || '');
+  add(live.panic || S.ftb.on ? 'bad' : 'ok', 'Noodknop en zwart', live.panic ? 'De noodknop staat aan' : S.ftb.on ? 'Het beeld staat op zwart (FTB)' : 'Allebei uit', live.panic ? ['Terug naar de show', 'panic'] : S.ftb.on ? ['Zwart uit', 'ftb'] : null);
+  add(DB_.idx === 0 ? 'ok' : 'warn', 'Draaiboek', DB_.idx === 0 ? 'Staat op het begin' : `Staat op stap ${DB_.idx + 1}: ${DRAAIBOEK[DB_.idx].t}`, DB_.idx === 0 ? null : ['Naar het begin', 'db0']);
+  const pr = live.probeRep, prBad = pr ? pr.rep.filter((r) => !r[0]).length : 0;
+  add(pr && !prBad && !pr.stopped ? 'ok' : 'warn', 'Proefdraai', !pr ? 'Nog niet gedaan (1 minuut)' : prBad ? `${prBad} punt(en) mislukt` : pr.stopped ? 'Afgebroken' : `Gelukt om ${hhmm(pr.t)}`, pr && !prBad && !pr.stopped ? null : ['Probeermodus', 'probe']);
+  return C;
+}
+function chkSummary(C) {
+  const bad = C.filter((c) => c.st === 'bad').length, warn = C.filter((c) => c.st === 'warn').length;
+  return { st: bad ? 'bad' : warn ? 'warn' : 'ok', bad, warn, txt: bad ? `${bad} ${bad > 1 ? 'PROBLEMEN' : 'PROBLEEM'}${warn ? ` · ${warn} LET OP` : ''}` : warn ? `${warn} LET OP` : 'ALLES KLAAR' };
+}
+let chkLast = '';
+function renderChk() {
+  const C = checks(), sm = chkSummary(C);
+  const h = C.map((c, k) => `<li class="${c.st}"><i>${c.st === 'ok' ? '✓' : '!'}</i><b>${esc(c.t)}</b><span>${esc(c.d)}</span>${c.a ? `<button data-chk="${c.a[1]}">${esc(c.a[0])}</button>` : '<em></em>'}</li>`).join('');
+  if (h !== chkLast) { $('#chkList').innerHTML = h; chkLast = h; }
+  const s2 = $('#chkSum'); s2.textContent = sm.txt; s2.className = `chksum ${sm.st}`;
+  const r = showText(); $('#chkShowTxt').textContent = r ? showText(true) : 'Nog niet begonnen';
+}
+function chkBadge() {
+  const sm = chkSummary(checks()), b = $('#chkBtn');
+  b.className = `tbtn chk ${sm.st}`; b.textContent = sm.st === 'ok' ? '✓ KLAAR' : sm.bad ? `CHECK · ${sm.bad}` : `CHECK · ${sm.warn}`;
+  b.title = `Startcontrole: ${sm.txt.toLowerCase()}. Klik voor details.`;
+}
+function openChk(on) {
+  $('#chk').hidden = !on;
+  if (on) { storeCheck(); chkLast = ''; $('#chkEnd').value = SHOW.end || ''; renderChk(); }
+}
+$('#chkBtn').addEventListener('click', () => openChk(true));
+$('#showClk').addEventListener('click', () => openChk(true));
+$('#chkClose').addEventListener('click', () => openChk(false));
+$('#chk').addEventListener('click', (e) => {
+  if (e.target.id === 'chk') { openChk(false); return; }
+  const k = e.target.closest('[data-chk]')?.dataset.chk; if (!k) return;
+  const tab = (t) => { $(`.tab[data-tab="${t}"]`)?.click(); openChk(false); };
+  if (k === 'wake') keepAwake().then(() => renderChk());
+  else if (k === 'win') openWin();
+  else if (k === 'inputs') tab('inputs');
+  else if (k === 'audio') tab('audio');
+  else if (k === 'pad') { openChk(false); showPadHint(true); }
+  else if (k === 'db0') dbGo(0, 'force');
+  else if (k === 'panic') panic();
+  else if (k === 'ftb') { if (S.ftb.on) act('ftb'); }
+  else if (k === 'probe') { openChk(false); probeer(); }
+  setTimeout(renderChk, 300);
+});
+$('#chkEnd').addEventListener('change', (e) => { const v = e.target.value.trim().replace(':', '.'); SHOW.end = /^\d{1,2}\.\d{2}$/.test(v) ? v : ''; e.target.value = SHOW.end; showSave(); showTick(); });
+$('#chkStart').addEventListener('click', () => { SHOW.start = Date.now(); SHOW.marks = { [DB_.idx]: SHOW.start }; showSave(); showTick(); renderChk(); });
+$('#chkReset').addEventListener('click', () => { SHOW.start = 0; SHOW.marks = {}; showSave(); showLastHtml = ''; showTick(); renderChk(); });
+/* Esc sluit eerst dit venster (en zet dan niet per ongeluk de noodknop aan) */
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#chk').hidden) { e.preventDefault(); e.stopImmediatePropagation(); openChk(false); } }, true);
+setInterval(chkBadge, 2000);
+
+/* ================= donkere regiestand ================= */
+function setDark(on) { document.body.classList.toggle('dark', on); $('#darkBtn').classList.toggle('on', on); try { localStorage.setItem('regiebank-dark', on ? '1' : ''); } catch (e) { /* */ } }
+$('#darkBtn').addEventListener('click', () => { const on = !document.body.classList.contains('dark'); setDark(on); toast(on ? 'Donkere regiestand aan' : 'Donkere regiestand uit'); });
+try { setDark(!!localStorage.getItem('regiebank-dark')); } catch (e) { /* */ }
+
 fixPeople();
 initGL();
 setRes(S.res);

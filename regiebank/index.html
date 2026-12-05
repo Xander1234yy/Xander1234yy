@@ -18,11 +18,13 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand"><b>REGIEBANK</b><span id="clock" class="clock">00:00:00</span><span id="netSt" class="net" title="Verbinding voor draadloze camera's">NET</span><span id="saveSt" class="savest ok">✓ OPGESLAGEN</span><span id="perfSt" class="perfst ok">– FPS</span><span id="dbBar" class="dbbar" aria-label="Draaiboek"></span></div>
+    <div class="brand"><b>REGIEBANK</b><span id="clock" class="clock">00:00:00</span><button id="showClk" class="showclk" title="Showklok: hoe lang de show loopt, hoe lang dit onderdeel al duurt en de verwachte eindtijd. Klik voor de startcontrole.">SHOW –</button><span id="netSt" class="net" title="Verbinding voor draadloze camera's">NET</span><span id="saveSt" class="savest ok">✓ OPGESLAGEN</span><span id="perfSt" class="perfst ok">– FPS</span><span id="dbBar" class="dbbar" aria-label="Draaiboek"></span></div>
     <div class="tally-box">
       <span id="onAir" class="onair">ON AIR</span>
       <span id="streamSt" class="onair live" hidden>STREAM</span>
       <span id="autoSt" class="onair auto" hidden>AUTO-REGIE</span>
+      <button id="chkBtn" class="tbtn chk" title="Startcontrole: staat alles klaar voor de show?">CHECK</button>
+      <button id="darkBtn" class="tbtn" title="Donkere regiestand: de regie wordt gedimd zodat hij in een donkere zaal niet opvalt">☾</button>
       <button id="panicBtn" class="tbtn panic" title="Noodknop (Esc): direct het logo op programma en zaal-tv, graphics weg. Nog een keer = terug zoals het was">NOOD: LOGO</button>
       <button id="recBtn" class="rec" title="Opnemen (R)"><i></i><span id="recTime">REC</span></button>
       <button id="vidBtn" class="tbtn" title="Video of afbeelding importeren en op een ingang zetten">Video importeren</button><input type="file" id="vidFile" accept="video/*,image/*" hidden>
@@ -124,6 +126,14 @@
     <div class="ask-card"><b>OP WELKE INGANG?</b><p id="vidAskName"></p>
       <div id="vidAskBtns" class="vidgrid"></div>
       <div class="row"><button id="vidAskNo" class="sbtn">Annuleren</button></div></div>
+  </div>
+  <div id="chk" class="ask" role="dialog" aria-labelledby="chkTitle" hidden>
+    <div class="ask-card chk-card"><div class="chk-head"><b id="chkTitle">STARTCONTROLE</b><span id="chkSum" class="chksum"></span></div>
+      <ul id="chkList" class="chklist"></ul>
+      <div class="chkshow"><b>SHOWKLOK</b><span id="chkShowTxt"></span>
+        <div class="row"><label for="chkEnd">Gepland einde</label><input id="chkEnd" type="text" inputmode="numeric" placeholder="bv. 17.00" maxlength="5"><button id="chkStart" class="sbtn">Start nu</button><button id="chkReset" class="sbtn">Reset</button></div>
+        <p class="note">De showklok start vanzelf zodra het draaiboek van "Aftellen" naar de aftrap gaat. Terug naar stap 1 zet hem weer op nul.</p></div>
+      <div class="row"><button id="chkClose" class="sbtn on">Sluiten</button></div></div>
   </div>
   <div id="toast" class="toast" role="status" hidden></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>

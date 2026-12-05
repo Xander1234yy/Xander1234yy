@@ -234,6 +234,8 @@ nav.views button{height:44px}
     sig.send({ type: 'ctl', from: cid, a, v, ...extra });
     if (a !== 'tbar' && navigator.vibrate) navigator.vibrate(10);
   }
+  /* hartslag: de regie ziet zo dat de iPad verbonden is (startcontrole) */
+  setInterval(() => { if (allowed && sig) sig.send({ type: 'ctl', from: cid, a: 'ping' }); }, 5000);
   const STYLES = [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH'], ['sting', 'STING']], RATES = [0.5, 1, 2];
   /* T-bar zoals op een echte regietafel: omhoog of omlaag schuiven, na een volledige overgang begin je aan de andere kant */
   const tbv = document.getElementById('tbarv'), th = tbv.querySelector('.th'), tfill = tbv.querySelector('.tfill');
@@ -351,7 +353,7 @@ nav.views button{height:44px}
     $('#ftb').classList.toggle('on', !!T.ftb);
     { const D = T.db, el = $('#dbr');
       if (D && D.probe) el.innerHTML = `<div class="dbt probe"><b>PROBEERMODUS</b> ${esc(D.probe)}</div><button data-db="probe">■ STOP</button>`;
-      else if (D) el.innerHTML = `<button data-db="prev">‹</button><div class="dbt"><b>${D.idx + 1}/${D.n}</b> ${esc(D.t)}${D.next ? `<i>Hierna: ${esc(D.next)}</i>` : ''}${D.heard ? `<em>hoort: “${esc(D.heard.slice(-40))}”</em>` : ''}</div><button data-db="next">›</button><button data-db="mic" class="${D.listen ? 'mic on' : 'mic'}">🎤</button><button data-db="follow" class="${D.follow ? 'on' : ''}" title="Zaal-tv loopt mee">TV</button>`;
+      else if (D) el.innerHTML = `<button data-db="prev">‹</button><div class="dbt"><b>${D.idx + 1}/${D.n}</b> ${esc(D.t)}${D.next ? `<i>Hierna: ${esc(D.next)}</i>` : ''}${D.sk ? `<i>${esc(D.sk)}</i>` : ''}${D.heard ? `<em>hoort: “${esc(D.heard.slice(-40))}”</em>` : ''}</div><button data-db="next">›</button><button data-db="mic" class="${D.listen ? 'mic on' : 'mic'}">🎤</button><button data-db="follow" class="${D.follow ? 'on' : ''}" title="Zaal-tv loopt mee">TV</button>`;
       el.hidden = !D; }
     { const pb = $('#panic'); pb.classList.toggle('on', !!T.panic); pb.textContent = T.panic ? 'TERUG NAAR DE SHOW' : 'NOOD: LOGO OP ALLES'; }
     $('#recBtn').classList.toggle('on', !!T.rec); $('#rec').classList.toggle('on', !!T.rec);
