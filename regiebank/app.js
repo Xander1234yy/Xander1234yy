@@ -85,16 +85,50 @@ function assignSnap(d) {
   if (d.pvw !== undefined) S.pvw = d.pvw;
 }
 let saveT;
+const miscObj = () => ({ iso: S.iso, stream: S.stream, turn: S.turn, res: S.res, gpu: S.gpu, fps: S.fps, lite: S.lite, macCam: S.macCam, replay: S.replay, autodir: S.autodir });
+/* automatisch opslaan: bij elke wijziging, elke 3 seconden als controle, en bij sluiten of wegklikken van de pagina */
+let lastSaved = '', saveOk = true, savedAt = 0;
+function autoSave(force) {
+  if (window.__rbNoSave) return;
+  try {
+    const a = JSON.stringify(snapshot()), b = JSON.stringify(S.macros), c = JSON.stringify(miscObj()), sig = a + b + c;
+    if (!force && sig === lastSaved) return;
+    localStorage.setItem('regiebank', a); localStorage.setItem('regiebank-macros', b); localStorage.setItem('regiebank-misc', c);
+    lastSaved = sig; saveOk = true; savedAt = Date.now();
+  } catch (e) { saveOk = false; }
+  showSaved();
+}
+function showSaved() {
+  const el = document.getElementById('saveSt'); if (!el) return;
+  el.className = `savest ${saveOk ? 'ok' : 'bad'}${Date.now() - savedAt < 1200 ? ' flash' : ''}`;
+  el.textContent = saveOk ? '✓ OPGESLAGEN' : '! NIET OPGESLAGEN';
+  el.title = saveOk ? `Alles wordt automatisch bewaard op dit apparaat${savedAt ? ' · laatst ' + new Date(savedAt).toLocaleTimeString('nl-NL') : ''}` : 'Opslag vol of uitgeschakeld: maak ruimte (Uitvoer › opnames/media) of exporteer de show';
+}
 function save() {
   clearTimeout(saveT);
   if (window.__rbNoSave) return;
-  saveT = setTimeout(() => {
-    try {
-      localStorage.setItem('regiebank', JSON.stringify(snapshot()));
-      localStorage.setItem('regiebank-macros', JSON.stringify(S.macros));
-      localStorage.setItem('regiebank-misc', JSON.stringify({ iso: S.iso, stream: S.stream, turn: S.turn, res: S.res, gpu: S.gpu, fps: S.fps, lite: S.lite, macCam: S.macCam, replay: S.replay, autodir: S.autodir }));
-    } catch (e) { /* opslag vol of uit */ }
-  }, 150);
+  saveT = setTimeout(() => autoSave(true), 150);
+}
+/* automatische back-ups: elke 5 minuten (alleen als er iets veranderd is), de laatste 12 blijven bewaard */
+const BK_KEY = 'regiebank-backups';
+function backups() { try { return JSON.parse(localStorage.getItem(BK_KEY) || '[]'); } catch (e) { return []; } }
+function makeBackup(force) {
+  if (window.__rbNoSave) return;
+  autoSave();
+  const ls = {}; for (const k of SHOW_KEYS) { try { const v = localStorage.getItem(k); if (v != null) ls[k] = v; } catch (e) { /* */ } }
+  const list = backups(), sig = JSON.stringify(ls);
+  if (!force && list[0] && JSON.stringify(list[0].ls) === sig) return;
+  list.unshift({ at: Date.now(), ls });
+  for (let n = 12; n > 0; n--) { try { localStorage.setItem(BK_KEY, JSON.stringify(list.slice(0, n))); return; } catch (e) { /* te vol: minder bewaren */ } }
+}
+function restoreBackup(i) {
+  const b = backups()[i]; if (!b) return;
+  if (!confirm(`Back-up van ${new Date(b.at).toLocaleString('nl-NL')} terugzetten? De huidige stand wordt eerst zelf als back-up bewaard. Media blijven staan.`)) return;
+  makeBackup(true);
+  const keepMisc = localStorage.getItem('regiebank-misc');
+  for (const k of SHOW_KEYS) { try { if (b.ls[k] != null) localStorage.setItem(k, b.ls[k]); } catch (e) { /* */ } }
+  if (keepMisc) try { localStorage.setItem('regiebank-misc', keepMisc); } catch (e) { /* */ }
+  clearTimeout(saveT); window.__rbNoSave = true; location.reload();
 }
 /* ---------- show bewaren / openen: alle instellingen + media in één .regiebank-bestand ---------- */
 const SHOW_KEYS = ['regiebank', 'regiebank-macros', 'regiebank-misc', 'regiebank-scenes', 'regiebank-keys', 'regiebank-tvq2'];
@@ -104,7 +138,7 @@ async function exportShow() {
   try {
     localStorage.setItem('regiebank', JSON.stringify(snapshot()));
     localStorage.setItem('regiebank-macros', JSON.stringify(S.macros));
-    localStorage.setItem('regiebank-misc', JSON.stringify({ iso: S.iso, stream: S.stream, turn: S.turn, res: S.res, gpu: S.gpu, fps: S.fps, lite: S.lite, replay: S.replay, autodir: S.autodir }));
+    localStorage.setItem('regiebank-misc', JSON.stringify(miscObj()));
   } catch (e) { /* */ }
   const ls = {};
   for (const k of SHOW_KEYS) { try { const v = localStorage.getItem(k); if (v != null) ls[k] = v; } catch (e) { /* */ } }
@@ -2643,8 +2677,15 @@ async function updateStorage() {
     if (e) storageTxt = `Opslag: ${mb(e.usage || 0)} gebruikt, ${mb(Math.max(0, (e.quota || 0) - (e.usage || 0)))} vrij`;
   } catch (err) { storageTxt = ''; }
 }
+function renderBackups() {
+  const el = document.getElementById('bkList'); if (!el) return;
+  const list = backups();
+  el.innerHTML = `<div class="row"><button class="sbtn" data-o="bknow">Nu back-up maken</button><span class="note">${list.length} back-up${list.length === 1 ? '' : 's'}</span></div>`
+    + list.map((b, i) => `<div class="row"><span class="mono" style="flex:1">${esc(new Date(b.at).toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span><button class="sbtn" data-o="bkrestore" data-i="${i}">Terugzetten</button></div>`).join('');
+}
 function renderOut() {
   if (!paneOn('out') || typing('#outForm')) return;
+  setTimeout(renderBackups, 0);
   const mime = pickMime();
   $('#outForm').innerHTML = `
   <div class="card"><h3>Tv's via netwerk</h3>
@@ -2679,6 +2720,8 @@ function renderOut() {
   </div>
   <div class="card"><h3>Show bewaren / openen</h3>
     <div class="row"><button class="sbtn on" data-o="showexp">Show exporteren</button><span class="sbtn file">Show openen<input type="file" accept=".regiebank" data-f="showimp"></span></div>
+    <p class="note"><b>Automatisch opslaan staat altijd aan:</b> elke wijziging wordt meteen op dit apparaat bewaard (zie ✓ OPGESLAGEN bovenin). Elke 5 minuten maakt de regie ook een back-up; hieronder kun je een eerdere stand terugzetten.</p>
+    <div id="bkList"></div>
     <p class="note">Bewaart alles in één bestand: ingangen, graphics, logo, presentatie, media, scènes, macro's, toetsen en instellingen. Open het op een andere Mac, iPad of pc via regiebank.vercel.app › Uitvoer › Show openen. Opnames zitten er niet in (die download je los), wachtwoorden en tokens ook niet. Camera's kies je op het nieuwe apparaat opnieuw (knop bij Ingangen).</p>
   </div>
   <div class="card"><h3>Tv / beamer via kabel (geen wifi nodig)</h3>
@@ -2746,6 +2789,8 @@ $('#outForm').addEventListener('click', async (e) => {
   if (o === 'win') openWin();
   if (o === 'winmv') openWin('mv');
   if (o === 'showexp') exportShow();
+  if (o === 'bkrestore') restoreBackup(+b.dataset.i);
+  if (o === 'bknow') { makeBackup(true); renderBackups(); toast('Back-up gemaakt'); }
   if (o === 'still') still();
   if (o === 'copytv' || o === 'copytvmv') { const l = tvLink(o === 'copytvmv' ? 'mv' : 'pgm'); try { await navigator.clipboard.writeText(l); toast('Link gekopieerd'); } catch (err) { toast(l); } }
   if (o === 'panelwin') { openPanel(); return; }
@@ -2995,6 +3040,15 @@ updateStorage();
 requestAnimationFrame(frame);
 /* meteen online, ook als nog niemand op Start heeft geklikt: dan kan de iPad al verbinden */
 initSignal();
+lastSaved = (() => { try { return (localStorage.getItem('regiebank') || '') + (localStorage.getItem('regiebank-macros') || '') + (localStorage.getItem('regiebank-misc') || ''); } catch (e) { return ''; } })();
+setInterval(() => autoSave(), 3000);
+setInterval(() => { makeBackup(); if (paneOn('out')) renderBackups(); }, 5 * 60 * 1000);
+setTimeout(() => makeBackup(), 20000);
+setInterval(showSaved, 1500);
+const flushSave = () => { autoSave(true); saveScenes(); };
+window.addEventListener('pagehide', flushSave);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+showSaved();
 $('#startBtn').addEventListener('click', async () => {
   $('#splash').hidden = true;
   ensureAudio();
