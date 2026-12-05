@@ -155,6 +155,10 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
       <div class="f"><label>Showklok</label><button data-x="show" data-v="start" id="showGo">START SHOW</button><button data-x="show" data-v="reset" id="showRst">WISSEN</button></div>
       <div class="f"><label>Mac-scherm</label><button data-x="dark" id="xDark">DONKER</button><button data-x="lock" id="xLock">OP SLOT</button></div>
       <p class="hint">Op slot: niemand kan per ongeluk op de Mac klikken. De iPad werkt gewoon door.</p></div>
+    <div class="card" id="padLockCard"><h2>DEZE IPAD OP SLOT</h2>
+      <div class="f"><label>Vanzelf na</label><button data-il="1">1 min</button><button data-il="2">2 min</button><button data-il="5">5 min</button><button data-il="0">Nooit</button></div>
+      <div class="f"><button id="padLockNow">🔒 NU OP SLOT</button></div>
+      <p class="hint">Raak je de iPad een tijdje niet aan, dan vraagt hij weer de code. Wat op de regie gebeurt loopt gewoon door.</p></div>
   </div>
 </div>
 <div id="vSet" class="set" hidden>
@@ -316,7 +320,7 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
   /* video's */
   $('#vGo').addEventListener('click', () => { const id = $('#vMedia').value, i = +$('#vIn').value; if (id && i >= 0) send('assign', [i, id]); });
   const PINK = 'regiebank-pinh-' + room;
-  let pinh = ''; try { pinh = sessionStorage.getItem(PINK) || ''; } catch (e) {}
+  let pinh = '', pinN = 0; try { pinh = sessionStorage.getItem(PINK) || ''; pinN = +(sessionStorage.getItem(PINK + 'n') || 0); } catch (e) {}
   function hello() { if (window.RBPin && RBPin.open()) return; if (sig) sig.send({ type: 'hello', from: cid, kind: 'ctl', pin: pinh, name: /iPhone/.test(navigator.userAgent) ? 'iPhone (afstandsbediening)' : /iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0 ? 'iPad (bedieningspaneel)' : 'Tablet/telefoon (afstandsbediening)' }); }
   function busBtns(id, cur, cls) {
     const srcs = [0, 1, 2, 3, 4, 5, 6, 7, 'ss', 'rpl', 'black'];
@@ -390,6 +394,7 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
     }
     $('#xDark').classList.toggle('on', !!T.dark); $('#xLock').classList.toggle('on', !!T.locked); $('#xLock').textContent = T.locked ? 'ONTGRENDEL' : 'OP SLOT';
     $('#showGo').classList.toggle('on', !!T.showOn);
+    if (typeof renderIdle === 'function') renderIdle();
   }
   $('#audL').addEventListener('input', (e) => {
     const row = e.target.closest('.aud'); if (!row) return;
@@ -450,10 +455,10 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
   function onMsg(m) {
     if (m.type === 'go' && m.to === cid) { allowed = true; if (window.RBPin) RBPin.close(); lastT = Date.now(); try { localStorage.setItem('regiebank-ok', room); } catch (e) {} ping(); $('#wait').hidden = true; st(LOCAL ? (navigator.maxTouchPoints > 0 ? 'Let op: verbonden met de regie op DEZE iPad, niet met de Mac. Scan de QR-code op de Mac.' : 'Zelfde computer · verbonden (via kabel, geen internet nodig)') : `Regie ${room} · verbonden`); }
     else if (m.type === 'pinbad' && m.to === cid && !LOCAL) {
-      allowed = false;
+      allowed = false; pinStale = true; padLocked = false; if (m.n) { pinN = m.n; try { sessionStorage.setItem(PINK + 'n', String(m.n)); } catch (e) {} }
       const msg = m.wait ? `Te vaak fout: nog ${m.wait} s wachten` : m.wrong ? 'Verkeerde code' : '';
       if (!RBPin.open()) RBPin.pad({ title: 'Code van de regie', sub: 'Tik de code die op de regie (Mac) is ingesteld.', n: m.n || undefined, min: 4, max: 6,
-        submit: async (c) => { pinh = await RBPin.hash(c); try { sessionStorage.setItem(PINK, pinh); } catch (e) {} RBPin.close(); $('#info').textContent = 'Code verstuurd, even wachten…'; hello(); return true; } });
+        submit: async (c) => { pinh = await RBPin.hash(c); pinStale = false; try { sessionStorage.setItem(PINK, pinh); } catch (e) {} RBPin.close(); $('#info').textContent = 'Code verstuurd, even wachten…'; hello(); return true; } });
       if (msg) setTimeout(() => { const e = document.querySelector('.rbpin-err'); if (e) e.textContent = msg; }, 0);
     }
     else if (m.type === 'pinask' && (m.to === cid || m.to === '*') && !LOCAL) hello();
@@ -541,6 +546,30 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
   });
   const holdStop = () => { clearTimeout(holdT); if (holdEl) holdEl.classList.remove('holding'); holdEl = null; };
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => document.addEventListener(ev, holdStop, true));
+  /* ---------- iPad vanzelf op slot na een tijdje niet aanraken ---------- */
+  let pinStale = false, padLocked = false, lastTouch = Date.now(), lockFails = 0, lockWait = 0;
+  let idleMin = 2; try { const v = localStorage.getItem('regiebank-idle'); if (v !== null) idleMin = +v; } catch (e) {}
+  const canLock = () => !LOCAL && !!pinh && allowed && window.RBPin;
+  function padLock() {
+    if (!canLock() || padLocked || RBPin.open()) return;
+    padLocked = true; holdStop();
+    RBPin.pad({ title: 'iPad op slot', sub: 'Tik de code om verder te gaan.', n: pinN || undefined, min: 4, max: 6,
+      submit: async (c) => {
+        if (Date.now() < lockWait) return `Even wachten: nog ${Math.ceil((lockWait - Date.now()) / 1000)} s`;
+        const h = await RBPin.hash(c);
+        if (pinStale) { pinh = h; pinStale = false; try { sessionStorage.setItem(PINK, h); } catch (e) {} padLocked = false; RBPin.close(); hello(); return true; }
+        if (h === pinh) { lockFails = 0; padLocked = false; lastTouch = Date.now(); RBPin.close(); return true; }
+        if (++lockFails >= 5) { lockFails = 0; lockWait = Date.now() + 30000; return 'Te vaak fout: 30 seconden wachten'; }
+        return 'Verkeerde code';
+      } });
+  }
+  ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { if (!padLocked) lastTouch = Date.now(); }, { capture: true, passive: true }));
+  setInterval(() => { if (idleMin > 0 && canLock() && !padLocked && Date.now() - lastTouch > idleMin * 60000) padLock(); }, 2000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && idleMin > 0 && Date.now() - lastTouch > idleMin * 60000) padLock(); });
+  function renderIdle() { document.querySelectorAll('[data-il]').forEach((b) => b.classList.toggle('on', +b.dataset.il === idleMin)); $('#padLockCard').hidden = LOCAL; $('#padLockNow').disabled = !pinh; }
+  document.querySelectorAll('[data-il]').forEach((b) => b.addEventListener('click', () => { idleMin = +b.dataset.il; try { localStorage.setItem('regiebank-idle', String(idleMin)); } catch (e) {} renderIdle(); }));
+  $('#padLockNow').addEventListener('click', () => { if (pinh) padLock(); });
+  renderIdle();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && sig) hello(); });
 }
 </script>
