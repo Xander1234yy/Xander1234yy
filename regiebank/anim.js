@@ -58,6 +58,7 @@
     x.fillStyle = col; x.fillText(txt, 0, 0);
     x.restore();
   }
+  function shadeHex(c) { const n = parseInt(c.slice(1), 16), f = 0.62; return `rgb(${((n >> 16) & 255) * f | 0},${((n >> 8) & 255) * f | 0},${(n & 255) * f | 0})`; }
   function shade(c) { return c === R ? DK : c === O ? '#9a4d16' : c === G ? '#183623' : c === GOLD ? '#9c6a0a' : 'rgba(0,0,0,.35)'; }
   function wrap(x, txt, size, maxW) {
     x.font = font(size); const words = String(txt || '').split(/\s+/).filter(Boolean), lines = []; let cur = '';
@@ -299,8 +300,121 @@
     livePill(x, w, h, t);
   };
   /* live vanuit een locatie in Limburg */
+  /* ---------- eigen look & feel per plaats: kleuren, ondertitel en een silhouet van de bekende gebouwen ---------- */
+  const THEME = [
+    { c: '#2e5e3a', a: '#c9a24a', sky: '#dfe8d2', tag: 'Grotten, mergel & kastelen', sil: '#2e5e3a' }, // Valkenburg
+    { c: '#1f4e8c', a: '#f2b632', sky: '#dce6f2', tag: 'Aan de Maas · Stad van de Jocus', sil: '#1f4e8c' }, // Venlo
+    { c: '#e07b2e', a: '#2e5e3a', sky: '#fbe3c8', tag: 'Appelsienestad · De Markt', sil: '#b85a1c' }, // Sittard
+    { c: '#c0402a', a: '#2b2b2b', sky: '#f6dcd2', tag: 'Mestreech · Vrijthof & Mooswief', sil: '#9a2f1e' }, // Maastricht
+    { c: '#2e5e3a', a: '#f2b632', sky: '#f3e7c4', tag: 'Os Baek · Leechstoet & vliegveld', sil: '#24492e' }, // Baek
+  ];
+  /* hulpjes om gebouwen te tekenen (op een 1920×1080-raster, grond = 1080) */
+  function B(g) {
+    return {
+      rect: (x0, y0, x1, y1) => g.rect(x0, y0, x1 - x0, y1 - y0),
+      spire: (cx, w, y0, y1) => { g.moveTo(cx - w / 2, y0); g.lineTo(cx, y1); g.lineTo(cx + w / 2, y0); g.closePath(); },
+      gable: (x0, x1, y0, top) => { g.moveTo(x0, y0); g.lineTo((x0 + x1) / 2, top); g.lineTo(x1, y0); g.closePath(); },
+      step: (x0, x1, y0, top, n = 3) => { const sw = (x1 - x0) / (2 * n + 1), sh = (y0 - top) / (n + 1); g.moveTo(x0, y0); for (let i = 0; i <= n; i++) { g.lineTo(x0 + i * sw, y0 - i * sh); g.lineTo(x0 + (i + 1) * sw, y0 - i * sh); } g.lineTo(x0 + (n + 1) * sw, top); g.lineTo(x1 - (n + 1) * sw, top); for (let i = n; i >= 0; i--) { g.lineTo(x1 - (i + 1) * sw, y0 - i * sh); g.lineTo(x1 - i * sw, y0 - i * sh); } g.closePath(); },
+      dome: (cx, cy, r) => { g.moveTo(cx - r, cy); g.arc(cx, cy, r, Math.PI, 0); g.closePath(); },
+      hill: (x0, x1, peak, ytop) => { g.moveTo(x0, 1080); g.bezierCurveTo(x0 + (peak - x0) * 0.5, 1080, peak - (x1 - x0) * 0.18, ytop, peak, ytop); g.bezierCurveTo(peak + (x1 - x0) * 0.18, ytop, x1 - (x1 - peak) * 0.5, 1080, x1, 1080); g.closePath(); },
+      jag: (x0, x1, y, amp, n) => { const sw = (x1 - x0) / n; for (let i = 0; i < n; i++) g.lineTo(x0 + (i + 0.5) * sw, y - (i % 2 ? 0 : amp) - (Math.sin(i * 7.3) * amp * 0.4)), g.lineTo(x0 + (i + 1) * sw, y - (i % 2 ? amp : 0)); },
+    };
+  }
+  /* statische silhouetten (één keer getekend en bewaard) */
+  const SIL = [
+    /* Valkenburg: kasteelruïne op de berg, Wilhelminatoren, kabelbaan */
+    (g, b) => {
+      b.hill(260, 1080, 660, 860); b.hill(1180, 1960, 1600, 900); g.fill(); g.beginPath();
+      // ruïne
+      g.moveTo(540, 900); g.lineTo(540, 800); b.jag(540, 620, 800, 18, 4); g.lineTo(620, 900); g.closePath();
+      b.rect(600, 720, 660, 900); g.fill(); g.beginPath(); g.moveTo(600, 720); b.jag(600, 660, 720, 22, 3); g.lineTo(660, 740); g.lineTo(600, 740); g.closePath();
+      g.moveTo(660, 900); g.lineTo(660, 780); b.jag(660, 780, 780, 16, 6); g.lineTo(780, 900); g.closePath(); g.fill(); g.beginPath();
+      // Wilhelminatoren
+      b.rect(1588, 760, 1612, 905); b.rect(1572, 742, 1628, 760); g.moveTo(1572, 742); g.lineTo(1600, 715); g.lineTo(1628, 742); g.closePath(); b.rect(1598, 690, 1602, 716); g.fill(); g.beginPath();
+      // kerkje in het dal + huisjes
+      b.rect(1060, 990, 1110, 1080); b.spire(1085, 50, 990, 900); b.rect(1110, 1020, 1200, 1080); b.gable(1110, 1200, 1020, 985);
+      for (let i = 0; i < 5; i++) { const x0 = 860 + i * 40; b.rect(x0, 1035, x0 + 34, 1080); b.gable(x0 - 2, x0 + 36, 1035, 1010); }
+      g.fill();
+    },
+    /* Venlo: stadhuis met twee torens, Sint-Martinuskerk, trapgevels */
+    (g, b) => {
+      b.rect(700, 900, 1060, 1080); b.step(820, 940, 900, 820, 3);
+      for (const cx of [740, 1020]) { b.rect(cx - 26, 830, cx + 26, 900); b.rect(cx - 18, 780, cx + 18, 830); b.spire(cx, 36, 780, 690); }
+      b.rect(1270, 760, 1350, 1080); b.rect(1282, 690, 1338, 760); b.spire(1310, 56, 690, 560); b.rect(1350, 920, 1580, 1080); b.gable(1350, 1580, 920, 860);
+      [[300, 940], [360, 925], [420, 950], [480, 930], [540, 945], [600, 920], [1600, 935], [1660, 950], [1720, 925], [1780, 945]].forEach(([x0, y0]) => { b.rect(x0, y0, x0 + 56, 1080); b.step(x0, x0 + 56, y0, y0 - 46, 2); });
+      g.fill();
+    },
+    /* Sittard: Grote Kerk (Sint-Petrus), vakwerkhuis aan de Markt, basiliek met koepel */
+    (g, b) => {
+      b.rect(1210, 730, 1290, 1080); b.spire(1250, 84, 730, 590); b.rect(1290, 900, 1520, 1080); b.gable(1290, 1520, 900, 845);
+      b.rect(690, 880, 910, 1080); b.gable(680, 920, 880, 790);
+      b.rect(360, 900, 500, 1080); b.dome(430, 900, 70); b.rect(422, 805, 438, 832); b.spire(430, 18, 806, 780);
+      [[540, 960], [596, 945], [960, 950], [1016, 965], [1580, 950], [1636, 940], [1692, 960]].forEach(([x0, y0]) => { b.rect(x0, y0, x0 + 52, 1080); b.gable(x0 - 2, x0 + 54, y0, y0 - 34); });
+      g.fill();
+    },
+    /* Maastricht: Sint-Servaasbrug, Sint-Janskerk (rode toren), Sint-Servaasbasiliek */
+    (g, b) => {
+      b.rect(180, 950, 1120, 985); for (let i = 0; i <= 6; i++) b.rect(180 + i * 156, 985, 210 + i * 156, 1080); g.fill(); g.beginPath();
+      b.rect(1300, 720, 1390, 1080); b.rect(1312, 640, 1378, 720); b.rect(1322, 600, 1368, 640); b.spire(1345, 50, 600, 500);
+      b.rect(1520, 860, 1780, 1080); for (const cx of [1550, 1750]) { b.rect(cx - 34, 760, cx + 34, 860); b.spire(cx, 76, 760, 690); } b.rect(1620, 800, 1680, 860); b.gable(1610, 1690, 800, 760);
+      [[1130, 960], [1186, 945], [1800, 950], [1856, 965]].forEach(([x0, y0]) => { b.rect(x0, y0, x0 + 52, 1080); b.gable(x0 - 2, x0 + 54, y0, y0 - 34); });
+      g.fill();
+    },
+    /* Baek: Sint-Martinuskerk, verkeerstoren van het vliegveld, huizen */
+    (g, b) => {
+      b.rect(760, 740, 840, 1080); b.spire(800, 84, 740, 590); b.rect(840, 900, 1060, 1080); b.gable(840, 1060, 900, 845);
+      b.rect(1488, 820, 1516, 1080); g.moveTo(1460, 820); g.lineTo(1544, 820); g.lineTo(1532, 772); g.lineTo(1472, 772); g.closePath(); b.rect(1478, 762, 1526, 772); b.rect(1500, 720, 1504, 762);
+      b.rect(1560, 1010, 1900, 1080); b.gable(1560, 1900, 1010, 985);
+      [[300, 950], [356, 935], [412, 960], [468, 940], [524, 955], [1100, 950], [1156, 965], [1212, 940]].forEach(([x0, y0]) => { b.rect(x0, y0, x0 + 52, 1080); b.gable(x0 - 2, x0 + 54, y0, y0 - 34); });
+      g.fill();
+    },
+  ];
+  const silCache = {};
+  function skyline(x, w, h, t, li, k) {
+    const th = THEME[li], s = h / 1080, ox = (w - 1920 * s) / 2, key = li + ':' + w + 'x' + h;
+    let c = silCache[key];
+    if (!c) {
+      c = document.createElement('canvas'); c.width = w; c.height = Math.round(h * 0.55);
+      const g = c.getContext('2d'); g.translate(ox, c.height - h); g.scale(s, s);
+      g.fillStyle = th.sil; g.beginPath(); SIL[li](g, B(g));
+      /* raampjes: lichtere stipjes in de gebouwen */
+      g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,240,200,.28)';
+      for (let i = 0; i < 260; i++) { const px = rnd(i + li * 50) * 1920, py = 700 + rnd(i + 99) * 360; g.fillRect(px, py, 7, 11); }
+      if (li === 2) { g.strokeStyle = 'rgba(255,240,200,.45)'; g.lineWidth = 5; g.beginPath(); for (let i = 0; i < 5; i++) { g.moveTo(700 + i * 50, 880); g.lineTo(700 + i * 50, 1080); } g.moveTo(690, 950); g.lineTo(910, 950); g.moveTo(700, 880); g.lineTo(900, 1010); g.moveTo(900, 880); g.lineTo(700, 1010); g.stroke(); }
+      /* achter de tekst (rechts) de torens laten vervagen, zodat alles leesbaar blijft */
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-out';
+      const end = c.height - h * 0.2, mg = g.createLinearGradient(0, 0, 0, end); mg.addColorStop(0, 'rgba(0,0,0,.92)'); mg.addColorStop(0.75, 'rgba(0,0,0,.6)'); mg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = mg; g.fillRect(w * 0.56, 0, w * 0.44, end);
+      silCache[key] = c;
+    }
+    const rise = (1 - eOut(k)) * h * 0.45;
+    x.save(); x.globalAlpha *= 0.32 + 0.08 * k; x.drawImage(c, 0, h - c.height + rise); x.restore();
+    /* bewegende details per plaats */
+    const sec = t / 1000, X = (v) => ox + v * s, Y = (v) => v * s + rise;
+    x.save(); x.globalAlpha *= 0.55 * k;
+    if (li === 0) { // kabelbaan met gondels
+      x.strokeStyle = th.sil; x.lineWidth = 3 * s; x.beginPath(); x.moveTo(X(780), Y(850)); x.lineTo(X(1570), Y(905)); x.stroke();
+      for (let i = 0; i < 3; i++) { const q = (sec * 0.06 + i / 3) % 1, gx = lerp(780, 1570, q), gy = lerp(850, 905, q); x.fillStyle = th.a; x.fillRect(X(gx) - 9 * s, Y(gy) + 8 * s, 18 * s, 14 * s); x.fillRect(X(gx) - 1, Y(gy), 2 * s, 9 * s); }
+    } else if (li === 1 || li === 3) { // de Maas met golfjes
+      x.strokeStyle = li === 1 ? th.c : '#1f4e8c'; x.lineWidth = 4 * s;
+      for (let r = 0; r < 3; r++) { x.beginPath(); for (let px = 0; px <= w; px += 12 * s) { const py = h - (14 + r * 18) * s + Math.sin(px / (40 * s) + sec * 2 + r) * 4 * s + rise; px ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); }
+    } else if (li === 2) { // stuiterende appelsienen
+      for (let i = 0; i < 7; i++) { const px = ((rnd(i + 3) * 1920 + sec * 60) % 2000) - 40, b = Math.abs(Math.sin(sec * 2.4 + i)) * 70; x.fillStyle = '#f08a24'; x.beginPath(); x.arc(X(px), Y(1060 - b), 16 * s, 0, 7); x.fill(); x.fillStyle = '#2e5e3a'; x.fillRect(X(px) - 2 * s, Y(1060 - b) - 20 * s, 4 * s, 7 * s); }
+    } else if (li === 4) { // vliegtuig boven het vliegveld en de leechstoet (lichtjes)
+      const q = (sec * 0.07) % 1.4, px = lerp(-200, 2100, q), py = 640 - Math.sin(q * 2) * 60;
+      x.save(); x.translate(X(px), Y(py)); x.rotate(-0.06); x.fillStyle = th.sil; x.beginPath(); x.ellipse(0, 0, 60 * s, 9 * s, 0, 0, 7); x.fill();
+      x.beginPath(); x.moveTo(-5 * s, 0); x.lineTo(-25 * s, 34 * s); x.lineTo(5 * s, 34 * s); x.lineTo(20 * s, 0); x.closePath(); x.fill();
+      x.beginPath(); x.moveTo(-50 * s, -2 * s); x.lineTo(-62 * s, -24 * s); x.lineTo(-44 * s, -24 * s); x.lineTo(-36 * s, -2 * s); x.closePath(); x.fill(); x.restore();
+      x.globalAlpha = k;
+      for (let i = 0; i < 26; i++) { const px = ((i * 80 + sec * 45) % 2100) - 90, py = 1062 + Math.sin(i * 1.7 + sec * 3) * 4; const on = 0.6 + 0.4 * Math.sin(sec * 6 + i * 2); x.fillStyle = [GOLD, '#ff6b3d', '#ffffff', '#ffd23f'][i % 4]; x.globalAlpha = k * on; x.beginPath(); x.arc(X(px), Y(py), 7 * s, 0, 7); x.fill(); }
+    }
+    x.restore();
+  }
   SC.live = (x, w, h, t, st, u) => {
-    const s = h / 1080, loc = LOCS[clamp(st.loc | 0, 0, LOCS.length - 1)], L = h * 1.9;
+    const li = clamp(st.loc | 0, 0, LOCS.length - 1), s = h / 1080, loc = LOCS[li], L = h * 1.9, th = THEME[li];
+    /* eigen kleur van de lucht bovenin, en het silhouet van de stad dat omhoog komt */
+    { const g = x.createLinearGradient(0, 0, 0, h * 0.7); g.addColorStop(0, th.sky); g.addColorStop(1, 'rgba(255,255,255,0)'); x.save(); x.globalAlpha = eOut(seg(u, 0, 0.8)) * 0.85; x.fillStyle = g; x.fillRect(0, 0, w, h * 0.7); x.restore(); }
+    skyline(x, w, h, t, li, seg(u, 0.2, 1.4));
     const slide = eOut(seg(u, 0, 0.7)), bx = w * 0.27 - 0.4858 * L - (1 - slide) * w * 0.6, by = h * 0.5 - 0.3948 * L;
     part(x, 'ring', bx, by, L, { r: Math.sin(t / 1000 * 0.5) * 0.05 + (1 - slide) * -1.2 });
     part(x, 'map', bx, by, L);
@@ -321,13 +435,14 @@
       const tx = P1[0] + (loc.p[0] < 0.5 ? -70 : 70) * s; x.lineWidth = 10 * s; x.strokeStyle = CR; x.lineJoin = 'round'; x.strokeText(loc.n, tx, P1[1] - 60 * s); x.fillStyle = G; x.fillText(loc.n, tx, P1[1] - 60 * s); x.restore();
     }
     const tx = w * 0.58, mw = w * 0.38;
-    const a1 = eOut(seg(u, 0.5, 1)); if (a1 > 0) { x.save(); x.globalAlpha = a1; x.font = `700 ${44 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textBaseline = 'middle'; x.fillText('LIVE VANUIT', tx + (1 - a1) * 60 * s, h * 0.3); x.restore(); }
-    const a2 = eBack(seg(u, 0.8, 1.2)); if (a2 > 0) slab(x, loc.n.toUpperCase(), tx, h * 0.44, h * 0.16, R, { align: 'left', s: lerp(1.6, 1, a2), max: mw, r: -0.03 });
-    const a3 = eOut(seg(u, 1.2, 1.6)); if (a3 > 0) { x.save(); x.globalAlpha = a3; x.font = font(54 * s); x.fillStyle = O; x.textBaseline = 'middle'; x.fillText(st.act || loc.act, tx + (1 - a3) * 60 * s, h * 0.59, mw); x.restore(); }
+    const a1 = eOut(seg(u, 0.5, 1)); if (a1 > 0) { x.save(); x.globalAlpha = a1; x.font = `700 ${44 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = th.c; x.textBaseline = 'middle'; x.fillText('LIVE VANUIT', tx + (1 - a1) * 60 * s, h * 0.24); x.restore(); }
+    const a2 = eBack(seg(u, 0.8, 1.2)); if (a2 > 0) slab(x, loc.n.toUpperCase(), tx, h * 0.37, h * 0.16, th.c, { align: 'left', s: lerp(1.6, 1, a2), max: mw, r: -0.03, dc: 'rgba(0,0,0,.38)' });
+    const a2b = eOut(seg(u, 1.0, 1.4)); if (a2b > 0) { x.save(); x.globalAlpha = a2b; x.font = `italic 600 ${36 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillStyle = th.a === '#2b2b2b' ? INK : shadeHex(th.a); x.textBaseline = 'middle'; x.fillText(th.tag, tx + (1 - a2b) * 60 * s, h * 0.48, mw); x.restore(); }
+    const a3 = eOut(seg(u, 1.2, 1.6)); if (a3 > 0) { x.save(); x.globalAlpha = a3; x.font = font(54 * s); x.fillStyle = th.c === O ? R : O; x.textBaseline = 'middle'; x.fillText(st.act || loc.act, tx + (1 - a3) * 60 * s, h * 0.57, mw); x.restore(); }
     const a4 = eOut(seg(u, 1.6, 2)); if (a4 > 0) {
-      x.save(); x.globalAlpha = a4; x.fillStyle = G; x.fillRect(tx, h * 0.665, 8 * s, 92 * s);
+      x.save(); x.globalAlpha = a4; x.fillStyle = th.c; x.fillRect(tx, h * 0.645, 8 * s, 92 * s);
       x.font = `600 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillStyle = INK; x.textBaseline = 'top';
-      x.fillText('Reporters', tx + 26 * s, h * 0.665); x.font = `700 ${40 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText(st.rep || 'Freddy Flits & Sofie Sensatie', tx + 26 * s, h * 0.665 + 44 * s, mw - 26 * s); x.restore();
+      x.fillText('Reporters', tx + 26 * s, h * 0.645); x.font = `700 ${40 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText(st.rep || 'Freddy Flits & Sofie Sensatie', tx + 26 * s, h * 0.645 + 44 * s, mw - 26 * s); x.restore();
     }
     livePill(x, w, h, t); brand(x, w, h);
   };
