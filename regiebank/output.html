@@ -19,8 +19,20 @@ p{position:fixed;inset:auto 0 40%;margin:0;text-align:center;color:#666;font:15p
 {
   const c = document.getElementById('c'), x = c.getContext('2d', { alpha: false }), m = document.getElementById('m');
   x.imageSmoothingQuality = 'high';
+  const zaal = location.hash === '#zaal';
   function frame() {
     requestAnimationFrame(frame);
+    /* zaal-tv: zelf tekenen met de animaties van de regie, elk schermbeeld (vloeiend) */
+    if (zaal) {
+      try {
+        const op = window.opener;
+        if (op && !op.closed && op.ZaalAnim && op.regiebankZaal) {
+          const z = window.rbZ || { w: 1920, h: 1080 };
+          if (c.width !== z.w || c.height !== z.h) { c.width = z.w; c.height = z.h; }
+          op.ZaalAnim.draw(x, c.width, c.height, Date.now(), op.regiebankZaal); m.hidden = true; return;
+        }
+      } catch (e) { /* regie herladen: hieronder melding */ }
+    }
     /* de regie zet zelf elk beeld hierin; alleen als dat stopt (regie herladen) halen we het zelf op */
     if (Date.now() - (window.rbLast || 0) < 400) { m.hidden = true; return; }
     let src = null;

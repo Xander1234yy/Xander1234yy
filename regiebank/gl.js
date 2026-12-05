@@ -74,7 +74,7 @@ void main(){
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; });
   canvas.addEventListener('webglcontextrestored', () => { lost = false; });
 
-  function tex(key, src) {
+  function tex(key, src, ver) {
     let t = texs.get(key);
     if (!t) {
       t = { tex: gl.createTexture(), frame: -1 };
@@ -86,9 +86,12 @@ void main(){
       texs.set(key, t);
     }
     gl.bindTexture(gl.TEXTURE_2D, t.tex);
-    if (t.frame !== frameNo) {
-      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); t.frame = frameNo; } catch (e) { return null; }
+    /* alleen uploaden als er echt een nieuw beeld is: zelfde versie = textuur van vorige keer hergebruiken
+       (een stilstaand testbeeld of een video die geen nieuw frame heeft kost dan niets) */
+    if (t.frame !== frameNo && (ver === undefined || ver !== t.ver || src !== t.src)) {
+      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); t.ver = ver; t.src = src; } catch (e) { return null; }
     }
+    t.frame = frameNo;
     return t.tex;
   }
   function viewport(x, y, w, h, canvasH) {

@@ -41,8 +41,8 @@ const S = {
     nieuws: 'Brief uit Den Haag: Vastelaovend in gevaar!', tl: 'Even later…', num: '11', ptitle: 'Jeugprins', pname: '', applaus: '', text: 'Bedankt vrijwilligers!' },
   audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
   macros: defMacros(),
-  iso: false, res: '720', gpu: true,
-  replay: { src: 'pgm', speed: 0.5, len: 8, auto: true },
+  iso: false, res: '1080', gpu: true,
+  replay: { on: false, src: 'pgm', speed: 0.5, len: 8, auto: true },
   fps: 30, lite: false, macCam: false,
   autodir: { on: false, cams: [0, 1], wide: '', hold: 4, sens: -45, style: 'cut' },
   stream: { url: '', token: '' },
@@ -264,12 +264,12 @@ async function addIntroMedia() {
       id = m?.id;
     }
     if (id) localStorage.setItem('regiebank-intro', '1');
-    /* lichtere intro (720p, 30 beelden/sec) over de oude zware versie heen zetten (eenmalig) */
-    if (id && !localStorage.getItem('regiebank-intro2')) {
+    /* scherpe intro (1080×1080, 30 beelden/sec) over de oudere versie heen zetten (eenmalig) */
+    if (id && !localStorage.getItem('regiebank-intro3')) {
       const r = await fetch('intro.mp4', { cache: 'reload' });
       if (r.ok) {
         const rec = await mediaBlob(id), b = await r.blob();
-        if (rec && b.size < 600000) { await DB.put('media', { ...rec, blob: new Blob([b], { type: 'video/mp4' }) }); localStorage.setItem('regiebank-intro2', '1'); }
+        if (rec && b.size > 400000 && b.size < 650000) { await DB.put('media', { ...rec, blob: new Blob([b], { type: 'video/mp4' }) }); localStorage.setItem('regiebank-intro3', '1'); }
         S.inputs.forEach((x, i) => { if (x.type === 'video' && x.mediaId === id && $('#splash').hidden) attachMedia(i, id); });
       }
     }
@@ -869,6 +869,8 @@ let rpFmt = 'image/jpeg';
 })();
 function rpCapture(now) {
   const r = live.rp, src = S.replay.src;
+  /* het replay-geheugen kost veel (elk beeld van de chip halen en inpakken): alleen als het aan staat */
+  if (!S.replay.on) { if (r.frames.length) r.frames = []; return; }
   if (now - r.last < (S.lite ? 66 : 40) || r.busy > 1) return;
   if (src === 'pgm' ? (S.pgm === 'rpl' || (S.prog > 0 && S.pvw === 'rpl')) : typeof src !== 'number') return;
   r.last = now;
@@ -884,6 +886,7 @@ function rpCapture(now) {
 const rpSeconds = () => { const f = live.rp.frames; return f.length > 1 ? (f[f.length - 1].t - f[0].t) / 1000 : 0; };
 function replayStart(onAir) {
   const r = live.rp, end = performance.now();
+  if (!S.replay.on) { S.replay.on = true; save(); if (paneOn('dir')) renderDir(); toast('Replay-geheugen staat nu aan: over een paar seconden kun je herhalen'); return false; }
   const frames = r.frames.filter((f) => f.t >= end - S.replay.len * 1000);
   if (frames.length < 5) { toast('Nog te weinig beeld in het replay-geheugen'); return false; }
   if (r.play) r.play.cache.forEach((bm) => bm && bm.close());
@@ -1370,8 +1373,27 @@ function genCanvas(src) {
   const key = String(src), [cw, ch] = src === 'ss' ? [W, H] : [960, 540];
   let g = gen[key];
   if (!g || g.c.width !== cw) { g = gen[key] = { c: mk(cw, ch), f: -1 }; g.x = g.c.getContext('2d'); }
-  if (g.f !== frameNo) { drawSrc(g.x, src, cw, ch, curT); g.f = frameNo; }
+  const v = genVer(src);
+  if (g.f !== frameNo && (v == null || v !== g.v)) { drawSrc(g.x, src, cw, ch, curT); g.v = v; }
+  g.f = frameNo;
   return g.c;
+}
+/* stilstaande bronnen (testbeeld) maar één keer tekenen; de klok alleen als de tijd verspringt */
+function genVer(src) {
+  const inp = typeof src === 'number' ? S.inputs[src] : null;
+  if (src === 'bars' || inp?.type === 'bars') return 'bars';
+  if (inp?.type === 'demo') { const d = new Date(); return Math.floor(d.getTime() / 40); }
+  return null;
+}
+/* versie van het huidige beeld van een video/afbeelding: telt op bij elk nieuw videoframe (requestVideoFrameCallback),
+   zodat de grafische chip alleen nieuwe beelden hoeft te krijgen */
+function frameVer(el) {
+  if (el.tagName !== 'VIDEO') return el.currentSrc || el.src || 1;
+  if (el.requestVideoFrameCallback) {
+    if (!el.__rbvf) { el.__rbv = 1; el.__rbvf = true; const tick = () => { el.__rbv++; el.requestVideoFrameCallback(tick); }; el.requestVideoFrameCallback(tick); }
+    return el.__rbv + ':' + el.videoWidth;
+  }
+  return el.currentTime + ':' + el.videoWidth + ':' + (el.paused ? 0 : frameNo);
 }
 function srcGL(src, x, y, w, h, alpha, extra = {}) {
   const g = live.gl;
@@ -1382,7 +1404,7 @@ function srcGL(src, x, y, w, h, alpha, extra = {}) {
   if (inp && MEDIA_TYPES.includes(inp.type)) {
     const el = srcReady(src);
     if (!el) return extra.chroma ? null : black();
-    const tex = g.tex('in' + src, el);
+    const tex = g.tex('in' + src, el, frameVer(el));
     if (!tex) return black();
     const sw = el.videoWidth || el.naturalWidth, sh = el.videoHeight || el.naturalHeight, fit = srcFit(inp);
     const [cx, cy, cw, ch] = cropOf(src, sw, sh, inp.mirror);
@@ -1393,7 +1415,7 @@ function srcGL(src, x, y, w, h, alpha, extra = {}) {
     if (inp.mirror) uv = [uv[2], uv[1], uv[0], uv[3]];
     return g.draw({ tex, x: dx, y: dy, w: dw, h: dh, uv, alpha, ...extra });
   }
-  const tex = g.tex('gen' + String(src), genCanvas(src));
+  const gc = genCanvas(src), tex = g.tex('gen' + String(src), gc, gen[String(src)]?.v ?? undefined);
   return tex ? g.draw({ tex, x, y, w, h, alpha, ...extra }) : black();
 }
 function composeGL(isPgm, rx = 0, ry = 0, vw = W, vh = H, main = true) {
@@ -1403,7 +1425,7 @@ function composeGL(isPgm, rx = 0, ry = 0, vw = W, vh = H, main = true) {
   if (isPgm && S.stingRun) {
     full(stingBg(), 1);
     const el = live.sting?.el;
-    if (el && el.readyState >= 2) { const tex = g.tex('sting', el); if (tex) g.draw({ tex, luma: S.sting.luma }); }
+    if (el && el.readyState >= 2) { const tex = g.tex('sting', el, frameVer(el)); if (tex) g.draw({ tex, luma: S.sting.luma }); }
   } else if (isPgm && S.prog > 0) {
     const p = S.prog, a = S.pgm, b = S.pvw, tr = S.trans, style = tr.style === 'sting' ? 'mix' : tr.style;
     if (style === 'mix') { full(a, 1); full(b, p); }
@@ -1975,12 +1997,13 @@ function pushOuts() {
       if (o.win.closed) return false;
       if (!o.x) { const c = o.win.document.getElementById('c'); if (!c) return true; o.c = c; o.x = c.getContext('2d', { alpha: false }); }
       /* niet groter tekenen dan het scherm waar het venster op staat (8K-regie op een 4K-tv = 4× minder werk) */
-      const scr = Math.round((o.win.screen?.width || W) * (o.win.devicePixelRatio || 1)), pw = Math.min(W, Math.max(1280, scr), S.lite ? 1280 : 1920);
-      const zp = Math.min(pw, S.lite ? 1280 : 1920), sw = o.mv ? mv.width : o.zaal ? zp : pw, sh = o.mv ? mv.height : Math.round((o.zaal ? zp : pw) * 9 / 16);
+      /* altijd scherp: volle programmaresolutie, maar niet groter dan het scherm (max 1080p, dat is wat een tv-kabel vloeiend trekt) */
+      const scr = Math.round((o.win.screen?.width || W) * (o.win.devicePixelRatio || 1)), pw = Math.min(W, Math.max(1280, scr), 1920);
+      const zp = Math.min(Math.max(1280, scr), 1920), sw = o.mv ? mv.width : o.zaal ? zp : pw, sh = o.mv ? mv.height : Math.round((o.zaal ? zp : pw) * 9 / 16);
+      /* zaal-tv: het venster tekent zelf, in het ritme van zijn eigen scherm (60 beelden/s, los van de regie) */
+      if (o.zaal) { o.win.rbZ = { w: sw, h: sh }; o.win.rbLast = Date.now(); return true; }
       if (o.c.width !== sw || o.c.height !== sh) { o.c.width = sw; o.c.height = sh; }
-      /* zaal-tv: eigen beeld voor de grote tv in de zaal, los van het programma */
-      if (o.zaal) { if (window.ZaalAnim) ZaalAnim.draw(o.x, sw, sh, Date.now(), S.zaal); }
-      else if (o.mv) { if (live.fromGL) o.x.drawImage(glC, 0, H, mv.width, mv.height, 0, 0, sw, sh); o.x.drawImage(mv, 0, 0); } else drawPgmTo(o.x, sw, sh);
+      if (o.mv) { if (live.fromGL) o.x.drawImage(glC, 0, H, mv.width, mv.height, 0, 0, sw, sh); o.x.drawImage(mv, 0, 0); } else drawPgmTo(o.x, sw, sh);
       o.win.rbLast = Date.now();
       return true;
     } catch (e) { o.x = null; return !o.win.closed; }
@@ -2644,13 +2667,14 @@ function renderDir() {
   const r = S.replay, a = S.autodir;
   const camIns = S.inputs.filter((x) => MEDIA_TYPES.includes(x.type) && x.type !== 'image');
   $('#dirForm').innerHTML = `
-  <div class="card"><h3>Replay</h3>
+  <div class="card"><h3>Replay <button class="sbtn red ${r.on ? 'on' : ''}" data-ro="rpon" style="margin-left:auto">${r.on ? 'GEHEUGEN AAN' : 'Geheugen uit'}</button></h3>
+    ${r.on ? '' : '<p class="note">Uit = de regie is sneller. Zet aan als je herhalingen wilt laten zien.</p>'}
     <div class="row"><label>Opnemen van</label><select data-r="src"><option value="pgm" ${r.src === 'pgm' ? 'selected' : ''}>Programma</option>${S.inputs.map((x, i) => `<option value="${i}" ${r.src === i ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div>
     <div class="row"><label>Laatste</label>${[5, 8, 12, 20].map((v) => `<button class="sbtn ${r.len === v ? 'on' : ''}" data-rlen="${v}">${v} s</button>`).join('')}</div>
     <div class="row"><label>Snelheid</label>${[[0.25, '25%'], [0.5, '50%'], [1, '100%']].map(([v, n]) => `<button class="sbtn ${r.speed === v ? 'on' : ''}" data-rspd="${v}">${n}</button>`).join('')}</div>
     <div class="row"><button class="sbtn ${r.auto ? 'on' : ''}" data-ro="auto">Daarna terug</button><span class="note" id="rpBuf"></span></div>
     <div class="row"><button class="sbtn red big2" data-ro="air">Replay op programma</button><button class="sbtn big2" data-ro="pvw">In preview</button></div>
-    <p class="note">Het geheugen bewaart steeds de laatste 30 seconden. Toets P = replay.</p>
+    <p class="note">Het geheugen bewaart steeds de laatste 30 seconden (als het aan staat). Toets P = replay.</p>
   </div>
   <div class="card"><h3>Auto-regie <button class="sbtn red ${a.on ? 'on' : ''}" data-ad="on" style="margin-left:auto">${a.on ? 'AAN' : 'Uit'}</button></h3>
     <p class="note">Schakelt vanzelf naar de camera van wie er praat. Werkt met iPhone-camera's (hun microfoon) en video's.</p>
@@ -2691,6 +2715,7 @@ dirForm.addEventListener('click', async (e) => {
   if (d.rlen) S.replay.len = +d.rlen;
   else if (d.rspd) S.replay.speed = +d.rspd;
   else if (d.ro === 'auto') S.replay.auto = !S.replay.auto;
+  else if (d.ro === 'rpon') { S.replay.on = !S.replay.on; toast(S.replay.on ? 'Replay-geheugen aan' : 'Replay-geheugen uit: regie sneller'); }
   else if (d.ro === 'air') { act('replay'); return; }
   else if (d.ro === 'pvw') { if (replayStart(false)) setPvw('rpl'); return; }
   else if (d.ro === 'sayall') { say('all', $('#sayAll').value); $('#sayAll').value = ''; return; }
@@ -3099,6 +3124,10 @@ load();
 (function introFit() {
   try { if (localStorage.getItem('regiebank-introfit')) return; const I = S.inputs[2]; if (I.name === 'INTRO' && I.fit === 'cover') I.fit = 'contain'; localStorage.setItem('regiebank-introfit', '1'); save(); } catch (e) { /* */ }
 })();
+/* snel én scherp (eenmalig): replay-geheugen uit, 1080p, lichte modus uit (de zware delen zijn nu weg; wordt het toch te zwaar, dan springt de lichte modus vanzelf weer aan) */
+(function perf3() {
+  try { if (localStorage.getItem('regiebank-perf3')) return; S.replay.on = false; if (S.res === '720') S.res = '1080'; S.lite = false; perfWarned = false; localStorage.setItem('regiebank-perf3', '1'); save(); } catch (e) { /* */ }
+})();
 fixPeople();
 initGL();
 setRes(S.res);
@@ -3139,5 +3168,6 @@ navigator.mediaDevices?.addEventListener?.('devicechange', async () => { await l
 window.addEventListener('beforeunload', (e) => { if (live.recorder || live.whip) { e.preventDefault(); e.returnValue = ''; } });
 if (!navigator.mediaDevices?.getUserMedia) toast('Camera vereist https');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__rb = { S, live, act, exec, DB };
+window.__rb = { S, live, act, exec, DB, openWin };
+Object.defineProperty(window, 'regiebankZaal', { get: () => S.zaal });
 }
