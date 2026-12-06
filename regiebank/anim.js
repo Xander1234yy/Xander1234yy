@@ -601,9 +601,9 @@
       x.save(); x.translate(X(px), Y(py)); x.rotate(-0.06); x.fillStyle = th.sil; x.beginPath(); x.ellipse(0, 0, 60 * s, 9 * s, 0, 0, 7); x.fill();
       x.beginPath(); x.moveTo(-5 * s, 0); x.lineTo(-25 * s, 34 * s); x.lineTo(5 * s, 34 * s); x.lineTo(20 * s, 0); x.closePath(); x.fill();
       x.beginPath(); x.moveTo(-50 * s, -2 * s); x.lineTo(-62 * s, -24 * s); x.lineTo(-44 * s, -24 * s); x.lineTo(-36 * s, -2 * s); x.closePath(); x.fill();
-      /* knipperlichten: rood zwaailicht bovenop, witte flits op de staart (dubbel) */
-      blink(x, 0, -10 * s, 6 * s, '#ff2a1a', Math.sin(sec * 5) > 0.3 ? 1 : 0);
-      { const f = (sec * 1.1) % 1; blink(x, -60 * s, -25 * s, 6 * s, '#ffffff', f < 0.1 || (f > 0.2 && f < 0.3) ? 1 : 0); }
+      /* knipperlichten in de vleugel en op de staart: rood en wit wisselen elkaar af */
+      { const ph = Math.sin(sec * 3.2) > 0, wing = [-10 * s, 33 * s], tail = [-54 * s, -23 * s];
+        blink(x, wing[0], wing[1], 6 * s, ph ? '#ff2a1a' : '#ffffff', 1); blink(x, tail[0], tail[1], 6 * s, ph ? '#ffffff' : '#ff2a1a', 1); }
       x.restore();
       /* verkeerstoren: rood licht op de mast, witte lampjes op de rand van de kanzel */
       blink(x, X(1455), Y(689), 7 * s, '#ff2a1a', Math.sin(sec * 3.2) > 0 ? 1 : 0.15);
