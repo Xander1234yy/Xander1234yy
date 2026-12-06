@@ -39,7 +39,7 @@ const S = {
   brb: { on: false, a: 0, title: 'Zo terug', sub: 'De uitzending gaat zo verder', bg: '#101010' },
   zaal: { on: false, a: 0, scene: 'logo', t0: 0, prev: '', prevT0: 0, loc: 0, act: '', rep: 'Freddy Flits & Sofie Sensatie', brief: 'Vastelaovend wurd aafgesjaf!',
     nieuws: 'Breef oet Den Haag: Vastelaovend in gevaar!', tl: 'Efkes later…', num: '11', pman: '', ptap: [], ptitle: 'Jeugprins', pname: '', aword: 'APPLAUS!', applaus: '', text: 'Bedank alle vriewilligers van de jeugzitting',
-    tgt: '14:11', post: 'En ’t bès verkleide kindj is…', mtitle: 'Klappemeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie Vastelaoves Zaake · Den Haag', callIn: 0, callImg: '', credits: '' },
+    tgt: '14:11', post: 'En ’t bès verkleide kindj is…', mtitle: 'Klappemeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie Vastelaoves Zaake · Den Haag', callIn: 0, callImg: '', callFace: '', cfx: '0.5', cfy: '0.4', cfz: '0.55', cmy: '0.52', credits: '' },
   audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
   macros: defMacros(),
   iso: false, res: '1080', gpu: true,
@@ -50,7 +50,7 @@ const S = {
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
-const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'credits'];
+const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'credits'];
 const zLen = (k) => (k === 'credits' ? 3000 : 120);
 const live = { tvs: {}, zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
 let room = '';
@@ -2760,7 +2760,7 @@ function renderKeysPane() {
 }
 const keyForm = $('#keyForm');
 const zaalIn = () => S.inputs.findIndex((x) => x.type === 'zaal');
-const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'pman', 'loc', 'callIn', 'callImg'].includes(k);
+const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy'].includes(k);
 function zPendMark(el, k) {
   const same = el.value === String(S.zaal[k] ?? '');
   el.classList.toggle('zpend', !same);
@@ -2803,7 +2803,7 @@ function zaalCard() {
     brievenbus: f('post', 'Tekst brief', 90),
     onthul: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}<p class="note"><b>Jeugprins</b> komt uit de <b>Pottentaot</b> (het beeld splijt open), <b>Adjudant</b> uit de <b>kluis</b> (kluisdeur zwaait open). Daarna komt de naam letter voor letter. Vul de naam pas vlak voor het moment in.</p>`,
     meter: `${f('mtitle', 'Titel', 40)}<p class="note">${live.meter?.an ? '<span class="ok">● Microfoon meet mee</span>' : live.meter?.err ? '<span class="warn">' + esc(live.meter.err) + '</span>' : 'Microfoon start vanzelf zodra je de applausmeter kiest.'} Gemeten met de microfoon van deze Mac. Opnieuw kiezen = record wissen.</p>`,
-    videobel: `${f('caller', 'Wie belt', 50)}${f('csub', 'Onderregel', 70)}<div class="row"><label>Beeld</label><select data-zcall><option value="0">${z.callImg ? 'Foto (hieronder)' : 'Getekende minister'}</option>${S.inputs.map((x, i) => `<option value="${i + 1}" ${+z.callIn === i + 1 ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div><div class="row"><label>Foto</label><select data-zimg><option value="">Geen foto</option>${live.media.filter((m) => m.kind === 'image').map((m) => `<option value="${esc(m.id)}" ${z.callImg === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file">Nieuwe foto<input type="file" accept="image/*" data-zimgfile></span></div><p class="note">Eerst gaat de telefoon over, na 3 seconden is er verbinding. Kies een camera (bv. de iPhone bij de minister) om haar live in beeld te hebben, of zet bij <b>Foto</b> een foto van haar: die beweegt licht mee alsof ze echt belt. De foto blijft alleen op deze laptop (media pool) en gaat niet op internet.</p>`,
+    videobel: `${f('caller', 'Wie belt', 50)}${f('csub', 'Onderregel', 70)}<div class="row"><label>Beeld</label><select data-zcall><option value="0">${z.callImg ? 'Foto (hieronder)' : 'Getekende minister'}</option>${S.inputs.map((x, i) => `<option value="${i + 1}" ${+z.callIn === i + 1 ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div><div class="row"><label>Foto</label><select data-zimg><option value="">Geen foto</option>${live.media.filter((m) => m.kind === 'image').map((m) => `<option value="${esc(m.id)}" ${z.callImg === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file">Nieuwe foto<input type="file" accept="image/*" data-zimgfile></span></div>${z.callImg ? `<div class="row"><label>Weergave</label><button class="sbtn ${z.callFace !== 'heel' ? 'on' : ''}" data-zcf="">Gezicht in poppetje</button><button class="sbtn ${z.callFace === 'heel' ? 'on' : ''}" data-zcf="heel">Hele foto</button></div>${z.callFace !== 'heel' ? `${[['cfz', 'Grootte', 0.2, 1.2], ['cfx', 'Links/rechts', 0.1, 0.9], ['cfy', 'Op/neer', 0.1, 0.9], ['cmy', 'Mond', 0.2, 0.9]].map(([k, n, a, b]) => `<div class="row"><label>${n}</label><input type="range" min="${a}" max="${b}" step="0.005" value="${esc(z[k])}" data-zcfr="${k}" style="flex:1"></div>`).join('')}<div class="row"><canvas id="vbPrev" width="480" height="270" style="width:100%;border-radius:6px;background:#111"></canvas></div><p class="note">Schuif tot haar gezicht mooi in het hoofd past. <b>Mond</b> = de lijn tussen haar lippen: daar gaat de mond open als ze praat.</p>` : ''}` : ''}<p class="note">Eerst gaat de telefoon over, na 3 seconden is er verbinding. Kies een camera (bv. de iPhone bij de minister) om haar live in beeld te hebben, of zet bij <b>Foto</b> een foto van haar: die beweegt licht mee alsof ze echt belt. De foto blijft alleen op deze laptop (media pool) en gaat niet op internet.</p>`,
     aftiteling: `<div class="row"><textarea data-f="credits" rows="10" style="width:100%" placeholder="Leeg = standaard aftiteling">${esc(z.credits || '')}</textarea></div><p class="note">Eén naam per regel. Regel die eindigt op <b>:</b> = kopje. Regel in HOOFDLETTERS = grote titel. Lege regel = ruimte. Leeg laten = standaard (uit het draaiboek).</p>`,
     prins: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}
       <div class="row"><label>Tempo</label><button class="sbtn ${z.pman ? '' : 'on'}" data-zpm="">Automatisch</button><button class="sbtn ${z.pman ? 'on' : ''}" data-zpm="1">Zelf klikken</button></div>
@@ -2820,6 +2820,7 @@ function zaalCard() {
 const grp = (e) => e.target.closest('.card')?.dataset.g;
 const grpObj = (g) => (g === 'trans' ? S.trans : S[g]);
 keyForm.addEventListener('input', (e) => {
+  if (e.target.dataset.zcfr) { const k = e.target.dataset.zcfr; S.zaal[k] = String(e.target.value); clearTimeout(live.zcfT); live.zcfT = setTimeout(save, 400); return; }
   if (e.target.dataset.pp !== undefined) {
     fixPeople();
     const i = +e.target.dataset.pp, k = e.target.dataset.pk, p = S.dsk1.people[i];
@@ -2894,6 +2895,7 @@ keyForm.addEventListener('click', (e) => {
   else if (ds.zwin !== undefined) { openWin('zaal'); return; }
   else if (ds.zloc !== undefined) { S.zaal.loc = +ds.zloc; zaalGo('live'); save(); return; }
   else if (ds.zpt) S.zaal.ptitle = ds.zpt;
+  else if (ds.zcf !== undefined) S.zaal.callFace = ds.zcf;
   else if (ds.zpm !== undefined) { S.zaal.pman = ds.zpm; zaalGo('prins'); save(); sendTally(true); return; }
   else if (ds.ztap !== undefined) { pTap(+ds.ztap); return; }
   else if (ds.corner) S.dsk2.corner = ds.corner;
@@ -3490,6 +3492,12 @@ async function callPicLoad() {
   const url = URL.createObjectURL(rec.blob), img = new Image(); img.onload = () => { if (callPic.id === id) { callPic.img = img; callPic.url = url; } else URL.revokeObjectURL(url); }; img.src = url;
 }
 setInterval(callPicLoad, 1000);
+/* voorbeeld in de videobel-kaart, zodat je het gezicht goed kunt zetten */
+(function vbPrevLoop() {
+  const c = document.getElementById('vbPrev');
+  if (c && window.ZaalAnim) { try { ZaalAnim.draw(c.getContext('2d'), c.width, c.height, Date.now(), { ...S.zaal, scene: 'videobel', prev: '', t0: Date.now() - 6000 }); } catch (e) { /* */ } }
+  setTimeout(() => requestAnimationFrame(vbPrevLoop), c ? 40 : 500);
+})();
 if (window.ZaalAnim) ZaalAnim.feed = () => { const i = (S.zaal.callIn | 0) - 1; if (i >= 0 && S.inputs[i] && MEDIA_TYPES.includes(S.inputs[i].type)) return srcReady(i); return S.zaal.callImg && callPic.id === S.zaal.callImg ? callPic.img : null; };
 
 /* ================= draaiboek (loopt mee met de show, kan meeluisteren) ================= */

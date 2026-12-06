@@ -1241,7 +1241,8 @@
       for (let i = 0; i < 4; i++) { x.fillStyle = i < 3 + (Math.sin(sec) > 0 ? 1 : 0) ? '#7ad3a0' : '#445'; x.fillRect(-cw / 2 + cw * 0.55 + i * 12 * s, -ch / 2 + 56 * s - i * 7 * s, 8 * s, 8 * s + i * 7 * s); }
       x.save(); rrect(x, vx, vy, vw, vh, 20 * s); x.clip();
       const feed = window.ZaalAnim && window.ZaalAnim.feed ? window.ZaalAnim.feed() : null;
-      if (feed && (feed.videoWidth || feed.naturalWidth)) {
+      const stillPic = feed && !feed.videoWidth && feed.naturalWidth, inDoll = stillPic && st.callFace !== 'heel';
+      if (feed && (feed.videoWidth || feed.naturalWidth) && !inDoll) {
         const fw = feed.videoWidth || feed.naturalWidth, fh = feed.videoHeight || feed.naturalHeight;
         if (feed.videoWidth) { const r = Math.max(vw / fw, vh / fh); x.drawImage(feed, vx + (vw - fw * r) / 2, vy + (vh - fh * r) / 2, fw * r, fh * r); }
         else {
@@ -1255,9 +1256,24 @@
         const g = x.createLinearGradient(0, vy, 0, vy + vh); g.addColorStop(0, '#d9e2ec'); g.addColorStop(1, '#b9c6d6'); x.fillStyle = g; x.fillRect(vx, vy, vw, vh);
         x.save(); x.translate(vx, vy); x.globalAlpha = 0.5; sil2(x, vw, vh, 'denhaag', '#33506e', 1, 0, false); x.restore();
         const bob = Math.sin(sec * 1.4) * 6 * s; x.fillStyle = '#c0402a'; x.beginPath(); x.ellipse(0, vy + vh + 40 * s, 190 * s, 230 * s, 0, Math.PI, 0); x.fill();
+        const talk = Math.abs(Math.sin(sec * 9)) * (Math.sin(sec * 1.7) > 0 ? 1 : 0.2);
+        if (inDoll) {
+          /* echte foto als gezicht in het poppetje; de onderkaak zakt mee als ze praat */
+          const HR = Math.min(125 * s, vh * 0.36), hx = 0, hy = Math.max(vy + HR * 1.15 + 8 * s, vy + vh - 170 * s - HR * 1.15) + bob, iw = feed.naturalWidth, ih = feed.naturalHeight;
+          const fx = +st.cfx || 0.5, fy = +st.cfy || 0.4, fz = +st.cfz || 0.55, my = +st.cmy || 0.52;
+          const k = (2 * HR) / (fz * iw), ix = hx - fx * iw * k, iy = hy - fy * ih * k, mY = iy + my * ih * k, gap = talk * HR * 0.15;
+          x.save(); x.beginPath(); x.ellipse(hx, hy, HR, HR * 1.15, 0, 0, 7); x.clip();
+          x.fillStyle = '#3a2a22'; x.fillRect(hx - HR * 2, hy - HR * 2, HR * 4, HR * 4);
+          x.save(); x.beginPath(); x.rect(hx - HR * 2, hy - HR * 3, HR * 4, mY - (hy - HR * 3)); x.clip(); x.drawImage(feed, ix, iy, iw * k, ih * k); x.restore();
+          x.fillStyle = '#2a0a0a'; x.beginPath(); x.ellipse(hx, mY + gap / 2, HR * 0.24, gap / 2 + 0.5, 0, 0, 7); x.fill();
+          x.save(); x.beginPath(); x.rect(hx - HR * 2, mY + gap, HR * 4, HR * 4); x.clip(); x.drawImage(feed, ix, iy + gap, iw * k, ih * k); x.restore();
+          x.restore();
+          x.save(); x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 3 * s; x.beginPath(); x.ellipse(hx, hy, HR, HR * 1.15, 0, 0, 7); x.stroke(); x.restore();
+        } else {
         x.fillStyle = '#f2c9a5'; x.beginPath(); x.arc(0, vy + vh * 0.48 + bob, 90 * s, 0, 7); x.fill(); x.fillStyle = '#5a3a22'; x.beginPath(); x.arc(0, vy + vh * 0.44 + bob, 96 * s, Math.PI * 1.05, Math.PI * 1.95); x.fill();
         x.fillStyle = INK; x.beginPath(); x.arc(-30 * s, vy + vh * 0.47 + bob, 8 * s, 0, 7); x.arc(30 * s, vy + vh * 0.47 + bob, 8 * s, 0, 7); x.fill();
-        const talk = Math.abs(Math.sin(sec * 9)) * (Math.sin(sec * 1.7) > 0 ? 1 : 0.2); x.fillStyle = '#7a2418'; x.beginPath(); x.ellipse(0, vy + vh * 0.55 + bob, 22 * s, 6 * s + talk * 12 * s, 0, 0, 7); x.fill();
+        x.fillStyle = '#7a2418'; x.beginPath(); x.ellipse(0, vy + vh * 0.55 + bob, 22 * s, 6 * s + talk * 12 * s, 0, 0, 7); x.fill();
+        }
       }
       /* rijkslogo linksboven in beeld */
       { const LH = 150 * s, lw0 = rijk(x, 0, 0, LH, INK, undefined, true); x.fillStyle = 'rgba(255,255,255,.92)'; rrect(x, vx + 24 * s, vy, lw0 + 44 * s, LH + 18 * s, 10 * s); x.fill(); rijk(x, vx + 46 * s, vy, LH, INK); }
