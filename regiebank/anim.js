@@ -21,7 +21,7 @@
     { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet' },
   ];
   const SCENES = [
-    ['intro', 'Intro-film'], ['logo', 'Logo'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanoet…'],
+    ['intro', 'Intro-film'], ['logo', 'Logo'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanoet…'], ['act', 'Act-animatie'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Pottentaot/kluis + uitroepen'], ['applaus', 'Applaus'], ['tekst', 'Eigen tekst'],
     ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['aftiteling', 'Aftiteling'],
   ];
@@ -884,6 +884,135 @@
     if (st.applaus) { const a = eOut(seg(u, 0.9, 1.3)); x.save(); x.globalAlpha = a; slab(x, st.applaus, w / 2, h * 0.7, h * 0.08, G, { max: w * 0.85, depth: 0.05 }); x.restore(); }
     burst(x, w, h, t, st.t0 + 600, 80, 0, h, -1.0, 40); burst(x, w, h, t, st.t0 + 600, 80, w, h, -Math.PI + 1.0, 41);
     if (u > 1.2) rain(x, w, h, t, 45);
+  };
+  /* ===== act-animaties: na 'Live vanoet…' een eigen animatie per act ===== */
+  const ACTA = [
+    /* Valkenburg – Auw wieverbal: dansende auw wieve met hoed en handtas, poederdonsjes en hartjes */
+    (x, w, h, sec, s) => {
+      const cols = ['#e58fa8', '#9b6bb0', '#4f9e9a', O, R, '#d4708f'];
+      for (let i = 0; i < 18; i++) { const px = rnd(i + 40) * w, py = h - ((sec * (40 + rnd(i) * 40) * s + rnd(i + 3) * h) % h); x.save(); x.globalAlpha = 0.55; x.fillStyle = i % 2 ? '#f3a7b8' : '#ffffff'; heart(x, px + Math.sin(sec + i) * 20 * s, py, (10 + rnd(i + 7) * 12) * s); x.restore(); }
+      const n = 6;
+      for (let i = 0; i < n; i++) {
+        const sc = s * 1.15, ph = i * 1.1, px = ((i + 0.5) / n * w + sec * 70 * s) % (w + 200 * s) - 100 * s, by = h * 0.93 - Math.abs(Math.sin(sec * 3 + ph)) * 18 * s;
+        const sway = Math.sin(sec * 3 + ph) * 0.12, col = cols[i % cols.length];
+        x.save(); x.translate(px, by); x.rotate(sway);
+        x.fillStyle = col; x.beginPath(); x.moveTo(-70 * sc, 0); x.quadraticCurveTo(-60 * sc + Math.sin(sec * 6 + ph) * 10 * sc, -80 * sc, -26 * sc, -130 * sc); x.lineTo(26 * sc, -130 * sc); x.quadraticCurveTo(60 * sc, -80 * sc, 70 * sc + Math.sin(sec * 6 + ph) * 10 * sc, 0); x.closePath(); x.fill(); // rok
+        x.fillStyle = shadeHex(col); for (let k = -2; k <= 2; k++) { x.beginPath(); x.arc(k * 26 * sc, -4 * sc, 9 * sc, 0, 7); x.fill(); } // stippen
+        x.fillStyle = col; rrect(x, -28 * sc, -215 * sc, 56 * sc, 95 * sc, 20 * sc); x.fill(); // lijf
+        x.fillStyle = '#f2c9a5'; x.beginPath(); x.arc(0, -245 * sc, 30 * sc, 0, 7); x.fill(); // hoofd
+        x.fillStyle = '#d9d9d9'; x.beginPath(); x.arc(0, -258 * sc, 28 * sc, Math.PI, 0); x.fill(); // grijs haar
+        x.fillStyle = GOLD; x.beginPath(); x.ellipse(0, -275 * sc, 52 * sc, 11 * sc, -0.1, 0, 7); x.fill(); rrect(x, -26 * sc, -310 * sc, 52 * sc, 36 * sc, 10 * sc); x.fill(); // hoed
+        x.fillStyle = R; x.beginPath(); x.arc(20 * sc, -292 * sc, 10 * sc, 0, 7); x.fill(); // bloem
+        x.fillStyle = R; x.beginPath(); x.ellipse(0, -232 * sc, 8 * sc, 4 * sc, 0, 0, 7); x.fill(); // lippenstift
+        x.fillStyle = '#e88'; x.globalAlpha = 0.6; x.beginPath(); x.arc(-16 * sc, -240 * sc, 6 * sc, 0, 7); x.arc(16 * sc, -240 * sc, 6 * sc, 0, 7); x.fill(); x.globalAlpha = 1; // blosjes
+        x.strokeStyle = '#f2c9a5'; x.lineWidth = 13 * sc; x.lineCap = 'round'; const aw = Math.sin(sec * 3 + ph) * 0.6;
+        x.beginPath(); x.moveTo(-26 * sc, -200 * sc); x.lineTo(-62 * sc, -150 * sc + aw * 40 * sc); x.stroke(); x.beginPath(); x.moveTo(26 * sc, -200 * sc); x.lineTo(60 * sc, -250 * sc - aw * 30 * sc); x.stroke();
+        x.save(); x.translate(-62 * sc, -150 * sc + aw * 40 * sc); x.rotate(-aw); x.strokeStyle = '#3a2a22'; x.lineWidth = 4 * sc; x.beginPath(); x.arc(0, 8 * sc, 12 * sc, Math.PI, 0); x.stroke(); x.fillStyle = '#3a2a22'; rrect(x, -20 * sc, 8 * sc, 40 * sc, 30 * sc, 6 * sc); x.fill(); x.restore(); // handtas
+        x.restore();
+      }
+    },
+    /* Venlo – Boerebroelof: bruidspaar onder een bloemenboog, hartjes, trekker met blikjes */
+    (x, w, h, sec, s) => {
+      const cx = w / 2, by = h * 0.88, R0 = 230 * s;
+      for (let i = 0; i < 26; i++) { const px = cx + (rnd(i) - 0.5) * 520 * s, py = by - ((sec * (50 + rnd(i + 1) * 40) * s + rnd(i + 2) * 600 * s) % (600 * s)); x.save(); x.globalAlpha = 0.7 * (1 - (by - py) / (600 * s)); x.fillStyle = i % 3 ? R : '#e58fa8'; heart(x, px + Math.sin(sec * 2 + i) * 15 * s, py, (12 + rnd(i + 5) * 10) * s); x.restore(); }
+      for (let i = 0; i <= 24; i++) { const a = Math.PI + (i / 24) * Math.PI; x.fillStyle = [R, GOLD, '#ffffff', '#e58fa8', G][i % 5]; x.beginPath(); x.arc(cx + Math.cos(a) * R0, by + Math.sin(a) * R0 * 1.25, 20 * s, 0, 7); x.fill(); }
+      x.fillStyle = G; x.fillRect(cx - R0 - 8 * s, by - 10 * s, 16 * s, 10 * s); x.fillRect(cx + R0 - 8 * s, by - 10 * s, 16 * s, 10 * s);
+      const sw = Math.sin(sec * 2) * 0.05;
+      x.save(); x.translate(cx - 60 * s, by); x.rotate(sw); // bruid
+      x.fillStyle = '#ffffff'; x.strokeStyle = 'rgba(0,0,0,.12)'; x.lineWidth = 3 * s; x.beginPath(); x.moveTo(-60 * s, 0); x.lineTo(-18 * s, -150 * s); x.lineTo(18 * s, -150 * s); x.lineTo(60 * s, 0); x.closePath(); x.fill(); x.stroke();
+      x.fillStyle = '#f2c9a5'; x.beginPath(); x.arc(0, -178 * s, 26 * s, 0, 7); x.fill(); x.fillStyle = GOLD; x.beginPath(); x.arc(0, -190 * s, 26 * s, Math.PI, 0); x.fill();
+      x.globalAlpha = 0.7; x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(-10 * s, -205 * s); x.quadraticCurveTo(-50 * s, -120 * s, -40 * s + Math.sin(sec * 3) * 8 * s, -60 * s); x.lineTo(-20 * s, -150 * s); x.closePath(); x.fill(); x.globalAlpha = 1;
+      x.fillStyle = R; x.beginPath(); x.arc(30 * s, -100 * s, 14 * s, 0, 7); x.fill(); x.fillStyle = G; x.fillRect(28 * s, -88 * s, 4 * s, 20 * s); x.restore();
+      x.save(); x.translate(cx + 60 * s, by); x.rotate(-sw); // bruidegom (boer)
+      x.fillStyle = '#2b3446'; rrect(x, -30 * s, -150 * s, 60 * s, 150 * s, 12 * s); x.fill(); x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(-10 * s, -150 * s); x.lineTo(10 * s, -150 * s); x.lineTo(0, -120 * s); x.closePath(); x.fill();
+      x.fillStyle = R; x.beginPath(); x.moveTo(0, -140 * s); x.lineTo(-12 * s, -148 * s); x.lineTo(-12 * s, -132 * s); x.closePath(); x.moveTo(0, -140 * s); x.lineTo(12 * s, -148 * s); x.lineTo(12 * s, -132 * s); x.closePath(); x.fill();
+      x.fillStyle = '#f2c9a5'; x.beginPath(); x.arc(0, -178 * s, 26 * s, 0, 7); x.fill(); x.fillStyle = '#e8c25a'; x.beginPath(); x.ellipse(0, -198 * s, 48 * s, 10 * s, 0, 0, 7); x.fill(); rrect(x, -24 * s, -228 * s, 48 * s, 30 * s, 8 * s); x.fill(); x.fillStyle = R; x.fillRect(-24 * s, -206 * s, 48 * s, 6 * s); x.restore();
+      for (const hx of [w * 0.12, w * 0.88]) { x.fillStyle = '#e3bd5c'; rrect(x, hx - 80 * s, by - 70 * s, 160 * s, 80 * s, 10 * s); x.fill(); x.strokeStyle = '#b8902f'; x.lineWidth = 4 * s; for (let k = 1; k < 4; k++) { x.beginPath(); x.moveTo(hx - 80 * s, by - 70 * s + k * 20 * s); x.lineTo(hx + 80 * s, by - 70 * s + k * 20 * s); x.stroke(); } }
+      const tx = ((sec * 160 * s) % (w + 700 * s)) - 350 * s, ty = h * 0.985, bob = Math.sin(sec * 12) * 2 * s; // trekker
+      x.save(); x.translate(tx, ty + bob);
+      x.strokeStyle = '#555'; x.lineWidth = 3 * s; for (let k = 0; k < 3; k++) { const cxk = -170 * s - k * 45 * s; x.beginPath(); x.moveTo(-95 * s, -30 * s); x.lineTo(cxk, -12 * s); x.stroke(); x.fillStyle = '#aab'; rrect(x, cxk - 12 * s, -24 * s, 24 * s, 22 * s, 4 * s); x.fill(); }
+      x.fillStyle = R; rrect(x, -90 * s, -110 * s, 120 * s, 70 * s, 10 * s); x.fill(); rrect(x, 20 * s, -80 * s, 90 * s, 45 * s, 8 * s); x.fill(); x.fillStyle = '#cfe3ef'; rrect(x, -78 * s, -150 * s, 70 * s, 50 * s, 6 * s); x.fill(); x.fillStyle = R; x.fillRect(-84 * s, -158 * s, 82 * s, 10 * s);
+      x.fillStyle = '#333'; x.fillRect(80 * s, -120 * s, 10 * s, 40 * s);
+      for (const [wx, wr] of [[-50 * s, 48 * s], [85 * s, 28 * s]]) { x.fillStyle = '#222'; x.beginPath(); x.arc(wx, -wr, wr, 0, 7); x.fill(); x.fillStyle = GOLD; x.beginPath(); x.arc(wx, -wr, wr * 0.45, 0, 7); x.fill(); }
+      for (let k = 0; k < 4; k++) { const q = (sec * 1.5 + k / 4) % 1; x.globalAlpha = (1 - q) * 0.5; x.fillStyle = '#888'; x.beginPath(); x.arc(85 * s - q * 40 * s, -125 * s - q * 80 * s, (8 + q * 18) * s, 0, 7); x.fill(); } x.globalAlpha = 1;
+      x.restore();
+    },
+    /* Sittard – Appelsienesjmiete: appelsienen vliegen in bogen door de zaal, één grote stuitert */
+    (x, w, h, sec, s) => {
+      const orange = (px, py, r, rot, sq = 1) => { x.save(); x.translate(px, py); x.rotate(rot); x.scale(1 / sq, sq); x.fillStyle = '#f08a24'; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(-r * 0.35, -r * 0.35, r * 0.3, 0, 7); x.fill(); x.fillStyle = G; x.beginPath(); x.ellipse(r * 0.2, -r * 1.02, r * 0.35, r * 0.14, -0.5, 0, 7); x.fill(); x.restore(); };
+      for (let i = 0; i < 16; i++) {
+        const per = 2.2 + rnd(i) * 1.2, q = ((sec + rnd(i + 1) * per) % per) / per, left = i % 2 === 0;
+        const x0 = left ? -40 * s : w + 40 * s, x1 = left ? w * (0.55 + rnd(i + 2) * 0.5) : w * (0.45 - rnd(i + 2) * 0.5), peak = h * (0.25 + rnd(i + 3) * 0.3);
+        const px = lerp(x0, x1, q), py = h * 0.95 - (4 * q * (1 - q)) * (h * 0.95 - peak);
+        orange(px, py, (18 + rnd(i + 4) * 14) * s, sec * 5 * (left ? 1 : -1) + i);
+      }
+      const bq = (sec * 1.3) % 1, bh = 4 * bq * (1 - bq), sq = bq < 0.08 || bq > 0.92 ? 0.8 : 1;
+      orange(w / 2, h * 0.88 - bh * h * 0.4 - 70 * s * sq, 80 * s, Math.sin(sec) * 0.3, sq);
+      if (bq < 0.12) for (let k = 0; k < 10; k++) { const a = Math.PI + (k / 9) * Math.PI, d = bq * 900 * s; x.fillStyle = '#f7b04a'; x.beginPath(); x.arc(w / 2 + Math.cos(a) * d, h * 0.88 + Math.sin(a) * d * 0.5, 8 * s, 0, 7); x.fill(); }
+      crowd(x, w, h, sec * 1000, '#b85a1c', 0.35, { arms: true, n: 30 });
+    },
+    /* Maastricht – Zaate hermenie: wiebelende fanfare met tuba, trom en trompet, scheve muzieknoten */
+    (x, w, h, sec, s) => {
+      for (let i = 0; i < 16; i++) { const q = (sec * 0.25 + rnd(i)) % 1, px = rnd(i + 3) * w + Math.sin(sec * 2 + i) * 40 * s, py = h * (0.85 - q * 0.75); x.save(); x.globalAlpha = Math.sin(q * Math.PI) * 0.7; x.translate(px, py); x.rotate(Math.sin(sec * 3 + i) * 0.5); x.fillStyle = i % 2 ? R : INK; x.beginPath(); x.ellipse(0, 0, 14 * s, 10 * s, -0.4, 0, 7); x.fill(); x.fillRect(10 * s, -50 * s, 5 * s, 50 * s); if (i % 3 === 0) { x.fillRect(10 * s, -50 * s, 30 * s, 7 * s); x.beginPath(); x.ellipse(32 * s, 0, 14 * s, 10 * s, -0.4, 0, 7); x.fill(); x.fillRect(42 * s, -50 * s, 5 * s, 50 * s); } x.restore(); }
+      for (let i = 0; i < 10; i++) { const q = (sec * 0.5 + rnd(i + 20)) % 1; x.save(); x.globalAlpha = (1 - q) * 0.5; x.strokeStyle = '#7ab6d9'; x.lineWidth = 3 * s; x.beginPath(); x.arc(rnd(i + 21) * w, h * (0.7 - q * 0.4), (6 + q * 14) * s, 0, 7); x.stroke(); x.restore(); }
+      const n = 5;
+      for (let i = 0; i < n; i++) {
+        const sc = s * 1.1, ph = i * 1.7, px = ((i + 0.5) / n * w + sec * 60 * s) % (w + 240 * s) - 120 * s, by = h * 0.94 - Math.abs(Math.sin(sec * 4 + ph)) * 10 * s;
+        const wob = Math.sin(sec * 1.7 + ph) * 0.22 + Math.sin(sec * 4.3 + ph) * 0.05;
+        x.save(); x.translate(px, by); x.rotate(wob);
+        x.strokeStyle = '#2b2b2b'; x.lineWidth = 16 * sc; x.lineCap = 'round'; const st2 = Math.sin(sec * 4 + ph) * 18 * sc;
+        x.beginPath(); x.moveTo(-12 * sc, -90 * sc); x.lineTo(-14 * sc - st2, 0); x.moveTo(12 * sc, -90 * sc); x.lineTo(14 * sc + st2, 0); x.stroke();
+        x.fillStyle = R; rrect(x, -36 * sc, -200 * sc, 72 * sc, 115 * sc, 16 * sc); x.fill(); x.fillStyle = GOLD; for (let k = 0; k < 4; k++) { x.beginPath(); x.arc(0, -185 * sc + k * 26 * sc, 4.5 * sc, 0, 7); x.fill(); }
+        x.fillStyle = '#f2c9a5'; x.beginPath(); x.arc(0, -232 * sc, 28 * sc, 0, 7); x.fill(); x.fillStyle = '#e88'; x.beginPath(); x.arc(10 * sc, -226 * sc, 9 * sc, 0, 7); x.fill(); // rode neus
+        x.strokeStyle = INK; x.lineWidth = 3 * sc; for (const ex of [-10, 12]) { x.beginPath(); x.moveTo((ex - 6) * sc, -240 * sc); x.lineTo((ex + 6) * sc, -236 * sc); x.stroke(); } // halfdichte ogen
+        x.fillStyle = INK; rrect(x, -28 * sc, -292 * sc, 56 * sc, 44 * sc, 6 * sc); x.fill(); x.fillStyle = GOLD; x.fillRect(-28 * sc, -258 * sc, 56 * sc, 8 * sc); x.fillStyle = '#ffffff'; x.beginPath(); x.ellipse(14 * sc, -305 * sc, 8 * sc, 20 * sc, 0.4, 0, 7); x.fill(); // pet met pluim
+        const kind = i % 4;
+        if (kind === 0) { x.strokeStyle = GOLD; x.lineWidth = 14 * sc; x.beginPath(); x.arc(30 * sc, -150 * sc, 45 * sc, -1.2, 2.4); x.stroke(); x.fillStyle = GOLD; x.beginPath(); x.ellipse(55 * sc, -215 * sc, 40 * sc, 16 * sc, -0.5, 0, 7); x.fill(); x.fillStyle = '#9c6a0a'; x.beginPath(); x.ellipse(55 * sc, -215 * sc, 28 * sc, 9 * sc, -0.5, 0, 7); x.fill(); } // tuba
+        else if (kind === 1) { x.fillStyle = '#ffffff'; x.strokeStyle = R; x.lineWidth = 6 * sc; x.beginPath(); x.ellipse(0, -130 * sc, 48 * sc, 34 * sc, 0, 0, 7); x.fill(); x.stroke(); x.strokeStyle = GOLD; x.lineWidth = 3 * sc; x.beginPath(); for (let k = 0; k < 6; k++) { x.moveTo(-44 * sc + k * 17 * sc, -150 * sc); x.lineTo(-36 * sc + k * 15 * sc, -110 * sc); } x.stroke(); const hit = Math.abs(Math.sin(sec * 6 + ph)); x.strokeStyle = '#7a5a3a'; x.lineWidth = 5 * sc; x.beginPath(); x.moveTo(-30 * sc, -180 * sc); x.lineTo(-10 * sc, -160 * sc + hit * 30 * sc); x.moveTo(30 * sc, -180 * sc); x.lineTo(10 * sc, -160 * sc + (1 - hit) * 30 * sc); x.stroke(); } // trom
+        else if (kind === 2) { x.strokeStyle = GOLD; x.lineWidth = 8 * sc; x.beginPath(); x.moveTo(10 * sc, -228 * sc); x.lineTo(90 * sc, -240 * sc + Math.sin(sec * 3 + ph) * 20 * sc); x.stroke(); x.fillStyle = GOLD; x.save(); x.translate(90 * sc, -240 * sc + Math.sin(sec * 3 + ph) * 20 * sc); x.beginPath(); x.moveTo(0, 0); x.lineTo(30 * sc, -18 * sc); x.lineTo(30 * sc, 18 * sc); x.closePath(); x.fill(); x.restore(); } // trompet
+        else { const c = Math.abs(Math.sin(sec * 5 + ph)) * 30 * sc; x.fillStyle = GOLD; for (const d of [-1, 1]) { x.beginPath(); x.ellipse(d * (14 * sc + c), -160 * sc, 10 * sc, 40 * sc, 0, 0, 7); x.fill(); } } // bekkens
+        x.restore();
+      }
+    },
+    /* Baek – Leechsjtoet: avond, sterren, verlichte praalwagens trekken voorbij */
+    (x, w, h, sec, s) => {
+      const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0e1630'); g.addColorStop(1, '#2a2350'); x.save(); x.globalAlpha = 0.88; x.fillStyle = g; x.fillRect(0, 0, w, h); x.restore();
+      for (let i = 0; i < 70; i++) { x.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(sec * (1 + rnd(i) * 2) + i)); x.fillStyle = '#fff'; x.beginPath(); x.arc(rnd(i + 1) * w, rnd(i + 2) * h * 0.55, (1 + rnd(i + 3) * 2) * s, 0, 7); x.fill(); } x.globalAlpha = 1;
+      const LC = ['#ffd23f', '#ff6b3d', '#7ad3a0', '#7ab6ff', '#ff7ad9', '#ffffff'];
+      for (let f = 0; f < 3; f++) {
+        const fw = 520 * s, px = ((f / 3) * (w + fw * 1.4) + sec * 90 * s) % (w + fw * 1.4) - fw * 1.2, by = h * 0.8;
+        x.fillStyle = '#1a1a2a'; rrect(x, px, by - 120 * s, fw, 100 * s, 14 * s); x.fill();
+        x.fillStyle = '#111'; for (const wx of [px + 80 * s, px + fw - 80 * s]) { x.beginPath(); x.arc(wx, by - 18 * s, 34 * s, 0, 7); x.fill(); }
+        // figuur op de wagen: Pottentaot, grote ster of hart
+        x.save(); x.translate(px + fw / 2, by - 120 * s);
+        if (f === 0) { x.fillStyle = '#2a2a3a'; x.save(); x.scale(0.55 * s, 0.55 * s); x.translate(-280, -940); potShape(x); x.restore(); }
+        else if (f === 1) { x.fillStyle = '#2a2a3a'; x.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 60 * s : 150 * s; x.lineTo(Math.cos(a) * rr, -160 * s + Math.sin(a) * rr); } x.closePath(); x.fill(); }
+        else { x.fillStyle = '#2a2a3a'; heart(x, 0, -150 * s, 150 * s); }
+        x.restore();
+        // lampjes langs de wagen en het figuur
+        const pts = [];
+        for (let k = 0; k <= 16; k++) pts.push([px + k * fw / 16, by - 120 * s]);
+        for (let k = 0; k <= 16; k++) pts.push([px + k * fw / 16, by - 20 * s]);
+        if (f === 1) for (let k = 0; k < 30; k++) { const a = -Math.PI / 2 + (k / 30) * Math.PI * 2, kk = Math.floor(k / 3) % 2, rr = kk ? 70 * s : 140 * s; pts.push([px + fw / 2 + Math.cos(a) * rr, by - 280 * s + Math.sin(a) * rr]); }
+        else for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2; pts.push([px + fw / 2 + Math.cos(a) * 160 * s, by - 290 * s + Math.sin(a) * 150 * s]); }
+        pts.forEach(([lx, ly], k) => { const on = 0.4 + 0.6 * Math.abs(Math.sin(sec * 4 + k * 0.7 + f)); const c = LC[(k + f) % LC.length]; x.save(); x.globalAlpha = on; const rg = x.createRadialGradient(lx, ly, 0, lx, ly, 16 * s); rg.addColorStop(0, c); rg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = rg; x.beginPath(); x.arc(lx, ly, 16 * s, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(lx, ly, 3.5 * s, 0, 7); x.fill(); x.restore(); });
+      }
+      crowd(x, w, h, sec * 1000, '#05070f', 0.9, { arms: true, n: 36, rise: 40 * s });
+    },
+  ];
+  function heart(x, cx, cy, r) { x.beginPath(); x.moveTo(cx, cy + r * 0.9); x.bezierCurveTo(cx - r * 1.6, cy - r * 0.2, cx - r * 0.6, cy - r * 1.3, cx, cy - r * 0.45); x.bezierCurveTo(cx + r * 0.6, cy - r * 1.3, cx + r * 1.6, cy - r * 0.2, cx, cy + r * 0.9); x.closePath(); x.fill(); }
+  SC.act = (x, w, h, t, st, u) => {
+    const li = clamp(st.loc | 0, 0, 4), th = THEME[li], loc = LOCS[li], s = h / 1080, sec = t / 1000;
+    const full = String(st.act || loc.act), name = full.split('·').pop().trim(), num = (full.match(/act\s*\d+/i) || [''])[0];
+    skyTint(x, w, h, th.sky, null, 0.9);
+    ACTA[li](x, w, h, sec, s);
+    const k = eBack(seg(u, 0.15, 0.65)), night = li === 4;
+    if (k > 0) {
+      x.save(); x.globalAlpha = clamp(k, 0, 1);
+      x.font = `700 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${6 * s}px`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = night ? '#ffd23f' : th.c; x.fillText(`${num ? num.toUpperCase() + ' · ' : ''}${(loc.d || loc.n).toUpperCase()}`, w / 2, h * 0.09); x.letterSpacing = '0px'; x.restore();
+      slab(x, name.toUpperCase(), w / 2, h * 0.2, h * 0.13, night ? GOLD : li === 1 ? '#1f4e8c' : li === 2 ? O : li === 3 ? R : G, { s: lerp(1.5, 1, clamp(k, 0, 1.2)), max: w * 0.9, r: Math.sin(sec * 1.5) * 0.015 });
+    }
   };
   /* eigen tekst */
   SC.tekst = (x, w, h, t, st, u) => {
