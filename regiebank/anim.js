@@ -23,7 +23,7 @@
   const SCENES = [
     ['intro', 'Intro-film'], ['logo', 'Logo'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanoet…'], ['act', 'Act-animatie'], ['opkomst', 'Opkomst'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Pottentaot/kluis + uitroepen'], ['applaus', 'Applaus'], ['tekst', 'Eigen tekst'],
-    ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['slot', 'Slotbeeld'],
+    ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['raket', 'Raket naar de maan'], ['slot', 'Slotbeeld'],
   ];
   const img = new Image(); img.src = 'zaal-logo.png';
   try { document.fonts?.load(`80px ${SLAB}`); } catch (e) { /* */ }
@@ -1831,6 +1831,126 @@
     x.restore();
   };
 
+  /* ===== raket: vanuit Baek naar de maan, vlag van Baek erop ===== */
+  function rocket(x, cx, cy, H, flame, sec, s) {
+    const W = H * 0.3;
+    x.save(); x.translate(cx, cy);
+    if (flame > 0) { /* vlam onder de raket */
+      for (let i = 0; i < 3; i++) { const fl = H * (0.35 + 0.45 * flame) * (1 - i * 0.25) * (0.9 + 0.12 * Math.sin(sec * 40 + i * 2)), fw = W * (0.42 - i * 0.1);
+        const g = x.createLinearGradient(0, H * 0.5, 0, H * 0.5 + fl); g.addColorStop(0, ['#fff4c0', '#ffd23f', '#ff7a1a'][2 - i]); g.addColorStop(1, 'rgba(255,80,20,0)');
+        x.fillStyle = g; x.beginPath(); x.moveTo(-fw, H * 0.48); x.quadraticCurveTo(-fw * 0.6, H * 0.5 + fl * 0.6, 0, H * 0.5 + fl); x.quadraticCurveTo(fw * 0.6, H * 0.5 + fl * 0.6, fw, H * 0.48); x.fill(); }
+      x.save(); x.globalCompositeOperation = 'lighter'; const gg = x.createRadialGradient(0, H * 0.55, 0, 0, H * 0.55, H * 0.5); gg.addColorStop(0, `rgba(255,190,80,${0.5 * flame})`); gg.addColorStop(1, 'rgba(255,120,40,0)'); x.fillStyle = gg; x.fillRect(-H, 0, H * 2, H * 1.2); x.restore();
+    }
+    /* vinnen */
+    x.fillStyle = R; for (const d of [-1, 1]) { x.beginPath(); x.moveTo(d * W * 0.45, H * 0.05); x.quadraticCurveTo(d * W * 1.05, H * 0.3, d * W * 0.95, H * 0.55); x.lineTo(d * W * 0.4, H * 0.42); x.closePath(); x.fill(); }
+    x.fillStyle = '#5a5a66'; x.fillRect(-W * 0.3, H * 0.42, W * 0.6, H * 0.08);
+    /* romp */
+    const gb = x.createLinearGradient(-W / 2, 0, W / 2, 0); gb.addColorStop(0, '#c9c9d2'); gb.addColorStop(0.35, '#ffffff'); gb.addColorStop(1, '#9a9aa8');
+    x.fillStyle = gb; x.beginPath(); x.moveTo(0, -H * 0.5); x.bezierCurveTo(W * 0.62, -H * 0.3, W * 0.55, H * 0.2, W * 0.42, H * 0.44); x.lineTo(-W * 0.42, H * 0.44); x.bezierCurveTo(-W * 0.55, H * 0.2, -W * 0.62, -H * 0.3, 0, -H * 0.5); x.fill();
+    /* neus */
+    x.save(); x.clip(); x.fillStyle = R; x.fillRect(-W, -H * 0.5, W * 2, H * 0.2); x.fillStyle = O; x.fillRect(-W, H * 0.3, W * 2, H * 0.05); x.restore();
+    /* raampje met een kind erin */
+    const pr = W * 0.24, py = -H * 0.14; x.fillStyle = '#7a7a88'; x.beginPath(); x.arc(0, py, pr * 1.2, 0, 7); x.fill();
+    const gw = x.createRadialGradient(-pr * 0.3, py - pr * 0.3, 0, 0, py, pr); gw.addColorStop(0, '#bfe6ff'); gw.addColorStop(1, '#2a6fb0'); x.fillStyle = gw; x.beginPath(); x.arc(0, py, pr, 0, 7); x.fill();
+    x.fillStyle = PEACH; x.beginPath(); x.arc(0, py + pr * 0.2, pr * 0.5, 0, 7); x.fill(); x.fillStyle = INK; x.beginPath(); x.arc(-pr * 0.18, py + pr * 0.12, pr * 0.07, 0, 7); x.arc(pr * 0.18, py + pr * 0.12, pr * 0.07, 0, 7); x.fill();
+    x.strokeStyle = INK; x.lineWidth = pr * 0.06; x.beginPath(); x.arc(0, py + pr * 0.28, pr * 0.2, 0.2, Math.PI - 0.2); x.stroke();
+    x.fillStyle = R; x.beginPath(); x.moveTo(-pr * 0.5, py - pr * 0.05); x.lineTo(0, py - pr * 0.75); x.lineTo(pr * 0.5, py - pr * 0.05); x.fill(); x.fillStyle = GOLD; x.beginPath(); x.arc(0, py - pr * 0.78, pr * 0.12, 0, 7); x.fill();
+    /* tekst langs de romp */
+    x.save(); x.translate(0, H * 0.13); x.rotate(-Math.PI / 2); x.font = font(W * 0.2); x.fillStyle = R; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BAEK', 0, 0, H * 0.3); x.restore();
+    x.restore();
+  }
+  function astro(x, cx, cy, S, walk, wave) {
+    const st = Math.sin(walk * 9) * (walk > 0 ? 1 : 0);
+    x.save(); x.translate(cx, cy); x.lineCap = 'round';
+    x.strokeStyle = '#e8e8ee'; x.lineWidth = S * 0.16;
+    x.beginPath(); x.moveTo(-S * 0.1, S * 0.2); x.lineTo(-S * 0.1 - st * S * 0.12, S * 0.55); x.moveTo(S * 0.1, S * 0.2); x.lineTo(S * 0.1 + st * S * 0.12, S * 0.55); x.stroke();
+    x.fillStyle = '#c8c8d2'; rrect(x, -S * 0.36, -S * 0.2, S * 0.18, S * 0.38, S * 0.05); x.fill();
+    x.fillStyle = '#f4f4f8'; rrect(x, -S * 0.22, -S * 0.25, S * 0.44, S * 0.5, S * 0.12); x.fill();
+    x.fillStyle = R; x.fillRect(-S * 0.1, -S * 0.12, S * 0.2, S * 0.08);
+    x.strokeStyle = '#f4f4f8'; x.lineWidth = S * 0.13; x.beginPath(); x.moveTo(S * 0.18, -S * 0.15); x.lineTo(S * 0.36, -S * 0.15 - wave * S * 0.25); x.moveTo(-S * 0.18, -S * 0.15); x.lineTo(-S * 0.3, S * 0.08); x.stroke();
+    x.fillStyle = '#f4f4f8'; x.beginPath(); x.arc(0, -S * 0.45, S * 0.24, 0, 7); x.fill();
+    const gv = x.createLinearGradient(0, -S * 0.6, 0, -S * 0.3); gv.addColorStop(0, '#ffe08a'); gv.addColorStop(1, '#b8860b'); x.fillStyle = gv; x.beginPath(); x.ellipse(S * 0.03, -S * 0.45, S * 0.17, S * 0.13, 0, 0, 7); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.ellipse(-S * 0.04, -S * 0.5, S * 0.05, S * 0.03, -0.5, 0, 7); x.fill();
+    x.restore();
+  }
+  function baekFlag(x, px, py, S, sec, k) {
+    x.save(); x.strokeStyle = '#d9d9e0'; x.lineWidth = S * 0.04; x.beginPath(); x.moveTo(px, py); x.lineTo(px, py - S * 1.3 * k); x.stroke();
+    if (k >= 1) { const fw = S * 0.95, fh = S * 0.6, top = py - S * 1.28, N = 24;
+      const wy = (i) => Math.sin(sec * 4 - i * 0.45) * S * 0.04 * (i / N);
+      [R, CR, G].forEach((c, j) => { x.fillStyle = c; x.beginPath();
+        for (let i = 0; i <= N; i++) x.lineTo(px + fw * i / N, top + fh * j / 3 + wy(i)); for (let i = N; i >= 0; i--) x.lineTo(px + fw * i / N, top + fh * (j + 1) / 3 + wy(i)); x.fill(); });
+      x.font = font(S * 0.2); x.fillStyle = INK; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BAEK', px + fw / 2, top + fh / 2 + wy(N / 2));
+    }
+    x.restore();
+  }
+  SC.raket = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = u, T0 = 3.6, TS = 6.4, TM = 8.6;
+    const stars = (n, sp, a) => { x.fillStyle = '#fff'; for (let i = 0; i < n; i++) { const yy = (rnd(i + 2) * h + sp) % h; x.globalAlpha = a * (0.4 + 0.6 * Math.abs(Math.sin(sec * (0.8 + rnd(i) * 2) + i))); const r = (0.8 + rnd(i + 3) * 1.8) * s; if (sp > 0 && a > 0) x.fillRect(rnd(i + 1) * w - r / 2, yy - r * 6, r, r * 12); else { x.beginPath(); x.arc(rnd(i + 1) * w, yy, r, 0, 7); x.fill(); } } x.globalAlpha = 1; };
+    if (u < TS) {
+      /* lancering in Baek */
+      const lift = Math.max(0, u - T0), ry0 = h * 0.81, rise = lift * lift * h * 0.32, ry = ry0 - rise, cam = Math.max(0, h * 0.4 - ry), up = cam / h;
+      const g0 = x.createLinearGradient(0, 0, 0, h); g0.addColorStop(0, `rgb(${lerp(14, 2, clamp(up, 0, 1))},${lerp(18, 3, clamp(up, 0, 1))},${lerp(52, 10, clamp(up, 0, 1))})`); g0.addColorStop(1, '#3a1d4a'); x.fillStyle = g0; x.fillRect(0, 0, w, h);
+      stars(110, 0, 1);
+      beams(x, w, h + cam, sec, ['#9fd0ff', '#ffe6a0', '#d8a0ff'], 0.1);
+      sil2(x, w, h, 4, '#0a0d22', 1, h * 0.02 + cam);
+      x.fillStyle = '#0a0d22'; x.fillRect(0, h * 0.97 + cam, w, h);
+      /* lanceertoren */
+      const H = h * 0.42, tx = w * 0.5 + H * 0.32, gy = h * 0.83 + cam; x.strokeStyle = '#59607a'; x.lineWidth = 6 * s;
+      x.beginPath(); x.moveTo(tx, gy); x.lineTo(tx, gy - H * 1.05); for (let i = 0; i < 8; i++) { const yy = gy - i * H * 0.13; x.moveTo(tx, yy); x.lineTo(tx + 26 * s, yy - H * 0.065); x.lineTo(tx, yy - H * 0.13); } x.moveTo(tx + 26 * s, gy); x.lineTo(tx + 26 * s, gy - H * 1.05); x.stroke();
+      const arm = 1 - eOut(seg(u, T0 - 0.8, T0)); x.beginPath(); x.moveTo(tx, gy - H * 0.75); x.lineTo(tx - H * 0.14 * arm, gy - H * 0.75); x.stroke();
+      x.fillStyle = '#3a3f55'; x.fillRect(w * 0.5 - H * 0.35, gy - 8 * s, H * 0.7 + 40 * s, 30 * s);
+      blink(x, tx + 13 * s, gy - H * 1.07, 7 * s, '#ff2a1a', Math.sin(sec * 3.2) > 0 ? 1 : 0.15);
+      /* rook bij de start */
+      const smoke = seg(u, T0 - 0.6, T0 + 0.4);
+      if (smoke > 0) for (let i = 0; i < 26; i++) { const d = (i % 2 ? 1 : -1) * (0.2 + rnd(i) * 0.9) * w * 0.45 * eOut(clamp((u - T0 + 0.6 - rnd(i + 4) * 0.4) / 2.2, 0, 1)), r = (60 + rnd(i + 1) * 90) * s * (0.4 + smoke);
+        x.globalAlpha = 0.85 * smoke * (1 - seg(u, T0 + 1.5, TS)); x.fillStyle = ['#d8d4e0', '#b9b4c6', '#eeeaf2'][i % 3]; x.beginPath(); x.arc(w / 2 + d, gy - r * 0.4 - rnd(i + 7) * 60 * s, r, 0, 7); x.fill(); } x.globalAlpha = 1;
+      /* raket, licht trillend voor de start */
+      const shake = u > T0 - 0.8 && u < T0 + 1.5 ? (rnd(Math.floor(sec * 30)) - 0.5) * 6 * s : 0;
+      rocket(x, w / 2 + shake, Math.max(ry, h * 0.4) - H / 2 + (gy - h * 0.83 - cam), H, u > T0 - 0.6 ? clamp((u - T0 + 0.6) * 1.5, 0, 1) : 0, sec, s);
+      /* aftellen */
+      const cd = [[0.6, '3'], [1.6, '2'], [2.6, '1']];
+      for (const [a, n] of cd) { const k = seg(u, a, a + 1); if (k > 0 && k < 1) { x.save(); x.globalAlpha = 1 - seg(k, 0.75, 1); slab(x, n, w * 0.2, h * 0.38, h * 0.32, n === '1' ? R : O, { s: lerp(1.6, 1, eBack(seg(k, 0, 0.35))), depth: 0.06 }); x.restore(); } }
+      const kg = seg(u, T0 - 0.1, T0 + 1.4); if (kg > 0) { x.save(); x.globalAlpha = 1 - seg(kg, 0.8, 1); slab(x, 'OP NAO DE MAON!', w / 2, h * 0.16, h * 0.12, GOLD, { s: lerp(2, 1, eBack(seg(kg, 0, 0.15))), r: -0.03, max: w * 0.86 }); x.restore(); }
+      if (u > T0 - 0.2 && u < T0 + 0.25) { x.fillStyle = `rgba(255,240,200,${0.5 * (1 - Math.abs(u - T0) / 0.25)})`; x.fillRect(0, 0, w, h); }
+    } else if (u < TM) {
+      /* door de ruimte */
+      const k = seg(u, TS, TM);
+      x.fillStyle = '#02030a'; x.fillRect(0, 0, w, h);
+      stars(160, (u - TS) * h * 1.6, 1);
+      const er = h * lerp(0.9, 0.18, eOut(k)), ey = h + er * lerp(0.55, -0.6, eOut(k)), ex = w * lerp(0.5, 0.2, eOut(k));
+      const ge = x.createRadialGradient(ex - er * 0.3, ey - er * 0.3, 0, ex, ey, er); ge.addColorStop(0, '#6fc3ff'); ge.addColorStop(0.7, '#1f5fa8'); ge.addColorStop(1, '#0b2a55');
+      x.fillStyle = ge; x.beginPath(); x.arc(ex, ey, er, 0, 7); x.fill();
+      x.save(); x.beginPath(); x.arc(ex, ey, er, 0, 7); x.clip(); x.fillStyle = '#3f9a52'; for (let i = 0; i < 6; i++) { x.beginPath(); x.ellipse(ex + (rnd(i) - 0.5) * er * 1.4, ey + (rnd(i + 3) - 0.5) * er * 1.4, er * (0.18 + rnd(i + 5) * 0.2), er * (0.1 + rnd(i + 6) * 0.15), rnd(i) * 3, 0, 7); x.fill(); } x.restore();
+      rocket(x, w / 2 + Math.sin(sec * 2) * 20 * s, h * 0.45, h * 0.36, 1, sec, s);
+      if (k > 0.75) { x.fillStyle = `rgba(255,255,255,${(k - 0.75) * 4 * 0.6})`; x.fillRect(0, 0, w, h); }
+    } else {
+      /* op de maan */
+      const v = u - TM;
+      x.fillStyle = '#02030a'; x.fillRect(0, 0, w, h); stars(140, 0, 1);
+      { const er = h * 0.09, ex = w * 0.13, ey = h * 0.45; const ge = x.createRadialGradient(ex - er * 0.3, ey - er * 0.3, 0, ex, ey, er); ge.addColorStop(0, '#6fc3ff'); ge.addColorStop(1, '#1f5fa8'); x.fillStyle = ge; x.beginPath(); x.arc(ex, ey, er, 0, 7); x.fill();
+        x.save(); x.beginPath(); x.arc(ex, ey, er, 0, 7); x.clip(); x.fillStyle = '#3f9a52'; for (let i = 0; i < 4; i++) { x.beginPath(); x.ellipse(ex + (rnd(i) - 0.5) * er * 1.2, ey + (rnd(i + 3) - 0.5) * er * 1.2, er * 0.3, er * 0.18, rnd(i) * 3, 0, 7); x.fill(); } x.restore();
+        x.fillStyle = R; x.beginPath(); x.arc(ex + er * 0.25, ey + er * 0.05, er * 0.08, 0, 7); x.fill(); }
+      const surf = h * 0.78 + (1 - eOut(seg(v, 0, 1))) * h * 0.4;
+      const gm = x.createLinearGradient(0, surf - h * 0.1, 0, h); gm.addColorStop(0, '#d6d3cc'); gm.addColorStop(1, '#8e8a84'); x.fillStyle = gm;
+      x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= 40; i++) x.lineTo(w * i / 40, surf + Math.sin(i * 0.9) * 10 * s + Math.sin(i * 2.3) * 5 * s); x.lineTo(w, h); x.fill();
+      x.fillStyle = 'rgba(0,0,0,.14)'; for (let i = 0; i < 9; i++) { x.beginPath(); x.ellipse(rnd(i + 20) * w, surf + (0.06 + rnd(i + 21) * 0.14) * h, (40 + rnd(i + 22) * 90) * s, (10 + rnd(i + 23) * 18) * s, 0, 0, 7); x.fill(); }
+      /* landing */
+      const H = h * 0.36, lk = eOut(seg(v, 0.2, 2.0)), rx = w * 0.4, ry = lerp(-H, surf - H * 0.5 - H * 0.04, lk);
+      rocket(x, rx, ry, H, v < 2.0 ? 0.55 : 0, sec, s);
+      const dust = seg(v, 1.6, 3); if (dust > 0 && dust < 1) for (let i = 0; i < 16; i++) { const d = (i % 2 ? 1 : -1) * (0.3 + rnd(i) * 0.7) * w * 0.25 * eOut(dust); x.globalAlpha = 0.6 * (1 - dust); x.fillStyle = '#e4e0d8'; x.beginPath(); x.arc(rx + d, surf - 10 * s, (30 + rnd(i + 2) * 40) * s * (0.5 + dust), 0, 7); x.fill(); } x.globalAlpha = 1;
+      /* astronaut loopt naar rechts en plant de vlag */
+      const S = h * 0.2, wk = seg(v, 2.6, 4.2), ax = lerp(rx + H * 0.15, w * 0.66, wk), fk = eOut(seg(v, 4.3, 4.9));
+      if (v > 2.4) { x.save(); x.globalAlpha = seg(v, 2.4, 2.7); astro(x, ax, surf - S * 0.55 - Math.abs(Math.sin(wk * Math.PI * 4)) * 14 * s, S, wk > 0 && wk < 1 ? wk * 3 : 0, v > 5 ? 0.5 + 0.5 * Math.sin(sec * 6) : 0); x.restore(); }
+      if (v > 4.3) baekFlag(x, w * 0.66 + S * 0.42, surf + 6 * s, S * 1.6, sec, fk);
+      const kt = eBack(seg(v, 5, 5.6)); if (kt > 0) slab(x, 'BAEK OP DE MAON!', w / 2, h * 0.15, h * 0.12, GOLD, { s: lerp(2, 1, kt) * (1 + 0.015 * Math.sin(sec * 3)), r: -0.03, max: w * 0.86 });
+      const ka = eBack(seg(v, 5.7, 6.3)); if (ka > 0) slab(x, 'ALLEWIEL!', w / 2, h * 0.3, h * 0.1, O, { s: lerp(2, 1, ka) * (1 + 0.03 * Math.abs(Math.sin(sec * 3.2))), r: 0.02, max: w * 0.6 });
+      burst(x, w, h, t, st.t0 + (TM + 5) * 1000, 90, 0, h, -1.0, 71); burst(x, w, h, t, st.t0 + (TM + 5) * 1000, 90, w, h, -Math.PI + 1.0, 72);
+      if (v > 5.5) rain(x, w, h, t, 35);
+      if (v < 0.4) { x.fillStyle = `rgba(255,255,255,${0.6 * (1 - v / 0.4)})`; x.fillRect(0, 0, w, h); }
+    }
+    vignette(x, w, h, 0.4);
+    const ir = seg(u, 0, 0.6); if (ir < 1) { x.save(); x.fillStyle = '#000'; x.beginPath(); x.rect(0, 0, w, h); const irr = Math.max(1, eOut(ir) * w * 0.8); x.moveTo(w / 2 + irr, h * 0.45); x.arc(w / 2, h * 0.45, irr, 0, Math.PI * 2, true); x.fill('evenodd'); x.restore(); }
+  };
   /* ===== 9. slotbeeld: vuurwerk boven Baek, merci en tot volgend jaor ===== */
   SC.slot = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = u;
