@@ -1409,6 +1409,15 @@
       scene(x, w, h, t, { ...st, ...tx.old }, st.scene, tc);
       x.save(); x.globalAlpha = eOut(clamp((t - tx.t) / 600, 0, 1)); scene(x, w, h, t, st, st.scene, tc); x.restore();
     } else scene(x, w, h, t, st, st.scene, tc);
+    onderrand(x, w, h, st);
+  }
+  /* vaste onderrand: lint in rood-geel-groen met de skyline van Baek en de twee logo's */
+  const onderImg = new Image(); onderImg.src = 'zaal-onder.png';
+  const ONDER_NIET = ['intro', 'videobel', 'aftiteling', 'nieuws'];
+  function onderrand(x, w, h, st) {
+    if (!onderImg.naturalWidth || ONDER_NIET.includes(st.scene) || st.onder === 'uit') return;
+    const iw = onderImg.naturalWidth, ih = onderImg.naturalHeight, dw = Math.min(w, h * 1.25), dh = dw * ih / iw, bh = dh * 93 / 310;
+    x.save(); x.globalAlpha = 1; x.fillStyle = '#ededed'; x.fillRect(0, h - bh, w, bh); x.drawImage(onderImg, (w - dw) / 2, h - dh, dw, dh); x.restore();
   }
   window.ZaalAnim = { draw, SCENES, LOCS, ready, stopIntro, CREDITS, feed: null };
 })();
