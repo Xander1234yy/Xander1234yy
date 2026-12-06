@@ -2002,16 +2002,34 @@
     st = st || {};
     if (st.scene !== 'intro' && st.prev !== 'intro') stopIntro();
     else if (st.scene !== 'intro' && (t - (st.t0 || 0)) > 450) stopIntro();
-    const tc = st.t0 || 0, fade = (t - tc) / 450;
+    const tc = st.t0 || 0, tr = ZTR_OF(st, st.scene), dur = tr === 'confetti' ? 900 : tr === 'flits' ? 550 : tr === 'cut' ? 1 : 450, fade = (t - tc) / dur;
     /* tekst aangepast terwijl de animatie loopt: oude tekst zacht laten overvloeien in de nieuwe (animatie loopt gewoon door) */
     const tx = st.tx && t - st.tx.t < 600 && !(st.prev && fade < 1) ? st.tx : null;
-    if (st.prev && fade < 1) {
+    if (st.prev && fade < 1 && tr === 'flits') {
+      scene(x, w, h, t, st, st.scene, tc);
+      x.save(); x.globalAlpha = 1 - eOut(clamp(fade, 0, 1)); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.restore();
+    } else if (st.prev && fade < 1 && tr === 'confetti') {
+      /* schuine veeg van links naar rechts met een rand van confetti */
+      const k = eOut(clamp(fade, 0, 1)), sl = h * 0.35, ex = lerp(-sl, w + sl, k);
+      scene(x, w, h, t, st, st.prev, st.prevT0 || 0);
+      x.save(); x.beginPath(); x.moveTo(0, 0); x.lineTo(ex + sl / 2, 0); x.lineTo(ex - sl / 2, h); x.lineTo(0, h); x.closePath(); x.clip(); scene(x, w, h, t, st, st.scene, tc); x.restore();
+      const s = h / 1080, cols = [R, O, GOLD, G, '#ffffff', '#ff6b9a'];
+      for (let i = 0; i < 160; i++) { const v = rnd(i), yy = v * h, bx = ex + sl / 2 - v * sl + (rnd(i + 1) - 0.5) * 90 * s, r = (6 + rnd(i + 2) * 10) * s;
+        x.save(); x.translate(bx, yy); x.rotate(rnd(i + 3) * 6 + t / 200); x.fillStyle = cols[i % cols.length]; x.fillRect(-r, -r * 0.45, r * 2, r * 0.9); x.restore(); }
+    } else if (st.prev && fade < 1 && tr !== 'cut') {
       scene(x, w, h, t, st, st.prev, st.prevT0 || 0);
       x.save(); x.globalAlpha = clamp(fade, 0, 1); scene(x, w, h, t, st, st.scene, tc); x.restore();
     } else if (tx) {
       scene(x, w, h, t, { ...st, ...tx.old }, st.scene, tc);
       x.save(); x.globalAlpha = eOut(clamp((t - tx.t) / 600, 0, 1)); scene(x, w, h, t, st, st.scene, tc); x.restore();
     } else scene(x, w, h, t, st, st.scene, tc);
+    /* oefenmodus: klein label in de hoek, zodat iedereen weet dat het een repetitie is */
+    if (st.oefen) { const s = h / 1080, pw = 250 * s, ph = 62 * s, px = 28 * s, py = 26 * s, a = 0.75 + 0.25 * Math.sin(t / 400);
+      x.save(); x.globalAlpha = a; x.fillStyle = '#c62828'; rrect(x, px, py, pw, ph, 12 * s); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 3 * s; x.stroke();
+      x.fillStyle = '#fff'; x.font = `700 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${6 * s}px`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('OEFENEN', px + pw / 2, py + ph / 2 + 2 * s); x.restore(); }
   }
-  window.ZaalAnim = { draw, SCENES, LOCS, ready, stopIntro, feed: null };
+  /* overgang per animatie: st.ztr = 'scene:type;scene:type' (type: fade, flits, confetti, cut) */
+  const ZTR = [['fade', 'Overvloeien'], ['flits', 'Witte flits'], ['confetti', 'Confetti-veeg'], ['cut', 'Direct']];
+  function ZTR_OF(st, sc) { const m = String(st.ztr || '').split(';').map((p) => p.split(':')).find((p) => p[0] === sc); return m && ZTR.some((z) => z[0] === m[1]) ? m[1] : 'fade'; }
+  window.ZaalAnim = { draw, SCENES, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null };
 })();

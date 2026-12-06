@@ -311,7 +311,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
 <h2>GRAPHICS</h2><div id="keys" class="grid k"></div>
 <h2>PRESENTATOREN</h2><div id="people" class="people"></div><p class="hint">LIVE = deze naam in beeld. +2 = tweede naam erbij (rechts). Nog eens +2 = weer weg.</p>
 <h2>ZAAL-TV</h2><div id="zaal" class="grid c5"></div>
-<div id="zordBar" class="grid" style="grid-template-columns:1fr;margin-top:6px"><button id="zOrd" data-zord="edit">⇅ VOLGORDE AANPASSEN</button></div>
+<div id="zordBar" class="grid" style="grid-template-columns:1fr 1fr;margin-top:6px"><button id="zOrd" data-zord="edit">⇅ VOLGORDE</button><button id="zOef" data-zoef="1">OEFENMODUS</button></div>
 <div id="zordEdit" hidden><p class="hint" id="zordHint" style="color:#f2b632">Tik een knop om hem op te pakken, tik daarna op de plek waar hij moet komen. De animaties starten niet zolang je aanpast.</p><div class="grid" style="grid-template-columns:2fr 1fr;margin-top:6px"><button data-zord="done" class="on">✓ KLAAR</button><button data-zord="reset">STANDAARD</button></div></div>
 <div id="zloc" class="grid c5" style="margin-top:6px"></div>
 <div id="zprins" class="vassign" hidden><input id="zName" type="text" maxlength="40" placeholder="Naam Jeugprins / Adjudant" aria-label="Naam"><button id="zNameGo">ZET NAAM</button></div>
@@ -614,7 +614,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     $('#people').innerHTML = ppl.length ? ppl.map(([n, f], i) => `<div class="person"><button data-p="${i}" class="${i === T.pcur ? 'on' : ''}">${i + 1}  ${esc(n || '(leeg)')}<small>${esc(f || '')}</small></button><button class="p2 ${i === T.pcur2 ? 'on' : ''}" data-p2="${i}" ${i === T.pcur ? 'disabled' : ''} aria-label="Als tweede naam erbij">+2</button><button class="lv ${i === T.pcur && T.keyers.dsk1 ? 'live' : ''}" data-pl="${i}">LIVE</button></div>`).join('') : '<div class="none">Voeg presentatoren toe op de regie bij Graphics › Naambalk</div>';
     const z = T.zaal || {};
     $('#zaal').innerHTML = zOrder().map(([k, n]) => `<button data-zs="${k}" class="zt ${zEdit ? (zPick === k ? 'pick' : '') : z.scene === k ? 'on' : ''}"><img src="thumbs/${k}.jpg" alt="" loading="lazy" decoding="async"><span>${n}</span></button>`).join('');
-    $('#zaal').classList.toggle('edit', zEdit); $('#zordBar').hidden = zEdit; $('#zordEdit').hidden = !zEdit;
+    { const ob = $('#zOef'); ob.classList.toggle('pgm', !!z.oefen); ob.textContent = z.oefen ? '● OEFENMODUS AAN' : 'OEFENMODUS'; } $('#zaal').classList.toggle('edit', zEdit); $('#zordBar').hidden = zEdit; $('#zordEdit').hidden = !zEdit;
     $('#zloc').innerHTML = z.scene === 'live' ? ZL.map((n, i) => `<button data-zl="${i}" class="${z.loc === i ? 'on' : ''}">${n}</button>`).join('') : '';
     $('#zprins').hidden = z.scene !== 'prins';
     document.body.classList.toggle('paired', $('#wait').hidden);
@@ -673,6 +673,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     const b = e.target.closest('button'); if (!b || b.id === 'go' || b.id === 'pAdd' || b.id === 'vGo' || b.id === 'zNameGo' || b.closest('nav.views') || b.closest('#vMore')) return;
     if (b.dataset.a && holdDone === b) { holdDone = null; return; } else if (b.dataset.a && danger(b.dataset.a)) { st('Houd de knop even ingedrukt (veiligheid)'); setTimeout(() => stNow(), 2500); return; }
     const d = b.dataset; lastBtn = b;
+    if (d.zoef) { send('zaalset', ['oefen', T && T.zaal && T.zaal.oefen ? '' : '1']); haptic(15); return; }
     if (d.zord) { if (d.zord === 'edit') { zEdit = true; zPick = ''; } else if (d.zord === 'done') { zEdit = false; zPick = ''; } else if (d.zord === 'reset' && confirm('Terug naar de standaardvolgorde?')) { zOrd = []; zSave(); zPick = ''; } haptic(15); render(); return; }
     if (zEdit && d.zs) {
       if (!zPick) zPick = d.zs;
