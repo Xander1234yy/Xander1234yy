@@ -177,6 +177,15 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
   #phoneBar .cut{background:#e9e9e9;color:#111}
   #phoneBar .pt{color:#f2b632}
 }
+button.ackok{box-shadow:inset 0 0 0 3px #3ddc84,0 0 12px rgba(61,220,132,.6)!important}
+button.acknok{box-shadow:inset 0 0 0 3px #ff5252,0 0 14px rgba(255,82,82,.7)!important}
+button.pauzeb{width:100%;margin:0 0 6px;height:44px;background:#2a2410;color:#f2b632;border:1px solid #5a4a12;font-weight:700;letter-spacing:.06em}
+button.pauzeb small{font-size:11px;opacity:.8;margin-left:6px}
+button.pauzeb.holding{background:#5a4a12}
+button.pauzeb.on{height:64px;background:#f2b632!important;color:#1a1000!important;animation:pz 1.4s steps(2) infinite}
+@keyframes pz{50%{background:#a07a14!important}}
+button.pauzeb.on small{color:#1a1000;opacity:.85}
+body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data-hap]):not([data-il]){opacity:.3;pointer-events:none}
 </style>
 </head>
 <body>
@@ -207,6 +216,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
       <div class="f"><button data-ac="slower">LANGZAMER</button><button data-ac="faster">SNELLER</button><button data-ac="smaller">A−</button><button data-ac="bigger">A+</button><button data-ac="mirror" id="prMirB">SPIEGELEN</button><button data-ac="voice" id="prVoB">🎤 VOLGT STEM</button></div>
       <div class="f"><button data-ac="prev">◀ VORIGE ACT</button><button data-ac="next">VOLGENDE ACT ▶</button><button id="prFull" class="fey2">AUTOCUE SCHERMVULLEND</button></div>
       <p class="hint">Schermvullend: zet deze iPad bij de presentator. Tik = start/pauze, schuif omhoog/omlaag = verder/terug. De tekst typ je op de regie (Graphics › Autocue).</p></div>
+    <div class="card"><h2>TRILLEN</h2><div class="f"><label>Bij elke tik</label><button data-hap="1" id="hapOn">AAN</button><button data-hap="0" id="hapOff">UIT</button></div><p class="hint">iPhone trilt kort bij elke tik. Groen randje om de knop = de regie heeft het ontvangen. Rood + 3× trillen = niet aangekomen, nog eens tikken. De iPad heeft geen trilmotor: daar zie je alleen het groene of rode randje.</p></div>
     <div class="card" id="padLockCard"><h2>DEZE IPAD OP SLOT</h2>
       <div class="f"><label>Vanzelf na</label><button data-il="1">1 min</button><button data-il="2">2 min</button><button data-il="5">5 min</button><button data-il="0">Nooit</button></div>
       <div class="f"><button id="padLockNow">🔒 NU OP SLOT</button></div>
@@ -277,6 +287,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
 </div>
 <div id="vCtl"><div class="cols"><div>
 <button class="big panic" data-a="panic" id="panic">NOOD: LOGO OP ALLES</button>
+<button class="big pauzeb" data-a="pauze" id="pauzeB">⏸ PAUZESTAND <small>(houd vast)</small></button>
 <div id="thumbs" class="thumbs off"><figure class="p"><img id="thP" alt="Programma"><canvas id="cvP" width="384" height="216"></canvas><figcaption>PROGRAMMA</figcaption></figure><figure class="v"><img id="thV" alt="Preview"><canvas id="cvV" width="384" height="216"></canvas><figcaption>PREVIEW</figcaption></figure></div>
 <video id="thVid" muted playsinline autoplay style="position:absolute;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 <div class="dbr" id="dbr"></div>
@@ -345,8 +356,40 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
 
   function send(a, v, extra) {
     if (!allowed || !sig) return;
-    out({ type: 'ctl', from: cid, a, v, ...extra });
-    if (!['tbar', 'thans', 'thice', 'lnans', 'lnice', 'stpong'].includes(a) && navigator.vibrate) navigator.vibrate(10);
+    const sendId = ['tbar', 'thans', 'thice', 'lnans', 'lnice', 'stpong'].includes(a) ? undefined : ackSeq + 1;
+    out({ type: 'ctl', from: cid, a, v, ...extra, ...(sendId ? { id: sendId } : {}) });
+    if (!['tbar', 'thans', 'thice', 'lnans', 'lnice', 'stpong'].includes(a)) {
+      haptic(10);
+      const id = ++ackSeq, b = lastBtn; lastBtn = null; msgId = id;
+      ackPend.set(id, b);
+      setTimeout(() => { if (!ackPend.has(id)) return; ackPend.delete(id); ackFlash(b, false); haptic([60, 60, 60, 60, 60]); st('⚠ Niet aangekomen bij de regie: nog eens proberen'); setTimeout(stNow, 3000); }, 2000);
+    }
+  }
+  /* ---------- trillen + ontvangstbewijs ----------
+     iPhone: trilt bij elke tik (Safari kan dat alleen via een verborgen schakelaar). iPad heeft geen trilmotor: daar kleurt de knop.
+     Groen randje = de regie heeft het ontvangen. Rood + 3× trillen = niet aangekomen (of alles staat op slot). */
+  let ackSeq = 0, msgId = 0, lastBtn = null; const ackPend = new Map();
+  let hapOn = true; try { hapOn = localStorage.getItem('regiebank-hap') !== '0'; } catch (e) {}
+  let hapLb = null;
+  function hapTick() {
+    if (!hapLb) { hapLb = document.createElement('label'); hapLb.setAttribute('aria-hidden', 'true'); hapLb.style.cssText = 'position:fixed;left:-200px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden'; const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1; hapLb.appendChild(i); document.body.appendChild(hapLb); }
+    try { hapLb.click(); } catch (e) { /* */ }
+  }
+  function haptic(p) {
+    if (!hapOn) return;
+    if (navigator.vibrate) { try { navigator.vibrate(p); } catch (e) {} return; }
+    const n = Array.isArray(p) ? Math.ceil(p.length / 2) : 1;
+    hapTick(); for (let k = 1; k < n; k++) setTimeout(hapTick, k * 130);
+  }
+  function ackFlash(b, ok) {
+    if (!b || !b.isConnected) return;
+    b.classList.remove('ackok', 'acknok'); void b.offsetWidth; b.classList.add(ok ? 'ackok' : 'acknok');
+    setTimeout(() => b.classList.remove('ackok', 'acknok'), ok ? 450 : 900);
+  }
+  function ackIn(m) {
+    const b = ackPend.get(m.id); if (!ackPend.has(m.id)) return; ackPend.delete(m.id);
+    ackFlash(b, m.ok !== false);
+    if (m.ok === false) { haptic([60, 60, 60, 60, 60]); st('⏸ Pauzestand: alles staat op slot'); setTimeout(stNow, 2500); }
   }
   /* hartslag: de regie ziet zo dat de iPad verbonden is (startcontrole) */
   const wantThumbs = () => document.visibilityState === 'visible' && !$('#vCtl').hidden;
@@ -369,7 +412,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
     if (!tbDrag) return;
     const range = tbv.clientHeight - th.offsetHeight, pos = Math.max(0, Math.min(1, tbDrag.pos + (e.clientY - tbDrag.y) / range));
     tP = tTop ? pos : 1 - pos;
-    if (tP >= 0.995) { tP = 1; tbSend(true); tbDrag = null; tTop = !tTop; tP = 0; tbHold = Date.now(); if (navigator.vibrate) navigator.vibrate(20); }
+    if (tP >= 0.995) { tP = 1; tbSend(true); tbDrag = null; tTop = !tTop; tP = 0; tbHold = Date.now(); haptic(20); }
     else tbSend(false);
     tbDraw();
   });
@@ -583,6 +626,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
       else if (D) el.innerHTML = `<button data-db="prev">‹</button><div class="dbt"><b>${D.idx + 1}/${D.n}</b> ${esc(D.t)}${D.next ? `<i>Hierna: ${esc(D.next)}</i>` : ''}${D.cue ? `<em class="cue">PVW ▸ ${esc(D.cue)}</em>` : ''}${D.sk ? `<i>${esc(D.sk)}</i>` : ''}${D.heard ? `<em>hoort: “${esc(D.heard.slice(-40))}”</em>` : ''}</div><button data-db="next">›</button><button data-db="mic" class="${D.listen ? 'mic on' : 'mic'}">🎤</button><button data-db="follow" class="${D.follow ? 'on' : ''}" title="Zaal-tv loopt mee">TV</button><button data-x="cue" class="${D.cueOn ? 'on' : ''}" title="Volgende beeld vanzelf klaar in preview">PVW</button>`;
       el.hidden = !D; }
     { const tb = $('#testBtn'); if (tb) { tb.textContent = T.test ? '■ TESTBEELD UIT' : 'TESTBEELD + PIEP'; tb.classList.toggle('on', !!T.test); } }
+    document.body.classList.toggle('pauze', !!T.pauze); { const z = $('#pauzeB'); z.classList.toggle('on', !!T.pauze); z.innerHTML = T.pauze ? '⏸ PAUZE UIT <small>(houd vast) · alles staat op slot</small>' : '⏸ PAUZESTAND <small>(houd vast)</small>'; }
     { const pb = $('#panic'); pb.classList.toggle('on', !!T.panic); pb.textContent = T.panic ? 'TERUG NAAR DE SHOW' : 'NOOD: LOGO OP ALLES'; }
     $('#recBtn').classList.toggle('on', !!T.rec); $('#rec').classList.toggle('on', !!T.rec);
     $('#ctStart').classList.toggle('on', !!T.count);
@@ -600,6 +644,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
     else if (m.type === 'pinask' && (m.to === cid || m.to === '*') && !LOCAL) hello();
     else if (m.type === 'deny' && m.to === cid) { allowed = false; $('#wait').hidden = false; $('#info').textContent = 'Geweigerd door de regie.'; }
     else if (m.type === 'request' && m.slot === 'all') hello();
+    else if (m.type === 'ack' && m.to === cid) ackIn(m);
     else if (m.type === 'tally' && m.bus) { T = m; lastT = Date.now(); if (allowed) { lostOff(); render(); } }
     else if (m.type === 'thoff' && m.to === cid && allowed) thOffer(m);
     else if (m.type === 'lnoff' && m.to === cid && allowed && !LOCAL) lnOffer(m);
@@ -611,7 +656,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.id === 'go' || b.id === 'pAdd' || b.id === 'vGo' || b.id === 'zNameGo' || b.closest('nav.views') || b.closest('#vMore')) return;
     if (b.dataset.a && holdDone === b) { holdDone = null; return; } else if (b.dataset.a && danger(b.dataset.a)) { st('Houd de knop even ingedrukt (veiligheid)'); setTimeout(() => stNow(), 2500); return; }
-    const d = b.dataset;
+    const d = b.dataset; lastBtn = b;
     if (d.set) { setV(d.set, d.set === 'lite' || d.set === 'macCam' ? d.val === '1' : d.set === 'fps' ? +d.val : d.val); return; }
     if (d.pdel !== undefined) { if (people && people.length > 1) { people.splice(+d.pdel, 1); sendPeople(); renderSet(); } return; }
     if (d.bus) send(d.bus, /^\d$/.test(d.s) ? +d.s : d.s);
@@ -628,7 +673,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
     else if (d.pl) send('person', +d.pl, { live: true });
     else if (d.sc !== undefined) send('scene', d.sc);
     else if (d.zs) send('zaal', d.zs);
-    else if (d.ztap !== undefined) { send('ptap', +d.ztap); if (navigator.vibrate) navigator.vibrate(15); }
+    else if (d.ztap !== undefined) { send('ptap', +d.ztap); haptic(15); }
     else if (d.zpm !== undefined) { send('zaalset', ['pman', d.zpm]); send('zaal', 'prins'); }
     else if (d.zl !== undefined) { send('zaalset', ['loc', +d.zl]); send('zaal', 'live'); }
     else if (d.x) send(d.x);
@@ -724,7 +769,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
     if (al && al.id !== cdSeen) {
       cdSeen = al.id; const el = $('#cdAl');
       el.innerHTML = `<b>${esc(al.title)}</b><span>${esc(al.sub)}</span>`; el.hidden = false;
-      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      haptic([200, 100, 200]);
       clearTimeout(cdRender.t); cdRender.t = setTimeout(() => { el.hidden = true; }, 12000);
     }
   }
@@ -748,13 +793,13 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
   /* ---------- verbinding bewaken: rode balk + vanzelf opnieuw verbinden ---------- */
   let lastT = 0, lastTh = 0, lostSince = 0, lastRe = 0, stTxt = '';
   const stNow = () => st(stTxt || (LOCAL ? 'Zelfde computer · verbonden' : `Regie ${room} · verbonden`));
-  function lostOff() { if (!lostSince) return; lostSince = 0; $('#lost').hidden = true; document.body.classList.remove('lost'); st('Weer verbonden ✓'); setTimeout(stNow, 2500); if (navigator.vibrate) navigator.vibrate([30, 60, 30]); }
+  function lostOff() { if (!lostSince) return; lostSince = 0; $('#lost').hidden = true; document.body.classList.remove('lost'); st('Weer verbonden ✓'); setTimeout(stNow, 2500); haptic([30, 60, 30]); }
   setInterval(() => {
     if (Date.now() - lastTh > 6000) $('#thumbs').classList.add('off');
     if (!allowed || !sig) return;
     const gap = Date.now() - lastT;
     if (gap < 7000) return;
-    if (!lostSince) { lostSince = Date.now(); document.body.classList.add('lost'); if (navigator.vibrate) navigator.vibrate(200); }
+    if (!lostSince) { lostSince = Date.now(); document.body.classList.add('lost'); haptic(200); }
     const s = Math.round((Date.now() - lostSince) / 1000);
     $('#lost').hidden = false; $('#lost').textContent = `⚠ VERBINDING MET DE REGIE WEG · opnieuw verbinden… (${s} s)`;
     hello(); ping();
@@ -764,12 +809,12 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
   /* eerder toegestaan? dan meteen verbinden, zonder op Verbinden te tikken */
   try { if (!LOCAL && room && localStorage.getItem('regiebank-ok') === room) setTimeout(() => $('#go').click(), 50); } catch (e) {}
   /* ---------- gevaarlijke knoppen vasthouden ---------- */
-  const danger = (a) => (a === 'ftb' && T && !T.ftb) || (a === 'rec' && T && T.rec);
+  const danger = (a) => (a === 'ftb' && T && !T.ftb) || (a === 'rec' && T && T.rec) || a === 'pauze';
   let holdT = 0, holdEl = null, holdDone = null;
   document.addEventListener('pointerdown', (e) => {
     const b = e.target.closest && e.target.closest('button[data-a]'); if (!b || !danger(b.dataset.a)) return;
     holdEl = b; b.classList.add('holding');
-    holdT = setTimeout(() => { b.classList.remove('holding'); holdDone = b; holdEl = null; if (navigator.vibrate) navigator.vibrate(40); send(b.dataset.a); setTimeout(() => { if (holdDone === b) holdDone = null; }, 1500); }, 700);
+    holdT = setTimeout(() => { b.classList.remove('holding'); holdDone = b; holdEl = null; haptic(40); lastBtn = b; send(b.dataset.a); setTimeout(() => { if (holdDone === b) holdDone = null; }, 1500); }, 700);
   });
   const holdStop = () => { clearTimeout(holdT); if (holdEl) holdEl.classList.remove('holding'); holdEl = null; };
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => document.addEventListener(ev, holdStop, true));
@@ -793,7 +838,9 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
   ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { if (!padLocked) lastTouch = Date.now(); }, { capture: true, passive: true }));
   setInterval(() => { if (idleMin > 0 && canLock() && !padLocked && Date.now() - lastTouch > idleMin * 60000) padLock(); }, 2000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && idleMin > 0 && Date.now() - lastTouch > idleMin * 60000) padLock(); });
-  function renderIdle() { document.querySelectorAll('[data-il]').forEach((b) => b.classList.toggle('on', +b.dataset.il === idleMin)); $('#padLockCard').hidden = LOCAL; $('#padLockNow').disabled = !pinh; }
+  document.addEventListener('click', (e) => { const h = e.target.closest && e.target.closest('[data-hap]'); if (!h) return; hapOn = h.dataset.hap === '1'; try { localStorage.setItem('regiebank-hap', hapOn ? '1' : '0'); } catch (er) {} renderHap(); if (hapOn) haptic(20); });
+  function renderHap() { $('#hapOn').classList.toggle('on', hapOn); $('#hapOff').classList.toggle('on', !hapOn); }
+  function renderIdle() { renderHap(); document.querySelectorAll('[data-il]').forEach((b) => b.classList.toggle('on', +b.dataset.il === idleMin)); $('#padLockCard').hidden = LOCAL; $('#padLockNow').disabled = !pinh; }
   document.querySelectorAll('[data-il]').forEach((b) => b.addEventListener('click', () => { idleMin = +b.dataset.il; try { localStorage.setItem('regiebank-idle', String(idleMin)); } catch (e) {} renderIdle(); }));
   $('#padLockNow').addEventListener('click', () => { if (pinh) padLock(); });
   renderIdle();

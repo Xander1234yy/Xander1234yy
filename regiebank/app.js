@@ -758,12 +758,20 @@ function openPanel() {
   const w = window.open(panelLink(), 'rbpanel', 'popup,width=1180,height=820');
   if (!w) toast('Venster geblokkeerd: sta pop-ups toe');
 }
+/* ontvangstbewijs naar de iPad/iPhone: die trilt of kleurt dan groen (of rood als het op slot zit) */
+function ctlAck(m, ok) {
+  const msg = { type: 'ack', to: m.from, id: m.id, ok };
+  try { if (m._dc) lnSend(m.from, msg); else if (m._bc) live.bc?.postMessage(msg); else live.sig?.send(msg); } catch (e) { /* */ }
+}
 function handleCtl(m) {
   const { a, v } = m;
   live.ctlLast = Date.now(); if (m.thumbs) live.thumbWant = Date.now();
   if (thCtl(m)) return;
   if (lnCtl(m)) return;
   if (a === 'ping') return;
+  if (a === 'pauze') { pauzeSet(v === undefined || v === null ? !live.pauze : !!v); if (m.id) ctlAck(m, true); return; }
+  if (live.pauze) { if (m.id) ctlAck(m, false); pauzeWarn(); sendTally(true); return; }
+  if (m.id) setTimeout(() => ctlAck(m, true), 0);
   if (ctlExtra(a, v)) { sendTally(true); return; }
   if (a === 'test') { testCard(!live.test); return; }
   if (['pvw', 'pgm'].includes(a)) act(a, typeof v === 'string' && /^\d$/.test(v) ? +v : v);
@@ -803,7 +811,7 @@ function sendTally(force) {
   const msg = {
     type: 'tally', pgm, pvw, names: S.inputs.map((x) => x.name),
     bus: { pgm: S.pgm, pvw: S.pvw }, pvwNo: SAFE.on && !hasSignal(S.pvw), keyers: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
-    ftb: S.ftb.on, panic: !!live.panic, test: !!live.test, ...(Date.now() - (live.ctlLast || 0) < 20000 && typeof ctlTally === 'function' ? ctlTally() : {}), db: typeof dbTally === 'function' ? dbTally() : null, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
+    ftb: S.ftb.on, panic: !!live.panic, pauze: !!live.pauze, test: !!live.test, ...(Date.now() - (live.ctlLast || 0) < 20000 && typeof ctlTally === 'function' ? ctlTally() : {}), db: typeof dbTally === 'function' ? dbTally() : null, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(curP() * 100) / 100, pt: !!live.pt, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
@@ -1434,6 +1442,7 @@ function drawZaal(x, w, h, a) {
   x.save(); x.globalAlpha = a; try { ZaalAnim.draw(x, w, h, Date.now(), S.zaal); } catch (e) { console.warn(e); } x.restore();
 }
 function zaalGo(scene) {
+  if (live.pauze) { pauzeWarn(); return; }
   if (!window.ZaalAnim?.SCENES.some(([k]) => k === scene)) return;
   const z = S.zaal; z.prev = z.scene; z.prevT0 = z.t0; z.scene = scene; z.t0 = Date.now();
   if (scene === 'prins') z.ptap = [];
@@ -1800,6 +1809,7 @@ function pickPerson(i) {
   logEv(`Naambalk: ${p.name || '(leeg)'}`); sendTally(); save();
 }
 function exec(a, v) {
+  if (live.pauze) { pauzeWarn(); return; }
   switch (a) {
     case 'pvw': setPvw(v); break;
     case 'pgm': if (S.pgm !== v && !guardLive(v)) break; setPgm(v); break;
@@ -1839,6 +1849,18 @@ function panic() {
   }
   renderPanic(); renderAll(); updateTbar(); sendTally(true);
 }
+/* pauzestand: logo op alles en alle knoppen op slot (regie, iPads, iPhones, toetsen) tot je hem weer uitzet */
+function pauzeWarn() { if (Date.now() - (live.pauzeWarnT || 0) > 2500) { live.pauzeWarnT = Date.now(); toast('Pauzestand: alles staat op slot. Zet eerst PAUZE UIT'); } }
+function pauzeSet(on) {
+  on = !!on; if (on === !!live.pauze) { renderPauze(); return; }
+  if (on) { if (!live.panic) panic(); live.pauze = true; logEv('PAUZESTAND aan: logo op alles, knoppen op slot'); toast('Pauzestand: logo op alles, alle knoppen op slot'); }
+  else { live.pauze = false; if (live.panic) panic(); logEv('Pauzestand uit: terug naar de show'); toast('Pauzestand uit: terug naar de show'); }
+  renderPauze(); sendTally(true);
+}
+function renderPauze() {
+  document.body.classList.toggle('pauze', !!live.pauze);
+  const b = $('#pauzeBtn'); if (b) { b.classList.toggle('on', !!live.pauze); b.textContent = live.pauze ? '⏸ PAUZE UIT' : '⏸ PAUZE'; }
+}
 function renderPanic() { const b = $('#panicBtn'); if (b) { b.classList.toggle('on', !!live.panic); b.textContent = live.panic ? 'TERUG NAAR SHOW' : 'NOOD: LOGO'; } }
 function act(a, v) {
   const r = live.mrec;
@@ -1856,6 +1878,7 @@ const tbar = $('#tbar'), thandle = $('.thandle', tbar);
 /* PREV TRANS: AUTO en de hendel spelen de overgang af op het previewscherm; programma blijft staan */
 const curP = () => (live.pt ? live.ptP || 0 : S.prog);
 function tbarSet(p) {
+  if (live.pauze) { pauzeWarn(); updateTbar(); return; }
   if (live.pt) { live.ptAuto = false; live.ptP = p; if (p >= 0.999) ptDone(); else updateTbar(); return; }
   if (S.prog === 0 && p > 0) { if (!guardLive(S.pvw)) { tbDrag = null; updateTbar(); return; } onAirStart(S.pvw); }
   S.auto = false; S.prog = p;
@@ -2335,6 +2358,7 @@ $$('.key[data-k]').forEach((b) => b.addEventListener('click', () => { const k = 
 $('#cutBtn').addEventListener('click', () => act('cut'));
 $('#autoBtn').addEventListener('click', () => act('auto'));
 $('#panicBtn').addEventListener('click', () => act('panic'));
+$('#pauzeBtn').addEventListener('click', () => pauzeSet(!live.pauze));
 $('#fullBtn').addEventListener('click', openFs);
 /* alleen beeld: de Mac toont alleen de multiview, bedienen doe je op de iPad (afstandsbediening) */
 function setMvOnly(on) {
@@ -3177,6 +3201,7 @@ const KB_ACTIONS = (() => {
   L.push(['db:next', 'Draaiboek volgende', 'Draaiboek'], ['db:prev', 'Draaiboek vorige', 'Draaiboek'], ['panic', 'NOODKNOP (logo op alles)', 'Overgang'], ['cut', 'CUT', 'Overgang'], ['auto', 'AUTO', 'Overgang'], ['ftb', 'FTB', 'Overgang'], ['tbar:+', 'T-bar omlaag', 'Overgang'], ['tbar:-', 'T-bar omhoog', 'Overgang']);
   STYLES.forEach(([v, n]) => L.push([`style:${v}`, n, 'Overgang']));
   L.push(['pt', 'PREV TRANS aan/uit', 'Overgang']);
+  L.push(['pauze', 'Pauzestand aan/uit', 'Overgang']);
   L.push(['ptap:1', '11 punten: volgend punt', 'Zaal-tv'], ['ptap:-1', '11 punten: punt terug', 'Zaal-tv']);
   L.push(['pr:play', 'Autocue start/pauze', 'Autocue'], ['pr:back', 'Autocue 10 s terug', 'Autocue'], ['pr:fwd', 'Autocue 10 s verder', 'Autocue'], ['pr:top', 'Autocue naar begin', 'Autocue'], ['pr:faster', 'Autocue sneller', 'Autocue'], ['pr:slower', 'Autocue langzamer', 'Autocue']);
   [0.5, 1, 2].forEach((r) => L.push([`rate:${r}`, `Duur ${String(r).replace('.', ',')} s`, 'Overgang']));
@@ -3231,6 +3256,7 @@ function keyHints() {
 }
 function kbRun(id) {
   const [a, v] = id.split(':');
+  if (live.pauze && a !== 'pauze') { pauzeWarn(); return; }
   if (a === 'pvw' || a === 'pgm') act(a, parseSrc(v));
   else if (['cut', 'auto', 'ftb', 'rec', 'replay', 'panic'].includes(a)) { if ((a === 'ftb' || a === 'rec') && !kbTwice(a)) return; act(a); }
   else if (a === 'tog') act(S[v].on ? 'off' : 'on', v);
@@ -3245,6 +3271,7 @@ function kbRun(id) {
   }
   else if (a === 'pt') ptToggle(!live.pt);
   else if (a === 'ptap') pTap(+v < 0 ? -1 : 1);
+  else if (a === 'pauze') pauzeSet(!live.pauze);
   else if (a === 'pr') prCtl(String(v));
   else if (a === 'still') still();
   else if (a === 'fs') { if ($('#fs').hidden) openFs(); else closeFs(); }
