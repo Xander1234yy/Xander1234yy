@@ -37,9 +37,9 @@ const S = {
   pres: { on: false, a: 0, mode: 'full', idx: 0, name: '', src: 'file' },
   count: { on: false, a: 0, label: 'We beginnen over', mins: 5, remain: 300, end: 0, running: false },
   brb: { on: false, a: 0, title: 'Zo terug', sub: 'De uitzending gaat zo verder', bg: '#101010' },
-  zaal: { on: false, a: 0, scene: 'logo', t0: 0, prev: '', prevT0: 0, loc: 0, act: '', rep: 'Freddy Flits & Sofie Sensatie', brief: 'Vastelaovend wordt afgeschaft!',
-    nieuws: 'Brief uit Den Haag: Vastelaovend in gevaar!', tl: 'Efkes later…', num: '11', pman: '', ptap: [], ptitle: 'Jeugprins', pname: '', aword: 'APPLAUS!', applaus: '', text: 'Merci vriewilligers!',
-    tgt: '14:11', post: 'En ’t bès verkleide kindj is…', mtitle: 'Klappemeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie van Vastelaovend-zaken · Den Haag', callIn: 0, credits: '' },
+  zaal: { on: false, a: 0, scene: 'logo', t0: 0, prev: '', prevT0: 0, loc: 0, act: '', rep: 'Freddy Flits & Sofie Sensatie', brief: 'Vastelaovend wurd aafgesjaf!',
+    nieuws: 'Brief uit Den Haag: Vastelaovend in gevaar!', tl: 'Efkes later…', num: '11', pman: '', ptap: [], ptitle: 'Jeugprins', pname: '', aword: 'APPLAUS!', applaus: '', text: 'Bedank alle vriewilligers van de jeugzitting',
+    tgt: '14:11', post: 'En ’t bès verkleide kindj is…', mtitle: 'Klappemeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie Vastelaoves Zaake · Den Haag', callIn: 0, credits: '' },
   audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
   macros: defMacros(),
   iso: false, res: '1080', gpu: true,
@@ -3841,6 +3841,15 @@ load();
     const M = { tl: ['Even later…', 'Efkes later…'], text: ['Bedankt vrijwilligers!', 'Merci vriewilligers!'], post: ['En de best verklede jongen of meisje is…', 'En ’t bès verkleide kindj is…'], mtitle: ['Applausmeter', 'Klappemeter'] };
     for (const k in M) if (z[k] === M[k][0]) z[k] = M[k][1];
     localStorage.setItem('regiebank-limb1', '1'); save();
+  } catch (e) { /* */ }
+})();
+/* spelling volgens de redactie (Jorg): oude standaardteksten bijwerken, eigen teksten blijven staan */
+(function limb2() {
+  try {
+    if (localStorage.getItem('regiebank-limb2')) return; const z = S.zaal;
+    const M = { brief: ['Vastelaovend wordt afgeschaft!', 'Vastelaovend wurd aafgesjaf!'], text: ['Merci vriewilligers!', 'Bedank alle vriewilligers van de jeugzitting'], csub: ['Ministerie van Vastelaovend-zaken · Den Haag', 'Ministerie Vastelaoves Zaake · Den Haag'] };
+    for (const k in M) if (z[k] === M[k][0]) z[k] = M[k][1];
+    localStorage.setItem('regiebank-limb2', '1'); save();
   } catch (e) { /* */ }
 })();
 /* ================= startcontrole ================= */
