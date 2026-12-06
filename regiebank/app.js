@@ -801,7 +801,7 @@ function sendTally(force) {
   for (let i = 0; i < N; i++) { if (onAirWeight(i) > 0) pgm.push(i); else if (involves(S.pvw, i)) pvw.push(i); }
   const msg = {
     type: 'tally', pgm, pvw, names: S.inputs.map((x) => x.name),
-    bus: { pgm: S.pgm, pvw: S.pvw }, keyers: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
+    bus: { pgm: S.pgm, pvw: S.pvw }, pvwNo: SAFE.on && !hasSignal(S.pvw), keyers: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
     ftb: S.ftb.on, panic: !!live.panic, test: !!live.test, ...(Date.now() - (live.ctlLast || 0) < 20000 && typeof ctlTally === 'function' ? ctlTally() : {}), db: typeof dbTally === 'function' ? dbTally() : null, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(curP() * 100) / 100, pt: !!live.pt, tTop: S.tFromTop,
@@ -1620,6 +1620,15 @@ function drawMv(t, gpu) {
     const lw = Math.max(2, w / 400);
     x.lineWidth = lw; x.strokeStyle = onPgm ? '#e0201b' : onPvw ? '#14a84b' : '#262626';
     x.strokeRect(c.x + lw / 2, c.y + lw / 2, c.w - lw, c.h - lw);
+    /* preview zonder beeld: knipperende rode rand + melding, vóórdat iemand op CUT drukt */
+    if (c.id === 'pvw' && SAFE.on && !hasSignal(S.pvw)) {
+      const on = Date.now() % 900 < 550, bw = lw * 4;
+      if (on) { x.lineWidth = bw; x.strokeStyle = '#ff1a1a'; x.strokeRect(c.x + bw / 2, c.y + bw / 2, c.w - bw, c.h - bw); }
+      const t1 = '⚠ GEEN BEELD', fs = ls * 1.6; x.font = `700 ${fs}px ${FONT}`;
+      const tw = x.measureText(t1).width + fs; x.fillStyle = on ? '#d00000' : '#7a0000'; x.fillRect(c.x + (c.w - tw) / 2, c.y + ls * 1.2, tw, fs * 1.6);
+      x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t1, c.x + c.w / 2, c.y + ls * 1.2 + fs * 0.8);
+      x.font = `500 ${ls}px ${FONT}`; x.fillStyle = '#ffb3b3'; x.fillText(`${srcName(S.pvw)}: ${noSigMsg(S.pvw) || 'geen signaal'}`, c.x + c.w / 2, c.y + ls * 1.2 + fs * 1.6 + ls * 0.8, c.w * 0.9);
+    }
     const name = c.id === 'pvw' ? 'PREVIEW' : c.id === 'pgm' ? 'PROGRAM' : `${c.id + 1}  ${S.inputs[c.id].name}`;
     label(x, name, c.x + c.w / 2, c.y + c.h - 4, num ? ls : ls * 1.2, num && onPgm ? '#c8141a' : num && onPvw ? '#0b8a3e' : null);
     const rep = num && live.replies[c.id];
@@ -1720,13 +1729,33 @@ function onAirStart(src) {
   }
 }
 function stopSting() { if (S.stingRun) { S.stingRun = false; live.sting?.el.pause(); } }
+/* ================= lege ingang blokkeren: geen zwart/"wacht op iPhone" per ongeluk live ================= */
+const SAFE = { on: (() => { try { return localStorage.getItem('regiebank-safe') !== '0'; } catch (e) { return true; } })() };
+function hasSignal(src) {
+  if (typeof src !== 'number') return true; /* SSRC, replay, zwart, testbeeld: bewust gekozen */
+  const inp = S.inputs[src]; if (!inp || inp.type === 'none') return false;
+  if (MEDIA_TYPES.includes(inp.type)) return !!srcReady(src);
+  return true;
+}
+live.blk = null;
+function guardLive(src) {
+  if (!SAFE.on || live.probe || hasSignal(src)) return true;
+  const k = String(src), now = Date.now(), b = live.blk;
+  if (b && b.k === k && now - b.t0 < 5000 && now - b.tl > 300) { live.blk = null; logEv(`Toch live zonder beeld: ${srcName(src)}`); return true; }
+  if (b && b.k === k && now - b.t0 < 5000) { b.tl = now; return false; }
+  live.blk = { k, t0: now, tl: now };
+  toast(`⚠ ${srcName(src)} heeft geen beeld: niet live gezet. Nog een keer drukken = toch live`);
+  logEv(`Geblokkeerd: ${srcName(src)} zonder beeld`);
+  return false;
+}
 function setPvw(src) { if (S.prog > 0) return; S.pvw = src; renderBuses(); }
 function setPgm(src) { if (live.test && src !== 'bars') { const t = live.test; live.test = null; try { t.o?.stop(); t.g?.disconnect(); } catch (e) { /* */ } $('#testBtn')?.classList.remove('on'); } stopSting(); S.prog = 0; S.auto = false; S.pgm = src; onAirStart(src); cueAfterCut(); renderBuses(); updateTbar(); logPgm(); }
-function cut() { if (live.test) testCard(false); stopSting(); const a = S.pgm; S.pgm = S.pvw; S.pvw = a; S.prog = 0; S.auto = false; onAirStart(S.pgm); cueAfterCut(); renderBuses(); updateTbar(); logPgm(); }
+function cut() { if (!guardLive(S.pvw)) return; if (live.test) testCard(false); stopSting(); const a = S.pgm; S.pgm = S.pvw; S.pvw = a; S.prog = 0; S.auto = false; onAirStart(S.pgm); cueAfterCut(); renderBuses(); updateTbar(); logPgm(); }
 function finishTrans() { stopSting(); const a = S.pgm; S.pgm = S.pvw; S.pvw = a; S.prog = 0; S.auto = false; S.tFromTop = !S.tFromTop; cueAfterCut(); renderBuses(); updateTbar(); logPgm(); }
 function auto() {
   if (live.pt) { if (S.prog > 0 || S.stingRun) return; if (live.ptP >= 0.999) live.ptP = 0; live.ptAuto = true; updateTbar(); return; }
   if (S.auto || S.stingRun) return;
+  if (S.prog === 0 && !guardLive(S.pvw)) return;
   if (S.trans.style === 'sting' && S.prog === 0) {
     if (live.sting?.ready) { const v = live.sting.el; v.currentTime = 0; v.play().catch(() => {}); S.stingRun = true; onAirStart(S.pvw); $('#autoBtn').classList.add('lit'); return; }
     toast('Kies eerst een stinger-video (Graphics › Overgang)');
@@ -1759,7 +1788,7 @@ function pickPerson(i) {
 function exec(a, v) {
   switch (a) {
     case 'pvw': setPvw(v); break;
-    case 'pgm': setPgm(v); break;
+    case 'pgm': if (S.pgm !== v && !guardLive(v)) break; setPgm(v); break;
     case 'cut': cut(); break;
     case 'panic': panic(); break;
     case 'auto': auto(); break;
@@ -1814,7 +1843,7 @@ const tbar = $('#tbar'), thandle = $('.thandle', tbar);
 const curP = () => (live.pt ? live.ptP || 0 : S.prog);
 function tbarSet(p) {
   if (live.pt) { live.ptAuto = false; live.ptP = p; if (p >= 0.999) ptDone(); else updateTbar(); return; }
-  if (S.prog === 0 && p > 0) onAirStart(S.pvw);
+  if (S.prog === 0 && p > 0) { if (!guardLive(S.pvw)) { tbDrag = null; updateTbar(); return; } onAirStart(S.pvw); }
   S.auto = false; S.prog = p;
   if (p >= 0.999) finishTrans(); else updateTbar();
 }
@@ -3049,6 +3078,7 @@ function renderOut() {
     <p class="note">Nodig als iPhone en iPad niet op hetzelfde wifi zitten. Gegevens krijg je bij een TURN-dienst (bijv. Cloudflare of Metered). Ze worden alleen op dit apparaat bewaard en naar toegestane iPhones gestuurd.</p>
   </div>
   <div class="card"><h3>Overig</h3>
+    <div class="row"><button class="sbtn ${SAFE.on ? 'on' : ''}" data-o="safe">Lege ingang blokkeren</button><span class="note">${SAFE.on ? 'Aan: een ingang zonder beeld gaat pas live als je nog een keer drukt; preview zonder beeld knippert rood' : 'Uit: alles gaat meteen live'}</span></div>
     <div class="row"><button class="sbtn ${FE.on ? 'on' : ''}" data-o="fe">Vier-ogen</button><span class="note">${FE.on ? 'Aan: herstellen, back-up terugzetten, andere show openen, showklok wissen, nieuwe koppelcode, code wijzigen en sneltoetsen terugzetten moeten ook op de iPad bevestigd worden (geen iPad = code typen)' : 'Uit: zware acties alleen op de regie bevestigen'}</span></div>
     <div class="row"><button class="sbtn" data-o="reset">Instellingen herstellen</button></div>
   </div>`;
@@ -3116,6 +3146,7 @@ $('#outForm').addEventListener('click', async (e) => {
     });
   }
   if (o === 'fe') feSet(!FE.on);
+  if (o === 'safe') { SAFE.on = !SAFE.on; try { localStorage.setItem('regiebank-safe', SAFE.on ? '1' : '0'); } catch (err) { /* */ } toast(SAFE.on ? 'Lege ingang blokkeren aan' : 'Lege ingang blokkeren uit'); logEv(`Lege ingang blokkeren ${SAFE.on ? 'aan' : 'uit'}`); renderOut(); sendTally(true); }
 });
 
 /* ================= toetsenbord (instelbaar) ================= */
@@ -3530,9 +3561,15 @@ function dbGo(i, why) {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 function dbListen(on) {
   DB_.listen = !!on; dbSave();
-  if (!SR) { if (on) toast('Meeluisteren werkt niet in deze browser (gebruik Safari of Chrome)'); DB_.listen = false; renderDb(); return; }
-  if (!on) { if (live.sr) { live.sr.onend = null; try { live.sr.stop(); } catch (e) { /* */ } live.sr = null; } renderDb(); sendTally(true); return; }
-  if (live.sr) return;
+  if (!SR && on) { toast('Meeluisteren werkt niet in deze browser (gebruik Safari of Chrome)'); DB_.listen = false; renderDb(); return; }
+  srEnsure(on ? 'Draaiboek luistert mee' : '');
+}
+/* één spraakherkenning voor draaiboek én autocue: loopt zolang één van beide hem nodig heeft */
+const srWant = () => !!(DB_.listen || live.prVoice);
+function srEnsure(msg) {
+  if (!SR) { renderDb(); return; }
+  if (!srWant()) { if (live.sr) { live.sr.onend = null; try { live.sr.stop(); } catch (e) { /* */ } live.sr = null; } renderDb(); sendTally(true); return; }
+  if (live.sr) { if (msg) toast(msg); renderDb(); sendTally(true); return; }
   const r = new SR(); live.sr = r;
   r.lang = 'nl-NL'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 3;
   r.onresult = (e) => {
@@ -3543,14 +3580,16 @@ function dbListen(on) {
     for (let k = e.resultIndex; k < e.results.length; k++) for (let a = 1; a < e.results[k].length; a++) alt += ' | ' + e.results[k][a].transcript;
     txt = txt.toLowerCase().trim(); if (!txt) return;
     live.heard = txt.slice(-60); live.heardT = Date.now(); renderDbHeard();
+    if (live.prVoice) prHear(txt, alt);
+    if (!DB_.listen) return;
     /* alleen vooruit kijken (de volgende 3 onderdelen), zodat een woord van eerder hem niet terugzet */
     for (let j = DB_.idx + 1; j <= Math.min(DRAAIBOEK.length - 1, DB_.idx + 3); j++) {
       if (dbMatch(alt.toLowerCase(), dbWords(j))) { if (Date.now() - (live.dbHeardGo || 0) > 8000) { live.dbHeardGo = Date.now(); dbGo(j, 'gehoord'); } break; }
     }
   };
-  r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Microfoon niet toegestaan: sta hem toe om mee te luisteren'); live.sr = null; DB_.listen = false; dbSave(); renderDb(); } };
-  r.onend = () => { if (live.sr === r && DB_.listen) setTimeout(() => { try { r.start(); } catch (e) { /* */ } }, 300); };
-  try { r.start(); toast('Draaiboek luistert mee'); } catch (e) { /* */ }
+  r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Microfoon niet toegestaan: sta hem toe om mee te luisteren'); live.sr = null; DB_.listen = false; live.prVoice = false; dbSave(); renderDb(); } };
+  r.onend = () => { if (live.sr === r && srWant()) setTimeout(() => { try { r.start(); } catch (e) { /* */ } }, 300); };
+  try { r.start(); if (msg) toast(msg); } catch (e) { /* */ }
   renderDb(); sendTally(true);
 }
 function dbTally() { const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1]; return { probe: live.probe ? `${live.probe.inf ? '∞ ' + cdFmt(Date.now() - live.probe.t0) : Math.round((Date.now() - live.probe.t0) / 1000) + ' s'} · ${live.probe.step}` : '', probeInf: !!live.probe?.inf, probeBad: live.probeRep && !live.probe ? live.probeRep.rep.filter((r) => !r[0]).map((r) => r[1]) : null, idx: DB_.idx, n: DRAAIBOEK.length, t: it.t, note: it.n, next: nx ? nx.t : '', sk: showText(true), follow: DB_.follow, listen: !!(DB_.listen && live.sr), can: !!SR, heard: Date.now() - live.heardT < 8000 ? live.heard : '', list: DRAAIBOEK.map((x) => x.t), cue: (() => { const c = cueNext(); return c ? `${c.i + 1} ${c.name}${c.later ? ` (${c.item})` : ''}` : ''; })(), cueOn: !!(CUE && CUE.on) }; }
@@ -4120,7 +4159,7 @@ function prSet(pos, run) { const P = live.pr; P.base = Math.max(0, Math.min(prTe
 function prSwitch(i) { live.pr.i = clamp(i | 0, 0, DRAAIBOEK.length - 1); prSet(0, false); }
 function prState() {
   const i = live.pr.i;
-  return { i, title: DRAAIBOEK[i]?.t || '', txt: prText(i).slice(0, 12000), pos: Math.round(prPos() * 10) / 10, run: live.pr.run, wpm: PR.wpm, size: PR.size, mirror: PR.mirror, at: Date.now() };
+  return { i, title: DRAAIBOEK[i]?.t || '', txt: prText(i).slice(0, 12000), pos: Math.round(prPos() * 10) / 10, run: live.pr.run, wpm: PR.wpm, size: PR.size, mirror: PR.mirror, voice: !!live.prVoice, at: Date.now() };
 }
 let prBc = null; try { prBc = new BroadcastChannel('regiebank-prompt'); prBc.onmessage = (e) => { if (e.data?.type === 'ctl') prCtl(String(e.data.v)); else if (e.data?.type === 'hello') prPush(); }; } catch (e) { /* */ }
 function prPush() { try { prBc?.postMessage({ type: 'state', ...prState() }); } catch (e) { /* */ } sendTally(true); if (paneOn('keys')) prCardSync(); }
@@ -4138,8 +4177,50 @@ function prCtl(v) {
   else if (v === 'follow') { PR.follow = !PR.follow; prSave(); if (PR.follow) prSwitch(DB_.idx); else prPush(); }
   else if (v === 'next' || v === 'prev') prSwitch(live.pr.i + (v === 'next' ? 1 : -1));
   else if (v === 'win') prWin();
+  else if (v === 'voice') {
+    if (!SR) { toast('Stem volgen werkt niet in deze browser (gebruik Chrome of Safari op de regie-laptop)'); return; }
+    PR.voice = live.prVoice = !live.prVoice; prSave(); if (live.prVoice) prSet(prPos(), false);
+    srEnsure(live.prVoice ? 'Autocue volgt de stem van de presentator (microfoon van de regie-laptop)' : ''); prPush();
+    if (paneOn('keys')) renderKeysPane();
+  }
   if (paneOn('keys') && ['follow', 'mirror', 'next', 'prev'].includes(v)) renderKeysPane();
 }
+/* autocue volgt de stem: de laatst gehoorde woorden zoeken in de tekst vlak rond de leesregel */
+live.prVoice = !!PR.voice;
+let prWc = { txt: null, w: [] };
+function prWordList() {
+  const t = prText(); if (prWc.txt === t) return prWc.w;
+  const w = []; const re = /\S+/g; let m;
+  while ((m = re.exec(t))) { const n = dbNorm(m[0]).trim().replace(/ /g, ''); w.push({ n, c: m.index, e: m.index + m[0].length }); }
+  prWc = { txt: t, w }; return w;
+}
+const prEq = (a, b) => !!a && !!b && (a === b || (a.length >= 4 && b.length >= 4 && dbLev(a, b) <= 1) || (a.length >= 7 && dbLev(a, b) <= 2));
+function prHear(txt, alt) {
+  const W = prWordList(); if (!W.length) return;
+  const H0 = dbNorm(txt).trim().split(' ').filter(Boolean).slice(-7); if (!H0.length) return;
+  const pos = prPos(); let ci = W.findIndex((w) => w.e > pos); if (ci < 0) ci = W.length - 1;
+  /* varianten: zoals gehoord, laatste twee woorden aan elkaar ("dans groep" = "dansgroep"), of het laatste (half verstane) woord weglaten */
+  const vars = [H0];
+  if (H0.length >= 2) vars.push([...H0.slice(0, -2), H0[H0.length - 2] + H0[H0.length - 1]]);
+  if (H0.length >= 3) vars.push(H0.slice(0, -1));
+  if (H0.length >= 4) vars.push(H0.slice(0, -2));
+  for (const H of vars) { const r = prFind(W, H, ci); if (r) { const np = W[r].e + 1; if (Math.abs(np - pos) >= 1) { live.prHeardT = Date.now(); prSet(np, false); } return; } }
+}
+function prFind(W, H, ci) {
+  let best = -1, bs = 0;
+  for (let j = Math.max(0, ci - 4); j <= Math.min(W.length - 1, ci + 30); j++) {
+    if (!prEq(H[H.length - 1], W[j].n)) continue;
+    /* hoeveel van de woorden daarvoor kloppen ook (in volgorde, een woord overslaan mag) */
+    let sc = 1, wk = j - 1;
+    for (let h = H.length - 2; h >= 0 && wk >= 0; h--) { for (let d = 0; d < 3 && wk - d >= 0; d++) if (prEq(H[h], W[wk - d].n)) { sc++; wk = wk - d - 1; break; } }
+    if (sc > bs || (sc === bs && Math.abs(j - ci) < Math.abs(best - ci))) { bs = sc; best = j; }
+  }
+  if (best < 0) return null;
+  const ok = bs >= 2 || (W[best].n.length >= 6 && best - ci <= 6 && best >= ci - 1);
+  return ok ? best : null;
+}
+
+if (live.prVoice) setTimeout(() => srEnsure(''), 1500);
 /* einde van de tekst: stoppen */
 setInterval(() => { if (live.pr.run && prPos() >= prText().length) prSet(prText().length, false); }, 250);
 async function prWin() {
@@ -4158,8 +4239,9 @@ function promptCard() {
     <div class="row"><button class="sbtn ${P.run ? 'on' : ''}" data-pr="play" id="prPlay">${P.run ? '❚❚ Pauze' : '▶ Start'}</button><button class="sbtn" data-pr="top">⏮ Begin</button><button class="sbtn" data-pr="back">−10 s</button><button class="sbtn" data-pr="fwd">+10 s</button></div>
     <div class="row"><label>Snelheid</label><button class="sbtn" data-pr="slower">−</button><span class="val" id="prWpm" style="min-width:80px">${PR.wpm} w/min</span><button class="sbtn" data-pr="faster">+</button></div>
     <div class="row"><label>Letters</label><button class="sbtn" data-pr="smaller">A−</button><button class="sbtn" data-pr="bigger">A+</button><button class="sbtn ${PR.mirror ? 'on' : ''}" data-pr="mirror">Spiegelen</button><button class="sbtn ${PR.follow ? 'on' : ''}" data-pr="follow">Volgt draaiboek</button></div>
+    <div class="row"><button class="sbtn ${live.prVoice ? 'on' : ''}" data-pr="voice">🎤 Volgt stem</button><span class="note">${live.prVoice ? (live.sr ? 'Luistert mee: de tekst schuift met de presentator mee' : 'Microfoon start…') : 'De tekst schuift mee met wat de presentator zegt (microfoon van deze laptop)'}</span></div>
     <div class="row"><button class="sbtn" data-pr="win">Autocue-scherm openen</button></div>
-    <p class="note">Eigen scherm voor de presentator: <b>Autocue-scherm openen</b> (tweede scherm of tv) of op een iPad <b>MEER › AUTOCUE</b>. Spiegelen = voor een autocue-glas. "Volgt draaiboek" = bij een nieuwe act komt meteen de tekst van die act klaar. Sneltoetsen: tabblad Toetsen.</p>
+    <p class="note">Meerdere presentatoren: begin een regel met de naam in HOOFDLETTERS en een dubbele punt, bv. <b>FREDDY:</b> of <b>SOFIE:</b>. Elke naam krijgt een eigen kleur. Eigen scherm voor de presentator: <b>Autocue-scherm openen</b> (tweede scherm of tv) of op een iPad <b>MEER › AUTOCUE</b>. Spiegelen = voor een autocue-glas. "Volgt draaiboek" = bij een nieuwe act komt meteen de tekst van die act klaar. Sneltoetsen: tabblad Toetsen.</p>
   </div>`;
 }
 /* kleine updates zonder het hele paneel opnieuw te tekenen */
@@ -4601,6 +4683,6 @@ navigator.mediaDevices?.addEventListener?.('devicechange', async () => { await l
 window.addEventListener('beforeunload', (e) => { if (live.recorder || live.whip) { e.preventDefault(); e.returnValue = ''; } });
 if (!navigator.mediaDevices?.getUserMedia) toast('Camera vereist https');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__rb = { S, live, act, exec, DB, openWin };
+window.__rb = { S, live, act, exec, DB, openWin, PR };
 Object.defineProperty(window, 'regiebankZaal', { get: () => S.zaal });
 }

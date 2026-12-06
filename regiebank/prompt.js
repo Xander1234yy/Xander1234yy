@@ -7,7 +7,8 @@ window.RBPrompt = function RBPrompt(root) {
     const st = document.createElement('style'); st.id = 'rbp-css';
     st.textContent = `.rbp{position:relative;overflow:hidden;background:#000;color:#fff;user-select:none;-webkit-user-select:none}
 .rbp .rbp-in{position:absolute;left:6%;right:6%;top:0;will-change:transform;font:600 1em/1.35 -apple-system,"Segoe UI",system-ui,sans-serif;white-space:pre-wrap;word-wrap:break-word}
-.rbp .rbp-in .w{transition:color .25s}
+.rbp .rbp-in .w{transition:color .25s;color:var(--c,#fff)}
+.rbp .rbp-in .w.spk{color:var(--k,#fff);font-weight:800;letter-spacing:.04em}
 .rbp .rbp-in .w.done{color:#8a8a8a}
 .rbp .rbp-line{position:absolute;left:0;right:0;height:0;border-top:2px solid rgba(255,152,0,.55);pointer-events:none}
 .rbp .rbp-arrow{position:absolute;left:1.2%;width:0;height:0;border:.45em solid transparent;border-left:.7em solid #ff9800;transform:translateY(-50%);pointer-events:none}
@@ -20,17 +21,29 @@ window.RBPrompt = function RBPrompt(root) {
   const arrow = document.createElement('div'); arrow.className = 'rbp-arrow';
   const empty = document.createElement('div'); empty.className = 'rbp-empty';
   root.append(inner, line, arrow, empty);
-  let txt = null, words = [], lines = [], dirty = true, lastW = 0, lastSize = 0, total = 0, lastDone = -1;
+  let txt = null, words = [], lines = [], dirty = true, lastW = 0, lastSize = 0, total = 0, lastDone = -1, shown = null;
+  /* meerdere presentatoren: regel die begint met NAAM: (hoofdletters) = vanaf daar zijn/haar kleur */
+  const SPK = [['#4fc3f7', '#d4efff'], ['#ff6fb5', '#ffdcee'], ['#69e07a', '#dbf7df'], ['#ffd54f', '#fff2c7'], ['#b388ff', '#ebe0ff'], ['#ffab40', '#ffe7c7']];
+  const SPK_RE = /(^|\n)[ \t]*([A-ZÀ-Ý][A-ZÀ-Ý0-9'.&-]*(?: [A-ZÀ-Ý][A-ZÀ-Ý0-9'.&-]*){0,2}):/g;
   const READ = 0.3; /* leesregel op 30% van boven */
   function setText(t, emptyMsg) {
     t = String(t || '');
     empty.textContent = t.trim() ? '' : (emptyMsg || 'Geen tekst');
     if (t === txt) return;
-    txt = t; inner.textContent = ''; words = [];
+    txt = t; inner.textContent = ''; words = []; shown = null;
+    /* sprekers zoeken: [begin naam, einde dubbele punt, kleur] */
+    const spk = [], names = {}; let sm; SPK_RE.lastIndex = 0;
+    while ((sm = SPK_RE.exec(t))) { const nm = sm[2]; if (!(nm in names)) names[nm] = Object.keys(names).length % SPK.length; const a = sm.index + sm[1].length + (sm[0].length - sm[1].length - nm.length - 1); spk.push([a, a + nm.length + 1, SPK[names[nm]]]); }
+    let si = -1;
     const re = /(\s+)|(\S+)/g; let m, c = 0; const frag = document.createDocumentFragment();
     while ((m = re.exec(t))) {
       if (m[1]) frag.appendChild(document.createTextNode(m[1]));
-      else { const s = document.createElement('span'); s.className = 'w'; s.textContent = m[2]; frag.appendChild(s); words.push({ el: s, c }); }
+      else {
+        while (si + 1 < spk.length && spk[si + 1][0] <= c) si++;
+        const s = document.createElement('span'); s.className = 'w'; s.textContent = m[2];
+        if (si >= 0) { const [a, b, col] = spk[si]; if (c >= a && c < b) { s.classList.add('spk'); s.style.setProperty('--k', col[0]); } else s.style.setProperty('--c', col[1]); }
+        frag.appendChild(s); words.push({ el: s, c });
+      }
       c += m[0].length;
     }
     total = c; inner.appendChild(frag); dirty = true; lastDone = -1;
@@ -56,7 +69,10 @@ window.RBPrompt = function RBPrompt(root) {
     if (fs !== lastSize || w !== lastW) { root.style.fontSize = fs + 'px'; lastSize = fs; lastW = w; dirty = true; }
     root.classList.toggle('mirror', !!mirror);
     if (dirty) measure();
-    const ry = h * READ, y = yOf(Math.max(0, pos));
+    /* zacht naar de nieuwe plek glijden (stem volgen of terugspoelen springt anders); grote sprongen meteen */
+    pos = Math.max(0, pos);
+    if (shown === null || Math.abs(pos - shown) > 400) shown = pos; else shown += (pos - shown) * 0.18;
+    const ry = h * READ, y = yOf(shown);
     inner.style.transform = `translateY(${Math.round(ry - y - fs * 0.6)}px)${mirror ? ' scaleX(-1)' : ''}`;
     line.style.top = `${ry}px`; arrow.style.top = `${ry}px`;
     /* gelezen woorden iets grijzer */
