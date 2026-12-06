@@ -1275,7 +1275,7 @@
     crowd(x, w, h, t, '#05030a', 0.85, { n: 34, clap: true, hop: 6, hopH: 8, rise: 30 * s });
     burst(x, w, h, t, st.t0 + ARR * 1000, 100, 0, h, -1.0, 51); burst(x, w, h, t, st.t0 + ARR * 1000, 100, w, h, -Math.PI + 1.0, 52);
     if (u > ARR + 0.4) rain(x, w, h, t, 45);
-    actRibbon(x, w, h * 3.08, u - 0.6, 'OPGERIG  &  BAEKER HOFKAPEL', '#b8860b', s);
+    actRibbon(x, w, h * 3.08, u - 0.6, 'BAEKER POTTENTAOTE  &  BAEKER HOFKAPEL', '#b8860b', s);
     vignette(x, w, h, 0.45);
     const ir = seg(u, 0, 0.6); if (ir < 1) { x.save(); x.fillStyle = '#000'; x.beginPath(); x.rect(0, 0, w, h); const irr = Math.max(1, eOut(ir) * w * 0.8); x.moveTo(w / 2 + irr, h * 0.45); x.arc(w / 2, h * 0.45, irr, 0, Math.PI * 2, true); x.fill('evenodd'); x.restore(); }
   };
