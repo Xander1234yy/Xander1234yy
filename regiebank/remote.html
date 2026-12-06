@@ -25,6 +25,8 @@ button small{display:block;font-weight:400;font-size:10px;color:#999;overflow:hi
 button.pgm{background:var(--red);color:#fff}button.pgm small{color:#fde}
 button.pvw{background:var(--green);color:#fff}button.pvw small{color:#dfe}
 button.on{background:var(--amber);color:#1a1000}
+#zaal.edit button{outline:2px dashed #666;outline-offset:-5px}
+#zaal.edit button.pick{outline:3px solid #f2b632;transform:scale(1.05);background:#4a3a10;color:#ffd77a}
 button.big{height:64px;font-size:17px}
 div.dbr{display:flex;gap:6px;align-items:stretch;margin:0 0 6px}div.dbr button{min-width:52px;height:auto;font-size:20px}div.dbr button.mic.on{background:#d32f2f;color:#fff}
 div.dbr .dbt{flex:1;min-width:0;background:#15120c;border:1px solid #3a3020;border-radius:4px;padding:6px 10px;font:700 15px 'IBM Plex Sans Condensed',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#f3ead2;display:flex;flex-direction:column;gap:2px}
@@ -305,6 +307,8 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
 <h2>GRAPHICS</h2><div id="keys" class="grid k"></div>
 <h2>PRESENTATOREN</h2><div id="people" class="people"></div><p class="hint">LIVE = deze naam in beeld. +2 = tweede naam erbij (rechts). Nog eens +2 = weer weg.</p>
 <h2>ZAAL-TV</h2><div id="zaal" class="grid c5"></div>
+<div id="zordBar" class="grid" style="grid-template-columns:1fr;margin-top:6px"><button id="zOrd" data-zord="edit">⇅ VOLGORDE AANPASSEN</button></div>
+<div id="zordEdit" hidden><p class="hint" id="zordHint" style="color:#f2b632">Tik een knop om hem op te pakken, tik daarna op de plek waar hij moet komen. De animaties starten niet zolang je aanpast.</p><div class="grid" style="grid-template-columns:2fr 1fr;margin-top:6px"><button data-zord="done" class="on">✓ KLAAR</button><button data-zord="reset">STANDAARD</button></div></div>
 <div id="zloc" class="grid c5" style="margin-top:6px"></div>
 <div id="zprins" class="vassign" hidden><input id="zName" type="text" maxlength="40" placeholder="Naam Jeugprins / Adjudant" aria-label="Naam"><button id="zNameGo">ZET NAAM</button></div>
 <div id="zpts" hidden><div class="grid" style="grid-template-columns:1fr 1fr;margin-top:6px"><button data-zpm="" id="zpmA">AUTOMATISCH</button><button data-zpm="1" id="zpmM">ZELF KLIKKEN</button></div>
@@ -370,6 +374,11 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
      iPhone: trilt bij elke tik (Safari kan dat alleen via een verborgen schakelaar). iPad heeft geen trilmotor: daar kleurt de knop.
      Groen randje = de regie heeft het ontvangen. Rood + 3× trillen = niet aangekomen (of alles staat op slot). */
   let ackSeq = 0, msgId = 0, lastBtn = null; const ackPend = new Map();
+  /* eigen volgorde van de zaal-tv-knoppen (per toestel bewaard) */
+  let zEdit = false, zPick = '', zOrd = [];
+  try { zOrd = JSON.parse(localStorage.getItem('regiebank-zorder') || '[]'); if (!Array.isArray(zOrd)) zOrd = []; } catch (e) { zOrd = []; }
+  function zOrder() { const m = new Map(ZS), out = zOrd.filter((k) => m.has(k)).map((k) => [k, m.get(k)]); for (const z of ZS) if (!out.some((o) => o[0] === z[0])) out.push(z); return out; }
+  function zSave() { try { localStorage.setItem('regiebank-zorder', JSON.stringify(zOrd)); } catch (e) {} }
   let hapOn = true; try { hapOn = localStorage.getItem('regiebank-hap') !== '0'; } catch (e) {}
   let hapLb = null;
   function hapTick() {
@@ -599,7 +608,8 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     const ppl = T.people || [];
     $('#people').innerHTML = ppl.length ? ppl.map(([n, f], i) => `<div class="person"><button data-p="${i}" class="${i === T.pcur ? 'on' : ''}">${i + 1}  ${esc(n || '(leeg)')}<small>${esc(f || '')}</small></button><button class="p2 ${i === T.pcur2 ? 'on' : ''}" data-p2="${i}" ${i === T.pcur ? 'disabled' : ''} aria-label="Als tweede naam erbij">+2</button><button class="lv ${i === T.pcur && T.keyers.dsk1 ? 'live' : ''}" data-pl="${i}">LIVE</button></div>`).join('') : '<div class="none">Voeg presentatoren toe op de regie bij Graphics › Naambalk</div>';
     const z = T.zaal || {};
-    $('#zaal').innerHTML = ZS.map(([k, n]) => `<button data-zs="${k}" class="${z.scene === k ? 'on' : ''}">${n}</button>`).join('');
+    $('#zaal').innerHTML = zOrder().map(([k, n]) => `<button data-zs="${k}" class="${zEdit ? (zPick === k ? 'pick' : '') : z.scene === k ? 'on' : ''}">${n}</button>`).join('');
+    $('#zaal').classList.toggle('edit', zEdit); $('#zordBar').hidden = zEdit; $('#zordEdit').hidden = !zEdit;
     $('#zloc').innerHTML = z.scene === 'live' ? ZL.map((n, i) => `<button data-zl="${i}" class="${z.loc === i ? 'on' : ''}">${n}</button>`).join('') : '';
     $('#zprins').hidden = z.scene !== 'prins';
     document.body.classList.toggle('paired', $('#wait').hidden);
@@ -658,6 +668,13 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     const b = e.target.closest('button'); if (!b || b.id === 'go' || b.id === 'pAdd' || b.id === 'vGo' || b.id === 'zNameGo' || b.closest('nav.views') || b.closest('#vMore')) return;
     if (b.dataset.a && holdDone === b) { holdDone = null; return; } else if (b.dataset.a && danger(b.dataset.a)) { st('Houd de knop even ingedrukt (veiligheid)'); setTimeout(() => stNow(), 2500); return; }
     const d = b.dataset; lastBtn = b;
+    if (d.zord) { if (d.zord === 'edit') { zEdit = true; zPick = ''; } else if (d.zord === 'done') { zEdit = false; zPick = ''; } else if (d.zord === 'reset' && confirm('Terug naar de standaardvolgorde?')) { zOrd = []; zSave(); zPick = ''; } haptic(15); render(); return; }
+    if (zEdit && d.zs) {
+      if (!zPick) zPick = d.zs;
+      else if (zPick === d.zs) zPick = '';
+      else { const keys = zOrder().map((o) => o[0]), from = keys.indexOf(zPick), to = keys.indexOf(d.zs); keys.splice(from, 1); keys.splice(to, 0, zPick); zOrd = keys; zSave(); zPick = ''; }
+      haptic(15); render(); return;
+    }
     if (d.set) { setV(d.set, d.set === 'lite' || d.set === 'macCam' ? d.val === '1' : d.set === 'fps' ? +d.val : d.val); return; }
     if (d.pdel !== undefined) { if (people && people.length > 1) { people.splice(+d.pdel, 1); sendPeople(); renderSet(); } return; }
     if (d.bus) send(d.bus, /^\d$/.test(d.s) ? +d.s : d.s);
