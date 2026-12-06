@@ -265,7 +265,7 @@
   /* ALLEWIEL! – drie keer, met confetti */
   SC.allewiel = (x, w, h, t, st, u) => {
     const sec = t / 1000, beats = [0.15, 0.8, 1.45], cols = [R, GOLD, G];
-    part(x, 'ring', w / 2 - (0.2765 + 0.20925) * h * 1.7, h * 0.47 - (0.1745 + 0.22025) * h * 1.7, h * 1.7, { r: sec * 0.25, a: 0.9 * eOut(seg(u, 0, 0.6)) });
+    { const ka = eOut(seg(u, 0, 0.6)); x.save(); x.globalAlpha *= ka; rays(x, w / 2, h * 0.47, Math.hypot(w, h), t, 22, 'rgba(232,121,30,.10)', 1); x.restore(); }
     let bi = -1; beats.forEach((b, i) => { if (u >= b) bi = i; });
     if (bi >= 0) {
       const lb = u - beats[bi], k = eBack(seg(lb, 0, 0.35)), sh = Math.max(0, 1 - lb / 0.4) * h * 0.02;
@@ -1227,7 +1227,7 @@
   /* eigen tekst */
   SC.tekst = (x, w, h, t, st, u) => {
     const s = h / 1080, L = h * 1.9;
-    part(x, 'ring', w / 2 - 0.4858 * L, h / 2 - 0.3948 * L, L, { r: t / 1000 * 0.08, a: 0.25 });
+    rays(x, w / 2, h * 0.46, Math.hypot(w, h), t, 22, 'rgba(232,121,30,.07)', 1);
     const k = eBack(seg(u, 0.1, 0.6)), f = fit(x, st.text || 'Merci!', w * 0.84, h * 0.6, h * 0.22);
     if (k > 0) f.L.forEach((l, i) => slab(x, l, w / 2, h * 0.46 + (i - (f.L.length - 1) / 2) * f.size * 1.08, f.size, i % 2 ? O : R, { s: lerp(1.6, 1, k), r: -0.03 }));
     const L2 = h * 1.1; part(x, 'sub', w / 2 - (0.2535 + 0.246) * L2, h * 0.88 - 0.9265 * L2, L2, { a: eOut(seg(u, 0.6, 1)) });
@@ -1317,9 +1317,20 @@
   }
   function skyTint(x, w, h, top, bot, a) { const g = x.createLinearGradient(0, 0, 0, h * 0.75); g.addColorStop(0, top); g.addColorStop(1, bot || 'rgba(255,255,255,0)'); x.save(); x.globalAlpha *= a; x.fillStyle = g; x.fillRect(0, 0, w, h * 0.75); x.restore(); }
   /* mensen (publiek / polonaise): silhouetjes, bewegen met de tijd */
-  function crowd(x, w, h, t, col, a, o = {}) {
+  let crowdCv = null;
+  function crowd(x0, w, h, t, col, a, o = {}) {
+    /* eerst ondoorzichtig op een eigen laag, dan in één keer doorzichtig erop: geen donkere vlekken waar mensen overlappen */
+    if (a >= 0.999) return crowdDraw(x0, w, h, t, col, o);
+    if (a <= 0.003) return;
+    if (!crowdCv) crowdCv = document.createElement('canvas');
+    const ch = Math.ceil(h * 0.75), top = h - ch; if (crowdCv.width !== Math.ceil(w) || crowdCv.height !== ch) { crowdCv.width = Math.ceil(w); crowdCv.height = ch; }
+    const g = crowdCv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, crowdCv.width, ch); g.translate(0, -top);
+    crowdDraw(g, w, h, t, col, o);
+    x0.save(); x0.globalAlpha *= a; x0.drawImage(crowdCv, 0, top); x0.restore();
+  }
+  function crowdDraw(x, w, h, t, col, o) {
     const s = h / 1080, sec = t / 1000, n = o.n || 34, base = h + (o.rise || 0);
-    x.save(); x.globalAlpha *= a; x.fillStyle = col; x.strokeStyle = col; x.lineCap = 'round';
+    x.save(); x.fillStyle = col; x.strokeStyle = col; x.lineCap = 'round';
     for (let i = 0; i < n; i++) {
       const sc = (0.8 + rnd(i + 2) * 0.45) * s * (o.scale || 1);
       let px = (i + 0.5) / n * w + (rnd(i) - 0.5) * 30 * s;
@@ -1598,7 +1609,7 @@
     if (pk > 0.02) { const px = x0 + bw * pk; x.fillStyle = R; x.beginPath(); x.moveTo(px, y0 - 16 * s); x.lineTo(px - 18 * s, y0 - 50 * s); x.lineTo(px + 18 * s, y0 - 50 * s); x.closePath(); x.fill(); x.font = `700 ${30 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'bottom'; x.fillText('RECORD', px, y0 - 56 * s); }
     slab(x, `${Math.round(lv * 100)}%`, w / 2, h * 0.78, h * 0.17, lv > 0.85 ? '#c8102e' : lv > 0.5 ? O : G, { s: 1 + lv * 0.08 * Math.sin(sec * 20) });
     x.save(); x.font = font(44 * s); x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(st.lvl == null ? 'Doe de microfoon aan op de regie' : lv > 0.85 ? 'Nog heller klappe!' : lv > 0.5 ? 'Heller! Klappe!' : 'Klappe mer!', w / 2, h * 0.93); x.restore();
+    x.fillText(st.lvl == null ? 'Klappe mer!' : lv > 0.85 ? 'Nog heller klappe!' : lv > 0.5 ? 'Heller! Klappe!' : 'Klappe mer!', w / 2, h * 0.93); x.restore();
     if (lv > 0.85) rain(x, w, h, t, 40, true);
   };
 
@@ -1759,7 +1770,7 @@
       else if (l === l.toUpperCase() && /[A-Z]{3}/.test(l)) { items.push({ k: 'b', l, y: y + 60 * s }); y += 150 * s; }
       else { items.push({ k: 'n', l, y }); y += 70 * s; }
     }
-    const total = y + h, off = ((u * sp) % (total + h * 0.2)) - h * 0.05;
+    const total = y + h, off = ((u * sp + h * 0.55) % (total + h * 0.2)) - h * 0.05;
     for (const it of items) {
       const py = h - off + it.y; if (py < -120 * s || py > h + 120 * s) continue;
       if (it.k === 'h') { x.save(); x.font = `700 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(it.l, w / 2, py); x.restore(); }
