@@ -161,6 +161,22 @@ div.dbr .dbt em.cue{color:#9be7a8;font-weight:700}
 #stGo{width:100%}
 input.zpend,textarea.zpend{border-color:#ffb21a!important;box-shadow:0 0 0 2px rgba(255,178,26,.35)}
 button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;background:radial-gradient(ellipse at 50% 40%,#ffe39a,#ffb21a 50%,#c77c00);color:#2a1a00}
+
+/* telefoon (lopen met de iPhone): alles in de breedte, CUT/AUTO onder de duim */
+#phoneBar{display:none}
+@media (max-width:600px){
+  .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .grid.c5{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .grid.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .grid.bus{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .grid button{white-space:normal;line-height:1.1;font-size:12px;min-width:0;overflow:hidden}
+  body.paired{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  body.paired #phoneBar{display:grid;grid-template-columns:1fr 1fr;gap:8px;position:fixed;left:0;right:0;bottom:0;z-index:4;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(12,12,12,.94);border-top:1px solid #333;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  body.paired #phoneBar.p3{grid-template-columns:1fr 1fr 1fr}
+  #phoneBar button{height:60px;font-size:18px;font-weight:800}
+  #phoneBar .cut{background:#e9e9e9;color:#111}
+  #phoneBar .pt{color:#f2b632}
+}
 </style>
 </head>
 <body>
@@ -295,6 +311,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
 <h2>SCÈNES</h2><div id="scenes" class="grid"></div>
 </div></div></div>
 
+<div id="phoneBar"><button class="big cut" data-a="cut">CUT</button><button class="big" data-a="auto">AUTO</button><button class="big pt" data-ztap="1" id="pbTap" hidden>★ PUNT</button></div>
 <div id="wait" class="wait"><div>
   <b>REGIEBANK · BEDIENINGSPANEEL</b>
   <button id="go">Verbinden</button>
@@ -541,6 +558,8 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
     $('#zaal').innerHTML = ZS.map(([k, n]) => `<button data-zs="${k}" class="${z.scene === k ? 'on' : ''}">${n}</button>`).join('');
     $('#zloc').innerHTML = z.scene === 'live' ? ZL.map((n, i) => `<button data-zl="${i}" class="${z.loc === i ? 'on' : ''}">${n}</button>`).join('') : '';
     $('#zprins').hidden = z.scene !== 'prins';
+    document.body.classList.toggle('paired', $('#wait').hidden);
+    { const pb = $('#pbTap'), on = z.scene === 'prins' && !!z.pman && (z.ptap || 0) < 11; pb.hidden = !on; pb.textContent = `★ PUNT ${(z.ptap || 0) + 1}`; $('#phoneBar').classList.toggle('p3', on); }
     $('#zpts').hidden = z.scene !== 'prins'; $('#zpmA').classList.toggle('on', !z.pman); $('#zpmM').classList.toggle('on', !!z.pman);
     { const n = z.ptap || 0; $('#zptap').hidden = !z.pman; $('#zTap').textContent = n >= 11 ? '★ ALLE 11 PUNTEN' : `★ PUNT ${n + 1}  ·  ${n}/11`; $('#zTap').disabled = n >= 11; $('#zTapB').disabled = !n || n >= 11; }
     if (document.activeElement !== $('#zName')) $('#zName').value = z.pname || '';
