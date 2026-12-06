@@ -1603,6 +1603,7 @@
   };
 
   /* poppetje voor de videobel: lijf, armen met handen die gebaren, hoofd (foto of getekend) */
+  const vbFaceCv = {};
   function vbDoll(x, cx, base, HR, top, sec, ph, talk, act, pic, P, L) {
     const u = HR / 125, bob = Math.sin(sec * 1.4 + ph) * 6 * u;
     const hy = Math.max(top + HR * 1.15 + 8 * u, base - 170 * u - HR * 1.15) + bob, shY = base - 150 * u + bob * 0.5;
@@ -1617,15 +1618,40 @@
       for (const [lw, col] of [[56 * u, 'rgba(0,0,0,.28)'], [46 * u, L.body]]) { x.strokeStyle = col; x.lineWidth = lw; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(cx + sd * 140 * u, shY); x.lineTo(ex, ey); x.lineTo(hx, hyy + 26 * u); x.stroke(); }
       hands.push([hx, hyy, sd, f]);
     }
+    const wide = Array.isArray(talk) ? talk[1] : 1; talk = Array.isArray(talk) ? talk[0] : talk;
     if (pic) {
-      const iw = pic.naturalWidth, ih = pic.naturalHeight, fx = +P.fx || 0.5, fy = +P.fy || 0.4, fz = +P.fz || 0.55, my = +P.my || 0.52;
-      const k = (2 * HR) / (fz * iw), ix = cx - fx * iw * k, iy = hy - fy * ih * k, mY = iy + my * ih * k, gap = talk * HR * 0.15;
+      const iw = pic.naturalWidth || pic.videoWidth || pic.width, ih = pic.naturalHeight || pic.videoHeight || pic.height, fx = +P.fx || 0.5, fy = +P.fy || 0.4, fz = +P.fz || 0.55, my = +P.my || 0.52;
+      const k = (2 * HR) / (fz * iw), ix = cx - fx * iw * k, iy = hy - fy * ih * k, mY = iy + my * ih * k, gap = talk * HR * 0.3;
+      /* hoofd knikt een heel klein beetje mee met het praten */
+      x.save(); x.translate(cx, hy + HR); x.rotate(Math.sin(sec * 1.7 + ph) * 0.03 * act + talk * 0.015); x.translate(-cx, -hy - HR);
       x.save(); x.beginPath(); x.ellipse(cx, hy, HR, HR * 1.15, 0, 0, 7); x.clip();
-      x.fillStyle = '#3a2a22'; x.fillRect(cx - HR * 2, hy - HR * 2, HR * 4, HR * 4);
-      x.save(); x.beginPath(); x.rect(cx - HR * 2, hy - HR * 3, HR * 4, mY - (hy - HR * 3)); x.clip(); x.drawImage(pic, ix, iy, iw * k, ih * k); x.restore();
-      x.fillStyle = '#2a0a0a'; x.beginPath(); x.ellipse(cx, mY + gap / 2, HR * 0.24, gap / 2 + 0.5, 0, 0, 7); x.fill();
-      x.save(); x.beginPath(); x.rect(cx - HR * 2, mY + gap, HR * 4, HR * 4); x.clip(); x.drawImage(pic, ix, iy + gap, iw * k, ih * k); x.restore();
-      x.restore();
+      /* gezicht eerst los tekenen (pixel-recht), zodat de verschoven kolommen geen streepjes geven */
+      const ow = Math.ceil(HR * 2) + 4, oh = Math.ceil(HR * 2.3) + 4, ox0 = Math.floor(cx - ow / 2), oy0 = Math.floor(hy - oh / 2);
+      const ocv = vbFaceCv[ph] || (vbFaceCv[ph] = document.createElement('canvas')); if (ocv.width !== ow || ocv.height !== oh) { ocv.width = ow; ocv.height = oh; }
+      const g = ocv.getContext('2d'); g.setTransform(1, 0, 0, 1, -ox0, -oy0); g.clearRect(ox0, oy0, ow, oh);
+      g.fillStyle = '#3a2a22'; g.fillRect(cx - HR * 2, hy - HR * 2, HR * 4, HR * 4);
+      g.drawImage(pic, ix, iy, iw * k, ih * k);
+      if (gap > 0.6) {
+        /* kaak zakt: in smalle kolommen het gezicht onder de mond omlaag schuiven (in het midden het meest),
+           de huid ertussen rekt mee, dus geen harde naad */
+        const mw = HR * 0.3 * wide, jw = mw * 1.7, cw = Math.max(1, Math.round(HR * 0.012)), srcM = my * ih, band = 2.5 / k;
+        const off = (dx) => { const q = Math.abs(dx) / jw; return q >= 1 ? 0 : gap * Math.pow(Math.cos(q * Math.PI / 2), 2); };
+        for (let X = Math.floor(cx - jw); X < cx + jw; X += cw) {
+          const o = off(X + cw / 2 - cx); if (o < 0.3) continue; const sx = (X - ix) / k, sw = cw / k;
+          g.drawImage(pic, sx, srcM - band, sw, band, X, mY - 2.5, cw, o + 2.6);
+          g.drawImage(pic, sx, srcM, sw, ih - srcM, X, mY + o, cw, (ih - srcM) * k);
+        }
+        /* mondholte met tanden en tong, smal in de hoeken */
+        const top = (dx) => mY - gap * 0.12 * Math.pow(Math.cos(clamp(dx / mw, -1, 1) * Math.PI / 2), 2), bot = (dx) => mY + off(dx) * Math.sqrt(Math.max(0, 1 - (dx / mw) * (dx / mw)));
+        const mouthPath = () => { g.beginPath(); for (let i = 0; i <= 24; i++) { const dx = -mw + (i / 24) * 2 * mw; i ? g.lineTo(cx + dx, top(dx)) : g.moveTo(cx + dx, top(dx)); } for (let i = 24; i >= 0; i--) { const dx = -mw + (i / 24) * 2 * mw; g.lineTo(cx + dx, bot(dx)); } g.closePath(); };
+        g.save(); mouthPath(); const mg = g.createLinearGradient(0, mY - gap * 0.2, 0, mY + gap); mg.addColorStop(0, '#120404'); mg.addColorStop(1, '#2e0e0e'); g.fillStyle = mg; g.fill(); g.clip();
+        g.fillStyle = 'rgba(140,60,60,.4)'; g.beginPath(); g.ellipse(cx, mY + gap * 1.1, mw * 0.55, gap * 0.45, 0, 0, 7); g.fill();
+        const sh = g.createLinearGradient(0, mY - gap * 0.15, 0, mY + gap * 0.35); sh.addColorStop(0, 'rgba(0,0,0,.55)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.fillRect(cx - mw, mY - gap * 0.2, mw * 2, gap * 0.6);
+        g.restore();
+        g.save(); mouthPath(); g.strokeStyle = 'rgba(60,20,20,.35)'; g.lineWidth = Math.max(1, HR * 0.012); g.stroke(); g.restore();
+      }
+      x.drawImage(ocv, ox0, oy0);
+      x.restore(); x.restore();
       x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 3 * u; x.beginPath(); x.ellipse(cx, hy, HR, HR * 1.15, 0, 0, 7); x.stroke();
     } else {
       x.fillStyle = L.skin; x.beginPath(); x.arc(cx, hy, HR * 0.95, 0, 7); x.fill();
@@ -1671,7 +1697,14 @@
         let t0 = 0;
         for (let n = 0; n < 5000; n++) { const d = 2.6 + 1.8 * (((Math.sin(n * 91.7 + 1) * 4375.5) % 1 + 1) % 1); if (t0 + d > v) { spk = n % 2; const i0 = v - t0, o0 = t0 + d - v; a = clamp((Math.min(i0, o0) - 0.15) / 0.2, 0, 1); aH = clamp(Math.min(i0, o0) / 0.6, 0, 1); break; } t0 += d; }
       }
-      const mouth = (who2) => (who2 === spk ? a * Math.abs(Math.sin(sec * 9)) * (0.6 + 0.4 * Math.sin(sec * 2.3)) : 0);
+      /* spraak: lettergrepen (~5 per seconde) met wisselende openingen, korte pauzes tussen woorden; snel open, rustiger dicht */
+      const mouth = (who2) => {
+        if (who2 !== spk || a <= 0) return [0, 1];
+        const sy = sec * 5.3 + who2 * 17.3, i = Math.floor(sy), f = sy - i, wd = Math.floor(sy / 4.2);
+        const amp = (rnd(i * 3.1 + who2) < 0.13 || (sy / 4.2 - wd) > 0.86) ? 0.05 : 0.3 + 0.7 * rnd(i * 7.7 + who2);
+        const env = f < 0.3 ? eOut(f / 0.3) : Math.pow(1 - (f - 0.3) / 0.7, 1.6);
+        return [a * amp * env, 0.8 + 0.45 * rnd(i * 5.3 + 2 + who2)];
+      };
       x.fillStyle = '#e8edf5'; x.font = `700 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(who, -cw / 2 + 36 * s, -ch / 2 + 46 * s, cw * 0.5);
       const tm = Math.floor(v), tt = `${String(Math.floor(tm / 60)).padStart(2, '0')}:${String(tm % 60).padStart(2, '0')}`;
       x.textAlign = 'right'; x.fillStyle = '#aab3c5'; x.fillText(tt, cw / 2 - 150 * s, -ch / 2 + 46 * s);
