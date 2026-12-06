@@ -1511,7 +1511,7 @@
     if (rem > 0) {
       /* skyline van Baek onderin en het logo rechtsboven */
       skyline(x, w, h, t, 4, seg(u, 0.1, 1.3));
-      { const LL = h * 0.33, W2 = LL / 0.62, H2 = LL / 0.97, ka = eBack(seg(u, 0.2, 0.9)); if (ka > 0) { x.save(); x.translate(w * 0.71, h * 0.005 + LL / 2); x.scale(ka, ka); x.translate(-W2 / 2, -H2 / 2); SC.logo(x, W2, H2, t); x.restore(); } }
+      { const LL = h * 0.33, W2 = LL / 0.62, H2 = LL / 0.97, ka = eBack(seg(u, 0.2, 0.9)); if (ka > 0) { const ls = t / 1000, pk = (ls % 2) < 0.3 ? Math.sin(((ls % 2) / 0.3) * Math.PI) * 0.06 : 0; x.save(); x.translate(w * 0.865, h * 0.01 + LL / 2 + Math.sin(ls * 1.7) * 12 * s); x.rotate(Math.sin(ls * 1.2) * 0.05); x.scale(ka * (1 + pk), ka * (1 + pk)); x.translate(-W2 / 2, -H2 / 2); SC.logo(x, W2, H2, t); x.restore(); } }
       const cx = w * 0.26, cy = h * 0.52, r = h * 0.31, k = eBack(seg(u, 0, 0.7)), d = new Date(t);
       x.save(); x.translate(cx, cy); x.scale(k, k);
       for (let i = 0; i < 3; i++) { x.globalAlpha = 0.1 - i * 0.025; x.fillStyle = O; x.beginPath(); x.arc(0, 0, r * (1.12 + i * 0.1), 0, 7); x.fill(); }
