@@ -1158,6 +1158,22 @@
       beams(x, w, h, sec, ['#9fd0ff', '#ffe6a0', '#d8a0ff'], 0.12);
       for (let i = 0; i < 4; i++) firework(x, w, h, sec, s, i, ['#ff4f6d', '#ffd23f', '#5fe08a', '#5fb4ff', '#ff7ae0', '#ffffff']);
       sil2(x, w, h, 4, '#0a0d22', 1, -h * 0.2);
+      /* verkeerstoren en overvliegend vliegtuig met rood-witte knipperlichten */
+      { const rs = -h * 0.2, SX = (v) => (w - 1920 * s) / 2 + v * s, SY = (v) => v * s + rs, ph = Math.sin(sec * 3.2) > 0;
+        blink(x, SX(1455), SY(689), 8 * s, '#ff2a1a', ph ? 1 : 0.15);
+        for (const tx of [1420, 1490]) blink(x, SX(tx), SY(743), 7 * s, '#ffffff', ph ? 0 : 1);
+        const q = ((sec + 1.5) * 0.085) % 1.3, px = lerp(-0.12, 1.12, q) * w, py = h * (0.47 - q * 0.08), ps = s * 1.7;
+        if (q < 1.25) {
+          x.save(); x.translate(px, py); x.rotate(-0.07); x.scale(ps, ps);
+          x.save(); x.globalCompositeOperation = 'lighter'; const lb = x.createLinearGradient(60, 0, 420, 0); lb.addColorStop(0, 'rgba(255,250,220,.35)'); lb.addColorStop(1, 'rgba(255,250,220,0)'); x.fillStyle = lb; x.beginPath(); x.moveTo(60, 2); x.lineTo(420, -40); x.lineTo(420, 50); x.closePath(); x.fill(); x.restore();
+          x.fillStyle = '#4a4c72'; x.beginPath(); x.ellipse(0, 0, 62, 10, 0, 0, 7); x.fill();
+          x.beginPath(); x.moveTo(-5, 0); x.lineTo(-25, 34); x.lineTo(5, 34); x.lineTo(20, 0); x.closePath(); x.fill();
+          x.beginPath(); x.moveTo(-50, -2); x.lineTo(-63, -25); x.lineTo(-44, -25); x.lineTo(-36, -2); x.closePath(); x.fill();
+          x.fillStyle = 'rgba(255,230,160,.8)'; for (let k = 0; k < 9; k++) x.fillRect(-34 + k * 8, -3, 4, 3);
+          blink(x, -10, 33, 6, ph ? '#ff2a1a' : '#ffffff', 1); blink(x, -54, -24, 6, ph ? '#ffffff' : '#ff2a1a', 1);
+          blink(x, 0, -10, 4, '#ff2a1a', Math.sin(sec * 9) > 0.6 ? 1 : 0);
+          x.restore();
+        } }
       const sy = h * 0.8; const sg = x.createLinearGradient(0, sy, 0, h); sg.addColorStop(0, '#1a1630'); sg.addColorStop(1, '#0a0814'); x.fillStyle = sg; x.fillRect(0, sy, w, h - sy);
       const LC = ['#ffd23f', '#ff6b3d', '#7ad3a0', '#7ab6ff', '#ff7ad9', '#ffffff'];
       const floatAt = (f, ref) => {
