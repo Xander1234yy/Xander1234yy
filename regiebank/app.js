@@ -31,7 +31,7 @@ const S = {
   ftb: { on: false, a: 0 },
   key: { on: false, a: 0, src: 0, mode: 'pip', size: 0.33, x: 0.62, y: -0.55, border: 4, bcolor: '#ffffff', kcolor: '#00ff00', sim: 0.18, smooth: 0.10, spill: 0.5 },
   ss: { layout: '2', boxes: [0, 1, 2, 3], bg: '#101010', border: 3, bcolor: '#ffffff' },
-  dsk1: { on: false, a: 0, name: 'Jan Jansen', sub: 'Presentator', accent: '#e0201b', pos: 'left', people: null, cur: 0 },
+  dsk1: { on: false, a: 0, name: 'Ralph Huntjens', sub: 'Burgemeister Gullit', accent: '#e0201b', pos: 'left', people: null, cur: 0 },
   dsk2: { on: false, a: 0, corner: 'tr', size: 0.14, opacity: 0.9, mediaId: '' },
   ticker: { on: false, a: 0, text: 'Welkom bij de uitzending  •  Volg ons online', speed: 120, bg: '#e0201b' },
   pres: { on: false, a: 0, mode: 'full', idx: 0, name: '', src: 'file' },
@@ -1796,9 +1796,13 @@ const ACTIONS = {
   wait: { n: 'Wacht (s)', v: 'num' }, rec: { n: 'Opname start/stop' }, scene: { n: 'Scène laden', v: 'scene' },
 };
 /* naambalk: lijst met presentatoren; de gekozen persoon staat in beeld */
+const DEF_PEOPLE = [{ name: 'Ralph Huntjens', sub: 'Burgemeister Gullit' }, { name: 'Noor Wishaupt', sub: 'Minister Christine Le Duc' }, { name: 'Finn Rutten', sub: 'Freddy Flits' }, { name: 'Esmee', sub: 'Sofie Sensatie' }];
 function fixPeople() {
   const d = S.dsk1;
-  if (!Array.isArray(d.people) || !d.people.length) d.people = [{ name: d.name || '', sub: d.sub || '' }];
+  /* nog het voorbeeld (Jan Jansen) of leeg: de presentatoren van de Jeugzitting erin zetten */
+  const demo = !Array.isArray(d.people) || !d.people.length ? (!d.name || d.name === 'Jan Jansen' || d.name === DEF_PEOPLE[0].name) : d.people.length === 1 && d.people[0].name === 'Jan Jansen' && d.people[0].sub === 'Presentator';
+  if (demo) { d.people = DEF_PEOPLE.map((x) => ({ ...x })); d.cur = 0; d.name = d.people[0].name; d.sub = d.people[0].sub; }
+  else if (!Array.isArray(d.people) || !d.people.length) d.people = [{ name: d.name || '', sub: d.sub || '' }];
   d.cur = clamp(+d.cur || 0, 0, d.people.length - 1);
 }
 function pickPerson(i) {
