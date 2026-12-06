@@ -256,9 +256,17 @@
     titleSheen(x, bx, by, L, t, pop);
     part(x, 'sub', bx, by, L);
   };
+  /* watermerk: zilveren logo van de Baeker Pottentaote achter de oranje cirkel */
+  const wmImg = new Image(); wmImg.src = 'logo-zilver.png';
+  function watermerk(x, cx, cy, D, a) {
+    if (!wmImg.naturalWidth || a <= 0) return;
+    const hh = D * 0.82, ww = hh * wmImg.naturalWidth / wmImg.naturalHeight;
+    x.save(); x.globalAlpha *= a; x.drawImage(wmImg, cx - ww / 2, cy - hh / 2, ww, hh); x.restore();
+  }
   /* ALLEWIEL! – drie keer, met confetti */
   SC.allewiel = (x, w, h, t, st, u) => {
     const sec = t / 1000, beats = [0.15, 0.8, 1.45], cols = [R, GOLD, G];
+    watermerk(x, w / 2, h * 0.47, 0.4185 * h * 1.7, 0.35 * eOut(seg(u, 0, 0.6)));
     part(x, 'ring', w / 2 - (0.2765 + 0.20925) * h * 1.7, h * 0.47 - (0.1745 + 0.22025) * h * 1.7, h * 1.7, { r: sec * 0.25, a: 0.9 * eOut(seg(u, 0, 0.6)) });
     let bi = -1; beats.forEach((b, i) => { if (u >= b) bi = i; });
     if (bi >= 0) {
@@ -875,6 +883,7 @@
   /* eigen tekst */
   SC.tekst = (x, w, h, t, st, u) => {
     const s = h / 1080, L = h * 1.9;
+    watermerk(x, w / 2, h / 2, 0.4185 * L, 0.22);
     part(x, 'ring', w / 2 - 0.4858 * L, h / 2 - 0.3948 * L, L, { r: t / 1000 * 0.08, a: 0.25 });
     const k = eBack(seg(u, 0.1, 0.6)), f = fit(x, st.text || 'Merci!', w * 0.84, h * 0.6, h * 0.22);
     if (k > 0) f.L.forEach((l, i) => slab(x, l, w / 2, h * 0.46 + (i - (f.L.length - 1) / 2) * f.size * 1.08, f.size, i % 2 ? O : R, { s: lerp(1.6, 1, k), r: -0.03 }));
