@@ -38,7 +38,7 @@ const S = {
   count: { on: false, a: 0, label: 'We beginnen over', mins: 5, remain: 300, end: 0, running: false },
   brb: { on: false, a: 0, title: 'Zo terug', sub: 'De uitzending gaat zo verder', bg: '#101010' },
   zaal: { on: false, a: 0, scene: 'logo', t0: 0, prev: '', prevT0: 0, loc: 0, act: '', rep: 'Freddy Flits & Sofie Sensatie', brief: 'Vastelaovend wordt afgeschaft!',
-    nieuws: 'Brief uit Den Haag: Vastelaovend in gevaar!', tl: 'Efkes later…', num: '11', ptitle: 'Jeugprins', pname: '', aword: 'APPLAUS!', applaus: '', text: 'Merci vriewilligers!',
+    nieuws: 'Brief uit Den Haag: Vastelaovend in gevaar!', tl: 'Efkes later…', num: '11', pman: '', ptap: [], ptitle: 'Jeugprins', pname: '', aword: 'APPLAUS!', applaus: '', text: 'Merci vriewilligers!',
     tgt: '14:11', post: 'En ’t bès verkleide kindj is…', mtitle: 'Klappemeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie van Vastelaovend-zaken · Den Haag', callIn: 0, credits: '' },
   audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
   macros: defMacros(),
@@ -50,7 +50,7 @@ const S = {
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
-const ZAAL_KEYS = ['scene', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'credits'];
+const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'credits'];
 const zLen = (k) => (k === 'credits' ? 3000 : 120);
 const live = { tvs: {}, zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
 let room = '';
@@ -778,6 +778,7 @@ function handleCtl(m) {
   else if (a === 'scene' && typeof v === 'string') act('scene', v);
   else if (a === 'set') remoteSet(m.k, v);
   else if (a === 'zaal' && typeof v === 'string') { zaalGo(v); }
+  else if (a === 'ptap') pTap(+v < 0 ? -1 : 1);
   else if (a === 'db') { if (v === 'next') dbGo(DB_.idx + 1); else if (v === 'prev') dbGo(DB_.idx - 1); else if (v === 'mic') dbListen(!(DB_.listen && live.sr)); else if (v === 'probe') probeer(); else if (v === 'probeinf') probeer(true); else if (v === 'follow') { DB_.follow = !DB_.follow; dbSave(); sendTally(true); } else if (typeof v === 'number') dbGo(v, 'force'); }
   else if (a === 'zaalset' && Array.isArray(v) && zTextKey(v[0])) { zaalText(v[0], v[1]); if (paneOn('keys')) renderKeysPane(); }
   else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : v[0] === 'callIn' ? clamp(+v[1] | 0, 0, N) : String(v[1] ?? '').slice(0, zLen(v[0])); if (paneOn('keys')) renderKeysPane(); save(); }
@@ -806,7 +807,7 @@ function sendTally(force) {
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(curP() * 100) / 100, pt: !!live.pt, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
-    zaal: { scene: S.zaal.scene, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief },
+    zaal: { scene: S.zaal.scene, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length },
     vids: S.inputs.map((x, i) => {
       if (x.type !== 'video' && x.type !== 'playlist') return null;
       const el = live.src[i]?.el, d = el && isFinite(el.duration) ? el.duration : 0;
@@ -1435,7 +1436,20 @@ function drawZaal(x, w, h, a) {
 function zaalGo(scene) {
   if (!window.ZaalAnim?.SCENES.some(([k]) => k === scene)) return;
   const z = S.zaal; z.prev = z.scene; z.prevT0 = z.t0; z.scene = scene; z.t0 = Date.now();
+  if (scene === 'prins') z.ptap = [];
   if (paneOn('keys')) renderKeysPane();
+}
+/* 11 punten in eigen tempo: elke tik = volgend punt (d = -1: laatste terug). Na het 11e punt gaat het vanzelf verder. */
+function pTap(d) {
+  const z = S.zaal;
+  if (z.scene !== 'prins') { if (d < 0) return; z.pman = '1'; zaalGo('prins'); }
+  if (!Array.isArray(z.ptap)) z.ptap = [];
+  if (d < 0) { if (z.ptap.length && z.ptap.length < 11) z.ptap.pop(); else if (z.ptap.length >= 11) { toast('Punt 11 is al gegeven: ↻ Opnieuw om over te doen'); return; } }
+  else if (!z.pman) { z.pman = '1'; toast('Tempo: zelf klikken'); }
+  else if (z.ptap.length < 11) z.ptap.push(Date.now());
+  else return;
+  if (paneOn('keys')) renderKeysPane();
+  save(); sendTally(true);
 }
 /** Graphics bovenop het beeld. Geeft true als er iets zichtbaar is. */
 function drawOverlays(x, w, h, t, isPgm) {
@@ -2697,7 +2711,7 @@ function renderKeysPane() {
 }
 const keyForm = $('#keyForm');
 const zaalIn = () => S.inputs.findIndex((x) => x.type === 'zaal');
-const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'loc', 'callIn'].includes(k);
+const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'pman', 'loc', 'callIn'].includes(k);
 function zPendMark(el, k) {
   const same = el.value === String(S.zaal[k] ?? '');
   el.classList.toggle('zpend', !same);
@@ -2743,7 +2757,9 @@ function zaalCard() {
     videobel: `${f('caller', 'Wie belt', 50)}${f('csub', 'Onderregel', 70)}<div class="row"><label>Beeld</label><select data-zcall><option value="0">Getekende minister</option>${S.inputs.map((x, i) => `<option value="${i + 1}" ${+z.callIn === i + 1 ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div><p class="note">Eerst gaat de telefoon over, na 3 seconden is er verbinding. Kies een camera (bv. de iPhone bij de minister) om haar echt in beeld te hebben.</p>`,
     aftiteling: `<div class="row"><textarea data-f="credits" rows="10" style="width:100%" placeholder="Leeg = standaard aftiteling">${esc(z.credits || '')}</textarea></div><p class="note">Eén naam per regel. Regel die eindigt op <b>:</b> = kopje. Regel in HOOFDLETTERS = grote titel. Lege regel = ruimte. Leeg laten = standaard (uit het draaiboek).</p>`,
     prins: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}
-      <p class="note">Eerst tellen de 11 punten af: bij <b>Jeugprins</b> rond de <b>Pottentaot</b>, bij <b>Adjudant</b> op de <b>kluis</b>. Daarna volgt het uitroepen. Vul de naam pas vlak voor het moment in.</p>`,
+      <div class="row"><label>Tempo</label><button class="sbtn ${z.pman ? '' : 'on'}" data-zpm="">Automatisch</button><button class="sbtn ${z.pman ? 'on' : ''}" data-zpm="1">Zelf klikken</button></div>
+      ${z.pman ? `<div class="row"><button class="sbtn zpunt" data-ztap="1" ${(z.ptap || []).length >= 11 ? 'disabled' : ''}>★ ${(z.ptap || []).length >= 11 ? 'Alle 11 punten' : `PUNT ${(z.ptap || []).length + 1}`} <small>(J)</small></button><button class="sbtn" data-ztap="-1" ${(z.ptap || []).length && (z.ptap || []).length < 11 ? '' : 'disabled'}>↶ Terug</button><span class="note">${(z.ptap || []).length} / 11</span></div>` : ''}
+      <p class="note">Eerst tellen de 11 punten af: bij <b>Jeugprins</b> rond de <b>Pottentaot</b>, bij <b>Adjudant</b> op de <b>kluis</b>. Daarna volgt het uitroepen. <b>Zelf klikken</b>: elke klik (toets <b>J</b>, of op de iPad) = volgend punt, in jouw tempo. Na punt 11 gaat het beeld open en volgt het uitroepen vanzelf. Vul de naam pas vlak voor het moment in.</p>`,
   };
   return `<div class="card" data-g="zaal"><h3>Zaal-tv <span class="note" style="margin-left:auto">staat altijd aan op ingang ${zaalIn() + 1 || '–'}</span></h3>
     <div class="zgrid">${A.SCENES.map(([k, n]) => `<button class="sbtn ${z.scene === k ? 'on' : ''}" data-zs="${k}">${esc(n)}</button>`).join('')}</div>
@@ -2820,6 +2836,8 @@ keyForm.addEventListener('click', (e) => {
   else if (ds.zwin !== undefined) { openWin('zaal'); return; }
   else if (ds.zloc !== undefined) { S.zaal.loc = +ds.zloc; zaalGo('live'); save(); return; }
   else if (ds.zpt) S.zaal.ptitle = ds.zpt;
+  else if (ds.zpm !== undefined) { S.zaal.pman = ds.zpm; zaalGo('prins'); save(); sendTally(true); return; }
+  else if (ds.ztap !== undefined) { pTap(+ds.ztap); return; }
   else if (ds.corner) S.dsk2.corner = ds.corner;
   else if (ds.wipe) S.trans.wipe = ds.wipe;
   else if (ds.dve) S.trans.dve = ds.dve;
@@ -3159,6 +3177,7 @@ const KB_ACTIONS = (() => {
   L.push(['db:next', 'Draaiboek volgende', 'Draaiboek'], ['db:prev', 'Draaiboek vorige', 'Draaiboek'], ['panic', 'NOODKNOP (logo op alles)', 'Overgang'], ['cut', 'CUT', 'Overgang'], ['auto', 'AUTO', 'Overgang'], ['ftb', 'FTB', 'Overgang'], ['tbar:+', 'T-bar omlaag', 'Overgang'], ['tbar:-', 'T-bar omhoog', 'Overgang']);
   STYLES.forEach(([v, n]) => L.push([`style:${v}`, n, 'Overgang']));
   L.push(['pt', 'PREV TRANS aan/uit', 'Overgang']);
+  L.push(['ptap:1', '11 punten: volgend punt', 'Zaal-tv'], ['ptap:-1', '11 punten: punt terug', 'Zaal-tv']);
   L.push(['pr:play', 'Autocue start/pauze', 'Autocue'], ['pr:back', 'Autocue 10 s terug', 'Autocue'], ['pr:fwd', 'Autocue 10 s verder', 'Autocue'], ['pr:top', 'Autocue naar begin', 'Autocue'], ['pr:faster', 'Autocue sneller', 'Autocue'], ['pr:slower', 'Autocue langzamer', 'Autocue']);
   [0.5, 1, 2].forEach((r) => L.push([`rate:${r}`, `Duur ${String(r).replace('.', ',')} s`, 'Overgang']));
   [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']].forEach(([v, n]) => L.push([`tog:${v}`, n, 'Keys']));
@@ -3172,7 +3191,7 @@ const KB_DEFAULT = (() => {
   Object.assign(m, {
     Digit9: 'pvw:ss', 'Shift+Digit9': 'pgm:ss', Digit0: 'pvw:black', 'Shift+Digit0': 'pgm:black', Minus: 'pvw:rpl', 'Shift+Minus': 'pgm:rpl',
     Space: 'cut', Enter: 'auto', NumpadEnter: 'auto', Numpad0: 'cut', KeyF: 'ftb', ArrowDown: 'tbar:+', ArrowUp: 'tbar:-',
-    KeyQ: 'style:mix', KeyW: 'style:dip', KeyE: 'style:wipe', KeyA: 'style:push', KeyD: 'style:sting', KeyY: 'style:dve', KeyU: 'pt',
+    KeyQ: 'style:mix', KeyW: 'style:dip', KeyE: 'style:wipe', KeyA: 'style:push', KeyD: 'style:sting', KeyY: 'style:dve', KeyU: 'pt', KeyJ: 'ptap:1', 'Shift+KeyJ': 'ptap:-1',
     KeyZ: 'rate:0.5', KeyX: 'rate:1', KeyV: 'rate:2',
     KeyK: 'tog:key', KeyN: 'tog:dsk1', KeyL: 'tog:dsk2', KeyT: 'tog:ticker', KeyS: 'tog:pres', KeyC: 'tog:count', KeyB: 'tog:brb',
     'Alt+Digit1': 'macro:0', 'Alt+Digit2': 'macro:1', 'Alt+Digit3': 'macro:2', 'Alt+Digit4': 'macro:3', 'Alt+Digit5': 'macro:4', 'Alt+Digit6': 'macro:5', 'Alt+Digit7': 'macro:6', 'Alt+Digit8': 'macro:7',
@@ -3181,7 +3200,7 @@ const KB_DEFAULT = (() => {
   return m;
 })();
 let kbMap = { ...KB_DEFAULT }, kbShow = true, kbLearn = null;
-try { const k = JSON.parse(localStorage.getItem('regiebank-keys') || 'null'); if (k && k.map) { kbMap = k.map; kbShow = k.show !== false; for (const [c, v] of Object.entries(kbMap)) { if (v === 'tog:score') kbMap[c] = 'tog:pres'; else if (v === 'score:p0') kbMap[c] = 'pres:prev'; else if (v === 'score:p1') kbMap[c] = 'pres:next'; else if (/^score:/.test(v)) delete kbMap[c]; } for (const c of ['PageUp', 'PageDown', 'ArrowLeft', 'ArrowRight', 'Home', 'Escape']) if (!kbMap[c] && !Object.values(kbMap).includes(KB_DEFAULT[c])) kbMap[c] = KB_DEFAULT[c]; } } catch (e) { /* */ }
+try { const k = JSON.parse(localStorage.getItem('regiebank-keys') || 'null'); if (k && k.map) { kbMap = k.map; kbShow = k.show !== false; for (const [c, v] of Object.entries(kbMap)) { if (v === 'tog:score') kbMap[c] = 'tog:pres'; else if (v === 'score:p0') kbMap[c] = 'pres:prev'; else if (v === 'score:p1') kbMap[c] = 'pres:next'; else if (/^score:/.test(v)) delete kbMap[c]; } for (const c of ['PageUp', 'PageDown', 'ArrowLeft', 'ArrowRight', 'Home', 'Escape', 'KeyJ', 'Shift+KeyJ']) if (!kbMap[c] && !Object.values(kbMap).includes(KB_DEFAULT[c])) kbMap[c] = KB_DEFAULT[c]; } } catch (e) { /* */ }
 const kbSave = () => { try { localStorage.setItem('regiebank-keys', JSON.stringify({ map: kbMap, show: kbShow })); } catch (e) { /* */ } };
 const kbCombo = (e) => `${e.ctrlKey ? 'Ctrl+' : ''}${e.metaKey ? 'Cmd+' : ''}${e.altKey ? 'Alt+' : ''}${e.shiftKey ? 'Shift+' : ''}${e.code}`;
 const KB_NAMES = { Space: 'Spatie', Enter: '↵', NumpadEnter: 'Num↵', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backspace: '⌫', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`', Escape: 'Esc', Tab: 'Tab' };
@@ -3225,6 +3244,7 @@ function kbRun(id) {
     tbarSet(clamp(curP() + dp, 0, 1));
   }
   else if (a === 'pt') ptToggle(!live.pt);
+  else if (a === 'ptap') pTap(+v < 0 ? -1 : 1);
   else if (a === 'pr') prCtl(String(v));
   else if (a === 'still') still();
   else if (a === 'fs') { if ($('#fs').hidden) openFs(); else closeFs(); }

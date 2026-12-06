@@ -479,3 +479,4 @@ body.locked .top button:not(#lockBtn):not(#panicBtn),body.locked .top .dbbar{poi
 /* autocue */
 #keyForm textarea[data-prt]{width:100%;box-sizing:border-box;min-height:120px;resize:vertical;font:15px/1.4 -apple-system,system-ui;background:#0e0e10;color:#eee;border:1px solid var(--edge);border-radius:4px;padding:8px}
 .prprev{height:170px;border-radius:6px;margin:8px 0;border:1px solid #333}
+.sbtn.zpunt{background:#f2b632;color:#1a1000;font-weight:800;font-size:16px;padding:10px 22px}.sbtn.zpunt:disabled{opacity:.5}

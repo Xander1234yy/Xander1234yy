@@ -279,6 +279,8 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
 <h2>ZAAL-TV</h2><div id="zaal" class="grid c5"></div>
 <div id="zloc" class="grid c5" style="margin-top:6px"></div>
 <div id="zprins" class="vassign" hidden><input id="zName" type="text" maxlength="40" placeholder="Naam Jeugprins / Adjudant" aria-label="Naam"><button id="zNameGo">ZET NAAM</button></div>
+<div id="zpts" hidden><div class="grid" style="grid-template-columns:1fr 1fr;margin-top:6px"><button data-zpm="" id="zpmA">AUTOMATISCH</button><button data-zpm="1" id="zpmM">ZELF KLIKKEN</button></div>
+<div id="zptap" class="grid" style="grid-template-columns:3fr 1fr;margin-top:6px"><button class="big" id="zTap" data-ztap="1" style="color:#f2b632">★ PUNT 1</button><button class="big" data-ztap="-1" id="zTapB">↶</button></div></div>
 <p class="hint">Tik een animatie om hem te starten op de zaal-tv. Nog eens tikken = opnieuw. Staat altijd aan op ingang 3: kies 3 bij programma om het in de uitzending te zetten.</p>
 <h2>PRESENTATIE</h2>
 <div id="score" class="score">Geen presentatie geladen</div>
@@ -539,6 +541,8 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
     $('#zaal').innerHTML = ZS.map(([k, n]) => `<button data-zs="${k}" class="${z.scene === k ? 'on' : ''}">${n}</button>`).join('');
     $('#zloc').innerHTML = z.scene === 'live' ? ZL.map((n, i) => `<button data-zl="${i}" class="${z.loc === i ? 'on' : ''}">${n}</button>`).join('') : '';
     $('#zprins').hidden = z.scene !== 'prins';
+    $('#zpts').hidden = z.scene !== 'prins'; $('#zpmA').classList.toggle('on', !z.pman); $('#zpmM').classList.toggle('on', !!z.pman);
+    { const n = z.ptap || 0; $('#zptap').hidden = !z.pman; $('#zTap').textContent = n >= 11 ? '★ ALLE 11 PUNTEN' : `★ PUNT ${n + 1}  ·  ${n}/11`; $('#zTap').disabled = n >= 11; $('#zTapB').disabled = !n || n >= 11; }
     if (document.activeElement !== $('#zName')) $('#zName').value = z.pname || '';
     const sc = T.scenes || [];
     $('#scenes').innerHTML = sc.length ? sc.map((n) => `<button data-sc="${esc(n)}">${esc(n)}</button>`).join('') : '<div class="none" style="grid-column:1/-1">Nog geen scènes</div>';
@@ -605,6 +609,8 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
     else if (d.pl) send('person', +d.pl, { live: true });
     else if (d.sc !== undefined) send('scene', d.sc);
     else if (d.zs) send('zaal', d.zs);
+    else if (d.ztap !== undefined) { send('ptap', +d.ztap); if (navigator.vibrate) navigator.vibrate(15); }
+    else if (d.zpm !== undefined) { send('zaalset', ['pman', d.zpm]); send('zaal', 'prins'); }
     else if (d.zl !== undefined) { send('zaalset', ['loc', +d.zl]); send('zaal', 'live'); }
     else if (d.x) send(d.x);
     else if (d.ac) send('pr', d.ac);

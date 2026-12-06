@@ -1266,8 +1266,18 @@
     for (const [a, b] of [[0, h * 0.16], [h, h * 0.84]]) { const g = x.createLinearGradient(0, a, 0, b); g.addColorStop(0, 'rgba(251,240,220,1)'); g.addColorStop(1, 'rgba(251,240,220,0)'); x.fillStyle = g; x.fillRect(0, Math.min(a, b), w, Math.abs(b - a)); }
   };
   const BROKEN = {};
+  /* zelf klikken: voor de 1e tik wacht het beeld op 0 punten; na tik n blijft punt n staan; na tik 11 loopt alles vanzelf door */
+  function manU(taps, t, real) {
+    const n = Math.min(11, taps.length), P0 = 0.6, ST = 0.42;
+    if (!n) return Math.min(real, P0);
+    if (n < 11) return P0 + n * ST + clamp((t - taps[n - 1]) / 1000, 0, ST - 0.01);
+    return P0 + 11 * ST + Math.max(0, (t - taps[10]) / 1000);
+  }
   function scene(x, w, h, t, st, name, t0) {
-    const fn = (!BROKEN[name] && SC[name]) || SC.logo, u = (t - t0) / 1000;
+    const fn = (!BROKEN[name] && SC[name]) || SC.logo;
+    let u = (t - t0) / 1000;
+    /* 11 punten in eigen tempo: de tijd van de animatie volgt de tikken */
+    if (name === 'prins' && st.pman && Array.isArray(st.ptap)) { u = manU(st.ptap, t, u); t0 = t - u * 1000; }
     bg(x, w, h, t);
     if (DECOR[name]) { x.save(); try { DECOR[name](x, w, h, t, u); } catch (e) { /* decor mag nooit de animatie breken */ } x.restore(); }
     /* een fout in één animatie mag nooit de zaal-tv of de regie op zwart zetten: dan het logo laten zien */
