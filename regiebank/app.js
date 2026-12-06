@@ -3505,6 +3505,58 @@ function meterTick() {
   z.lvl = m.lvl; z.peak = Math.max(z.peak || 0, m.lvl);
   zlvlShow(m);
 }
+/* WhatsApp-groep meelezen: haalt berichten op bij de WhatsApp-lezer op deze Mac (127.0.0.1).
+   Alleen lezen, niets wordt opgeslagen: de berichten staan alleen in het geheugen van deze pagina. */
+const WA = { url: 'http://127.0.0.1:8777', on: (() => { try { return localStorage.getItem('regiebank-wa') === '1'; } catch (e) { return false; } })(), msgs: [], last: 0, st: '', groep: '', unread: 0, open: false, busy: false, t: 0 };
+function waRender() {
+  const b = $('#waBtn'); if (!b) return;
+  b.className = `wabtn${WA.on ? (WA.st === 'ok' ? ' on' : WA.st === 'err' ? ' err' : '') : ''}`;
+  const n = $('#waN'); n.hidden = !WA.unread; n.textContent = WA.unread > 99 ? '99+' : WA.unread;
+  b.title = !WA.on ? 'WhatsApp-groep meelezen: uit' : WA.st === 'ok' ? `WhatsApp: leest mee met ${WA.groep}` : 'WhatsApp: geen verbinding met de lezer op deze Mac';
+  if (!WA.open) return;
+  $('#waTitle').textContent = WA.on && WA.st === 'ok' ? WA.groep : 'WhatsApp-groep';
+  $('#waDot').className = `wadot ${WA.on ? WA.st : ''}`;
+  const L = $('#waList'), atEnd = L.scrollHeight - L.scrollTop - L.clientHeight < 40;
+  let day = '', h = '';
+  for (const m of WA.msgs) {
+    const d = new Date(m.t), dk = d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' });
+    if (dk !== day) { day = dk; h += `<div class="waday">${esc(dk)}</div>`; }
+    h += `<div class="wam${m.van === 'Ik' ? ' ik' : ''}${m.nw ? ' new' : ''}">${m.van === 'Ik' ? '' : `<i>${esc(m.van)}</i>`}${m.soort ? `<em>${esc(m.soort)}</em>${m.tekst ? '\n' : ''}` : ''}${esc(m.tekst)}<small>${d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</small></div>`;
+  }
+  if (!WA.msgs.length) h = `<p class="note" style="margin:auto;text-align:center">${WA.on ? (WA.st === 'ok' ? 'Nog geen berichten.' : 'Wacht op de WhatsApp-lezer…') : 'Meelezen staat uit.'}</p>`;
+  L.innerHTML = h; if (atEnd || WA.jump) { L.scrollTop = L.scrollHeight; WA.jump = false; }
+  $('#waFoot').innerHTML = (WA.on && WA.st !== 'ok' ? `<div><b>Geen verbinding met de lezer.</b><ol><li>Start op deze Mac <b>“Start WhatsApp-lezer”</b> (eenmalig downloaden en instellen, zie LEESMIJ).</li><li>Laat dat venster open. Dit paneel verbindt vanzelf.</li></ol></div>` : '')
+    + `<div class="row2"><button data-wa="toggle">${WA.on ? 'Meelezen uit' : 'Meelezen aan'}</button>${WA.msgs.length ? '<button data-wa="clear">Lijst wissen</button>' : ''}<a class="wbtn" href="whatsapp-lezer.zip" download>Lezer downloaden</a></div>`
+    + '<div>Alleen lezen. Er wordt niets verstuurd of opgeslagen; alleen deze Mac kan erbij.</div>';
+}
+async function waPoll() {
+  if (!WA.on || WA.busy) return; WA.busy = true;
+  try {
+    const r = await fetch(`${WA.url}/berichten?na=${WA.last}&max=${WA.last ? 100 : 40}`, { cache: 'no-store' });
+    const j = await r.json(); if (!j.ok) throw new Error(j.fout || 'fout');
+    if (WA.st !== 'ok' || WA.groep !== j.groep) { WA.st = 'ok'; WA.groep = j.groep; }
+    const nw = j.berichten || [], first = !WA.last;
+    if (nw.length) {
+      WA.msgs.forEach((m) => { m.nw = false; });
+      for (const m of nw) { m.nw = !first; WA.msgs.push(m); WA.last = Math.max(WA.last, m.id); }
+      if (WA.msgs.length > 300) WA.msgs.splice(0, WA.msgs.length - 300);
+      const cnt = nw.filter((m) => m.van !== 'Ik').length;
+      if (!first && !WA.open && cnt) { WA.unread += cnt; const b = $('#waBtn'); b.classList.remove('ping'); void b.offsetWidth; b.classList.add('ping'); }
+      if (!first && cnt) { const m = nw[nw.length - 1]; if (!WA.open) toast(`💬 ${m.van}: ${(m.tekst || m.soort).slice(0, 80)}`); }
+    }
+  } catch (e) { WA.st = 'err'; }
+  WA.busy = false; waRender();
+}
+setInterval(waPoll, 2000);
+$('#waBtn')?.addEventListener('click', () => { WA.open = !WA.open; $('#waPan').hidden = !WA.open; if (WA.open) { WA.unread = 0; WA.jump = true; } waRender(); if (WA.open && WA.on) waPoll(); });
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#waClose')) { WA.open = false; $('#waPan').hidden = true; waRender(); return; }
+  const k = e.target.closest('#waPan [data-wa]')?.dataset.wa; if (!k) return;
+  if (k === 'toggle') { WA.on = !WA.on; try { localStorage.setItem('regiebank-wa', WA.on ? '1' : '0'); } catch (er) { /* */ } if (!WA.on) { WA.st = ''; } else waPoll(); }
+  else if (k === 'clear') { WA.msgs = []; }
+  waRender();
+});
+waRender();
 /* notities per animatie: alleen voor de regie (en de afstandsbediening), niet op de tv */
 const ZN = (() => { try { return JSON.parse(localStorage.getItem('regiebank-znote') || '{}') || {}; } catch (e) { return {}; } })();
 const znSave = () => { try { localStorage.setItem('regiebank-znote', JSON.stringify(ZN)); } catch (e) { /* */ } };

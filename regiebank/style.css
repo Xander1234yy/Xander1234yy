@@ -499,3 +499,21 @@ body.pauze::after{content:"⏸ PAUZESTAND · logo op alles · alle knoppen op sl
 .zlvl.on{color:#fff}.zlvl.on.loud i{background:#2e9d3a}.zlvl.on.ebb i{background:#c98a00}.zlvl.on.quiet i{background:#555}
 .ztile-note,.zt em{display:block;font-style:normal;font-size:10px;line-height:1.15;padding:3px 4px;background:#3a3010;color:#ffe08a;text-align:left;white-space:normal}
 .znlist{display:grid;gap:4px}.znlist label{display:flex;align-items:center;gap:6px;font-size:12px}.znlist label span{flex:0 0 40%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.znlist input{flex:1;min-width:0}
+
+.wabtn{position:relative;height:22px;min-width:34px;padding:0 6px;border-radius:2px;border:1px solid var(--edge);background:#141418;font-size:13px;line-height:1}
+.wabtn.on{background:#0f3a24;border-color:#1f8a4c}.wabtn.err{background:#3a1414}
+.wabtn b{position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#25d366;color:#04140a;font:700 10px/16px "IBM Plex Mono",monospace}
+.wabtn.ping{animation:waping .9s ease-out 2}@keyframes waping{50%{box-shadow:0 0 0 6px rgba(37,211,102,.35)}}
+.wapan{position:fixed;top:50px;right:10px;bottom:10px;width:min(380px,92vw);z-index:60;display:flex;flex-direction:column;background:#111a14;border:1px solid #1f8a4c;border-radius:4px;box-shadow:0 10px 40px rgba(0,0,0,.6);color:#e8efe9}
+.wapan header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #1d3326;font-size:14px}.wapan header b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wapan header button{background:none;border:0;color:#9ab;font-size:16px;cursor:pointer}
+.wadot{width:9px;height:9px;border-radius:50%;background:#666;flex:none}.wadot.ok{background:#25d366}.wadot.err{background:#e0201b}
+.walist{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:6px}
+.wam{max-width:88%;padding:6px 9px 4px;border-radius:7px;background:#1e2c24;font-size:13px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
+.wam.ik{align-self:flex-end;background:#0f4a2c}.wam.new{outline:1px solid #25d366}
+.wam i{display:block;font-style:normal;font-weight:700;font-size:11.5px;color:#7fdca0;margin-bottom:1px}
+.wam small{display:block;text-align:right;font-size:10px;color:#8a9a90;margin-top:2px}.wam em{font-style:normal;color:#c8d6cc}
+.waday{align-self:center;font-size:10.5px;color:#9ab;background:#18241d;padding:2px 8px;border-radius:8px}
+.wapan footer{padding:10px 12px;border-top:1px solid #1d3326;font-size:12px;color:#b6c4bb;display:flex;flex-direction:column;gap:8px}
+.wapan footer .row2{display:flex;gap:8px}.wapan footer button,.wapan footer a.wbtn{flex:1;height:30px;border:1px solid #2a4a36;border-radius:3px;background:#173022;color:#e8efe9;font-size:12px;cursor:pointer;text-align:center;line-height:28px;text-decoration:none}
+.wapan footer ol{margin:0;padding-left:18px;line-height:1.45}
