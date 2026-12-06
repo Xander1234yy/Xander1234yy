@@ -501,7 +501,7 @@
       b.poly(470, 1080, 470, 972, 612, 984, 612, 1080); b.poly(592, 1080, 592, 956, 636, 952, 722, 902, 690, 952, 690, 1080);
       [[700, 1080, 22], [1060, 1080, 24]].forEach(([cx, y, r]) => b.tree(cx, y, r));
       // de Pottentaot op zijn sokkel
-      b.rect(1092, 1046, 1178, 1080); b.rect(1100, 1036, 1170, 1048);
+      g.moveTo(1088, 1080); g.bezierCurveTo(1088, 1056, 1106, 1052, 1104, 1036); g.lineTo(1166, 1036); g.bezierCurveTo(1164, 1052, 1182, 1056, 1182, 1080); g.closePath();
       g.fill(); g.save(); g.translate(1135 - 260 * 0.42, 1036 - 940 * 0.42); g.scale(0.42, 0.42); potShape(g); g.restore(); g.beginPath();
       // Asta: hoog blok met schuin dak
       b.poly(1196, 1080, 1196, 926, 1336, 872, 1336, 1080);
@@ -768,23 +768,26 @@
     const pw = H * 0.62, ph = H * 0.26;
     x.save(); x.globalAlpha = a; x.translate((o.shake || 0), 0);
     /* sokkel van natuursteen met naambord */
-    x.fillStyle = '#8f8a80'; rrect(x, cx - pw / 2, by - ph, pw, ph, 6 * s); x.fill();
-    x.fillStyle = '#a7a297'; x.fillRect(cx - pw / 2, by - ph, pw, ph * 0.12);
-    x.fillStyle = 'rgba(0,0,0,.12)'; for (let i = 0; i < 9; i++) x.fillRect(cx - pw / 2 + ((i * 53) % pw), by - ph * (0.3 + (i % 3) * 0.2), pw * 0.12, 2 * s);
+    /* ronde sokkel zoals bij het echte beeld: onderaan breed, naar boven smaller, grijs */
+    x.fillStyle = '#626164'; x.beginPath(); x.moveTo(cx - pw / 2, by);
+    x.bezierCurveTo(cx - pw / 2, by - ph * 0.55, cx - pw * 0.3, by - ph * 0.62, cx - pw * 0.34, by - ph); x.lineTo(cx + pw * 0.34, by - ph);
+    x.bezierCurveTo(cx + pw * 0.3, by - ph * 0.62, cx + pw / 2, by - ph * 0.55, cx + pw / 2, by); x.closePath(); x.fill();
+    x.fillStyle = '#7a797d'; x.beginPath(); x.ellipse(cx, by - ph, pw * 0.34, ph * 0.1, 0, 0, 7); x.fill();
+    x.fillStyle = 'rgba(0,0,0,.14)'; x.beginPath(); x.ellipse(cx, by - ph * 0.02, pw * 0.5, ph * 0.06, 0, 0, 7); x.fill();
     x.fillStyle = '#3d3a35'; rrect(x, cx - pw * 0.38, by - ph * 0.7, pw * 0.76, ph * 0.3, 4 * s); x.fill();
     x.fillStyle = '#d9c38a'; x.font = `700 ${ph * 0.17}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.letterSpacing = `${ph * 0.03}px`;
     x.fillText('POTTENTAOT', cx, by - ph * 0.55); x.letterSpacing = '0px';
     /* bloemen voor de sokkel */
     if (o.flowers !== false) for (const fx of [-0.42, 0.42]) { for (let i = 0; i < 9; i++) { const ang = i * 2.4, rr = ph * 0.13 * Math.sqrt(i / 9); x.fillStyle = [R, GOLD, '#c8102e', O][i % 4]; x.beginPath(); x.arc(cx + pw * fx + Math.cos(ang) * rr, by - ph * 0.06 + Math.sin(ang) * rr * 0.6, ph * 0.05, 0, 7); x.fill(); } x.fillStyle = '#2e6b34'; x.beginPath(); x.ellipse(cx + pw * fx, by - ph * 0.0, ph * 0.16, ph * 0.05, 0, 0, 7); x.fill(); }
     /* het beeld (brons) — bij splijten twee helften die uit elkaar schuiven */
-    const WX = 1.25, top = by - ph - H, ox = cx - 270 * s * WX, oy = top - 330 * s;
+    const WX = 1.1, top = by - ph - H, ox = cx - 270 * s * WX, oy = top - 330 * s;
     const halves = split > 0 ? [[-1, 0, 270], [1, 270, 400]] : [[0, 0, 400]];
     for (const [dir, x0, x1] of halves) {
       x.save();
       if (split > 0) { const d = split * H * 0.55 * dir; x.translate(cx + d, by - ph); x.rotate(dir * split * 0.35); x.translate(-cx, -(by - ph)); x.globalAlpha = a * (1 - split * 0.9); }
       x.translate(ox, oy); x.scale(s * WX, s);
       if (split > 0) { x.beginPath(); x.rect(x0 === 0 ? -100 : x0, 300, (x1 === 400 ? 520 : x1) - (x0 === 0 ? -100 : x0), 660); x.clip(); }
-      const g = x.createLinearGradient(130, 0, 400, 0); g.addColorStop(0, '#77705f'); g.addColorStop(0.45, '#4b463d'); g.addColorStop(1, '#2f2c27');
+      const g = x.createLinearGradient(130, 0, 400, 0); g.addColorStop(0, '#6f6e72'); g.addColorStop(0.45, '#58575b'); g.addColorStop(1, '#414044');
       x.fillStyle = g; potShape(x);
       x.restore();
     }
