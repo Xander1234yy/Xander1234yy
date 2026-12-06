@@ -1509,6 +1509,9 @@
     const s = h / 1080, sec = t / 1000, [hh, mm] = String(st.tgt || '14:11').split(/[:.]/).map((n) => +n || 0);
     const tg = new Date(t); tg.setHours(hh, mm, 0, 0); const rem = (tg.getTime() - t) / 1000;
     if (rem > 0) {
+      /* skyline van Baek onderin en het logo rechtsboven */
+      skyline(x, w, h, t, 4, seg(u, 0.1, 1.3));
+      { const LL = h * 0.33, W2 = LL / 0.62, H2 = LL / 0.97, ka = eBack(seg(u, 0.2, 0.9)); if (ka > 0) { x.save(); x.translate(w * 0.71, h * 0.005 + LL / 2); x.scale(ka, ka); x.translate(-W2 / 2, -H2 / 2); SC.logo(x, W2, H2, t); x.restore(); } }
       const cx = w * 0.26, cy = h * 0.52, r = h * 0.31, k = eBack(seg(u, 0, 0.7)), d = new Date(t);
       x.save(); x.translate(cx, cy); x.scale(k, k);
       for (let i = 0; i < 3; i++) { x.globalAlpha = 0.1 - i * 0.025; x.fillStyle = O; x.beginPath(); x.arc(0, 0, r * (1.12 + i * 0.1), 0, 7); x.fill(); }
@@ -1528,12 +1531,12 @@
       x.restore();
       const tx = w * 0.71, a1 = eOut(seg(u, 0.3, 0.8));
       x.save(); x.globalAlpha = a1; x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillText('NOG', tx, h * 0.3); x.restore();
+      x.fillText('NOG', tx, h * 0.415); x.restore();
       const S0 = Math.ceil(rem), hs = Math.floor(S0 / 3600), ms = Math.floor((S0 % 3600) / 60), ss = S0 % 60;
       const txt = hs > 0 ? `${hs}:${String(ms).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${String(ms).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
-      if (a1 > 0) slab(x, txt, tx, h * 0.47, h * (hs > 0 ? 0.15 : 0.2), R, { s: lerp(1.4, 1, eBack(seg(u, 0.4, 0.9))), max: w * 0.36 });
+      if (a1 > 0) slab(x, txt, tx, h * 0.555, h * (hs > 0 ? 0.13 : 0.17), R, { s: lerp(1.4, 1, eBack(seg(u, 0.4, 0.9))), max: w * 0.36 });
       x.save(); x.globalAlpha = eOut(seg(u, 0.7, 1.2)); x.font = font(48 * s); x.fillStyle = O; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillText(`tot de aftrap om ${hh}.${String(mm).padStart(2, '0')} oer`, tx, h * 0.64, w * 0.4); x.restore();
+      x.lineJoin = 'round'; x.lineWidth = 14 * s; x.strokeStyle = 'rgba(251,243,230,.92)'; x.strokeText(`tot de aftrap om ${hh}.${String(mm).padStart(2, '0')} oer`, tx, h * 0.7, w * 0.4); x.fillText(`tot de aftrap om ${hh}.${String(mm).padStart(2, '0')} oer`, tx, h * 0.7, w * 0.4); x.restore();
       /* de laatste 11 seconden: groot aftellen over het hele beeld */
       if (rem <= 11) { const n = Math.ceil(rem), f = rem - Math.floor(rem); x.save(); x.fillStyle = 'rgba(251,243,230,.92)'; x.fillRect(0, 0, w, h); x.restore(); slab(x, String(n), w / 2, h * 0.5, h * 0.55, n === 11 ? G : R, { s: 0.7 + 0.5 * f, depth: 0.06 }); }
     } else {
