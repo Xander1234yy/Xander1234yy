@@ -218,6 +218,12 @@
     x.beginPath(); x.moveTo(cx0 + 32 * s, py - 4 * s); x.lineTo(cx0 + 44 * s, py - 11 * s); x.lineTo(cx0 + 44 * s, py + 11 * s); x.lineTo(cx0 + 32 * s, py + 4 * s); x.closePath(); x.fill();
     x.fillText(label, px - 24 * s, py + 2 * s); x.restore();
   }
+  /* lampje met gloed; k = 0..1 hoe fel */
+  function blink(x, bx, by, r, col, k) {
+    if (k <= 0) return;
+    x.save(); x.globalAlpha *= k; const g = x.createRadialGradient(bx, by, 0, bx, by, r * 4.5); const c2 = col === '#ffffff' ? '#fff6c8' : col; g.addColorStop(0, c2); g.addColorStop(0.3, c2 + 'aa'); g.addColorStop(1, c2 + '00');
+    x.fillStyle = g; x.beginPath(); x.arc(bx, by, r * 4.5, 0, 7); x.fill(); x.fillStyle = '#fff'; x.strokeStyle = col === '#ffffff' ? 'rgba(60,70,80,.55)' : col; x.lineWidth = r * 0.3; x.beginPath(); x.arc(bx, by, r * 0.6, 0, 7); x.fill(); x.stroke(); x.restore();
+  }
   function rrect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
   function brand(x, w, h, txt = 'WAT IS LOOS IN BAEK') {
     const s = h / 1080; x.save();
@@ -594,7 +600,14 @@
       const q = (sec * 0.07) % 1.4, px = lerp(-200, 2100, q), py = 640 - Math.sin(q * 2) * 60;
       x.save(); x.translate(X(px), Y(py)); x.rotate(-0.06); x.fillStyle = th.sil; x.beginPath(); x.ellipse(0, 0, 60 * s, 9 * s, 0, 0, 7); x.fill();
       x.beginPath(); x.moveTo(-5 * s, 0); x.lineTo(-25 * s, 34 * s); x.lineTo(5 * s, 34 * s); x.lineTo(20 * s, 0); x.closePath(); x.fill();
-      x.beginPath(); x.moveTo(-50 * s, -2 * s); x.lineTo(-62 * s, -24 * s); x.lineTo(-44 * s, -24 * s); x.lineTo(-36 * s, -2 * s); x.closePath(); x.fill(); x.restore();
+      x.beginPath(); x.moveTo(-50 * s, -2 * s); x.lineTo(-62 * s, -24 * s); x.lineTo(-44 * s, -24 * s); x.lineTo(-36 * s, -2 * s); x.closePath(); x.fill();
+      /* knipperlichten: rood zwaailicht bovenop, witte flits op de staart (dubbel) */
+      blink(x, 0, -10 * s, 6 * s, '#ff2a1a', Math.sin(sec * 5) > 0.3 ? 1 : 0);
+      { const f = (sec * 1.1) % 1; blink(x, -60 * s, -25 * s, 6 * s, '#ffffff', f < 0.1 || (f > 0.2 && f < 0.3) ? 1 : 0); }
+      x.restore();
+      /* verkeerstoren: rood licht op de mast, witte lampjes op de rand van de kanzel */
+      blink(x, X(1455), Y(689), 7 * s, '#ff2a1a', Math.sin(sec * 3.2) > 0 ? 1 : 0.15);
+      { const on = Math.sin(sec * 3.2) <= 0; for (const tx of [1420, 1490]) blink(x, X(tx), Y(743), 6 * s, '#ffffff', on ? 1 : 0); }
       x.globalAlpha = k;
       for (let i = 0; i < 26; i++) { const px = ((i * 80 + sec * 45) % 2100) - 90, py = 1062 + Math.sin(i * 1.7 + sec * 3) * 4; const on = 0.6 + 0.4 * Math.sin(sec * 6 + i * 2); x.fillStyle = [GOLD, '#ff6b3d', '#ffffff', '#ffd23f'][i % 4]; x.globalAlpha = k * on; x.beginPath(); x.arc(X(px), Y(py), 7 * s, 0, 7); x.fill(); }
     }
