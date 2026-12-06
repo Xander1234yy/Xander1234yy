@@ -15,10 +15,10 @@
     [0.52, 0.49], [0.5345, 0.524], [0.505, 0.54], [0.4795, 0.5445], [0.469, 0.5], [0.47, 0.45], [0.4775, 0.375], [0.4825, 0.32], [0.4925, 0.28], [0.5045, 0.2675]];
   const LOCS = [
     { n: 'Valkenburg', d: 'Valkeberg', p: [0.5345, 0.524], act: 'Act 1 · Auw wieverbal' },
-    { n: 'Venlo', p: [0.5045, 0.2675], act: 'Act 2 · Boerenbruiloft' },
+    { n: 'Venlo', p: [0.5045, 0.2675], act: 'Act 2 · Boerebroelof' },
     { n: 'Sittard', d: 'Zitterd', p: [0.5115, 0.405], act: 'Act 3 · Appelsienesjmiete' },
     { n: 'Maastricht', d: 'Mestreech', p: [0.4795, 0.5445], act: 'Act 4 · Zaate hermenie' },
-    { n: 'Baek', p: PIN, act: 'Act 5 · Leechstoet' },
+    { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet' },
   ];
   const SCENES = [
     ['intro', 'Intro-film'], ['logo', 'Logo'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanuit…'],
@@ -240,7 +240,7 @@
         x.font = `600 ${30 * s * big}px "IBM Plex Sans Condensed", sans-serif`; x.fillStyle = G; x.textAlign = 'left'; x.textBaseline = 'top';
         { const LH = 150 * s * big; rijk(x, -LH * 0.15, -ph / 2, LH, INK); }
         x.fillStyle = G; x.font = `600 ${28 * s * big}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'left'; x.textBaseline = 'top';
-        x.fillText('Aan: de burgemeester van Baek', -pw / 2 + 60 * s, -ph / 2 + 170 * s);
+        x.fillText('Aan: de Burgemeister van Baek', -pw / 2 + 60 * s, -ph / 2 + 170 * s);
         x.textAlign = 'right'; x.fillText('Den Haag, 11-11', pw / 2 - 60 * s, -ph / 2 + 170 * s);
         const f = fit(x, (st.brief || '').toUpperCase(), pw - 160 * s, ph * 0.5, 120 * s);
         f.L.forEach((l, i) => slab(x, l, 0, -f.size * 1.1 * (f.L.length - 1) / 2 + i * f.size * 1.1 + 20 * s, f.size, R, { depth: 0.05 }));
@@ -322,7 +322,7 @@
     { c: '#1f4e8c', a: '#f2b632', sky: '#dce6f2', tag: 'Aan de Maos · Stad van de Jocus', sil: '#1f4e8c' }, // Venlo
     { c: '#e07b2e', a: '#2e5e3a', sky: '#fbe3c8', tag: 'Appelsienestad · De Markt', sil: '#b85a1c' }, // Sittard
     { c: '#c0402a', a: '#2b2b2b', sky: '#f6dcd2', tag: 'Mestreech · Vrijthof & Mooswief', sil: '#9a2f1e' }, // Maastricht
-    { c: '#2e5e3a', a: '#f2b632', sky: '#f3e7c4', tag: 'Os Baek · Leechstoet & vleegveld', sil: '#24492e' }, // Baek
+    { c: '#2e5e3a', a: '#f2b632', sky: '#f3e7c4', tag: 'Ôs Baek · Leechsjtoet & vleegveld', sil: '#24492e' }, // Baek
   ];
   /* hulpjes om gebouwen te tekenen (op een 1920×1080-raster, grond = 1080) */
   function B(g) {
@@ -789,7 +789,7 @@
       [[-cw / 2, -ch * 0.25], [0, -ch / 2], [cw / 2, -ch * 0.25]].forEach(([a, b]) => { x.fillStyle = R; x.beginPath(); x.arc(a, b, 15 * s, 0, 7); x.fill(); x.stroke(); });
       x.fillStyle = G; x.beginPath(); x.arc(0, ch * 0.22, 16 * s, 0, 7); x.fill(); x.restore();
     }
-    const a1 = eOut(seg(v, 0.5, 0.9)); if (a1 > 0) { x.save(); x.globalAlpha = a1; x.font = `700 ${50 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${10 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('OS NUJE', w / 2, h * 0.34); x.restore(); }
+    const a1 = eOut(seg(v, 0.5, 0.9)); if (a1 > 0) { x.save(); x.globalAlpha = a1; x.font = `700 ${50 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${10 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ÔS NUUJE', w / 2, h * 0.34); x.restore(); }
     const a2 = eBack(seg(v, 0.8, 1.2)); if (a2 > 0) slab(x, (st.ptitle || 'JEUGPRINS').toUpperCase(), w / 2, h * 0.47, h * 0.13, O, { s: lerp(1.8, 1, a2), r: -0.03, max: w * 0.85 });
     const a3 = eBack(seg(v, 1.5, 2)); if (a3 > 0) {
       const f = fit(x, st.pname || 'Naam', w * 0.86, h * 0.3, h * 0.2);
@@ -1056,7 +1056,7 @@
       const txt = hs > 0 ? `${hs}:${String(ms).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${String(ms).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
       if (a1 > 0) slab(x, txt, tx, h * 0.47, h * (hs > 0 ? 0.15 : 0.2), R, { s: lerp(1.4, 1, eBack(seg(u, 0.4, 0.9))), max: w * 0.36 });
       x.save(); x.globalAlpha = eOut(seg(u, 0.7, 1.2)); x.font = font(48 * s); x.fillStyle = O; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillText(`tot de aftrap um ${hh}.${String(mm).padStart(2, '0')} oer`, tx, h * 0.64, w * 0.4); x.restore();
+      x.fillText(`tot de aftrap om ${hh}.${String(mm).padStart(2, '0')} oer`, tx, h * 0.64, w * 0.4); x.restore();
       /* de laatste 11 seconden: groot aftellen over het hele beeld */
       if (rem <= 11) { const n = Math.ceil(rem), f = rem - Math.floor(rem); x.save(); x.fillStyle = 'rgba(251,243,230,.92)'; x.fillRect(0, 0, w, h); x.restore(); slab(x, String(n), w / 2, h * 0.5, h * 0.55, n === 11 ? G : R, { s: 0.7 + 0.5 * f, depth: 0.06 }); }
     } else {
@@ -1083,7 +1083,7 @@
       x.fillStyle = '#2b1a10'; x.fillRect(w / 2 - sw / 2, sy - 12 * s, sw, 24 * s);
       const fl = Math.sin(seg(u, 0.2, 0.5) * Math.PI) * 0.9 + (u > 0.5 && u < 1.0 ? 0.6 * Math.sin((u - 0.5) * 12) * (1 - seg(u, 0.5, 1)) : 0);
       x.save(); x.translate(w / 2, sy - 12 * s); x.scale(1, Math.cos(fl)); x.fillStyle = '#e0bb5c'; x.fillRect(-sw / 2, 0, sw, 30 * s); x.restore();
-      x.font = `700 ${28 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${6 * s}px`; x.fillStyle = '#e0bb5c'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BORGEMEISTER · BAEK', w / 2, h * 0.09);
+      x.font = `700 ${28 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${6 * s}px`; x.fillStyle = '#e0bb5c'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BURGEMEISTER · BAEK', w / 2, h * 0.09);
       x.restore();
     }
     /* envelop */
@@ -1109,7 +1109,7 @@
       x.fillStyle = '#fffdf6'; x.fillRect(-lw / 2, -lh / 2, lw, lh); x.shadowColor = 'transparent';
       if (big > 0.6) {
         x.globalAlpha = seg(big, 0.6, 1);
-        x.font = `600 ${26 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillStyle = G; x.textAlign = 'left'; x.textBaseline = 'top'; x.fillText('Aan: de börgemeister van Baek', -lw / 2 + 40 * s, -lh / 2 + 34 * s);
+        x.font = `600 ${26 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillStyle = G; x.textAlign = 'left'; x.textBaseline = 'top'; x.fillText('Aan: de Burgemeister van Baek', -lw / 2 + 40 * s, -lh / 2 + 34 * s);
         const f = fit(x, st.post || 'En ’t bès verkleide kindj is…', lw * 0.84, lh * 0.62, h * 0.11);
         f.L.forEach((l, i) => slab(x, l, 0, (i - (f.L.length - 1) / 2) * f.size * 1.08 + lh * 0.05, f.size, R, { depth: 0.05 }));
       }
@@ -1134,7 +1134,7 @@
       x.save(); x.globalAlpha = 0.35 * rise; const sp = x.createRadialGradient(cx, h * 0.62, 10 * s, cx, h * 0.62, h * 0.55); sp.addColorStop(0, 'rgba(255,240,200,.9)'); sp.addColorStop(1, 'rgba(255,240,200,0)'); x.fillStyle = sp; x.fillRect(0, 0, w, h); x.restore();
       pottentaot(x, cx, h * 0.98 + (1 - rise) * h * 0.9, H * 0.86, { shake, split: open });
       puffs(x, cx, h * 0.55, h * 0.3, seg(u, 1.6, 2.6));
-      x.save(); x.globalAlpha = 1 - seg(u, 1.4, 1.8); x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EN DE NUJE ' + String(st.ptitle || 'Jeugprins').toUpperCase() + ' IS…', w / 2, h * 0.07); x.restore();
+      x.save(); x.globalAlpha = 1 - seg(u, 1.4, 1.8); x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EN DE NUUJE ' + String(st.ptitle || 'Jeugprins').toUpperCase() + ' IS…', w / 2, h * 0.07); x.restore();
     } else if (open < 1) {
       const shake = u < 1.6 ? Math.sin(sec * 60) * 3 * s * seg(u, 0.8, 1.6) : 0;
       x.save(); x.translate(cx - dw / 2 + shake, cy - dh / 2);
@@ -1149,11 +1149,11 @@
       for (let i = 0; i < 4; i++) { x.rotate(Math.PI / 2); x.fillRect(-7 * s, 0, 14 * s, dw * 0.3); x.beginPath(); x.arc(0, dw * 0.3, 16 * s, 0, 7); x.fillStyle = '#4a4744'; x.fill(); }
       x.fillStyle = GOLD; x.beginPath(); x.arc(0, 0, 30 * s, 0, 7); x.fill(); x.restore();
       x.restore();
-      x.save(); x.globalAlpha = 1 - seg(u, 1.4, 1.8); x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EN DE NUJE ' + String(st.ptitle || 'Jeugprins').toUpperCase() + ' IS…', w / 2, h * 0.07); x.restore();
+      x.save(); x.globalAlpha = 1 - seg(u, 1.4, 1.8); x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EN DE NUUJE ' + String(st.ptitle || 'Jeugprins').toUpperCase() + ' IS…', w / 2, h * 0.07); x.restore();
     }
     if (u < 2.4) return;
     const v = u - 2.4;
-    const a1 = eOut(seg(v, 0, 0.4)); if (a1 > 0) { x.save(); x.globalAlpha = a1; x.font = `700 ${50 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${10 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('OS NUJE ' + String(st.ptitle || 'Jeugprins').toUpperCase(), w / 2, h * 0.36); x.restore(); }
+    const a1 = eOut(seg(v, 0, 0.4)); if (a1 > 0) { x.save(); x.globalAlpha = a1; x.font = `700 ${50 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${10 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ÔS NUUJE ' + String(st.ptitle || 'Jeugprins').toUpperCase(), w / 2, h * 0.36); x.restore(); }
     /* naam letter voor letter */
     const name = st.pname || 'Naam', f = fit(x, name, w * 0.88, h * 0.26, h * 0.22), size = f.size, line = f.L.join(' ');
     x.save(); x.font = font(size); const full = x.measureText(line).width, sc0 = Math.min(1, (w * 0.9) / full); x.restore();
@@ -1198,7 +1198,7 @@
   /* ===== 8. videobel met Den Haag ===== */
   SC.videobel = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = t / 1000, ring = 3.2, who = st.caller || 'Minister Christine Le Duc', sub = st.csub || 'Ministerie van Vastelaovend-zaken · Den Haag';
-    const ini = who.replace(/^(minister|burgemeester|mw\.?|dhr\.?)\s+/i, '').split(/\s+/).map((p) => p[0]).filter(Boolean).slice(0, 3).join('').toUpperCase();
+    const ini = who.replace(/^(minister|burgemeester|burgemeister|mw\.?|dhr\.?)\s+/i, '').split(/\s+/).map((p) => p[0]).filter(Boolean).slice(0, 3).join('').toUpperCase();
     const cw = lerp(w * 0.34, w * 0.8, eOut(seg(u, ring, ring + 0.5))), ch = lerp(h * 0.78, h * 0.8, eOut(seg(u, ring, ring + 0.5))), cx = w / 2, cy = h * 0.5;
     const k = eBack(seg(u, 0, 0.5));
     x.save(); x.translate(cx, cy); x.scale(k, k);
@@ -1236,7 +1236,7 @@
       /* eigen beeld rechtsonder: Baek */
       const pw = vw * 0.22, ph = pw * 9 / 16, px = vx + vw - pw - 20 * s, py = vy + vh - ph - 20 * s;
       x.fillStyle = '#f3e7c4'; rrect(x, px, py, pw, ph, 12 * s); x.fill(); x.save(); x.beginPath(); rrect(x, px, py, pw, ph, 12 * s); x.clip(); x.translate(px, py); sil2(x, pw, ph, 4, '#24492e', 0.6, 0, false); x.restore();
-      x.fillStyle = '#fff'; x.font = `700 ${22 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'left'; x.fillText('Burgemeester · Baek', px + 12 * s, py + 18 * s);
+      x.fillStyle = '#fff'; x.font = `700 ${22 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'left'; x.fillText('Burgemeister · Baek', px + 12 * s, py + 18 * s);
       x.restore();
       x.fillStyle = '#e53935'; x.beginPath(); x.arc(0, ch / 2 - 22 * s, 0, 0, 7); x.fill();
     }
@@ -1244,7 +1244,7 @@
   };
 
   /* ===== 9. aftiteling ===== */
-  const CREDITS = 'JEUGZITTING 2027\nVastelaovend blif van os\n\nPresentatore:\nRalph Huntjens – Burgemeester Gullit\nNoor Wishaupt – Minister Christine Le Duc\nFinn Rutten – Freddy Flits\nEsmee – Sofie Sensatie\n\nPaparazzi:\nBink en Senn\nDe Jeugraad\n\nActs:\nValkenburg – Auw wieverbal\nVenlo – Boerenbruiloft\nSittard – Appelsienesjmiete\nMaastricht – Zaate hermenie\nBaek – Leechstoet\n\nMerci aan:\nElmar & Co\nAlle awwers en verzorgers\nAlle vriewilligers\n\nALLEWIEL!';
+  const CREDITS = 'JEUGZITTING 2027\nVastelaovend blif van os\n\nPresentatore:\nRalph Huntjens – Burgemeister Gullit\nNoor Wishaupt – Minister Christine Le Duc\nFinn Rutten – Freddy Flits\nEsmee – Sofie Sensatie\n\nPaparazzi:\nBink en Senn\nDe Jeugraod\n\nActs:\nValkenburg – Auw wieverbal\nVenlo – Boerebroelof\nSittard – Appelsienesjmiete\nMaastricht – Zaate hermenie\nBaek – Leechsjtoet\n\nMerci aan:\nElmar & Co\nAlle auwèsj en verzorgers\nAlle vriewilligers\n\nALLEWIEL!';
   SC.aftiteling = (x, w, h, t, st, u) => {
     const s = h / 1080, lines = String(st.credits || CREDITS).split('\n'), sp = 70 * s;
     const items = []; let y = 0;
