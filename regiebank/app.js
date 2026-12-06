@@ -145,7 +145,7 @@ function restoreBackupGo(b) {
   clearTimeout(saveT); window.__rbNoSave = true; location.reload();
 }
 /* ---------- show bewaren / openen: alle instellingen + media in één .regiebank-bestand ---------- */
-const SHOW_KEYS = ['regiebank', 'regiebank-macros', 'regiebank-misc', 'regiebank-scenes', 'regiebank-keys', 'regiebank-tvq2'];
+const SHOW_KEYS = ['regiebank', 'regiebank-macros', 'regiebank-misc', 'regiebank-scenes', 'regiebank-keys', 'regiebank-tvq2', 'regiebank-prompt'];
 const SHOW_MAGIC = 'REGIEBANK-SHOW-1\n';
 async function exportShow() {
   clearTimeout(saveT);
@@ -2586,7 +2586,7 @@ const txt = (f, lbl, val, max = 60) => `<div class="row"><label>${lbl}</label><i
 const onBtn = (k) => `<button class="sbtn red ${S[k].on ? 'on' : ''}" data-onair="${k}" style="margin-left:auto">${S[k].on ? 'LIVE' : 'Uit'}</button>`;
 const inSel = (f, cur, attr = 'data-f') => `<select ${attr}="${f}">${S.inputs.map((x, i) => `<option value="${i}" ${cur === i ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select>`;
 function renderKeysPane() {
-  if (typing('#keyForm') || document.querySelector('#keyForm .zpend')) return;
+  if (typing('#keyForm') || document.querySelector('#keyForm .zpend') || document.activeElement?.matches?.('#keyForm [data-prt]')) return;
   const k = S.key, d1 = S.dsk1, d2 = S.dsk2, tr = S.trans, ss = S.ss, tk = S.ticker, pr = S.pres, ct = S.count, bb = S.brb;
   const nBox = SS_LAYOUTS[ss.layout].length;
   $('#keyForm').innerHTML = `${dbCard()}
@@ -2643,6 +2643,7 @@ function renderKeysPane() {
     <div class="row"><button class="sbtn ${ct.running ? 'on' : ''}" data-ct="start">Start</button><button class="sbtn" data-ct="pause">Pauze</button><button class="sbtn" data-ct="reset">Reset</button><span class="val mono" id="ctView" style="width:auto;margin-left:auto"></span></div>
   </div>
   ${zaalCard()}
+  ${promptCard()}
   <div class="card" data-g="brb"><h3>Pauzescherm ${onBtn('brb')}</h3>
     ${txt('title', 'Titel', bb.title, 40)}${txt('sub', 'Ondertitel', bb.sub, 80)}
     <div class="row"><label>Achtergrond</label><input type="color" data-f="bg" value="${esc(bb.bg)}"></div>
@@ -3127,6 +3128,7 @@ const KB_ACTIONS = (() => {
   L.push(['db:next', 'Draaiboek volgende', 'Draaiboek'], ['db:prev', 'Draaiboek vorige', 'Draaiboek'], ['panic', 'NOODKNOP (logo op alles)', 'Overgang'], ['cut', 'CUT', 'Overgang'], ['auto', 'AUTO', 'Overgang'], ['ftb', 'FTB', 'Overgang'], ['tbar:+', 'T-bar omlaag', 'Overgang'], ['tbar:-', 'T-bar omhoog', 'Overgang']);
   STYLES.forEach(([v, n]) => L.push([`style:${v}`, n, 'Overgang']));
   L.push(['pt', 'PREV TRANS aan/uit', 'Overgang']);
+  L.push(['pr:play', 'Autocue start/pauze', 'Autocue'], ['pr:back', 'Autocue 10 s terug', 'Autocue'], ['pr:fwd', 'Autocue 10 s verder', 'Autocue'], ['pr:top', 'Autocue naar begin', 'Autocue'], ['pr:faster', 'Autocue sneller', 'Autocue'], ['pr:slower', 'Autocue langzamer', 'Autocue']);
   [0.5, 1, 2].forEach((r) => L.push([`rate:${r}`, `Duur ${String(r).replace('.', ',')} s`, 'Overgang']));
   [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']].forEach(([v, n]) => L.push([`tog:${v}`, n, 'Keys']));
   for (let i = 0; i < 8; i++) L.push([`macro:${i}`, `Macro ${i + 1}`, "Macro's"]);
@@ -3192,6 +3194,7 @@ function kbRun(id) {
     tbarSet(clamp(curP() + dp, 0, 1));
   }
   else if (a === 'pt') ptToggle(!live.pt);
+  else if (a === 'pr') prCtl(String(v));
   else if (a === 'still') still();
   else if (a === 'fs') { if ($('#fs').hidden) openFs(); else closeFs(); }
   else if (a === 'pres') presGo(v);
@@ -3516,6 +3519,7 @@ function dbGo(i, why) {
   i = clamp(i | 0, 0, DRAAIBOEK.length - 1);
   if (i === DB_.idx && why !== 'force') return;
   DB_.idx = i; dbSave(); showMark(i); cueFrom(i);
+  if (PR.follow && !live.probe) prSwitch(i);
   const it = DRAAIBOEK[i];
   if (DB_.follow && it.z) { if (it.loc != null) S.zaal.loc = it.loc; zaalGo(it.z); }
   logEv(`Draaiboek: ${it.t}${why === 'gehoord' ? ' (gehoord)' : ''}`);
@@ -4103,6 +4107,86 @@ function thCtl(m) {
   return m.a === 'thans' || m.a === 'thice';
 }
 
+/* ================= autocue: tekst voor de presentator, per act uit het draaiboek ================= */
+const PR = Object.assign({ texts: {}, wpm: 140, size: 0.09, mirror: false, follow: true }, (() => { try { return JSON.parse(localStorage.getItem('regiebank-prompt') || '{}'); } catch (e) { return {}; } })());
+live.pr = { i: DB_.idx, run: false, base: 0, t: 0 };
+const prSave = () => { try { localStorage.setItem('regiebank-prompt', JSON.stringify(PR)); } catch (e) { toast('Autocue-tekst kon niet bewaard worden (opslag vol)'); } };
+const prText = (i = live.pr.i) => String(PR.texts[i] || '');
+function prPos() {
+  const P = live.pr, n = prText().length;
+  return Math.max(0, Math.min(n, P.base + (P.run ? RBPrompt.cps(PR.wpm) * (Date.now() - P.t) / 1000 : 0)));
+}
+function prSet(pos, run) { const P = live.pr; P.base = Math.max(0, Math.min(prText().length, pos)); P.t = Date.now(); P.run = !!run; prPush(); }
+function prSwitch(i) { live.pr.i = clamp(i | 0, 0, DRAAIBOEK.length - 1); prSet(0, false); }
+function prState() {
+  const i = live.pr.i;
+  return { i, title: DRAAIBOEK[i]?.t || '', txt: prText(i).slice(0, 12000), pos: Math.round(prPos() * 10) / 10, run: live.pr.run, wpm: PR.wpm, size: PR.size, mirror: PR.mirror, at: Date.now() };
+}
+let prBc = null; try { prBc = new BroadcastChannel('regiebank-prompt'); prBc.onmessage = (e) => { if (e.data?.type === 'ctl') prCtl(String(e.data.v)); else if (e.data?.type === 'hello') prPush(); }; } catch (e) { /* */ }
+function prPush() { try { prBc?.postMessage({ type: 'state', ...prState() }); } catch (e) { /* */ } sendTally(true); if (paneOn('keys')) prCardSync(); }
+setInterval(() => { try { prBc?.postMessage({ type: 'state', ...prState() }); } catch (e) { /* */ } }, 1000);
+function prCtl(v) {
+  const P = live.pr, cps = RBPrompt.cps(PR.wpm);
+  if (v === 'play') { const p = prPos(); prSet(p >= prText().length - 1 ? 0 : p, !P.run); }
+  else if (v === 'top') prSet(0, false);
+  else if (v === 'back') prSet(prPos() - cps * 10, P.run);
+  else if (v === 'fwd') prSet(prPos() + cps * 10, P.run);
+  else if (v.startsWith('seek:')) prSet(+v.slice(5) || 0, P.run);
+  else if (v === 'faster' || v === 'slower') { const p = prPos(); PR.wpm = clamp(PR.wpm + (v === 'faster' ? 10 : -10), 40, 300); prSave(); prSet(p, P.run); }
+  else if (v === 'bigger' || v === 'smaller') { PR.size = clamp(Math.round((PR.size + (v === 'bigger' ? 0.01 : -0.01)) * 100) / 100, 0.04, 0.2); prSave(); prPush(); }
+  else if (v === 'mirror') { PR.mirror = !PR.mirror; prSave(); prPush(); }
+  else if (v === 'follow') { PR.follow = !PR.follow; prSave(); if (PR.follow) prSwitch(DB_.idx); else prPush(); }
+  else if (v === 'next' || v === 'prev') prSwitch(live.pr.i + (v === 'next' ? 1 : -1));
+  else if (v === 'win') prWin();
+  if (paneOn('keys') && ['follow', 'mirror', 'next', 'prev'].includes(v)) renderKeysPane();
+}
+/* einde van de tekst: stoppen */
+setInterval(() => { if (live.pr.run && prPos() >= prText().length) prSet(prText().length, false); }, 250);
+async function prWin() {
+  const sc = await extScreen(), ext = sc.ext;
+  const feat = ext ? `popup,left=${ext.availLeft},top=${ext.availTop},width=${ext.availWidth},height=${ext.availHeight}` : 'popup,width=1100,height=700';
+  const w = window.open('prompter.html', 'regiebank-autocue', feat);
+  if (!w) { toast('Venster geblokkeerd: sta pop-ups toe voor deze site'); return; }
+  toast(ext ? `Autocue staat op ${ext.label || 'het tweede scherm'}: klik erin voor schermvullend` : 'Autocue-venster open: sleep het naar het scherm bij de presentator en klik erin voor schermvullend');
+}
+function promptCard() {
+  const i = live.pr.i, P = live.pr;
+  return `<div class="card" data-g="prompt"><h3>Autocue</h3>
+    <div class="row"><label>Act</label><select data-pri>${DRAAIBOEK.map((x, k) => `<option value="${k}" ${k === i ? 'selected' : ''}>${k + 1}. ${esc(x.t)}${PR.texts[k] ? ' ✎' : ''}</option>`).join('')}</select></div>
+    <textarea data-prt rows="7" maxlength="12000" placeholder="Tekst voor de presentator bij deze act. Typ of plak hier; wordt meteen bewaard.">${esc(prText(i))}</textarea>
+    <div id="prPrev" class="prprev"></div>
+    <div class="row"><button class="sbtn ${P.run ? 'on' : ''}" data-pr="play" id="prPlay">${P.run ? '❚❚ Pauze' : '▶ Start'}</button><button class="sbtn" data-pr="top">⏮ Begin</button><button class="sbtn" data-pr="back">−10 s</button><button class="sbtn" data-pr="fwd">+10 s</button></div>
+    <div class="row"><label>Snelheid</label><button class="sbtn" data-pr="slower">−</button><span class="val" id="prWpm" style="min-width:80px">${PR.wpm} w/min</span><button class="sbtn" data-pr="faster">+</button></div>
+    <div class="row"><label>Letters</label><button class="sbtn" data-pr="smaller">A−</button><button class="sbtn" data-pr="bigger">A+</button><button class="sbtn ${PR.mirror ? 'on' : ''}" data-pr="mirror">Spiegelen</button><button class="sbtn ${PR.follow ? 'on' : ''}" data-pr="follow">Volgt draaiboek</button></div>
+    <div class="row"><button class="sbtn" data-pr="win">Autocue-scherm openen</button></div>
+    <p class="note">Eigen scherm voor de presentator: <b>Autocue-scherm openen</b> (tweede scherm of tv) of op een iPad <b>MEER › AUTOCUE</b>. Spiegelen = voor een autocue-glas. "Volgt draaiboek" = bij een nieuwe act komt meteen de tekst van die act klaar. Sneltoetsen: tabblad Toetsen.</p>
+  </div>`;
+}
+/* kleine updates zonder het hele paneel opnieuw te tekenen */
+function prCardSync() {
+  const b = $('#prPlay'); if (b) { b.classList.toggle('on', live.pr.run); b.textContent = live.pr.run ? '❚❚ Pauze' : '▶ Start'; }
+  const w = $('#prWpm'); if (w) w.textContent = `${PR.wpm} w/min`;
+}
+live.prView = null;
+(function prLoop() {
+  const el = $('#prPrev');
+  if (el) {
+    if (!live.prView || live.prView.el !== el) live.prView = { el, v: RBPrompt(el) };
+    live.prView.v.setText(prText(), 'Nog geen tekst voor deze act');
+    live.prView.v.render(prPos(), PR.size * 1.6, false);
+  }
+  requestAnimationFrame(prLoop);
+})();
+keyForm.addEventListener('click', (e) => { const b = e.target.closest('[data-pr]'); if (b) prCtl(b.dataset.pr); });
+keyForm.addEventListener('change', (e) => { if (e.target.matches('[data-pri]')) { live.pr.i = +e.target.value; prSet(0, false); renderKeysPane(); } });
+let prTxtT = 0;
+keyForm.addEventListener('input', (e) => {
+  if (!e.target.matches('[data-prt]')) return;
+  const i = live.pr.i, v = e.target.value.slice(0, 12000);
+  if (v.trim()) PR.texts[i] = v; else delete PR.texts[i];
+  clearTimeout(prTxtT); prTxtT = setTimeout(() => { prSave(); prPush(); }, 400);
+});
+
 /* ================= vier-ogen: zware acties pas na bevestiging op een tweede apparaat ================= */
 const FE = { on: (() => { try { return localStorage.getItem('regiebank-4ogen') !== '0'; } catch (e) { return true; } })() };
 const FE_MS = 45000;
@@ -4167,6 +4251,7 @@ function ctlExtra(a, v) {
   if (a === 'stest') { startTest(); return true; }
   if (a === 'stpong') { if (live.stPong == null && +v > 0) live.stPong = Math.max(0, performance.now() - +v); return true; }
   if (a === 'doors') { SHOW.doors = clamp(+v | 0, 0, 180); showSave(); showLastHtml = ''; showTick(); return true; }
+  if (a === 'pr') { prCtl(String(v)); return true; }
   if (a === 'cue') { CUE.on = !CUE.on; cueSave(); if (CUE.on) cueFrom(DB_.idx); renderDb(); if (paneOn('keys')) renderKeysPane(); return true; }
   return false;
 }
@@ -4174,7 +4259,7 @@ function ctlTally() {
   const C = checks(), sm = chkSummary(C);
   const aud = [['master', 'Master', S.audio.master, false, false], ['mic', 'Microfoon', S.audio.mic.db, !!S.audio.mic.mute, false, !!S.audio.mic.on]];
   S.inputs.forEach((x, i) => { const c = S.audio.ch[i]; if (live.nodes[i] && c) aud.push([i, `${i + 1} ${x.name}`, c.db, !!c.mute, !!c.afv]); });
-  return { fe: live.fe ? { id: live.fe.id, label: live.fe.label, from: live.fe.from, left: Math.max(0, Math.ceil((FE_MS - (Date.now() - live.fe.t)) / 1000)) } : null, chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
+  return { pr: prState(), fe: live.fe ? { id: live.fe.id, label: live.fe.label, from: live.fe.from, left: Math.max(0, Math.ceil((FE_MS - (Date.now() - live.fe.t)) / 1000)) } : null, chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
 }
 
 /* ================= code op de regie en de iPad ================= */

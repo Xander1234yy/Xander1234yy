@@ -476,3 +476,6 @@ body.locked .top button:not(#lockBtn):not(#panicBtn),body.locked .top .dbbar{poi
 .febar span{display:block;font:700 19px -apple-system,system-ui;margin:4px 0}
 .febar em{display:block;font:500 13px -apple-system,system-ui;opacity:.8;font-style:normal}
 .febar div{margin-top:10px;display:flex;gap:10px;justify-content:center}
+/* autocue */
+#keyForm textarea[data-prt]{width:100%;box-sizing:border-box;min-height:120px;resize:vertical;font:15px/1.4 -apple-system,system-ui;background:#0e0e10;color:#eee;border:1px solid var(--edge);border-radius:4px;padding:8px}
+.prprev{height:170px;border-radius:6px;margin:8px 0;border:1px solid #333}

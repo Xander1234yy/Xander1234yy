@@ -145,6 +145,11 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
 .p2p.on{background:#0f5a2a;color:#bff0c9}
 .cdp{font:700 12px ui-monospace,Menlo,monospace;padding:3px 7px;border-radius:3px;background:#3a2c0c;color:#ffd27a;white-space:nowrap}.cdp.soon{background:#b3261e;color:#fff}
 .cdbig{font:700 40px ui-monospace,Menlo,monospace;color:#ffb21a;text-align:center;margin:4px 0}
+.prmini{height:150px;border-radius:8px;margin-bottom:8px;border:1px solid #333}
+.prov{position:fixed;inset:0;z-index:30;background:#000}.prov #prBig{position:absolute;inset:0}
+.prov #prBar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;align-items:center;justify-content:center;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.85) 40%);transition:opacity .5s}
+.prov #prBar button{min-width:64px;min-height:52px;font:700 17px -apple-system,system-ui;border-radius:8px}.prov #prBar span{color:#ff9800;font:700 15px -apple-system,system-ui;min-width:96px;text-align:center}
+.prov.quiet #prBar{opacity:0}.fey2{background:#ff9800!important;color:#000!important;font-weight:800}
 .feov{position:fixed;left:10px;right:10px;top:calc(60px + env(safe-area-inset-top));z-index:25;background:#1b1b1d;border:3px solid #ff9800;border-radius:12px;padding:18px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.8)}
 .feov b{display:block;font:800 30px "Barlow Semi Condensed",-apple-system,sans-serif;letter-spacing:.1em;color:#ff9800}.feov span{display:block;font:700 22px -apple-system,system-ui;color:#fff;margin:6px 0}.feov em{display:block;font:500 15px -apple-system,system-ui;color:#bbb;font-style:normal}
 .feov div{display:flex;gap:12px;margin-top:14px}.feov div button{flex:1;min-height:64px;font:800 20px -apple-system,system-ui;border-radius:10px}.feov .fey{background:#d32f2f;color:#fff}
@@ -159,6 +164,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
 <body>
 <header><b>REGIEBANK</b><span id="rec" class="rec"></span><span id="cdP" class="cdp" hidden></span><span id="st">Verbinden…</span><span id="p2p" class="p2p" hidden title="DIRECT = rechtstreeks over de wifi met de regie: blijft werken als het internet wegvalt">INTERNET</span></header>
 <div id="cdAl" class="cdal" hidden></div>
+<div id="prOv" class="prov" hidden><div id="prBig"></div><div id="prBar"><button data-ac="slower">−</button><span id="prSp"></span><button data-ac="faster">+</button><button data-ac="back">−10 s</button><button data-ac="play" id="prPlayO">▶</button><button data-ac="fwd">+10 s</button><button id="prClose">✕ SLUITEN</button></div></div>
 <div id="feOv" class="feov" role="alertdialog" hidden><b>VIER-OGEN</b><span id="feL"></span><em id="feS"></em><div><button id="feYes" class="fey">BEVESTIGEN</button><button id="feNo">WEIGEREN</button></div></div>
 <div id="lost" hidden></div>
 <nav class="views"><button id="tCtl" class="on">BEDIENEN</button><button id="tMore">MEER</button><button id="tSet">INSTELLINGEN</button></nav>
@@ -178,6 +184,11 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
     <div class="card"><h2>AFTELLEN NAAR DE SHOW</h2><div id="cdBig" class="cdbig">–</div><div id="cdSub" class="hint" style="text-align:center"></div>
       <div class="f"><label>Deuren open</label><button data-doors="0">Geen</button><button data-doors="15">15 min</button><button data-doors="30">30 min</button><button data-doors="45">45 min</button><button data-doors="60">60 min</button></div>
       <p class="hint">Aftrap-tijd stel je in bij INSTELLINGEN › Zaal-tv › Aftrap om. Meldingen bij deuren open, nog 5 min, nog 1 min en showtijd.</p></div>
+    <div class="card"><h2>AUTOCUE</h2><div id="prMini" class="prmini"></div><div id="prInfo" class="hint" style="text-align:center"></div>
+      <div class="f"><button data-ac="play" id="prPlayB">▶ START</button><button data-ac="top">⏮ BEGIN</button><button data-ac="back">−10 S</button><button data-ac="fwd">+10 S</button></div>
+      <div class="f"><button data-ac="slower">LANGZAMER</button><button data-ac="faster">SNELLER</button><button data-ac="smaller">A−</button><button data-ac="bigger">A+</button><button data-ac="mirror" id="prMirB">SPIEGELEN</button></div>
+      <div class="f"><button data-ac="prev">◀ VORIGE ACT</button><button data-ac="next">VOLGENDE ACT ▶</button><button id="prFull" class="fey2">AUTOCUE SCHERMVULLEND</button></div>
+      <p class="hint">Schermvullend: zet deze iPad bij de presentator. Tik = start/pauze, schuif omhoog/omlaag = verder/terug. De tekst typ je op de regie (Graphics › Autocue).</p></div>
     <div class="card" id="padLockCard"><h2>DEZE IPAD OP SLOT</h2>
       <div class="f"><label>Vanzelf na</label><button data-il="1">1 min</button><button data-il="2">2 min</button><button data-il="5">5 min</button><button data-il="0">Nooit</button></div>
       <div class="f"><button id="padLockNow">🔒 NU OP SLOT</button></div>
@@ -287,6 +298,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="prompt.js"></script>
 <script src="pin.js"></script>
 <script src="sig.js"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
@@ -461,6 +473,42 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
   $('#testBtn').addEventListener('click', () => send('test'));
   $('#tCtl').addEventListener('click', () => view(false));
   $('#tSet').addEventListener('click', () => view(true));
+  /* autocue: positie lokaal doorrekenen, alleen bijsturen als de regie flink anders zegt */
+  let prV = null, prO = null, prB = { pos: 0, t: 0, run: false, wpm: 140, txt: '', i: -1 }, prQuiet = 0, prDrag = null;
+  const prCur = () => Math.min(prB.txt.length, prB.pos + (prB.run ? RBPrompt.cps(prB.wpm) * (Date.now() - prB.t) / 1000 : 0));
+  function prSync(p) {
+    if (!p) return;
+    const pred = prCur();
+    if (p.i !== prB.i || p.run !== prB.run || p.wpm !== prB.wpm || p.txt !== prB.txt || Math.abs(pred - p.pos) > 25 || !prB.t) prB = { ...p, t: Date.now() };
+    else { prB.size = p.size; prB.mirror = p.mirror; prB.title = p.title; }
+    const b = $('#prPlayB'); if (b) b.textContent = p.run ? '❚❚ PAUZE' : '▶ START';
+    const o = $('#prPlayO'); if (o) o.textContent = p.run ? '❚❚' : '▶';
+    const m = $('#prMirB'); if (m) m.classList.toggle('on', !!p.mirror);
+    const sp = $('#prSp'); if (sp) sp.textContent = `${p.wpm} w/min`;
+    const inf = $('#prInfo'); if (inf) inf.textContent = `${p.i + 1}. ${p.title}${p.txt ? '' : ' · geen tekst'} · ${p.wpm} woorden/min`;
+  }
+  (function prLoop() {
+    const T2 = T && T.pr;
+    if (T2) {
+      const mini = $('#prMini');
+      if (mini && mini.offsetParent) { if (!prV) prV = RBPrompt(mini); prV.setText(prB.txt, `${prB.title || ''}: nog geen tekst`); prV.render(prCur(), (prB.size || 0.09) * 1.6, false); }
+      if (!$('#prOv').hidden) { if (!prO) prO = RBPrompt($('#prBig')); prO.setText(prB.txt, `${prB.title || ''}\n(nog geen tekst voor deze act)`); prO.render(prDrag ? prDrag.pos : prCur(), prB.size || 0.09, !!prB.mirror); $('#prOv').classList.toggle('quiet', Date.now() - prQuiet > 3500 && prB.run); }
+    }
+    requestAnimationFrame(prLoop);
+  })();
+  $('#prFull').addEventListener('click', () => { $('#prOv').hidden = false; prQuiet = Date.now(); try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) { /* */ } });
+  $('#prClose').addEventListener('click', (e) => { e.stopPropagation(); $('#prOv').hidden = true; try { if (document.fullscreenElement) document.exitFullscreen(); } catch (er) { /* */ } });
+  /* tikken = start/pauze, schuiven = verder of terug */
+  const prBig = $('#prBig');
+  prBig.addEventListener('pointerdown', (e) => { prQuiet = Date.now(); prDrag = { y: e.clientY, p0: prCur(), pos: prCur(), moved: false }; prBig.setPointerCapture(e.pointerId); });
+  prBig.addEventListener('pointermove', (e) => {
+    if (!prDrag) return; const dy = e.clientY - prDrag.y;
+    if (Math.abs(dy) > 12) prDrag.moved = true;
+    if (prDrag.moved) { const perPx = Math.max(0.2, (prB.txt.length || 1) / Math.max(1, prBig.clientHeight * 6)); prDrag.pos = Math.max(0, Math.min(prB.txt.length, prDrag.p0 - dy * perPx)); }
+  });
+  prBig.addEventListener('pointerup', () => { if (!prDrag) return; const d = prDrag; prDrag = null; if (d.moved) { prB = { ...prB, pos: d.pos, t: Date.now() }; send('pr', 'seek:' + Math.round(d.pos)); } else send('pr', 'play'); });
+  prBig.addEventListener('pointercancel', () => { prDrag = null; });
+  $('#prOv').addEventListener('pointerdown', () => { prQuiet = Date.now(); });
   let feId = '';
   function feShow(f) {
     const ov = $('#feOv'); if (!ov) return;
@@ -473,7 +521,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
   $('#feYes').addEventListener('click', () => { if (feId) send('fe', { id: feId, ok: true }); $('#feOv').hidden = true; });
   $('#feNo').addEventListener('click', () => { if (feId) send('fe', { id: feId, ok: false }); $('#feOv').hidden = true; });
   function render() {
-    feShow(T && T.fe);
+    feShow(T && T.fe); prSync(T && T.pr);
     if (!T) return;
     renderSet(); renderMore();
     busBtns('pgm', T.bus.pgm, 'pgm'); busBtns('pvw', T.bus.pvw, 'pvw');
@@ -556,6 +604,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
     else if (d.zs) send('zaal', d.zs);
     else if (d.zl !== undefined) { send('zaalset', ['loc', +d.zl]); send('zaal', 'live'); }
     else if (d.x) send(d.x);
+    else if (d.ac) send('pr', d.ac);
   });
   document.getElementById('zNameGo').addEventListener('click', () => send('zaalset', ['pname', $('#zName').value]));
   function goLocal() {
