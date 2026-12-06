@@ -320,7 +320,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
   function out(msg) { if (!LOCAL && dcOpen()) { try { lnDc.send(JSON.stringify(msg)); return; } catch (e) {} } if (sig) sig.send(msg); }
   const st = (t) => { $('#st').textContent = t; };
   const KEYS = [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']];
-  const ZS = [['intro', 'INTRO-FILM'], ['logo', 'LOGO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['live', 'LIVE VANUIT'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'KLUIS + PRINS'], ['applaus', 'APPLAUS'], ['tekst', 'TEKST'], ['elfelf', 'AFTELLEN 14.11'], ['brievenbus', 'BRIEVENBUS'], ['onthul', 'ONTHULLING'], ['meter', 'APPLAUSMETER'], ['videobel', 'VIDEOBEL'], ['aftiteling', 'AFTITELING']];
+  const ZS = [['intro', 'INTRO-FILM'], ['logo', 'LOGO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['live', 'LIVE VANUIT'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'POTTENTAOT/KLUIS'], ['applaus', 'APPLAUS'], ['tekst', 'TEKST'], ['elfelf', 'AFTELLEN 14.11'], ['brievenbus', 'BRIEVENBUS'], ['onthul', 'ONTHULLING'], ['meter', 'APPLAUSMETER'], ['videobel', 'VIDEOBEL'], ['aftiteling', 'AFTITELING']];
   const ZL = ['Valkenburg', 'Venlo', 'Sittard', 'Maastricht', 'Baek'];
   $('#info').textContent = room ? `Regie ${room}. De regie krijgt de vraag om deze telefoon toe te staan.` : 'Ongeldige link. Scan de QR-code in de regie (Uitvoer) opnieuw.';
 

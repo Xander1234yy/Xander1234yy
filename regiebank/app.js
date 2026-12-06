@@ -2738,12 +2738,12 @@ function zaalCard() {
     loterij: f('num', 'Nummer', 6), applaus: `${f('aword', 'Grote tekst', 24)}${f('applaus', 'Onderregel', 60)}<p class="note">Grote tekst leeg = APPLAUS!. Bv. BRAVO!, MERCI!, ALLEWIEL! of een naam. Onderregel = kleine regel eronder.</p>`, tekst: f('text', 'Tekst', 90),
     elfelf: `${f('tgt', 'Aftrap om', 5)}<p class="note">Telt af tot deze tijd (bv. 14:11). De laatste 11 seconden groot in beeld, daarna knal + ALLEWIEL!</p>`,
     brievenbus: f('post', 'Tekst brief', 90),
-    onthul: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}<p class="note">Kluisdeur zwaait open, de naam komt letter voor letter. Vul de naam pas vlak voor het moment in.</p>`,
+    onthul: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}<p class="note"><b>Jeugprins</b> komt uit de <b>Pottentaot</b> (het beeld splijt open), <b>Adjudant</b> uit de <b>kluis</b> (kluisdeur zwaait open). Daarna komt de naam letter voor letter. Vul de naam pas vlak voor het moment in.</p>`,
     meter: `${f('mtitle', 'Titel', 40)}<p class="note">${live.meter?.an ? '<span class="ok">● Microfoon meet mee</span>' : live.meter?.err ? '<span class="warn">' + esc(live.meter.err) + '</span>' : 'Microfoon start vanzelf zodra je de applausmeter kiest.'} Gemeten met de microfoon van deze Mac. Opnieuw kiezen = record wissen.</p>`,
     videobel: `${f('caller', 'Wie belt', 50)}${f('csub', 'Onderregel', 70)}<div class="row"><label>Beeld</label><select data-zcall><option value="0">Getekende minister</option>${S.inputs.map((x, i) => `<option value="${i + 1}" ${+z.callIn === i + 1 ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div><p class="note">Eerst gaat de telefoon over, na 3 seconden is er verbinding. Kies een camera (bv. de iPhone bij de minister) om haar echt in beeld te hebben.</p>`,
     aftiteling: `<div class="row"><textarea data-f="credits" rows="10" style="width:100%" placeholder="Leeg = standaard aftiteling">${esc(z.credits || '')}</textarea></div><p class="note">Eén naam per regel. Regel die eindigt op <b>:</b> = kopje. Regel in HOOFDLETTERS = grote titel. Lege regel = ruimte. Leeg laten = standaard (uit het draaiboek).</p>`,
     prins: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}
-      <p class="note">Eerst draait de kluis de 11 punten af, daarna volgt het uitroepen. Vul de naam pas vlak voor het moment in.</p>`,
+      <p class="note">Eerst tellen de 11 punten af: bij <b>Jeugprins</b> rond de <b>Pottentaot</b>, bij <b>Adjudant</b> op de <b>kluis</b>. Daarna volgt het uitroepen. Vul de naam pas vlak voor het moment in.</p>`,
   };
   return `<div class="card" data-g="zaal"><h3>Zaal-tv <span class="note" style="margin-left:auto">staat altijd aan op ingang ${zaalIn() + 1 || '–'}</span></h3>
     <div class="zgrid">${A.SCENES.map(([k, n]) => `<button class="sbtn ${z.scene === k ? 'on' : ''}" data-zs="${k}">${esc(n)}</button>`).join('')}</div>
@@ -3423,7 +3423,7 @@ const DRAAIBOEK = [
   { t: 'Intermezzo + Elmar&Co', n: 'CLD andere inzichten; Elmar mist één belangrijk item', z: 'logo', w: ['belangrijk item', 'inzichten'] },
   { t: 'Aftreden Bink en Senn', n: 'Afscheid jeugprins en adjudant', z: 'applaus', w: ['aftreden', 'afscheid'] },
   { t: 'Kluis: 11 punten', n: 'Moment suprême: de 11 punten draaiend van de kluis', z: 'prins', w: ['kluis', 'elf punten', '11 punten', 'moment suprême'] },
-  { t: 'Uitroepen Jeugprins + Adjudant', n: 'Kluisdeur open · ouders/verzorgers naar voren', z: 'onthul', w: ['jeugdprins', 'jeugprins', 'adjudant', 'nieuwe prins'] },
+  { t: 'Uitroepen Jeugprins + Adjudant', n: 'Jeugprins uit de Pottentaot, adjudant uit de kluis · ouders/verzorgers naar voren', z: 'onthul', w: ['jeugdprins', 'jeugprins', 'adjudant', 'nieuwe prins'] },
   { t: 'Bedankjes en medailles', n: 'Eerst de vrijwilligers van de Jeugzitting!', z: 'tekst', w: ['medaille', 'medailles', 'bedankt', 'vrijwilligers'] },
   { t: 'Aftiteling', n: 'Alle namen rollen voorbij', z: 'aftiteling', w: ['tot volgend jaar', 'aftiteling', 'tot ziens'] },
 ];
