@@ -25,6 +25,11 @@ button small{display:block;font-weight:400;font-size:10px;color:#999;overflow:hi
 button.pgm{background:var(--red);color:#fff}button.pgm small{color:#fde}
 button.pvw{background:var(--green);color:#fff}button.pvw small{color:#dfe}
 button.on{background:var(--amber);color:#1a1000}
+#zaal{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important;gap:8px}
+#zaal button.zt{height:auto;padding:0;overflow:hidden;display:flex;flex-direction:column;border-radius:8px;border:2px solid #000;background:#1e1e1e}
+#zaal button.zt img{width:100%;aspect-ratio:16/9;display:block;object-fit:cover;pointer-events:none}
+#zaal button.zt span{display:block;padding:6px 4px;font-size:12px;line-height:1.15}
+#zaal button.zt.on{border-color:var(--amber);box-shadow:0 0 0 2px var(--amber)}#zaal button.zt.on span{background:var(--amber);color:#1a1000}
 #zaal.edit button{outline:2px dashed #666;outline-offset:-5px}
 #zaal.edit button.pick{outline:3px solid #f2b632;transform:scale(1.05);background:#4a3a10;color:#ffd77a}
 button.big{height:64px;font-size:17px}
@@ -608,7 +613,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     const ppl = T.people || [];
     $('#people').innerHTML = ppl.length ? ppl.map(([n, f], i) => `<div class="person"><button data-p="${i}" class="${i === T.pcur ? 'on' : ''}">${i + 1}  ${esc(n || '(leeg)')}<small>${esc(f || '')}</small></button><button class="p2 ${i === T.pcur2 ? 'on' : ''}" data-p2="${i}" ${i === T.pcur ? 'disabled' : ''} aria-label="Als tweede naam erbij">+2</button><button class="lv ${i === T.pcur && T.keyers.dsk1 ? 'live' : ''}" data-pl="${i}">LIVE</button></div>`).join('') : '<div class="none">Voeg presentatoren toe op de regie bij Graphics › Naambalk</div>';
     const z = T.zaal || {};
-    $('#zaal').innerHTML = zOrder().map(([k, n]) => `<button data-zs="${k}" class="${zEdit ? (zPick === k ? 'pick' : '') : z.scene === k ? 'on' : ''}">${n}</button>`).join('');
+    $('#zaal').innerHTML = zOrder().map(([k, n]) => `<button data-zs="${k}" class="zt ${zEdit ? (zPick === k ? 'pick' : '') : z.scene === k ? 'on' : ''}"><img src="thumbs/${k}.jpg" alt="" loading="lazy" decoding="async"><span>${n}</span></button>`).join('');
     $('#zaal').classList.toggle('edit', zEdit); $('#zordBar').hidden = zEdit; $('#zordEdit').hidden = !zEdit;
     $('#zloc').innerHTML = z.scene === 'live' ? ZL.map((n, i) => `<button data-zl="${i}" class="${z.loc === i ? 'on' : ''}">${n}</button>`).join('') : '';
     $('#zprins').hidden = z.scene !== 'prins';

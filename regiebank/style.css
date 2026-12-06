@@ -349,7 +349,11 @@ body.mvonly #padBtn{display:inline-flex;align-items:center}
 .vidgrid .sbtn b{font-size:18px;color:inherit;letter-spacing:0}
 .vidgrid .sbtn small{font-size:10px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #vidBtn{background:linear-gradient(180deg,#2f6fd6,#1f4fa0);color:#fff}
-.zgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px;margin:4px 0 8px}.zgrid .sbtn{height:40px}
+.zgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;margin:4px 0 8px}.zgrid .sbtn{height:40px}
+.zgrid .sbtn.zt{height:auto;padding:0;overflow:hidden;display:flex;flex-direction:column;border-radius:6px;border:2px solid var(--edge)}
+.zgrid .zt img{width:100%;aspect-ratio:16/9;display:block;object-fit:cover;pointer-events:none}
+.zgrid .zt span{display:block;padding:4px 3px;font-size:10.5px;line-height:1.1}
+.zgrid .sbtn.zt.on{background:var(--key);border-color:var(--amber);box-shadow:0 0 0 2px var(--amber)}.zgrid .zt.on span{background:var(--amber);color:#1a1000}
 .savest{font:600 11px "IBM Plex Sans Condensed",sans-serif;letter-spacing:.06em;padding:0 7px;height:22px;line-height:22px;border-radius:2px;color:#6fbf73;background:#0d1a0e;transition:background .4s,color .4s;white-space:nowrap}
 .savest.flash{background:#1f4a22;color:#b8f5bb}.savest.bad{color:#fff;background:#b3261e}
 @media (max-width:900px){.savest{display:none}.savest.bad{display:inline-block}}
