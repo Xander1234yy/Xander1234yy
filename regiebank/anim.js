@@ -158,28 +158,53 @@
     const cx = bx + (px + pw / 2) * L, cy = by + (py + ph / 2) * L;
     x.save(); x.translate(cx, cy); x.scale(s, s); x.drawImage(sheenC, -w / 2, -h / 2); x.restore();
   }
-  /* prinsesteek: tweepuntige steek met gouden rand, rozet en witte veren. W = breedte, midden onderaan = (0,0) */
+  /* prinsesteek zoals in Limburg: zwart fluwelen band met zilveren schulprand, witte punt met wapentje,
+     zwart zijpaneel met witte ster, zilveren bolletjes en lange fazantenveren. W = breedte, midden onderaan = (0,0) */
   function steek(x, W, sec) {
-    const H = W * 0.42, sw = Math.sin(sec * 2.2) * 0.06;
-    x.save(); x.lineJoin = 'round';
-    /* witte veren die zachtjes wiegen */
-    for (let i = 0; i < 7; i++) {
-      const a = -Math.PI / 2 + (i - 3) * 0.2 + sw * (1 + Math.abs(i - 3) * 0.3), len = W * (0.36 - Math.abs(i - 3) * 0.03);
-      x.save(); x.translate((i - 3) * W * 0.03, -H * 0.8); x.rotate(a + Math.PI / 2);
-      x.fillStyle = i % 2 ? '#ffffff' : '#f3efe6'; x.strokeStyle = 'rgba(0,0,0,.12)'; x.lineWidth = W * 0.006;
-      x.beginPath(); x.ellipse(0, -len / 2, W * 0.07, len / 2, 0, 0, 7); x.fill(); x.stroke();
-      x.strokeStyle = 'rgba(0,0,0,.1)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -len * 0.92); x.stroke(); x.restore();
+    const sw = Math.sin(sec * 2.2) * 0.05, BH = W * 0.27, BW = W * 0.56, VEL = '#1b1c2a', SIL = '#dde1e6';
+    x.save(); x.lineJoin = 'round'; x.lineCap = 'round';
+    const bead = (bx, by, r) => { x.fillStyle = '#aab1ba'; x.beginPath(); x.arc(bx, by, r, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(bx - r * 0.35, by - r * 0.35, r * 0.35, 0, 7); x.fill(); };
+    /* fazantenveren achter de steek */
+    for (const [fx, ang, len, col, ph] of [[0.1, -0.1, 0.9, '#b98a46', 0], [0.17, 0.04, 1.1, '#a0763a', 1.1], [0.23, 0.18, 0.98, '#7a6444', 2.3]]) {
+      const L = W * len, Wd = W * 0.05;
+      x.save(); x.translate(W * fx, -BH * 0.9); x.rotate(ang + sw * (1 + fx * 3) + Math.sin(sec * 1.6 + ph) * 0.02);
+      x.beginPath(); x.moveTo(-Wd * 0.35, 0); x.quadraticCurveTo(-Wd * 1.3, -L * 0.5, L * 0.07, -L); x.quadraticCurveTo(Wd * 1.1, -L * 0.5, Wd * 0.35, 0); x.closePath();
+      x.save(); x.clip(); x.fillStyle = col; x.fillRect(-W, -L - 10, 2 * W, L + 20);
+      x.fillStyle = 'rgba(28,20,12,.78)'; for (let k = 0; k < 16; k++) { x.save(); x.translate(0, -L * (0.06 + k * 0.058)); x.rotate(-0.4); x.fillRect(-W * 0.2, 0, W * 0.4, L * 0.02); x.restore(); }
+      x.restore();
+      x.strokeStyle = 'rgba(40,30,15,.55)'; x.lineWidth = W * 0.006; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(-Wd * 0.1, -L * 0.5, L * 0.07, -L); x.stroke();
+      x.restore();
     }
-    /* de steek zelf */
-    x.fillStyle = G; x.strokeStyle = GOLD; x.lineWidth = W * 0.028;
-    x.beginPath(); x.moveTo(-W / 2, 0); x.bezierCurveTo(-W * 0.36, -H * 0.55, -W * 0.18, -H * 1.02, 0, -H); x.bezierCurveTo(W * 0.18, -H * 1.02, W * 0.36, -H * 0.55, W / 2, 0);
-    x.quadraticCurveTo(0, -H * 0.3, -W / 2, 0); x.closePath(); x.fill(); x.stroke();
-    /* gouden band met franjes */
-    x.strokeStyle = '#d9a12a'; x.lineWidth = W * 0.016; x.beginPath(); x.moveTo(-W * 0.4, -H * 0.12); x.quadraticCurveTo(0, -H * 0.42, W * 0.4, -H * 0.12); x.stroke();
-    for (const sx of [-1, 1]) { x.fillStyle = GOLD; x.beginPath(); x.arc(sx * W / 2, 0, W * 0.035, 0, 7); x.fill(); }
-    /* rozet in rood-geel-groen */
-    const rx = 0, ry = -H * 0.38;
-    [[W * 0.085, R], [W * 0.062, GOLD], [W * 0.038, G]].forEach(([r, c]) => { x.fillStyle = c; x.beginPath(); for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2, rr = k % 2 ? r * 0.86 : r; x.lineTo(rx + Math.cos(a) * rr, ry + Math.sin(a) * rr); } x.closePath(); x.fill(); });
+    /* zwart zijpaneel rechts met witte ster */
+    const pk = [W * 0.21, -BH - W * 0.44];
+    x.fillStyle = VEL; x.strokeStyle = SIL; x.lineWidth = W * 0.012;
+    x.beginPath(); x.moveTo(W * 0.0, -BH * 0.9); x.quadraticCurveTo(W * 0.08, -BH - W * 0.3, pk[0], pk[1]); x.quadraticCurveTo(W * 0.27, -BH - W * 0.2, BW * 0.48, -BH * 0.9); x.closePath(); x.fill(); x.stroke();
+    { const cx = W * 0.15, cy = -BH - W * 0.16, r = W * 0.065; x.fillStyle = '#f4f4f2'; x.beginPath(); for (let k = 0; k < 8; k++) { const a = -Math.PI / 2 + k * Math.PI / 4, rr = k % 2 ? r * 0.32 : r; x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } x.closePath(); x.fill(); }
+    bead(pk[0], pk[1], W * 0.022);
+    /* witte punt met zilveren rand, naar links omgekruld */
+    const tip = [-W * 0.06, -BH - W * 0.72];
+    x.fillStyle = '#f6f6f4'; x.strokeStyle = '#8f96a0'; x.lineWidth = W * 0.022;
+    x.beginPath(); x.moveTo(-BW * 0.47, -BH * 0.9); x.bezierCurveTo(-BW * 0.42, -BH - W * 0.3, -W * 0.2, -BH - W * 0.5, tip[0], tip[1]);
+    x.bezierCurveTo(W * 0.02, -BH - W * 0.52, W * 0.09, -BH - W * 0.28, W * 0.07, -BH * 0.9); x.closePath(); x.stroke(); x.fill();
+    x.strokeStyle = SIL; x.lineWidth = W * 0.01; x.setLineDash([W * 0.012, W * 0.012]); x.stroke(); x.setLineDash([]);
+    /* wapentje in rood-geel-groen */
+    { const cx = -W * 0.08, cy = -BH - W * 0.25, sw2 = W * 0.075, sh = W * 0.09;
+      x.save(); x.beginPath(); x.moveTo(cx - sw2, cy - sh); x.lineTo(cx + sw2, cy - sh); x.lineTo(cx + sw2, cy); x.quadraticCurveTo(cx + sw2, cy + sh * 0.8, cx, cy + sh); x.quadraticCurveTo(cx - sw2, cy + sh * 0.8, cx - sw2, cy); x.closePath();
+      x.save(); x.clip(); [R, GOLD, G].forEach((c, k) => { x.fillStyle = c; x.fillRect(cx - sw2 + k * sw2 * 2 / 3, cy - sh, sw2 * 2 / 3 + 1, sh * 2); }); x.restore();
+      x.strokeStyle = GOLD; x.lineWidth = W * 0.01; x.stroke(); x.restore(); }
+    bead(tip[0], tip[1], W * 0.026);
+    /* fluwelen band */
+    x.fillStyle = VEL; x.beginPath(); x.moveTo(-BW / 2, 0); x.lineTo(-BW * 0.48, -BH); x.quadraticCurveTo(0, -BH * 1.18, BW * 0.48, -BH); x.lineTo(BW / 2, 0); x.quadraticCurveTo(0, BH * 0.14, -BW / 2, 0); x.closePath(); x.fill();
+    /* zilveren krullen op de band */
+    x.strokeStyle = SIL; x.lineWidth = W * 0.008;
+    for (let k = -2; k <= 2; k++) { const cx = k * BW * 0.19, cy = -BH * 0.58; x.beginPath(); x.arc(cx - W * 0.025, cy, W * 0.025, 0, Math.PI * 1.5); x.stroke(); x.beginPath(); x.arc(cx + W * 0.025, cy, W * 0.025, Math.PI, Math.PI * 2.5); x.stroke(); }
+    /* zilveren koord boven en schulprand onder */
+    x.strokeStyle = SIL; x.lineWidth = W * 0.014; x.setLineDash([W * 0.01, W * 0.008]); x.beginPath(); x.moveTo(-BW * 0.48, -BH); x.quadraticCurveTo(0, -BH * 1.18, BW * 0.48, -BH); x.stroke(); x.setLineDash([]);
+    x.fillStyle = '#f2f2f0'; x.strokeStyle = '#a7aeb7'; x.lineWidth = W * 0.004;
+    x.beginPath(); x.moveTo(-BW / 2, -BH * 0.3); x.quadraticCurveTo(0, -BH * 0.16, BW / 2, -BH * 0.3); x.lineTo(BW / 2, 0);
+    const n = 9; for (let k = n; k > 0; k--) { const xa = -BW / 2 + BW * k / n, xb = -BW / 2 + BW * (k - 1) / n, yb = BH * 0.14 * (1 - Math.pow((xa + xb) / BW, 2)); x.quadraticCurveTo((xa + xb) / 2, yb + BH * 0.14, xb, yb * 0.6); }
+    x.closePath(); x.fill(); x.stroke();
+    bead(-BW * 0.48, -BH, W * 0.018); bead(BW * 0.48, -BH, W * 0.018);
     x.restore();
   }
   function livePill(x, w, h, t, label = 'LIVE') {
@@ -810,7 +835,7 @@
     rays(x, w / 2, h * 0.5, Math.hypot(w, h), t, 24, 'rgba(242,182,50,.22)', eOut(seg(v, 0, 0.6)));
     /* kroon */
     const ck = eBack(seg(v, 0.3, 0.8)); if (ck > 0) {
-      x.save(); x.translate(w / 2, h * 0.28 + Math.sin(sec * 2) * 6 * s); x.scale(ck, ck); steek(x, 360 * s, sec); x.restore();
+      x.save(); x.translate(w / 2, h * 0.28 + Math.sin(sec * 2) * 6 * s); x.scale(ck, ck); steek(x, 215 * s, sec); x.restore();
     }
     const a1 = eOut(seg(v, 0.5, 0.9)); if (a1 > 0) { x.save(); x.globalAlpha = a1; x.font = `700 ${50 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${10 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ÔS NUUJE', w / 2, h * 0.34); x.restore(); }
     const a2 = eBack(seg(v, 0.8, 1.2)); if (a2 > 0) slab(x, (st.ptitle || 'JEUGPRINS').toUpperCase(), w / 2, h * 0.47, h * 0.13, O, { s: lerp(1.8, 1, a2), r: -0.03, max: w * 0.85 });
@@ -1189,7 +1214,7 @@
     const done = 0.4 + n * per + 0.3;
     /* kroon zakt neer */
     const ck = eBack(seg(v, done, done + 0.6)); if (ck > 0) {
-      x.save(); x.translate(w / 2, lerp(-h * 0.2, h * 0.28, ck) + Math.sin(sec * 2) * 6 * s); steek(x, 360 * s, sec); x.restore();
+      x.save(); x.translate(w / 2, lerp(-h * 0.2, h * 0.28, ck) + Math.sin(sec * 2) * 6 * s); steek(x, 215 * s, sec); x.restore();
     }
     if (v > done) { fireworks(x, w, h, t, seg(v, done, done + 0.5)); for (let i = 0; i < 3; i++) { const tb = st.t0 + (2.4 + done + i * 1.4) * 1000; burst(x, w, h, t, tb, 80, 0, h, -1.0, 70 + i, true); burst(x, w, h, t, tb, 80, w, h, -Math.PI + 1.0, 75 + i, true); } }
     if (v > done + 1.5) rain(x, w, h, t, 60, true);
