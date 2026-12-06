@@ -23,7 +23,7 @@
   const SCENES = [
     ['intro', 'Intro-film'], ['logo', 'Logo'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanoet…'], ['act', 'Act-animatie'], ['opkomst', 'Opkomst'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Pottentaot/kluis + uitroepen'], ['applaus', 'Applaus'], ['tekst', 'Eigen tekst'],
-    ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['aftiteling', 'Aftiteling'],
+    ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['slot', 'Slotbeeld'],
   ];
   const img = new Image(); img.src = 'zaal-logo.png';
   try { document.fonts?.load(`80px ${SLAB}`); } catch (e) { /* */ }
@@ -1827,27 +1827,29 @@
     x.restore();
   };
 
-  /* ===== 9. aftiteling ===== */
-  const CREDITS = 'JEUGZITTING 2027\nVastelaovend blif van ôs\n\nPresentatore:\nRalph Huntjens – Burgemeister Gullit\nNoor Wishaupt – Minister Christine Le Duc\nFinn Rutten – Freddy Flits\nEsmee – Sofie Sensatie\n\nPaparazzi:\nBink en Senn\nDe Jeugraod\n\nActs:\nValkenburg – Auw wieverbal\nVenlo – Boerebroelof\nSittard – Appelsienesjmiete\nMaastricht – Zaate hermenie\nBaek – Leechsjtoet\n\nMerci aan:\nElmar & Co\nAlle auwèsj en verzorgers\nAlle vriewilligers\n\nALLEWIEL!';
-  SC.aftiteling = (x, w, h, t, st, u) => {
-    const s = h / 1080, lines = String(st.credits || CREDITS).split('\n'), sp = 70 * s;
-    const items = []; let y = 0;
-    for (const raw of lines) {
-      const l = raw.trim();
-      if (!l) { y += 50 * s; continue; }
-      if (/:$/.test(l)) { y += 20 * s; items.push({ k: 'h', l: l.slice(0, -1).toUpperCase(), y }); y += 64 * s; }
-      else if (l === l.toUpperCase() && /[A-Z]{3}/.test(l)) { items.push({ k: 'b', l, y: y + 60 * s }); y += 150 * s; }
-      else { items.push({ k: 'n', l, y }); y += 70 * s; }
+  /* ===== 9. slotbeeld: vuurwerk boven Baek, merci en tot volgend jaor ===== */
+  SC.slot = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = u;
+    const g0 = x.createLinearGradient(0, 0, 0, h); g0.addColorStop(0, '#050a1f'); g0.addColorStop(0.6, '#1c1a45'); g0.addColorStop(1, '#3a1d4a'); x.fillStyle = g0; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 110; i++) { x.globalAlpha = 0.3 + 0.7 * Math.abs(Math.sin(sec * (0.8 + rnd(i) * 2) + i)); x.fillStyle = '#fff'; x.beginPath(); x.arc(rnd(i + 1) * w, rnd(i + 2) * h * 0.65, (0.8 + rnd(i + 3) * 1.8) * s, 0, 7); x.fill(); } x.globalAlpha = 1;
+    beams(x, w, h, sec, ['#9fd0ff', '#ffe6a0', '#d8a0ff', '#ff9a9a'], 0.13);
+    /* vuurwerk: begint met een salvo, daarna doorlopend */
+    { const fa = clamp(u * 1.5, 0, 1); x.save(); x.globalAlpha = fa; for (let i = 0; i < 10; i++) firework(x, w, h, sec + 2 + i * 0.37, s * 1.35, i, ['#ff4f6d', '#ffd23f', '#5fe08a', '#5fb4ff', '#ff7ae0', '#ffffff', GOLD]); x.restore(); fireworks(x, w, h, t, fa); }
+    /* skyline van Baek komt omhoog */
+    const rise = h * 0.02 + (1 - eOut(seg(u, 0, 1.4))) * h * 0.45;
+    sil2(x, w, h, 4, '#0a0d22', 1, rise);
+    { const SX = (v) => (w - 1920 * s) / 2 + v * s, SY = (v) => v * s + rise, ph = Math.sin(sec * 3.2) > 0;
+      blink(x, SX(1455), SY(689), 8 * s, '#ff2a1a', ph ? 1 : 0.15); for (const tx of [1420, 1490]) blink(x, SX(tx), SY(743), 7 * s, '#ffffff', ph ? 0 : 1);
     }
-    const total = y + h, off = ((u * sp + h * 0.55) % (total + h * 0.2)) - h * 0.05;
-    for (const it of items) {
-      const py = h - off + it.y; if (py < -120 * s || py > h + 120 * s) continue;
-      if (it.k === 'h') { x.save(); x.font = `700 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(it.l, w / 2, py); x.restore(); }
-      else if (it.k === 'b') slab(x, it.l, w / 2, py, h * 0.11, R, { max: w * 0.85, depth: 0.05 });
-      else { x.save(); x.font = font(50 * s); x.fillStyle = INK; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(it.l, w / 2, py, w * 0.86); x.restore(); }
-    }
-    /* zacht weg boven en onder */
-    for (const [a, b] of [[0, h * 0.16], [h, h * 0.84]]) { const g = x.createLinearGradient(0, a, 0, b); g.addColorStop(0, 'rgba(251,240,220,1)'); g.addColorStop(1, 'rgba(251,240,220,0)'); x.fillStyle = g; x.fillRect(0, Math.min(a, b), w, Math.abs(b - a)); }
+    /* tekst */
+    const cap = eOut(seg(u, 0.5, 1)); if (cap > 0) { x.save(); x.globalAlpha = cap; x.font = `700 ${40 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${12 * s}px`; x.fillStyle = '#ffe6a0'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('JEUGZITTING BAEK', w / 2, h * 0.12); x.restore(); }
+    const km = eBack(seg(u, 0.7, 1.3)); if (km > 0) slab(x, 'MERCI!', w / 2, h * 0.27, h * 0.19, R, { s: lerp(2, 1, km) * (1 + 0.015 * Math.sin(sec * 3)), r: -0.03, max: w * 0.8 });
+    const kt = eOut(seg(u, 1.5, 2.1)); if (kt > 0) { x.save(); x.globalAlpha = kt; x.font = font(64 * s); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 12 * s; x.strokeStyle = 'rgba(5,10,31,.8)'; x.strokeText('en tot volgend jaor', w / 2, h * 0.42 + (1 - kt) * 30 * s); x.fillStyle = '#fff6e0'; x.fillText('en tot volgend jaor', w / 2, h * 0.42 + (1 - kt) * 30 * s); x.restore(); }
+    const ka = eBack(seg(u, 2.3, 2.9)); if (ka > 0) slab(x, 'ALLEWIEL!', w / 2, h * 0.55, h * 0.13, O, { s: lerp(2.2, 1, ka) * (1 + 0.035 * Math.abs(Math.sin(sec * 3.2))), r: 0.02, max: w * 0.7 });
+    burst(x, w, h, t, st.t0 + 2300, 100, 0, h, -1.0, 61); burst(x, w, h, t, st.t0 + 2300, 100, w, h, -Math.PI + 1.0, 62);
+    if (u > 3) rain(x, w, h, t, 35);
+    vignette(x, w, h, 0.4);
+    const ir = seg(u, 0, 0.7); if (ir < 1) { x.save(); x.fillStyle = '#000'; x.beginPath(); x.rect(0, 0, w, h); const irr = Math.max(1, eOut(ir) * w * 0.8); x.moveTo(w / 2 + irr, h * 0.45); x.arc(w / 2, h * 0.45, irr, 0, Math.PI * 2, true); x.fill('evenodd'); x.restore(); }
   };
   const BROKEN = {};
   /* zelf klikken: voor de 1e tik wacht het beeld op 0 punten; na tik n blijft punt n staan; na tik 11 loopt alles vanzelf door */
@@ -1886,5 +1888,5 @@
       x.save(); x.globalAlpha = eOut(clamp((t - tx.t) / 600, 0, 1)); scene(x, w, h, t, st, st.scene, tc); x.restore();
     } else scene(x, w, h, t, st, st.scene, tc);
   }
-  window.ZaalAnim = { draw, SCENES, LOCS, ready, stopIntro, CREDITS, feed: null };
+  window.ZaalAnim = { draw, SCENES, LOCS, ready, stopIntro, feed: null };
 })();

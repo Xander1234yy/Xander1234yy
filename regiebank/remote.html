@@ -250,7 +250,6 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
       <div class="f"><label>Applausmeter</label><input type="text" data-sk="z.mtitle" maxlength="40"></div>
       <div class="f"><label>Wie belt</label><input type="text" data-sk="z.caller" maxlength="50"></div>
       <div class="f"><label>Onderregel</label><input type="text" data-sk="z.csub" maxlength="70"></div>
-      <div class="f"><label>Aftiteling</label><textarea data-sk="z.credits" rows="6" maxlength="3000" placeholder="Leeg = standaard. Kopje eindigt op : · HOOFDLETTERS = grote titel"></textarea></div>
       <p class="hint">Starten doe je bij BEDIENEN › ZAAL-TV.</p></div>
     <div class="card"><h2>NAMEN INGANGEN</h2><div id="sNames"></div></div>
   </div>
@@ -356,7 +355,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
   function out(msg) { if (!LOCAL && dcOpen()) { try { lnDc.send(JSON.stringify(msg)); return; } catch (e) {} } if (sig) sig.send(msg); }
   const st = (t) => { $('#st').textContent = t; };
   const KEYS = [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']];
-  const ZS = [['intro', 'INTRO-FILM'], ['logo', 'LOGO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['live', 'LIVE VANOET'], ['act', 'ACT-ANIMATIE'], ['opkomst', 'OPKOMST'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'POTTENTAOT/KLUIS'], ['applaus', 'APPLAUS'], ['tekst', 'TEKST'], ['elfelf', 'AFTELLEN 14.11'], ['brievenbus', 'BRIEVENBUS'], ['onthul', 'ONTHULLING'], ['meter', 'APPLAUSMETER'], ['videobel', 'VIDEOBEL'], ['aftiteling', 'AFTITELING']];
+  const ZS = [['intro', 'INTRO-FILM'], ['logo', 'LOGO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['live', 'LIVE VANOET'], ['act', 'ACT-ANIMATIE'], ['opkomst', 'OPKOMST'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'POTTENTAOT/KLUIS'], ['applaus', 'APPLAUS'], ['tekst', 'TEKST'], ['elfelf', 'AFTELLEN 14.11'], ['brievenbus', 'BRIEVENBUS'], ['onthul', 'ONTHULLING'], ['meter', 'APPLAUSMETER'], ['videobel', 'VIDEOBEL'], ['slot', 'SLOTBEELD']];
   const ZL = ['Valkenburg', 'Venlo', 'Sittard', 'Maastricht', 'Baek'];
   $('#info').textContent = room ? `Regie ${room}. De regie krijgt de vraag om deze telefoon toe te staan.` : 'Ongeldige link. Scan de QR-code in de regie (Uitvoer) opnieuw.';
 
