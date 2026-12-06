@@ -1615,6 +1615,8 @@
 
   /* poppetje voor de videobel: lijf, armen met handen die gebaren, hoofd (foto of getekend) */
   const vbFaceCv = {};
+  /** aangewezen mondpunten 'fotoId|lx,ly,rx,ry,mx,my,kx,ky' (0..1 in de foto); alleen geldig voor dezelfde foto */
+  function vbMouth(v, id) { if (!v || !id) return null; const [pid, nums] = String(v).split('|'); if (pid !== id || !nums) return null; const a = nums.split(',').map(Number); return a.length === 8 && a.every((n) => isFinite(n)) && a[0] < a[4] && a[4] < a[2] ? a : null; }
   function vbDoll(x, cx, base, HR, top, sec, ph, talk, act, pic, P, L) {
     const u = HR / 125, bob = Math.sin(sec * 1.4 + ph) * 6 * u;
     const hy = Math.max(top + HR * 1.15 + 8 * u, base - 170 * u - HR * 1.15) + bob, shY = base - 150 * u + bob * 0.5;
@@ -1642,24 +1644,33 @@
       const g = ocv.getContext('2d'); g.setTransform(1, 0, 0, 1, -ox0, -oy0); g.clearRect(ox0, oy0, ow, oh);
       g.fillStyle = '#3a2a22'; g.fillRect(cx - HR * 2, hy - HR * 2, HR * 4, HR * 4);
       g.drawImage(pic, ix, iy, iw * k, ih * k);
-      if (gap > 0.6) {
-        /* kaak zakt: in smalle kolommen het gezicht onder de mond omlaag schuiven (in het midden het meest),
-           de huid ertussen rekt mee, dus geen harde naad */
-        const mw = HR * 0.3 * wide, jw = mw * 1.7, cw = Math.max(1, Math.round(HR * 0.012)), srcM = my * ih, band = 2.5 / k;
-        const off = (dx) => { const q = Math.abs(dx) / jw; return q >= 1 ? 0 : gap * Math.pow(Math.cos(q * Math.PI / 2), 2); };
-        for (let X = Math.floor(cx - jw); X < cx + jw; X += cw) {
-          const o = off(X + cw / 2 - cx); if (o < 0.3) continue; const sx = (X - ix) / k, sw = cw / k;
-          g.drawImage(pic, sx, srcM - band, sw, band, X, mY - 2.5, cw, o + 2.6);
-          g.drawImage(pic, sx, srcM, sw, ih - srcM, X, mY + o, cw, (ih - srcM) * k);
+      /* mond: precies langs de aangewezen lippen (mondhoeken, midden, kin); anders geschat vanaf de mondlijn */
+      const mp = P.mp, D = (px, py) => [ix + px * iw * k, iy + py * ih * k];
+      const [Lx, Ly] = mp ? D(mp[0], mp[1]) : [cx - HR * 0.3, mY], [Rx, Ry] = mp ? D(mp[2], mp[3]) : [cx + HR * 0.3, mY];
+      const [Cx, Cy] = mp ? D(mp[4], mp[5]) : [cx, mY], [Kx, Ky] = mp ? D(mp[6], mp[7]) : [cx, mY + HR * 0.55];
+      const lipY = (X) => { const q = clamp(X, Lx, Rx); return Ly * ((q - Cx) * (q - Rx)) / ((Lx - Cx) * (Lx - Rx)) + Cy * ((q - Lx) * (q - Rx)) / ((Cx - Lx) * (Cx - Rx)) + Ry * ((q - Lx) * (q - Cx)) / ((Rx - Lx) * (Rx - Cx)); };
+      const xm = (Lx + Rx) / 2, mw = Math.max(4, (Rx - Lx) / 2), gapM = talk * clamp((Ky - Cy) * 0.42, HR * 0.08, HR * 0.4);
+      if (gapM > 0.6 && Rx - Lx > 6 && Ky > Cy + 4) {
+        const mo = mw * clamp(wide, 0.7, 1), jw = Math.max(mw * 1.8, Math.abs(Kx - xm) + mw * 1.4);
+        const offLip = (X) => { const q = (X - xm) / mo; return Math.abs(q) >= 1 ? 0 : gapM * Math.pow(1 - q * q, 0.6); };
+        const offJaw = (X) => { const q = (X - Kx) / jw; return Math.abs(q) >= 1 ? 0 : gapM * 0.9 * Math.pow(Math.cos(q * Math.PI / 2), 2); };
+        const band = 2.5 / k;
+        for (let X = Math.floor(Math.min(xm, Kx) - jw); X < Math.max(xm, Kx) + jw; X++) {
+          const oL = offLip(X + 0.5), oJ = offJaw(X + 0.5); if (oL < 0.25 && oJ < 0.25) continue;
+          const s0 = lipY(X + 0.5), sx = (X - ix) / k, ss = (s0 - iy) / k, sk = (Ky - iy) / k; if (sk <= ss + 1) continue;
+          g.drawImage(pic, sx, ss - band, 1 / k, band, X, s0 - 2.5, 1, oL + 2.6);
+          g.drawImage(pic, sx, ss, 1 / k, sk - ss, X, s0 + oL, 1, (Ky + oJ) - (s0 + oL));
+          g.drawImage(pic, sx, sk, 1 / k, ih - sk, X, Ky + oJ, 1, (ih - sk) * k);
         }
-        /* mondholte met tanden en tong, smal in de hoeken */
-        const top = (dx) => mY - gap * 0.12 * Math.pow(Math.cos(clamp(dx / mw, -1, 1) * Math.PI / 2), 2), bot = (dx) => mY + off(dx) * Math.sqrt(Math.max(0, 1 - (dx / mw) * (dx / mw)));
-        const mouthPath = () => { g.beginPath(); for (let i = 0; i <= 24; i++) { const dx = -mw + (i / 24) * 2 * mw; i ? g.lineTo(cx + dx, top(dx)) : g.moveTo(cx + dx, top(dx)); } for (let i = 24; i >= 0; i--) { const dx = -mw + (i / 24) * 2 * mw; g.lineTo(cx + dx, bot(dx)); } g.closePath(); };
-        g.save(); mouthPath(); const mg = g.createLinearGradient(0, mY - gap * 0.2, 0, mY + gap); mg.addColorStop(0, '#120404'); mg.addColorStop(1, '#2e0e0e'); g.fillStyle = mg; g.fill(); g.clip();
-        g.fillStyle = 'rgba(140,60,60,.4)'; g.beginPath(); g.ellipse(cx, mY + gap * 1.1, mw * 0.55, gap * 0.45, 0, 0, 7); g.fill();
-        const sh = g.createLinearGradient(0, mY - gap * 0.15, 0, mY + gap * 0.35); sh.addColorStop(0, 'rgba(0,0,0,.55)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.fillRect(cx - mw, mY - gap * 0.2, mw * 2, gap * 0.6);
+        /* mondholte: tussen de bovenlip (blijft staan) en de onderlip (zakt mee) */
+        const N = 32, topY = (X) => lipY(X) - offLip(X) * 0.06, botY = (X) => lipY(X) + offLip(X);
+        const path = () => { g.beginPath(); for (let i = 0; i <= N; i++) { const X = xm - mo + (i / N) * 2 * mo; i ? g.lineTo(X, topY(X)) : g.moveTo(X, topY(X)); } for (let i = N; i >= 0; i--) { const X = xm - mo + (i / N) * 2 * mo; g.lineTo(X, botY(X)); } g.closePath(); };
+        const cyM = lipY(xm);
+        g.save(); path(); const mg = g.createLinearGradient(0, cyM, 0, cyM + gapM); mg.addColorStop(0, '#140505'); mg.addColorStop(1, '#3a1414'); g.fillStyle = mg; g.fill(); g.clip();
+        g.fillStyle = 'rgba(150,64,66,.55)'; g.beginPath(); g.ellipse(xm, cyM + gapM * 1.05, mo * 0.55, gapM * 0.42, 0, 0, 7); g.fill();
+        const sh = g.createLinearGradient(0, cyM - 2, 0, cyM + gapM * 0.45); sh.addColorStop(0, 'rgba(0,0,0,.6)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.fillRect(xm - mo, cyM - gapM, mo * 2, gapM * 1.5);
         g.restore();
-        g.save(); mouthPath(); g.strokeStyle = 'rgba(60,20,20,.35)'; g.lineWidth = Math.max(1, HR * 0.012); g.stroke(); g.restore();
+        g.save(); path(); g.strokeStyle = 'rgba(70,25,25,.4)'; g.lineWidth = Math.max(0.8, HR * 0.008); g.stroke(); g.restore();
       }
       x.drawImage(ocv, ox0, oy0);
       x.restore(); x.restore();
@@ -1737,7 +1748,7 @@
       else {
         const g = x.createLinearGradient(0, vy, 0, vy + vh); g.addColorStop(0, '#d9e2ec'); g.addColorStop(1, '#b9c6d6'); x.fillStyle = g; x.fillRect(vx, vy, vw, vh);
         x.save(); x.translate(vx, vy); x.globalAlpha = 0.5; sil2(x, vw, vh, 'denhaag', '#33506e', 1, 0, false); x.restore();
-        vbDoll(x, 0, vy + vh, Math.min(125 * s, vh * 0.36), vy, sec, 0, mouth(0), aH * (spk === 0 ? 1 : 0), inDoll ? feed : null, { fx: st.cfx, fy: st.cfy, fz: st.cfz, my: st.cmy }, MIN_LOOK);
+        vbDoll(x, 0, vy + vh, Math.min(125 * s, vh * 0.36), vy, sec, 0, mouth(0), aH * (spk === 0 ? 1 : 0), inDoll ? feed : null, { fx: st.cfx, fy: st.cfy, fz: st.cfz, my: st.cmy, mp: inDoll && !(+st.callIn) ? vbMouth(st.cmouth, st.callImg) : null }, MIN_LOOK);
       }
       if (spk === 0 && a > 0) { x.save(); x.globalAlpha = a; x.strokeStyle = '#7ad3a0'; x.lineWidth = 6 * s; rrect(x, vx + 3 * s, vy + 3 * s, vw - 6 * s, vh - 6 * s, 18 * s); x.stroke(); x.restore(); }
       /* rijkslogo linksboven in beeld */
@@ -1747,7 +1758,7 @@
       const bm = window.ZaalAnim && window.ZaalAnim.feed2 ? window.ZaalAnim.feed2() : null;
       x.fillStyle = '#f3e7c4'; rrect(x, px, py, pw, ph, 12 * s); x.fill(); x.save(); x.beginPath(); rrect(x, px, py, pw, ph, 12 * s); x.clip(); x.translate(px, py); sil2(x, pw, ph, 4, '#24492e', 0.6, 0, false); x.restore();
       x.save(); x.beginPath(); rrect(x, px, py, pw, ph, 12 * s); x.clip();
-      vbDoll(x, px + pw / 2, py + ph, ph * 0.26, py, sec, 2.1, mouth(1), aH * (spk === 1 ? 1 : 0), bm && bm.naturalWidth ? bm : null, { fx: st.bfx, fy: st.bfy, fz: st.bfz, my: st.bmy }, BM_LOOK);
+      vbDoll(x, px + pw / 2, py + ph, ph * 0.26, py, sec, 2.1, mouth(1), aH * (spk === 1 ? 1 : 0), bm && bm.naturalWidth ? bm : null, { fx: st.bfx, fy: st.bfy, fz: st.bfz, my: st.bmy, mp: vbMouth(st.bmouth, st.bmImg) }, BM_LOOK);
       x.restore();
       if (spk === 1 && a > 0) { x.save(); x.globalAlpha = a; x.strokeStyle = '#7ad3a0'; x.lineWidth = 5 * s; rrect(x, px, py, pw, ph, 12 * s); x.stroke(); x.restore(); }
       x.font = `700 ${22 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'left'; x.textBaseline = 'middle';

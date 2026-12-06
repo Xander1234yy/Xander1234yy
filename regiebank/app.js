@@ -50,7 +50,7 @@ const S = {
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
-const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'credits'];
+const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'credits', 'cmouth', 'bmouth'];
 const zLen = (k) => (k === 'credits' ? 3000 : 120);
 const live = { tvs: {}, zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
 let room = '';
@@ -2761,7 +2761,7 @@ function renderKeysPane() {
 }
 const keyForm = $('#keyForm');
 const zaalIn = () => S.inputs.findIndex((x) => x.type === 'zaal');
-const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw'].includes(k);
+const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'cmouth', 'bmouth'].includes(k);
 function zPendMark(el, k) {
   const same = el.value === String(S.zaal[k] ?? '');
   el.classList.toggle('zpend', !same);
@@ -2909,6 +2909,8 @@ keyForm.addEventListener('click', (e) => {
   else if (ds.zpt) S.zaal.ptitle = ds.zpt;
   else if (ds.zcf !== undefined) S.zaal.callFace = ds.zcf;
   else if (ds.ztw !== undefined) S.zaal.talkw = ds.ztw;
+  else if (ds.zmouth) { mouthPick(ds.zmouth); return; }
+  else if (ds.zmouthx) { S.zaal[ds.zmouthx === 'c' ? 'cmouth' : 'bmouth'] = ''; save(); renderKeysPane(); return; }
   else if (ds.zpm !== undefined) { S.zaal.pman = ds.zpm; zaalGo('prins'); save(); sendTally(true); return; }
   else if (ds.ztap !== undefined) { pTap(+ds.ztap); return; }
   else if (ds.corner) S.dsk2.corner = ds.corner;
@@ -3507,8 +3509,48 @@ function callPicLoad() { picLoad(callPic, S.zaal.callImg || ''); picLoad(bmPic, 
 setInterval(callPicLoad, 1000);
 const VB_SLIDE = ['cfx', 'cfy', 'cfz', 'cmy', 'bfx', 'bfy', 'bfz', 'bmy'];
 function vbSliders(z, p) {
-  const m = p === 'c' ? 'cmy' : 'bmy';
-  return [[p + 'fz', 'Grootte', 0.2, 1.2], [p + 'fx', 'Links/rechts', 0.1, 0.9], [p + 'fy', 'Op/neer', 0.1, 0.9], [m, 'Mond', 0.2, 0.9]].map(([k, n, a, b]) => `<div class="row"><label>${n}</label><input type="range" min="${a}" max="${b}" step="0.005" value="${esc(z[k])}" data-zcfr="${k}" style="flex:1"></div>`).join('');
+  const m = p === 'c' ? 'cmy' : 'bmy', mk = p === 'c' ? 'cmouth' : 'bmouth', id = p === 'c' ? z.callImg : z.bmImg, set = String(z[mk] || '').split('|')[0] === id;
+  return `<div class="row"><label>Mond</label><button class="sbtn ${set ? 'on' : ''}" data-zmouth="${p}">👄 ${set ? 'Mond opnieuw aanwijzen' : 'Mond precies aanwijzen'}</button>${set ? `<button class="sbtn" data-zmouthx="${p}">Wissen</button>` : ''}</div>` + [[p + 'fz', 'Grootte', 0.2, 1.2], [p + 'fx', 'Links/rechts', 0.1, 0.9], [p + 'fy', 'Op/neer', 0.1, 0.9], ...(set ? [] : [[m, 'Mondlijn', 0.2, 0.9]])].map(([k, n, a, b]) => `<div class="row"><label>${n}</label><input type="range" min="${a}" max="${b}" step="0.005" value="${esc(z[k])}" data-zcfr="${k}" style="flex:1"></div>`).join('');
+}
+/* mond precies aanwijzen: eerst op de mond tikken (inzoomen), dan mondhoeken, midden tussen de lippen en kin */
+function mouthPick(p) {
+  const P = p === 'c' ? callPic : bmPic, id = p === 'c' ? S.zaal.callImg : S.zaal.bmImg, img = P.img;
+  if (!img || P.id !== id) { toast('De foto is nog niet geladen, probeer het zo nog eens'); return; }
+  const STEPS = ['Tik op de mond om in te zoomen', 'Tik op de LINKER mondhoek', 'Tik op de RECHTER mondhoek', 'Tik precies in het MIDDEN tussen de lippen', 'Tik op de punt van de KIN'];
+  const ov = document.createElement('div'); ov.className = 'mpick';
+  ov.innerHTML = `<style>.mpick{position:fixed;inset:0;z-index:9999;background:#0b0b0d;display:flex;flex-direction:column;color:#eee;font:600 16px -apple-system,system-ui}.mpick .bar{display:flex;gap:8px;align-items:center;padding:10px 12px;background:#18181b}.mpick .bar b{flex:1;font-size:18px;color:#f2b632}.mpick canvas{flex:1;width:100%;min-height:0;touch-action:none;cursor:crosshair}.mpick button{height:44px;padding:0 16px;border-radius:8px;border:1px solid #000;background:#333;color:#eee;font:600 15px -apple-system,system-ui}.mpick button.ok{background:#2fbf62;color:#012}.mpick button[disabled]{opacity:.35}</style><div class="bar"><b></b><button data-a="undo">↶ Terug</button><button data-a="cancel">Annuleren</button><button data-a="ok" class="ok" disabled>Opslaan</button></div><canvas></canvas>`;
+  document.body.appendChild(ov);
+  const cv = ov.querySelector('canvas'), x = cv.getContext('2d'), lab = ov.querySelector('b'), okB = ov.querySelector('[data-a="ok"]');
+  const pts = []; let zoom = null; // zoom = {cx, cy} in fotopixels
+  const iw = img.naturalWidth, ih = img.naturalHeight;
+  const view = () => { const W = cv.width, H = cv.height, fit = Math.min(W / iw, H / ih); const sc = zoom ? fit * 3.2 : fit; const cx = zoom ? zoom.cx : iw / 2, cy = zoom ? zoom.cy : ih / 2; return { sc, ox: W / 2 - cx * sc, oy: H / 2 - cy * sc }; };
+  const draw = () => {
+    const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect(); if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+    const v = view(); x.fillStyle = '#0b0b0d'; x.fillRect(0, 0, cv.width, cv.height); x.imageSmoothingQuality = 'high'; x.drawImage(img, v.ox, v.oy, iw * v.sc, ih * v.sc);
+    const S2 = (q) => [v.ox + q[0] * iw * v.sc, v.oy + q[1] * ih * v.sc], cols = ['#ff4040', '#40a0ff', '#f2b632', '#3fd17a'], d = dpr;
+    if (pts.length >= 3) { const [a, b, c] = [S2(pts[0]), S2(pts[2]), S2(pts[1])]; x.strokeStyle = 'rgba(242,182,50,.9)'; x.lineWidth = 2 * d; x.beginPath(); x.moveTo(a[0], a[1]); x.quadraticCurveTo(2 * b[0] - (a[0] + c[0]) / 2, 2 * b[1] - (a[1] + c[1]) / 2, c[0], c[1]); x.stroke(); }
+    pts.forEach((q, i) => { const [px, py] = S2(q); x.strokeStyle = '#000'; x.lineWidth = 4 * d; x.beginPath(); x.arc(px, py, 9 * d, 0, 7); x.stroke(); x.strokeStyle = cols[i]; x.lineWidth = 2.5 * d; x.beginPath(); x.arc(px, py, 9 * d, 0, 7); x.moveTo(px - 14 * d, py); x.lineTo(px + 14 * d, py); x.moveTo(px, py - 14 * d); x.lineTo(px, py + 14 * d); x.stroke(); });
+    lab.textContent = !zoom ? STEPS[0] : pts.length < 4 ? `${pts.length + 1}/4 · ${STEPS[pts.length + 1]}` : 'Klaar! Tik op Opslaan (of Terug om een punt te verbeteren)';
+    okB.disabled = pts.length < 4;
+  };
+  const order = [0, 2, 1, 3]; // volgorde in de opslag: links, rechts, midden, kin
+  cv.addEventListener('pointerdown', (e) => {
+    const r = cv.getBoundingClientRect(), dpr = cv.width / r.width, v = view(), ux = ((e.clientX - r.left) * dpr - v.ox) / v.sc, uy = ((e.clientY - r.top) * dpr - v.oy) / v.sc;
+    if (ux < 0 || uy < 0 || ux > iw || uy > ih) return;
+    if (!zoom) { zoom = { cx: ux, cy: uy + ih * 0.03 }; draw(); return; }
+    if (pts.length < 4) { pts.push([ux / iw, uy / ih]); draw(); }
+  });
+  const close = () => { window.removeEventListener('resize', draw); ov.remove(); };
+  ov.querySelector('[data-a="undo"]').onclick = () => { if (pts.length) pts.pop(); else zoom = null; draw(); };
+  ov.querySelector('[data-a="cancel"]').onclick = close;
+  okB.onclick = () => {
+    const [L, Rr, M, K] = pts; void order;
+    if (!(L[0] < M[0] && M[0] < Rr[0])) { toast('Tik eerst de LINKER mondhoek, dan de RECHTER, dan het midden'); return; }
+    if (!(K[1] > M[1])) { toast('De kin moet onder de mond liggen'); return; }
+    S.zaal[p === 'c' ? 'cmouth' : 'bmouth'] = `${id}|${[...L, ...Rr, ...M, ...K].map((n) => n.toFixed(4)).join(',')}`;
+    save(); sendTally(true); close(); renderKeysPane(); toast('Mond opgeslagen: hij gaat nu precies langs de lippen open');
+  };
+  window.addEventListener('resize', draw); requestAnimationFrame(draw);
 }
 /* voorbeeld in de videobel-kaart, zodat je het gezicht goed kunt zetten */
 (function vbPrevLoop() {
