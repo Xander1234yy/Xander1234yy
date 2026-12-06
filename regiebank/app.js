@@ -4855,7 +4855,8 @@ document.addEventListener('pointerdown', () => { if (live.ac && live.ac.state ==
 navigator.mediaDevices?.addEventListener?.('devicechange', async () => { await listDevices(); renderInputs(); });
 window.addEventListener('beforeunload', (e) => { if (live.recorder || live.whip) { e.preventDefault(); e.returnValue = ''; } });
 if (!navigator.mediaDevices?.getUserMedia) toast('Camera vereist https');
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').then((r) => setInterval(() => r.update().catch(() => {}), 300000)).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || document.getElementById('rbUpd')) return; const b = document.createElement('button'); b.id = 'rbUpd'; b.textContent = 'Nieuwe versie van de Regiebank – tik om te vernieuwen'; b.style.cssText = 'position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;padding:14px 20px;border-radius:12px;border:0;background:#f2b632;color:#1a1000;font:700 15px -apple-system,system-ui;box-shadow:0 6px 24px rgba(0,0,0,.5)'; b.onclick = () => location.reload(); document.body.appendChild(b); }); }
 window.__rb = { S, live, act, exec, DB, openWin, PR };
 Object.defineProperty(window, 'regiebankZaal', { get: () => S.zaal });
 }

@@ -1,5 +1,5 @@
 /* Regiebank – offline: eerst netwerk, anders uit de cache */
-const CACHE = 'regiebank-v89';
+const CACHE = 'regiebank-v90';
 const CORE = ['./', 'index.html', 'style.css', 'app.js', 'gl.js', 'sig.js', 'pin.js', 'camera.html', 'remote.html', 'tv.html', 'output.html', 'anim.js', 'prompt.js', 'prompter.html', 'zaal-logo.png', 'logo-pottentaote.png', 'intro.mp4', 'manifest.webmanifest', 'icon.svg',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
   'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',
@@ -16,7 +16,9 @@ self.addEventListener('fetch', (e) => {
   if (r.method !== 'GET') return;
   const ok = u.origin === location.origin || /cdn\.jsdelivr\.net|fonts\.(googleapis|gstatic)\.com/.test(u.host);
   if (!ok) return;
-  e.respondWith(fetch(r).then((res) => {
+  /* eigen bestanden altijd bij de server navragen (geen oude kopie uit de browsercache), zodat een nieuwe versie meteen binnenkomt */
+  const net = u.origin === location.origin ? fetch(new Request(r.url, { cache: 'no-cache', credentials: 'same-origin' })) : fetch(r);
+  e.respondWith(net.then((res) => {
     if (res.ok || res.type === 'opaque') { const cp = res.clone(); caches.open(CACHE).then((c) => c.put(r, cp)).catch(() => {}); }
     return res;
   }).catch(() => caches.match(r, { ignoreSearch: true }).then((m) => m || (r.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
