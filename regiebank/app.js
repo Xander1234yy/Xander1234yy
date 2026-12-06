@@ -817,7 +817,7 @@ function sendTally(force) {
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(curP() * 100) / 100, pt: !!live.pt, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
-    zaal: { scene: S.zaal.scene, oefen: !!S.zaal.oefen, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length },
+    zn: ZN, zaal: { scene: S.zaal.scene, oefen: !!S.zaal.oefen, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length },
     vids: S.inputs.map((x, i) => {
       if (x.type !== 'video' && x.type !== 'playlist') return null;
       const el = live.src[i]?.el, d = el && isFinite(el.duration) ? el.duration : 0;
@@ -2817,12 +2817,15 @@ function zaalCard() {
       <p class="note">Eerst tellen de 11 punten af: bij <b>Jeugprins</b> rond de <b>Pottentaot</b>, bij <b>Adjudant</b> op de <b>kluis</b>. Daarna volgt het uitroepen. <b>Zelf klikken</b>: elke klik (toets <b>J</b>, of op de iPad) = volgend punt, in jouw tempo. Na punt 11 gaat het beeld open en volgt het uitroepen vanzelf. Vul de naam pas vlak voor het moment in.</p>`,
   };
   return `<div class="card" data-g="zaal"><h3>Zaal-tv <span class="note" style="margin-left:auto">staat altijd aan op ingang ${zaalIn() + 1 || '–'}</span></h3>
-    <div class="zgrid">${A.SCENES.map(([k, n]) => `<button class="sbtn zt ${z.scene === k ? 'on' : ''}" data-zs="${k}"><img src="thumbs/${k}.jpg" alt="" loading="lazy" decoding="async"><span>${esc(n)}</span></button>`).join('')}</div>
+    <div class="zgrid">${A.SCENES.map(([k, n]) => `<button class="sbtn zt ${z.scene === k ? 'on' : ''}" data-zs="${k}"><img src="thumbs/${k}.jpg" alt="" loading="lazy" decoding="async"><span>${esc(n)}</span>${ZN[k] ? `<em>📝 ${esc(ZN[k])}</em>` : ''}</button>`).join('')}</div>
     ${per[z.scene] || ''}
     <div class="row"><button class="sbtn" data-zgo>↻ Opnieuw</button><button class="sbtn" data-zwin>Zaal-tv venster</button><button class="sbtn ${z.oefen ? 'red on' : ''}" data-zoefen>${z.oefen ? '● Oefenmodus aan' : 'Oefenmodus'}</button></div>
     <details class="ztrbox"${live.ztrOpen ? ' open' : ''}><summary>Overgangen per animatie</summary>
       <div class="ztrlist">${A.SCENES.map(([k, n]) => `<label><span>${esc(n)}</span><select data-ztr="${k}">${A.ZTR.map(([v, l]) => `<option value="${v}" ${A.ZTR_OF(z, k) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>
       <p class="note">Hoe elke animatie in beeld komt. <b>Overvloeien</b> = zacht (standaard), <b>Witte flits</b> = knal, <b>Confetti-veeg</b> = schuine veeg met confetti, <b>Direct</b> = meteen.</p></details>
+    <details class="ztrbox"${live.znOpen ? ' open' : ''} data-zn><summary>Notities per animatie</summary>
+      <div class="znlist">${A.SCENES.map(([k, n]) => `<label><span>${esc(n)}</span><input type="text" maxlength="80" data-znote="${k}" value="${esc(ZN[k] || '')}" placeholder="bv. pas starten als Freddy zwaait"></label>`).join('')}</div>
+      <p class="note">Alleen voor jou: de notitie staat geel onder de tegel, hier en op de afstandsbediening. Op de zaal-tv zie je er niets van.</p></details>
     <p class="note">Elke knop start de animatie direct. <b>Zaal-tv venster</b> = apart beeld voor de grote tv in de zaal (los van de uitzending). Wat je hier kiest zie je ook op <b>ingang ${zaalIn() + 1 || '3'}</b>: kies die in het programma om het in de uitzending te zetten. <b>Intro-film</b> speelt je intro (met geluid) en gaat daarna vanzelf over in het bewegende logo. De intro staat ook in de media pool als <i>Intro Vastelaovend.mp4</i>.</p>
   </div>`;
 }
@@ -3490,7 +3493,7 @@ async function startMeter() {
 }
 function stopMeter() { const m = live.meter; if (!m) return; m.st?.getTracks().forEach((tr) => tr.stop()); try { m.src?.disconnect(); } catch (e) { /* */ } live.meter = null; delete S.zaal.lvl; delete S.zaal.peak; }
 function meterTick() {
-  const z = S.zaal, want = z.scene === 'meter';
+  const z = S.zaal, want = z.scene === 'meter' || live.zmeter;
   if (want) { if (!live.meter) startMeter(); else live.meter.last = Date.now(); }
   else if (live.meter && Date.now() - live.meter.last > 5000) stopMeter();
   const m = live.meter; if (!m?.an) return;
@@ -3499,7 +3502,24 @@ function meterTick() {
   m.lvl = target > m.lvl ? m.lvl + (target - m.lvl) * 0.5 : m.lvl + (target - m.lvl) * 0.06;
   if (m.t0 !== z.t0) { m.t0 = z.t0; z.peak = 0; }
   z.lvl = m.lvl; z.peak = Math.max(z.peak || 0, m.lvl);
+  zlvlShow(m);
 }
+/* notities per animatie: alleen voor de regie (en de afstandsbediening), niet op de tv */
+const ZN = (() => { try { return JSON.parse(localStorage.getItem('regiebank-znote') || '{}') || {}; } catch (e) { return {}; } })();
+const znSave = () => { try { localStorage.setItem('regiebank-znote', JSON.stringify(ZN)); } catch (e) { /* */ } };
+/* zaalgeluid in de bovenbalk: hoe hard klinkt de zaal, en ebt het applaus weg? */
+live.zmeter = (() => { try { return localStorage.getItem('regiebank-zmeter') === '1'; } catch (e) { return false; } })();
+function zlvlShow(m) {
+  const b = $('#zlvl'); if (!b) return; const now = Date.now();
+  if (!live.zmeter) { if (b.classList.contains('on')) { b.className = 'zlvl'; b.querySelector('i').style.width = '0'; b.querySelector('span').textContent = '🔊 ZAAL'; } return; }
+  if (m && m.err) { b.className = 'zlvl on quiet'; b.querySelector('span').textContent = '🔊 GEEN MICROFOON'; return; }
+  if (!m || !m.an || now - (live.zlT || 0) < 100) return; live.zlT = now;
+  const h = live.zlH || (live.zlH = []); h.push([now, m.lvl]); while (h.length && now - h[0][0] > 4000) h.shift();
+  const pk = Math.max(...h.map((v) => v[1])), l = m.lvl;
+  const st = l > 0.55 ? ['loud', 'APPLAUS'] : pk > 0.5 && l < pk * 0.65 ? ['ebb', 'EBT WEG ↓'] : l < 0.22 ? ['quiet', 'STIL'] : ['loud', 'ROEZIG'];
+  b.className = `zlvl on ${st[0]}`; b.querySelector('i').style.width = `${Math.round(l * 100)}%`; b.querySelector('span').textContent = `🔊 ${st[1]}`;
+}
+$('#zlvl')?.addEventListener('click', () => { live.zmeter = !live.zmeter; try { localStorage.setItem('regiebank-zmeter', live.zmeter ? '1' : '0'); } catch (e) { /* */ } live.zlH = []; zlvlShow(live.meter); toast(live.zmeter ? 'Zaalgeluid meten aan (microfoon van de regie)' : 'Zaalgeluid meten uit'); });
 /* videobel-foto uit de media pool (blijft op deze laptop) */
 const callPic = { id: '', img: null, url: '' }, bmPic = { id: '', img: null, url: '' };
 async function picLoad(P, id) {
@@ -4443,7 +4463,8 @@ keyForm.addEventListener('change', (e) => {
   if (e.target.value === 'fade') m.delete(k); else m.set(k, e.target.value);
   S.zaal.ztr = [...m].map((p) => p.join(':')).join(';'); save();
 });
-keyForm.addEventListener('toggle', (e) => { if (e.target.classList?.contains('ztrbox')) live.ztrOpen = e.target.open; }, true);
+keyForm.addEventListener('toggle', (e) => { if (e.target.classList?.contains('ztrbox')) { if (e.target.hasAttribute('data-zn')) live.znOpen = e.target.open; else live.ztrOpen = e.target.open; } }, true);
+keyForm.addEventListener('change', (e) => { const k = e.target.dataset?.znote; if (!k) return; const v = e.target.value.trim().slice(0, 80); if (v) ZN[k] = v; else delete ZN[k]; znSave(); sendTally(true); renderKeysPane(); });
 keyForm.addEventListener('change', (e) => { if (e.target.matches('[data-pri]')) { live.pr.i = +e.target.value; prSet(0, false); renderKeysPane(); } });
 let prTxtT = 0;
 keyForm.addEventListener('input', (e) => {
