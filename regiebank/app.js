@@ -2736,7 +2736,6 @@ function renderKeysPane() {
     <div class="row"><button class="sbtn ${ct.running ? 'on' : ''}" data-ct="start">Start</button><button class="sbtn" data-ct="pause">Pauze</button><button class="sbtn" data-ct="reset">Reset</button><span class="val mono" id="ctView" style="width:auto;margin-left:auto"></span></div>
   </div>
   ${zaalCard()}
-  ${promptCard()}
   <div class="card" data-g="brb"><h3>Pauzescherm ${onBtn('brb')}</h3>
     ${txt('title', 'Titel', bb.title, 40)}${txt('sub', 'Ondertitel', bb.sub, 80)}
     <div class="row"><label>Achtergrond</label><input type="color" data-f="bg" value="${esc(bb.bg)}"></div>
@@ -3260,7 +3259,6 @@ const KB_ACTIONS = (() => {
   L.push(['pt', 'PREV TRANS aan/uit', 'Overgang']);
   L.push(['pauze', 'Pauzestand aan/uit', 'Overgang']);
   L.push(['ptap:1', '11 punten: volgend punt', 'Zaal-tv'], ['ptap:-1', '11 punten: punt terug', 'Zaal-tv']);
-  L.push(['pr:play', 'Autocue start/pauze', 'Autocue'], ['pr:back', 'Autocue 10 s terug', 'Autocue'], ['pr:fwd', 'Autocue 10 s verder', 'Autocue'], ['pr:top', 'Autocue naar begin', 'Autocue'], ['pr:faster', 'Autocue sneller', 'Autocue'], ['pr:slower', 'Autocue langzamer', 'Autocue']);
   [0.5, 1, 2].forEach((r) => L.push([`rate:${r}`, `Duur ${String(r).replace('.', ',')} s`, 'Overgang']));
   [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']].forEach(([v, n]) => L.push([`tog:${v}`, n, 'Keys']));
   for (let i = 0; i < 8; i++) L.push([`macro:${i}`, `Macro ${i + 1}`, "Macro's"]);
@@ -4365,7 +4363,7 @@ function prCtl(v) {
   if (paneOn('keys') && ['follow', 'mirror', 'next', 'prev'].includes(v)) renderKeysPane();
 }
 /* autocue volgt de stem: de laatst gehoorde woorden zoeken in de tekst vlak rond de leesregel */
-live.prVoice = !!PR.voice;
+live.prVoice = false; /* autocue is uitgezet */
 let prWc = { txt: null, w: [] };
 function prWordList() {
   const t = prText(); if (prWc.txt === t) return prWc.w;
