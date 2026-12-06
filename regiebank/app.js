@@ -31,7 +31,7 @@ const S = {
   ftb: { on: false, a: 0 },
   key: { on: false, a: 0, src: 0, mode: 'pip', size: 0.33, x: 0.62, y: -0.55, border: 4, bcolor: '#ffffff', kcolor: '#00ff00', sim: 0.18, smooth: 0.10, spill: 0.5 },
   ss: { layout: '2', boxes: [0, 1, 2, 3], bg: '#101010', border: 3, bcolor: '#ffffff' },
-  dsk1: { on: false, a: 0, name: 'Ralph Huntjens', sub: 'Burgemeister Gullit', accent: '#e0201b', pos: 'left', people: null, cur: 0 },
+  dsk1: { on: false, a: 0, name: 'Ralph Huntjens', sub: 'Burgemeister Gullit', accent: '#e0201b', pos: 'left', people: null, cur: 0, cur2: -1 },
   dsk2: { on: false, a: 0, corner: 'tr', size: 0.14, opacity: 0.9, mediaId: '' },
   ticker: { on: false, a: 0, text: 'Welkom bij de uitzending  •  Volg ons online', speed: 120, bg: '#e0201b' },
   pres: { on: false, a: 0, mode: 'full', idx: 0, name: '', src: 'file' },
@@ -69,7 +69,7 @@ function snapshot() {
     pgm: S.pgm, pvw: S.pvw, trans: S.trans, sting: S.sting,
     key: keep(S.key, ['src', 'mode', 'size', 'x', 'y', 'border', 'bcolor', 'kcolor', 'sim', 'smooth', 'spill']),
     ss: S.ss,
-    dsk1: keep(S.dsk1, ['name', 'sub', 'accent', 'pos', 'people', 'cur']), dsk2: keep(S.dsk2, ['corner', 'size', 'opacity', 'mediaId']),
+    dsk1: keep(S.dsk1, ['name', 'sub', 'accent', 'pos', 'people', 'cur', 'cur2']), dsk2: keep(S.dsk2, ['corner', 'size', 'opacity', 'mediaId']),
     ticker: keep(S.ticker, ['text', 'speed', 'bg']), pres: keep(S.pres, ['mode', 'idx', 'name', 'src']),
     count: keep(S.count, ['label', 'mins']), brb: keep(S.brb, ['title', 'sub', 'bg']), zaal: keep(S.zaal, ZAAL_KEYS),
     onAir: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
@@ -783,6 +783,7 @@ function handleCtl(m) {
   else if (a === 'style' && STYLES.some(([k]) => k === v)) act('style', v);
   else if (a === 'rate' && RATES.includes(+v)) act('rate', +v);
   else if (a === 'person') { act('person', +v); if (m.live && !S.dsk1.on) act('on', 'dsk1'); }
+  else if (a === 'person2') { act('person2', +v); if (m.live && S.dsk1.cur2 >= 0 && !S.dsk1.on) act('on', 'dsk1'); }
   else if (a === 'scene' && typeof v === 'string') act('scene', v);
   else if (a === 'set') remoteSet(m.k, v);
   else if (a === 'zaal' && typeof v === 'string') { zaalGo(v); }
@@ -822,7 +823,7 @@ function sendTally(force) {
       return [i, x.name, !!(el && !el.paused), d ? Math.ceil(d - el.currentTime) : 0, x.mediaId || ''];
     }).filter(Boolean),
     media: (live.media || []).filter((m) => m.kind === 'video').slice(0, 40).map((m) => [m.id, m.name]),
-    people: (fixPeople(), S.dsk1.people.map((p) => [p.name, p.sub])), pcur: S.dsk1.cur, scenes: scenes.map((x) => x.name),
+    people: (fixPeople(), S.dsk1.people.map((p) => [p.name, p.sub])), pcur: S.dsk1.cur, pcur2: S.dsk1.cur2, scenes: scenes.map((x) => x.name),
     cfg: {
       pos: S.dsk1.pos, ticker: S.ticker.text, speed: S.ticker.speed, corner: S.dsk2.corner, size: S.dsk2.size,
       ctLabel: S.count.label, mins: S.count.mins, brbT: S.brb.title, brbS: S.brb.sub,
@@ -1244,19 +1245,28 @@ function drawKey(x, w, h, t, a) {
 }
 function drawTitle(x, w, h, a) {
   const d = S.dsk1;
-  if (a <= 0 || (!d.name && !d.sub)) return;
+  if (a <= 0) return;
+  const p2 = d.cur2 >= 0 && d.cur2 !== d.cur ? d.people?.[d.cur2] : null;
+  /* twee presentatoren: eerste links, tweede rechts (ieder met eigen balk) */
+  if (p2 && (p2.name || p2.sub)) { titleBox(x, w, h, a, d.name, d.sub, 'left'); titleBox(x, w, h, a, p2.name, p2.sub, 'right'); return; }
+  titleBox(x, w, h, a, d.name, d.sub, d.pos);
+}
+function titleBox(x, w, h, a, name, sub, pos) {
+  const d = S.dsk1;
+  name = name || ''; sub = sub || '';
+  if (!name && !sub) return;
   const s = sc(w);
   x.save(); x.globalAlpha = a;
-  x.font = `700 ${46 * s}px ${FONT}`; const nw = x.measureText(d.name).width;
-  x.font = `500 ${26 * s}px ${FONT}`; const sw = x.measureText(d.sub).width;
-  const bw = Math.max(nw, sw) + 56 * s, bh = (d.sub ? 104 : 72) * s;
-  const bx = (d.pos === 'center' ? (w - bw) / 2 : d.pos === 'right' ? w - bw - 80 * s : 80 * s) + (1 - a) * -40 * s;
+  x.font = `700 ${46 * s}px ${FONT}`; const nw = x.measureText(name).width;
+  x.font = `500 ${26 * s}px ${FONT}`; const sw = x.measureText(sub).width;
+  const bw = Math.min(Math.max(nw, sw) + 56 * s, w * 0.44), bh = (sub ? 104 : 72) * s;
+  const bx = (pos === 'center' ? (w - bw) / 2 : pos === 'right' ? w - bw - 80 * s : 80 * s) + (1 - a) * (pos === 'right' ? 40 : -40) * s;
   const by = h - bh - (S.ticker.a > 0 ? 110 : 70) * s;
   x.fillStyle = 'rgba(14,14,14,.88)'; x.fillRect(bx, by, bw, bh);
   x.fillStyle = d.accent; x.fillRect(bx, by, 8 * s, bh);
   x.fillStyle = '#fff'; x.textAlign = 'left'; x.textBaseline = 'alphabetic';
-  x.font = `700 ${46 * s}px ${FONT}`; x.fillText(d.name, bx + 30 * s, by + 54 * s);
-  if (d.sub) { x.fillStyle = '#cfcfcf'; x.font = `500 ${26 * s}px ${FONT}`; x.fillText(d.sub, bx + 30 * s, by + 88 * s); }
+  x.font = `700 ${46 * s}px ${FONT}`; x.fillText(name, bx + 30 * s, by + 54 * s, bw - 44 * s);
+  if (sub) { x.fillStyle = '#cfcfcf'; x.font = `500 ${26 * s}px ${FONT}`; x.fillText(sub, bx + 30 * s, by + 88 * s, bw - 44 * s); }
   x.restore();
 }
 function drawLogo(x, w, h, a) {
@@ -1804,11 +1814,20 @@ function fixPeople() {
   if (demo) { d.people = DEF_PEOPLE.map((x) => ({ ...x })); d.cur = 0; d.name = d.people[0].name; d.sub = d.people[0].sub; }
   else if (!Array.isArray(d.people) || !d.people.length) d.people = [{ name: d.name || '', sub: d.sub || '' }];
   d.cur = clamp(+d.cur || 0, 0, d.people.length - 1);
+  const c2 = Number(d.cur2); d.cur2 = Number.isInteger(c2) && c2 >= 0 && c2 < d.people.length && c2 !== d.cur ? c2 : -1;
+}
+/* tweede naam erbij (staat rechts naast de eerste). Nog eens = weer weg */
+function pick2(i) {
+  fixPeople(); const d = S.dsk1;
+  if (!d.people[i]) return;
+  d.cur2 = d.cur2 === i || i === d.cur ? -1 : i;
+  logEv(d.cur2 >= 0 ? `Naambalk: tweede naam ${d.people[i].name || '(leeg)'}` : 'Naambalk: tweede naam weg'); sendTally(true); save();
 }
 function pickPerson(i) {
   fixPeople();
   const d = S.dsk1, p = d.people[i];
   if (!p) return;
+  if (d.cur2 === i) d.cur2 = -1;
   d.cur = i; d.name = p.name; d.sub = p.sub;
   logEv(`Naambalk: ${p.name || '(leeg)'}`); sendTally(); save();
 }
@@ -1830,6 +1849,7 @@ function exec(a, v) {
     case 'replay': replayStart(true); break;
     case 'ptz': ptzGo(v); break;
     case 'person': pickPerson(+v); if (paneOn('keys')) renderKeysPane(); break;
+    case 'person2': pick2(+v); if (paneOn('keys')) renderKeysPane(); break;
     default: break;
   }
 }
@@ -2695,6 +2715,7 @@ function renderKeysPane() {
       <input type="text" data-pp="${i}" data-pk="name" maxlength="40" value="${esc(p.name)}" placeholder="Naam" aria-label="Naam ${i + 1}">
       <input type="text" data-pp="${i}" data-pk="sub" maxlength="60" value="${esc(p.sub)}" placeholder="Functie" aria-label="Functie ${i + 1}">
       <button class="sbtn ${i === d1.cur && d1.on ? 'live' : ''}" data-plive="${i}" title="Kiezen en meteen in beeld">LIVE</button>
+      <button class="sbtn ${i === d1.cur2 ? 'on' : ''}" data-p2="${i}" title="Als tweede naam erbij (rechts naast de eerste). Nog eens = weer weg" ${i === d1.cur ? 'disabled' : ''}>+2</button>
       ${d1.people.length > 1 ? `<button class="sbtn" data-pdel="${i}" title="Verwijderen" aria-label="Presentator ${i + 1} verwijderen">×</button>` : ''}
     </div>`).join('')}</div>
     <div class="row"><button class="sbtn" data-padd>+ Presentator</button></div>
@@ -2848,10 +2869,11 @@ keyForm.addEventListener('click', (e) => {
   else if (ds.ssl) { S.ss.layout = ds.ssl; renderBuses(); }
   else if (ds.tpos) S.dsk1.pos = ds.tpos;
   else if (ds.person !== undefined) act('person', +ds.person);
+  else if (ds.p2 !== undefined) { act('person2', +ds.p2); if (S.dsk1.cur2 >= 0 && !S.dsk1.on) act('on', 'dsk1'); }
   else if (ds.plive !== undefined) { act('person', +ds.plive); if (!S.dsk1.on) act('on', 'dsk1'); }
   else if (ds.pdel !== undefined) {
     fixPeople(); const d = S.dsk1, i = +ds.pdel;
-    if (d.people.length > 1) { d.people.splice(i, 1); if (d.cur > i || d.cur >= d.people.length) d.cur = Math.max(0, d.cur - 1); pickPerson(d.cur); }
+    if (d.people.length > 1) { d.people.splice(i, 1); if (d.cur2 === i) d.cur2 = -1; else if (d.cur2 > i) d.cur2--; if (d.cur > i || d.cur >= d.people.length) d.cur = Math.max(0, d.cur - 1); pickPerson(d.cur); }
   }
   else if (ds.padd !== undefined) {
     fixPeople(); S.dsk1.people.push({ name: '', sub: '' });

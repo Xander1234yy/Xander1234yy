@@ -60,7 +60,8 @@ button.big[data-a="cut"],button.big[data-a="auto"]{background:linear-gradient(18
 .tb span{font:600 11px -apple-system,system-ui;letter-spacing:.12em;color:#777;width:52px}
 .tb input{flex:1;height:44px;accent-color:#f4f4ee}
 .people{display:flex;flex-direction:column;gap:6px}
-.person{display:grid;grid-template-columns:1fr 84px;gap:6px}
+.person{display:grid;grid-template-columns:1fr 56px 84px;gap:6px}
+.person button.p2.on{background:#f2b632;color:#1a1000}
 .person button{height:48px;text-align:left;padding:0 12px}
 .person button.lv{text-align:center}
 button.live{background:radial-gradient(ellipse at 50% 40%,#ff7a6e,#ff2b20 45%,#b80f08);color:#fff}
@@ -302,7 +303,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
 <div class="grid" style="grid-template-columns:1fr;margin-top:10px"><button class="big" data-a="replay" style="color:#ff8a85">REPLAY</button></div>
 </div><div>
 <h2>GRAPHICS</h2><div id="keys" class="grid k"></div>
-<h2>PRESENTATOREN</h2><div id="people" class="people"></div>
+<h2>PRESENTATOREN</h2><div id="people" class="people"></div><p class="hint">LIVE = deze naam in beeld. +2 = tweede naam erbij (rechts). Nog eens +2 = weer weg.</p>
 <h2>ZAAL-TV</h2><div id="zaal" class="grid c5"></div>
 <div id="zloc" class="grid c5" style="margin-top:6px"></div>
 <div id="zprins" class="vassign" hidden><input id="zName" type="text" maxlength="40" placeholder="Naam Jeugprins / Adjudant" aria-label="Naam"><button id="zNameGo">ZET NAAM</button></div>
@@ -596,7 +597,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     { const b = $('#ptB'); if (b) { b.classList.toggle('pt', !!T.pt); b.textContent = T.pt ? 'PREV TRANS AAN · overgang alleen op preview' : 'PREV TRANS'; } tbv.classList.toggle('pt', !!T.pt); }
     $('#rates').innerHTML = RATES.map((r) => `<button data-r="${r}" class="${T.rate === r ? 'on' : ''}">${String(r).replace('.', ',')} s</button>`).join('');
     const ppl = T.people || [];
-    $('#people').innerHTML = ppl.length ? ppl.map(([n, f], i) => `<div class="person"><button data-p="${i}" class="${i === T.pcur ? 'on' : ''}">${i + 1}  ${esc(n || '(leeg)')}<small>${esc(f || '')}</small></button><button class="lv ${i === T.pcur && T.keyers.dsk1 ? 'live' : ''}" data-pl="${i}">LIVE</button></div>`).join('') : '<div class="none">Voeg presentatoren toe op de regie bij Graphics › Naambalk</div>';
+    $('#people').innerHTML = ppl.length ? ppl.map(([n, f], i) => `<div class="person"><button data-p="${i}" class="${i === T.pcur ? 'on' : ''}">${i + 1}  ${esc(n || '(leeg)')}<small>${esc(f || '')}</small></button><button class="p2 ${i === T.pcur2 ? 'on' : ''}" data-p2="${i}" ${i === T.pcur ? 'disabled' : ''} aria-label="Als tweede naam erbij">+2</button><button class="lv ${i === T.pcur && T.keyers.dsk1 ? 'live' : ''}" data-pl="${i}">LIVE</button></div>`).join('') : '<div class="none">Voeg presentatoren toe op de regie bij Graphics › Naambalk</div>';
     const z = T.zaal || {};
     $('#zaal').innerHTML = ZS.map(([k, n]) => `<button data-zs="${k}" class="${z.scene === k ? 'on' : ''}">${n}</button>`).join('');
     $('#zloc').innerHTML = z.scene === 'live' ? ZL.map((n, i) => `<button data-zl="${i}" class="${z.loc === i ? 'on' : ''}">${n}</button>`).join('') : '';
@@ -671,6 +672,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     else if (d.r) send('rate', +d.r);
     else if (d.p) send('person', +d.p);
     else if (d.pl) send('person', +d.pl, { live: true });
+    else if (d.p2 !== undefined) send('person2', +d.p2, { live: true });
     else if (d.sc !== undefined) send('scene', d.sc);
     else if (d.zs) send('zaal', d.zs);
     else if (d.ztap !== undefined) { send('ptap', +d.ztap); haptic(15); }
