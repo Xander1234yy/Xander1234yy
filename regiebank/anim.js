@@ -21,7 +21,7 @@
     { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet' },
   ];
   const SCENES = [
-    ['intro', 'Intro-film'], ['logo', 'Logo'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanoet…'], ['act', 'Act-animatie'], ['opkomst', 'Opkomst'],
+    ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanoet…'], ['act', 'Act-animatie'], ['opkomst', 'Opkomst'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Pottentaot/kluis + uitroepen'], ['applaus', 'Applaus'], ['tekst', 'Eigen tekst'],
     ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['raket', 'Raket naar de maan'], ['slot', 'Slotbeeld'],
   ];
@@ -1952,6 +1952,36 @@
     const ir = seg(u, 0, 0.6); if (ir < 1) { x.save(); x.fillStyle = '#000'; x.beginPath(); x.rect(0, 0, w, h); const irr = Math.max(1, eOut(ir) * w * 0.8); x.moveTo(w / 2 + irr, h * 0.45); x.arc(w / 2, h * 0.45, irr, 0, Math.PI * 2, true); x.fill('evenodd'); x.restore(); }
   };
   /* ===== 9. slotbeeld: vuurwerk boven Baek, merci en tot volgend jaor ===== */
+  /* ===== wachtscherm bij binnenkomst: rustig, loopt eindeloos door ===== */
+  SC.welkom = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = t / 1000, [hh, mm] = String(st.tgt || '14:11').split(/[:.]/).map((n) => +n || 0);
+    { const ka = eOut(seg(u, 0, 1.2)); x.save(); x.globalAlpha *= ka * 0.7; rays(x, w / 2, h * 0.3, Math.hypot(w, h), t * 0.35, 20, 'rgba(232,121,30,.07)', 1); x.restore(); }
+    bokeh(x, w, h, sec * 0.5, 'rgba(242,182,50,.16)', 14, s, 7);
+    skyline(x, w, h, t, 4, seg(u, 0.2, 1.6));
+    /* logo groot in het midden, zacht wiegend */
+    { const LL = h * 0.43, W2 = LL / 0.62, H2 = LL / 0.97, ka = eBack(seg(u, 0.1, 1)); if (ka > 0) { x.save(); x.translate(w / 2, h * 0.255 + Math.sin(sec * 1.1) * 8 * s); x.rotate(Math.sin(sec * 0.7) * 0.025); x.scale(ka, ka); x.translate(-W2 / 2, -H2 / 2); SC.logo(x, W2, H2, t); x.restore(); } }
+    const a1 = eOut(seg(u, 0.6, 1.2));
+    x.save(); x.globalAlpha *= a1; x.font = `700 ${44 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${12 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('WELKOM BIJ DE', w / 2, h * 0.535); x.restore();
+    if (a1 > 0) slab(x, 'JEUGZITTING BAEK', w / 2, h * 0.635, h * 0.115, R, { s: lerp(1.25, 1, eBack(seg(u, 0.7, 1.3))) * (1 + 0.012 * Math.sin(sec * 1.6)), max: w * 0.8 });
+    /* aanvangstijd */
+    const tl = String(st.wtime || '').trim() || `We beginne om ${hh}.${String(mm).padStart(2, '0')} oer`;
+    x.save(); x.globalAlpha *= eOut(seg(u, 1.1, 1.6)); x.font = font(54 * s); x.fillStyle = O; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.lineJoin = 'round'; x.lineWidth = 14 * s; x.strokeStyle = 'rgba(251,243,230,.92)'; x.strokeText(tl, w / 2, h * 0.745, w * 0.8); x.fillText(tl, w / 2, h * 0.745, w * 0.8); x.restore();
+    /* wisselende berichtjes in een label */
+    const ms = String(st.wmsg || '').split('|').map((m) => m.trim()).filter(Boolean);
+    if (ms.length && u > 1.8) {
+      const per = 6, q = (sec / per), i = Math.floor(q) % ms.length, f = q - Math.floor(q), ka = Math.min(eOut(seg(f, 0, 0.08)), 1 - seg(f, 0.92, 1)) * eOut(seg(u, 1.8, 2.3));
+      x.save(); x.globalAlpha *= ka; x.font = `600 ${36 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = '0px';
+      const tw = Math.min(x.measureText(ms[i]).width, w * 0.7), bw = tw + 70 * s, bh = 66 * s, by = h * 0.865 + (1 - ka) * 14 * s;
+      x.fillStyle = G; rrect(x, w / 2 - bw / 2, by - bh / 2, bw, bh, bh / 2); x.fill();
+      x.fillStyle = '#fbf3e6'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ms[i], w / 2, by + 2 * s, w * 0.7); x.restore();
+    }
+    /* klokje rechtsonder */
+    { const d = new Date(t), ct = `${d.getHours()}.${String(d.getMinutes()).padStart(2, '0')}`; x.save(); x.globalAlpha *= 0.75 * eOut(seg(u, 1.5, 2)); x.font = `700 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillStyle = G; x.textAlign = 'right'; x.textBaseline = 'bottom'; x.fillText(ct, w - 40 * s, h - 30 * s); x.restore(); }
+    /* af en toe een twinkeling bij het logo */
+    for (let i = 0; i < 6; i++) { const ph = (sec * 0.6 + i * 0.37) % 1, a = Math.sin(ph * Math.PI); sparkle(x, w / 2 + (rnd(i + 11) - 0.5) * h * 0.55, h * 0.06 + rnd(i + 23) * h * 0.4, (10 + rnd(i) * 12) * s, GOLD, a * 0.8 * eOut(seg(u, 1, 1.5))); }
+  };
   SC.slot = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = u;
     const g0 = x.createLinearGradient(0, 0, 0, h); g0.addColorStop(0, '#050a1f'); g0.addColorStop(0.6, '#1c1a45'); g0.addColorStop(1, '#3a1d4a'); x.fillStyle = g0; x.fillRect(0, 0, w, h);
