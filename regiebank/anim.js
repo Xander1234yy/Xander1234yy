@@ -21,7 +21,7 @@
     { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet' },
   ];
   const SCENES = [
-    ['intro', 'Intro-film'], ['logo', 'Logo'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanoet…'], ['act', 'Act-animatie'],
+    ['intro', 'Intro-film'], ['logo', 'Logo'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanoet…'], ['act', 'Act-animatie'], ['opkomst', 'Opkomst'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Pottentaot/kluis + uitroepen'], ['applaus', 'Applaus'], ['tekst', 'Eigen tekst'],
     ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['aftiteling', 'Aftiteling'],
   ];
@@ -1223,6 +1223,61 @@
     actRibbon(x, w, h, u, `${num ? num.toUpperCase() + '  ·  ' : ''}${(loc.d || loc.n).toUpperCase()}`, ACT_RIB[li], s);
     /* spotlight dat opengaat */
     const ir = seg(u, 0, 0.9); if (ir < 1) { x.save(); x.fillStyle = '#000'; x.beginPath(); x.rect(0, 0, w, h); const irr = Math.max(1, eOut(ir) * w * 0.8); x.moveTo(w / 2 + irr, h * 0.45); x.arc(w / 2, h * 0.45, irr, 0, Math.PI * 2, true); x.fill('evenodd'); x.restore(); }
+  };
+  /* ===== opkomst: Opgerig en de Baeker Hofkapel komen samen op ===== */
+  const OPK = {
+    opgerig: { src: 'logo-opgerig.png', glow: 'rgba(255,200,70,.55)' },
+    hofkapel: { src: 'logo-hofkapel.png', glow: 'rgba(170,255,190,.5)' },
+  };
+  const opkImg = {}, opkCv = {};
+  function opkLoad(k) { if (!opkImg[k]) { const i = new Image(); i.src = OPK[k].src; opkImg[k] = i; } const i = opkImg[k]; return i.complete && i.naturalWidth ? i : null; }
+  function opkDraw(x, k, im, cx, cy, LH, rot, sx, sy, shp, s) {
+    const LW = LH * im.naturalWidth / im.naturalHeight, cw2 = Math.ceil(LW), ch2 = Math.ceil(LH);
+    const c = opkCv[k] || (opkCv[k] = document.createElement('canvas')); if (c.width !== cw2 || c.height !== ch2) { c.width = cw2; c.height = ch2; }
+    const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cw2, ch2); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, cw2, ch2);
+    if (shp >= 0 && shp < 1) { g.globalCompositeOperation = 'source-atop'; const gx = lerp(-0.3, 1.3, shp) * cw2, gr = g.createLinearGradient(gx - cw2 * 0.18, 0, gx + cw2 * 0.18, ch2 * 0.3); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, cw2, ch2); g.globalCompositeOperation = 'source-over'; }
+    x.save(); x.translate(cx, cy + LH / 2); x.rotate(rot); x.scale(sx, sy); x.translate(0, -LH / 2);
+    x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 40 * s; x.shadowOffsetY = 18 * s; x.drawImage(c, -LW / 2, -LH / 2); x.restore();
+    return LW;
+  }
+  SC.opkomst = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = u, A = opkLoad('opgerig'), B = opkLoad('hofkapel'), cy = h * 0.42, ARR = 1.7;
+    /* achtergrond: rood (Opgerig) links, groen (Hofkapel) rechts */
+    const g0 = x.createLinearGradient(0, 0, w, h * 0.3); g0.addColorStop(0, '#5a0f12'); g0.addColorStop(0.42, '#2a0a10'); g0.addColorStop(0.58, '#08251a'); g0.addColorStop(1, '#14532d'); x.fillStyle = g0; x.fillRect(0, 0, w, h);
+    const gv = x.createRadialGradient(w / 2, h * 0.45, 0, w / 2, h * 0.45, h); gv.addColorStop(0, 'rgba(255,220,140,.22)'); gv.addColorStop(1, 'rgba(0,0,0,.35)'); x.fillStyle = gv; x.fillRect(0, 0, w, h);
+    rays(x, w / 2, h * 0.45, Math.hypot(w, h), t, 26, 'rgba(242,182,50,.09)', 1);
+    beams(x, w, h, sec, ['#ff4f4f', '#ffd23f', '#4fdc7a', '#ffffff'], 0.13);
+    for (let i = 0; i < 34; i++) { const ph = (sec * 0.7 + rnd(i)) % 1; sparkle(x, rnd(i + 5) * w, rnd(i + 6) * h * 0.85, 12 * s * Math.sin(ph * Math.PI), [GOLD, '#fff', '#ff6b6b', '#6be38a'][i % 4], 0.8); }
+    const k = seg(u, 0.3, ARR), m = eOut(k), after = u > ARR, beat = sec * 4.4;
+    /* Opgerig galoppeert van links binnen */
+    if (A) {
+      const LH = Math.min(h * 0.6, w * 0.34 / (A.naturalWidth / A.naturalHeight)), cx = lerp(-w * 0.3, w * 0.255, m);
+      const gal = Math.sin(sec * (after ? 5.2 : 11)), dy = -Math.abs(gal) * (after ? 14 : 34) * s, rot = gal * (after ? 0.035 : 0.09);
+      glow(x, cx, cy, LH * 0.7 * (1 + 0.05 * Math.sin(sec * 3)), OPK.opgerig.glow, k);
+      opkDraw(x, 'opgerig', A, cx, cy + dy, LH, rot, 1, 1, after ? ((sec - ARR) * 0.45) % 1.4 : -1, s);
+      if (!after) for (let i = 0; i < 6; i++) { const q = (sec * 2.5 + i / 6) % 1; x.save(); x.globalAlpha = (1 - q) * 0.35 * k; x.fillStyle = '#d9c3a0'; x.beginPath(); x.arc(cx - LH * 0.25 - q * LH * 0.5, cy + LH * 0.45 - q * 20 * s, (10 + q * 40) * s, 0, 7); x.fill(); x.restore(); }
+    }
+    /* Hofkapel marcheert van rechts binnen, op de maat */
+    if (B) {
+      const ar = B.naturalWidth / B.naturalHeight, LH = Math.min(h * 0.48, w * 0.31 / ar), LW = LH * ar, cx = lerp(w * 1.3, w * 0.755, m);
+      const b = Math.abs(Math.sin(beat)), dy = -b * (after ? 22 : 30) * s, sq = Math.pow(1 - b, 6) * 0.07, rot = Math.sin(beat / 2) * (after ? 0.03 : 0.06);
+      glow(x, cx, cy, LH * 0.8 * (1 + 0.05 * Math.sin(sec * 3 + 1)), OPK.hofkapel.glow, k);
+      opkDraw(x, 'hofkapel', B, cx, cy + dy, LH, rot, 1 + sq, 1 - sq, after ? ((sec - ARR - 0.7) * 0.45) % 1.4 : -1, s);
+      if (u > 0.6) { const bx = cx - LW / 2 + 0.74 * LW, by = cy + dy - LH / 2 + 0.5 * LH;
+        for (let i = 0; i < 12; i++) { const q = (sec * 0.45 + i / 12) % 1, px = bx + q * w * 0.24 + Math.sin(q * 9 + i) * 18 * s, py = by + h * 0.02 - q * h * 0.1 + Math.sin(q * 14 + i * 2) * 30 * s, r = (15 + rnd(i) * 10) * s;
+          x.save(); x.globalAlpha = Math.min(1, Math.sin(q * Math.PI) * 2.2) * clamp((u - 0.6) * 2, 0, 1); x.translate(px, py); x.rotate(Math.sin(sec * 3 + i) * 0.4); x.fillStyle = [GOLD, '#ffffff', '#ff6b6b', '#6be38a'][i % 4];
+          x.beginPath(); x.ellipse(0, 0, r, r * 0.72, -0.4, 0, 7); x.fill(); x.fillRect(r * 0.75, -r * 3.2, r * 0.3, r * 3.2); if (i % 2) { x.fillRect(r * 0.75, -r * 3.2, r * 2, r * 0.5); x.beginPath(); x.ellipse(r * 2.1, 0, r, r * 0.72, -0.4, 0, 7); x.fill(); x.fillRect(r * 2.85, -r * 3.2, r * 0.3, r * 3.2); } x.restore(); } }
+    }
+    /* samen: flits, schokgolf en een gouden & ertussen */
+    const fl = seg(u, ARR - 0.05, ARR + 0.5); if (fl > 0 && fl < 1) { x.save(); x.globalAlpha = (1 - fl) * 0.55; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.globalAlpha = (1 - fl) * 0.9; x.strokeStyle = GOLD; x.lineWidth = 16 * s * (1 - fl); x.beginPath(); x.ellipse(w / 2, cy, w * 0.6 * eOut(fl), h * 0.5 * eOut(fl), 0, 0, 7); x.stroke(); x.restore(); }
+    const ka = eElastic(seg(u, ARR, ARR + 0.9)); if (ka > 0) { x.save(); x.translate(w / 2, cy + 10 * s); x.scale(ka, ka); x.rotate(Math.sin(sec * 2) * 0.06); x.font = font(200 * s); x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 30 * s; x.lineWidth = 14 * s; x.strokeStyle = '#3a1d00'; x.strokeText('&', 0, 0); x.shadowBlur = 0; const gg = x.createLinearGradient(0, -90 * s, 0, 90 * s); gg.addColorStop(0, '#fff3b0'); gg.addColorStop(0.5, GOLD); gg.addColorStop(1, '#b8860b'); x.fillStyle = gg; x.fillText('&', 0, 0); x.restore(); }
+    crowd(x, w, h, t, '#05030a', 0.85, { n: 34, clap: true, hop: 6, hopH: 8, rise: 30 * s });
+    burst(x, w, h, t, st.t0 + ARR * 1000, 100, 0, h, -1.0, 51); burst(x, w, h, t, st.t0 + ARR * 1000, 100, w, h, -Math.PI + 1.0, 52);
+    if (u > ARR + 0.4) rain(x, w, h, t, 45);
+    actRibbon(x, w, h * 3.08, u - 0.6, 'OPGERIG  &  BAEKER HOFKAPEL', '#b8860b', s);
+    vignette(x, w, h, 0.45);
+    const ir = seg(u, 0, 0.6); if (ir < 1) { x.save(); x.fillStyle = '#000'; x.beginPath(); x.rect(0, 0, w, h); const irr = Math.max(1, eOut(ir) * w * 0.8); x.moveTo(w / 2 + irr, h * 0.45); x.arc(w / 2, h * 0.45, irr, 0, Math.PI * 2, true); x.fill('evenodd'); x.restore(); }
   };
   /* eigen tekst */
   SC.tekst = (x, w, h, t, st, u) => {
