@@ -37,7 +37,7 @@ window.RBPin = (() => {
     let v = '';
     const el = document.createElement('div'); el.className = 'rbpin';
     el.innerHTML = `<div class="rbpin-card"><b>REGIEBANK</b><h3></h3><p class="sub"></p><div class="rbpin-dots"></div><div class="rbpin-err"></div>
-      <div class="rbpin-keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-d="${d}">${d}</button>`).join('')}<button class="bs" data-d="bs" aria-label="Wissen">⌫</button><button data-d="0">0</button><button class="ok" data-d="ok">OK</button></div>
+      <div class="rbpin-keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-d="${d}">${d}</button>`).join('')}<button class="ok" data-d="ok">OK</button><button data-d="0">0</button><button class="bs" data-d="bs" aria-label="Wissen">⌫</button></div>
       <div class="rbpin-extra"></div></div>`;
     el.querySelector('h3').textContent = o.title || 'Code';
     el.querySelector('.sub').textContent = o.sub || '';
