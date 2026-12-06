@@ -492,17 +492,23 @@
       b.circ(1872, 1012, 9); b.poly(1858, 1080, 1864, 1024, 1880, 1024, 1886, 1080); b.poly(1880, 1030, 1900, 1040, 1898, 1048, 1878, 1040);
       g.fill();
     },
-    /* Baek (Beek): Sint-Martinuskerk, verkeerstoren en hangar van Maastricht Aachen Airport, terminal, huizen */
+    /* Baek (Beek): brug met boog, gebouw met schuin dak, Sint-Martinuskerk, de Pottentaot, Asta, verkeerstoren en hangar */
     (g, b) => {
       g.globalAlpha = 0.45; b.houses(0, 1300, 1015, 211); g.fill(); g.beginPath(); g.globalAlpha = 1;
-      b.houses(120, 700, 1080, 223);
-      [[110, 1080, 32], [690, 1080, 30], [1120, 1080, 34]].forEach(([cx, y, r]) => b.tree(cx, y, r));
+      // brug met boog
+      g.moveTo(70, 1080); g.arc(260, 1080, 190, Math.PI, 0); g.lineTo(420, 1080); g.arc(260, 1080, 158, 0, Math.PI, true); g.closePath(); b.rect(40, 1062, 480, 1080);
+      // gebouw met schuin oplopend dak
+      b.poly(470, 1080, 470, 972, 612, 984, 612, 1080); b.poly(592, 1080, 592, 956, 636, 952, 722, 902, 690, 952, 690, 1080);
+      [[700, 1080, 22], [1060, 1080, 24]].forEach(([cx, y, r]) => b.tree(cx, y, r));
+      // de Pottentaot op zijn sokkel
+      b.rect(1092, 1046, 1178, 1080); b.rect(1100, 1036, 1170, 1048);
+      g.fill(); g.save(); g.translate(1135 - 260 * 0.42, 1036 - 940 * 0.42); g.scale(0.42, 0.42); potShape(g); g.restore(); g.beginPath();
+      // Asta: hoog blok met schuin dak
+      b.poly(1196, 1080, 1196, 926, 1336, 872, 1336, 1080);
       // Sint-Martinuskerk
       b.rect(730, 940, 820, 1080); b.rect(740, 760, 810, 1080); b.rect(748, 700, 802, 762); b.spire(775, 62, 700, 516); b.rect(773, 490, 777, 518);
       for (const cx of [746, 804]) b.spire(cx, 14, 702, 668);
       b.rect(810, 882, 1050, 1080); b.gable(806, 1054, 884, 818); b.dome(1050, 1080, 70); for (let i = 0; i < 5; i++) b.poly(830 + i * 44, 1080, 830 + i * 44, 920, 840 + i * 44, 920, 846 + i * 44, 1080);
-      // terminal
-      b.rect(1180, 990, 1400, 1080); b.rect(1170, 982, 1410, 992);
       // verkeerstoren
       b.rect(1440, 802, 1470, 1080); b.poly(1414, 802, 1496, 802, 1486, 752, 1424, 752); b.rect(1418, 742, 1492, 752); b.rect(1453, 690, 1457, 744);
       // hangar
@@ -543,7 +549,9 @@
     },
     (g, b) => { // Baek
       b.wins(752, 780, 2, 3, 30, 60, 12, 40, true); b.circ(775, 724, 14); b.wins(832, 930, 5, 1, 44, 0, 12, 80, true); b.circ(930, 850, 14);
-      b.rect(1420, 760, 1490, 794); b.wins(1190, 1010, 10, 1, 21, 0, 12, 40); b.wins(1560, 1000, 8, 2, 40, 36, 24, 20); b.houseWins(120, 700, 1080, 223);
+      b.rect(1420, 760, 1490, 794); b.wins(1560, 1000, 8, 2, 40, 36, 24, 20);
+      for (let i = 1; i < 14; i++) { const a = Math.PI + (i / 14) * Math.PI; b.circ(260 + Math.cos(a) * 174, 1080 + Math.sin(a) * 174, 6); } // gaatjes in de boog
+      b.wins(1222, 960, 3, 3, 36, 36, 14, 18); // ramen Asta
     },
   ];
   const silCache = {};
@@ -1409,15 +1417,6 @@
       scene(x, w, h, t, { ...st, ...tx.old }, st.scene, tc);
       x.save(); x.globalAlpha = eOut(clamp((t - tx.t) / 600, 0, 1)); scene(x, w, h, t, st, st.scene, tc); x.restore();
     } else scene(x, w, h, t, st, st.scene, tc);
-    onderrand(x, w, h, st);
-  }
-  /* vaste onderrand: lint in rood-geel-groen met de skyline van Baek en de twee logo's */
-  const onderImg = new Image(); onderImg.src = 'zaal-onder.png';
-  const ONDER_NIET = ['intro', 'videobel', 'aftiteling', 'nieuws'];
-  function onderrand(x, w, h, st) {
-    if (!onderImg.naturalWidth || ONDER_NIET.includes(st.scene) || st.onder === 'uit') return;
-    const iw = onderImg.naturalWidth, ih = onderImg.naturalHeight, dw = Math.min(w, h * 1.25), dh = dw * ih / iw, bh = dh * 93 / 310;
-    x.save(); x.globalAlpha = 1; x.fillStyle = '#ededed'; x.fillRect(0, h - bh, w, bh); x.drawImage(onderImg, (w - dw) / 2, h - dh, dw, dh); x.restore();
   }
   window.ZaalAnim = { draw, SCENES, LOCS, ready, stopIntro, CREDITS, feed: null };
 })();
