@@ -32,7 +32,7 @@ const S = {
   key: { on: false, a: 0, src: 0, mode: 'pip', size: 0.33, x: 0.62, y: -0.55, border: 4, bcolor: '#ffffff', kcolor: '#00ff00', sim: 0.18, smooth: 0.10, spill: 0.5 },
   ss: { layout: '2', boxes: [0, 1, 2, 3], bg: '#101010', border: 3, bcolor: '#ffffff' },
   dsk1: { on: false, a: 0, name: 'Ralph Huntjens', sub: 'Burgemeister Gullit', accent: '#e0201b', pos: 'left', people: null, cur: 0, cur2: -1 },
-  dsk2: { on: false, a: 0, corner: 'tr', size: 0.14, opacity: 0.9, mediaId: '' },
+  dsk2: { on: false, a: 0, corner: 'tr', size: 0.09, opacity: 0.85, mediaId: '' },
   ticker: { on: false, a: 0, text: 'Welkom bij de uitzending  •  Volg ons online', speed: 120, bg: '#e0201b' },
   pres: { on: false, a: 0, mode: 'full', idx: 0, name: '', src: 'file' },
   count: { on: false, a: 0, label: 'We beginnen over', mins: 5, remain: 300, end: 0, running: false },
@@ -2305,7 +2305,7 @@ async function recallScene(name) {
   assignSnap(d);
   stopSting(); S.prog = 0; S.auto = false;
   KEYERS.forEach((k) => { S[k].on = !!d.onAir?.[k]; });
-  if (S.dsk2.mediaId) loadLogo(S.dsk2.mediaId);
+  loadLogo(S.dsk2.mediaId);
   if (S.sting.mediaId !== oldSting) loadSting(S.sting.mediaId);
   renderAll(); updateTbar(); applyAudio(); toast(`Scène: ${name}`);
 }
@@ -2445,9 +2445,9 @@ $('#mediaPool').addEventListener('click', async (e) => {
 });
 
 /* ================= UI: inputs pane ================= */
-function mediaSel(kind, cur, f = 'media') {
+function mediaSel(kind, cur, f = 'media', none = '') {
   const items = live.media.filter((m) => m.kind === kind);
-  return `<select data-f="${f}"><option value="">${items.length ? 'Kies uit media pool…' : 'Media pool is leeg'}</option>${items.map((m) => `<option value="${esc(m.id)}" ${cur === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`;
+  return `<select data-f="${f}"><option value="">${none || (items.length ? 'Kies uit media pool…' : 'Media pool is leeg')}</option>${items.map((m) => `<option value="${esc(m.id)}" ${cur === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`;
 }
 function fitSel(inp) {
   return `<select data-f="fit" style="flex:0 1 120px">${[['cover', 'Vullen'], ['contain', 'Passend'], ['fill', 'Uitrekken']].map(([k, n]) => `<option value="${k}" ${inp.fit === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
@@ -2722,7 +2722,7 @@ function renderKeysPane() {
     <div class="row"><label>Plaats</label>${[['left', 'Links'], ['center', 'Midden'], ['right', 'Rechts']].map(([v, n]) => `<button class="sbtn ${d1.pos === v ? 'on' : ''}" data-tpos="${v}">${n}</button>`).join('')}<input type="color" data-f="accent" value="${esc(d1.accent)}" aria-label="Accentkleur"></div>
   </div>
   <div class="card" data-g="dsk2"><h3>Logo ${onBtn('dsk2')}</h3>
-    <div class="row">${mediaSel('image', d2.mediaId, 'logomedia')}<span class="sbtn file">Nieuw<input type="file" accept="image/*" data-f="logo"></span></div>
+    <div class="row">${mediaSel('image', d2.mediaId, 'logomedia', 'Baeker Pottentaote (standaard)')}<span class="sbtn file">Nieuw<input type="file" accept="image/*" data-f="logo"></span></div>
     <div class="row"><label>Hoek</label>${[['tl', 'LB'], ['tr', 'RB'], ['bl', 'LO'], ['br', 'RO']].map(([v, n]) => `<button class="sbtn ${d2.corner === v ? 'on' : ''}" data-corner="${v}">${n}</button>`).join('')}</div>
     ${rng('size', 'Grootte', 0.05, 0.4, 0.01, d2.size, 'pct')}${rng('opacity', 'Dekking', 0.1, 1, 0.05, d2.opacity, 'pct')}
   </div>
@@ -2841,7 +2841,7 @@ keyForm.addEventListener('input', (e) => {
 });
 async function loadLogo(id) {
   const rec = id ? await mediaBlob(id) : null;
-  if (!rec) { live.logo = null; return; }
+  if (!rec) { const img = new Image(); img.src = 'logo-pottentaote.png'; live.logo = img; return; } /* standaard: watermerk Baeker Pottentaote */
   const img = new Image();
   img.onerror = () => { if (live.logo === img) toast('Logo kan niet geladen worden: kies het opnieuw bij Graphics › Logo (of open de show opnieuw)'); };
   img.src = URL.createObjectURL(rec.blob); live.logo = img;
@@ -3791,7 +3791,7 @@ async function probeer(inf) {
       step(`Graphics · ${KEYER_NAMES[k]}`);
       setKeyer(k, true); await wait(1500); setKeyer(k, false); await wait(600);
     }
-    ok(!!live.logo?.naturalWidth || !S.dsk2.mediaId, S.dsk2.mediaId ? 'Logo: geladen' : 'Logo: geen logo gekozen (Graphics › Logo)');
+    ok(!!live.logo?.naturalWidth || !S.dsk2.mediaId, S.dsk2.mediaId ? 'Logo: geladen' : 'Logo: watermerk Baeker Pottentaote (standaard)');
     /* 3. zaal-tv op programma en het hele draaiboek door (± 25 s) */
     const zi = zaalIn();
     if (zi >= 0) { S.trans.style = 'mix'; setPvw(zi); auto(); }
@@ -4797,7 +4797,7 @@ $('#startBtn').addEventListener('click', async () => {
   await listDevices();
   if (!live.sig) initSignal();
   S.inputs.forEach((x, i) => startInput(i));
-  if (S.dsk2.mediaId) loadLogo(S.dsk2.mediaId);
+  loadLogo(S.dsk2.mediaId);
   if (S.sting.mediaId) loadSting(S.sting.mediaId);
   if (S.audio.mic.on) setMic(true);
   renderAll();

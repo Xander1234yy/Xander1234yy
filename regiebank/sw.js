@@ -1,6 +1,6 @@
 /* Regiebank – offline: eerst netwerk, anders uit de cache */
 const CACHE = 'regiebank-v87';
-const CORE = ['./', 'index.html', 'style.css', 'app.js', 'gl.js', 'sig.js', 'pin.js', 'camera.html', 'remote.html', 'tv.html', 'output.html', 'anim.js', 'prompt.js', 'prompter.html', 'zaal-logo.png', 'intro.mp4', 'manifest.webmanifest', 'icon.svg',
+const CORE = ['./', 'index.html', 'style.css', 'app.js', 'gl.js', 'sig.js', 'pin.js', 'camera.html', 'remote.html', 'tv.html', 'output.html', 'anim.js', 'prompt.js', 'prompter.html', 'zaal-logo.png', 'logo-pottentaote.png', 'intro.mp4', 'manifest.webmanifest', 'icon.svg',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
   'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',
   'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
