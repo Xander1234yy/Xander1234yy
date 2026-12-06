@@ -135,6 +135,9 @@ function makeBackup(force) {
 function restoreBackup(i) {
   const b = backups()[i]; if (!b) return;
   if (!confirm(`Back-up van ${new Date(b.at).toLocaleString('nl-NL')} terugzetten? De huidige stand wordt eerst zelf als back-up bewaard. Media blijven staan.`)) return;
+  fourEyes('Back-up terugzetten', () => restoreBackupGo(b));
+}
+function restoreBackupGo(b) {
   makeBackup(true);
   const keepMisc = localStorage.getItem('regiebank-misc');
   for (const k of SHOW_KEYS) { try { if (b.ls[k] != null) localStorage.setItem(k, b.ls[k]); } catch (e) { /* */ } }
@@ -182,6 +185,7 @@ async function importShow(file) {
     const start = SHOW_MAGIC.length + 12, head = JSON.parse(await file.slice(start, start + hl).text()), base = start + hl;
     if (head.app !== 'regiebank') throw new Error('onbekend bestand');
     if (!confirm(`Show openen van ${new Date(head.at).toLocaleString('nl-NL')}? Je huidige instellingen en media op dit apparaat worden vervangen. Opnames blijven staan.`)) return;
+    if (!await feWait('Andere show openen (alles wordt vervangen)')) return;
     toast('Show openen…');
     /* oude wachtwoorden op dit apparaat bewaren */
     /* wachtwoorden én apparaat-instellingen (resolutie, beelden/sec, lichte modus, grafische chip) van dít apparaat houden:
@@ -3044,6 +3048,7 @@ function renderOut() {
     <p class="note">Nodig als iPhone en iPad niet op hetzelfde wifi zitten. Gegevens krijg je bij een TURN-dienst (bijv. Cloudflare of Metered). Ze worden alleen op dit apparaat bewaard en naar toegestane iPhones gestuurd.</p>
   </div>
   <div class="card"><h3>Overig</h3>
+    <div class="row"><button class="sbtn ${FE.on ? 'on' : ''}" data-o="fe">Vier-ogen</button><span class="note">${FE.on ? 'Aan: herstellen, back-up terugzetten, andere show openen, showklok wissen, nieuwe koppelcode, code wijzigen en sneltoetsen terugzetten moeten ook op de iPad bevestigd worden (geen iPad = code typen)' : 'Uit: zware acties alleen op de regie bevestigen'}</span></div>
     <div class="row"><button class="sbtn" data-o="reset">Instellingen herstellen</button></div>
   </div>`;
 }
@@ -3093,17 +3098,23 @@ $('#outForm').addEventListener('click', async (e) => {
   if (o === 'panelwin') { openPanel(); return; }
   if (o === 'copyctl') { try { await navigator.clipboard.writeText(ctlLink()); toast('Link gekopieerd'); } catch (err) { toast(ctlLink()); } }
   if (o === 'newroom') {
-    room = RBSignal.rid(8); try { localStorage.setItem('regiebank-room', room); } catch (err) { /* */ }
-    live.sig?.close(); initSignal(); renderInputs(); renderOut(); toast(`Nieuwe code ${room}; scan de QR-codes opnieuw`);
+    fourEyes('Nieuwe koppelcode (alle iPads en camera\'s raken los)', () => {
+      room = RBSignal.rid(8); try { localStorage.setItem('regiebank-room', room); } catch (err) { /* */ }
+      live.sig?.close(); initSignal(); renderInputs(); renderOut(); toast(`Nieuwe code ${room}; scan de QR-codes opnieuw`);
+    });
   }
   if (o === 'reset') {
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Zeker weten?'; return; }
-    for (let i = 0; i < N; i++) stopSource(i);
-    try { localStorage.removeItem('regiebank'); localStorage.removeItem('regiebank-macros'); } catch (err) { /* */ }
-    S.inputs = defInputs(); S.macros = defMacros(); S.pgm = 6; S.pvw = 0;
-    S.inputs.forEach((x, i) => startInput(i));
-    renderAll(); toast('Instellingen hersteld');
+    b.dataset.sure = ''; b.textContent = 'Instellingen herstellen';
+    fourEyes('Alle instellingen herstellen', () => {
+      for (let i = 0; i < N; i++) stopSource(i);
+      try { localStorage.removeItem('regiebank'); localStorage.removeItem('regiebank-macros'); } catch (err) { /* */ }
+      S.inputs = defInputs(); S.macros = defMacros(); S.pgm = 6; S.pvw = 0;
+      S.inputs.forEach((x, i) => startInput(i));
+      renderAll(); toast('Instellingen hersteld');
+    });
   }
+  if (o === 'fe') feSet(!FE.on);
 });
 
 /* ================= toetsenbord (instelbaar) ================= */
@@ -3223,7 +3234,8 @@ $('#kbForm').addEventListener('click', (e) => {
   if (b.dataset.kbo === 'show') { kbShow = !kbShow; kbSave(); keyHints(); renderKbPane(); }
   if (b.dataset.kbo === 'reset') {
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Zeker weten?'; return; }
-    kbMap = { ...KB_DEFAULT }; kbSave(); keyHints(); renderKbPane(); toast('Standaard toetsen hersteld');
+    b.dataset.sure = ''; b.textContent = 'Standaard herstellen';
+    fourEyes('Alle sneltoetsen terugzetten', () => { kbMap = { ...KB_DEFAULT }; kbSave(); keyHints(); renderKbPane(); toast('Standaard toetsen hersteld'); });
   }
 });
 
@@ -3792,7 +3804,7 @@ $('#chk').addEventListener('click', (e) => {
   else if (k === 'ftb') { if (S.ftb.on) act('ftb'); }
   else if (k === 'probe') { openChk(false); probeer(); }
   else if (k === 'test') testCard(!live.test);
-  else if (k === 'pin') { openChk(false); pinAsk('Huidige code', 'Eerst je huidige code, daarna kies je een nieuwe.', () => pinSet(null)); }
+  else if (k === 'pin') { openChk(false); fourEyes('Code van de regie wijzigen', () => pinAsk('Huidige code', 'Eerst je huidige code, daarna kies je een nieuwe.', () => pinSet(null))); }
   setTimeout(renderChk, 300);
 });
 $('#chkEnd').addEventListener('change', (e) => { const v = e.target.value.trim().replace(':', '.'); SHOW.end = /^\d{1,2}\.\d{2}$/.test(v) ? v : ''; e.target.value = SHOW.end; showSave(); showTick(); });
@@ -3915,7 +3927,7 @@ function holdify(el, a, run, ms = 700) {
 }
 holdify($('#ftbBtn'), 'ftb', () => act('ftb'));
 holdify($('#recBtn'), 'rec', () => act('rec'));
-holdify($('#chkReset'), 'showreset', () => { SHOW.start = 0; SHOW.marks = {}; showSave(); showLastHtml = ''; showTick(); renderChk(); toast('Showklok gewist'); });
+holdify($('#chkReset'), 'showreset', () => fourEyes('Showklok wissen', () => { SHOW.start = 0; SHOW.marks = {}; showSave(); showLastHtml = ''; showTick(); renderChk(); toast('Showklok gewist'); }));
 /* via het toetsenbord: twee keer drukken */
 function kbTwice(a) {
   if (!dangerNeed(a)) return true;
@@ -4091,6 +4103,47 @@ function thCtl(m) {
   return m.a === 'thans' || m.a === 'thice';
 }
 
+/* ================= vier-ogen: zware acties pas na bevestiging op een tweede apparaat ================= */
+const FE = { on: (() => { try { return localStorage.getItem('regiebank-4ogen') !== '0'; } catch (e) { return true; } })() };
+const FE_MS = 45000;
+live.fe = null;
+const padOn = () => Date.now() - (live.ctlLast || 0) < 12000;
+/* run = uitvoeren na akkoord; no = (optioneel) bij weigeren/verlopen */
+function fourEyes(label, run, no) {
+  if (!FE.on) { run(); return; }
+  if (live.fe) { toast('Er wacht al een verzoek op bevestiging'); no && no(); return; }
+  if (!padOn()) {
+    /* geen iPad verbonden: dan is de code het tweede slot */
+    if (live.pin) pinAsk('Vier-ogen', `${label}: er is geen iPad verbonden om mee te bevestigen. Typ je code.`, run);
+    else if (confirm(`${label}?\n\nEr is geen iPad verbonden om mee te bevestigen (vier-ogen).`)) run(); else no && no();
+    return;
+  }
+  live.fe = { id: Math.random().toString(36).slice(2, 10), label, run, no, t: Date.now(), from: 'regie' };
+  logEv(`Vier-ogen gevraagd: ${label}`); feRender(); sendTally(true);
+}
+const feWait = (label) => new Promise((res) => fourEyes(label, () => res(true), () => res(false)));
+function feAnswer(ok, who) {
+  const f = live.fe; if (!f) return;
+  live.fe = null; feRender(); sendTally(true);
+  if (ok) { logEv(`Vier-ogen bevestigd (${who}): ${f.label}`); toast(`Bevestigd door ${who}: ${f.label}`); f.run(); }
+  else { logEv(`Vier-ogen ${who === 'tijd' ? 'verlopen' : 'geweigerd (' + who + ')'}: ${f.label}`); toast(who === 'tijd' ? `Niet bevestigd binnen ${FE_MS / 1000} s: ${f.label} gaat niet door` : `${f.label}: niet bevestigd, gaat niet door`); f.no && f.no(); }
+}
+function feRender() {
+  let el = $('#feBar');
+  if (!live.fe) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'feBar'; el.className = 'febar'; el.setAttribute('role', 'alertdialog'); document.body.appendChild(el); }
+  const f = live.fe, left = Math.max(0, Math.ceil((FE_MS - (Date.now() - f.t)) / 1000));
+  el.innerHTML = f.from === 'regie'
+    ? `<b>VIER-OGEN</b><span>${esc(f.label)}</span><em>Wacht op bevestiging op de iPad… nog ${left} s</em><div><button class="sbtn" data-fe="0">Annuleren</button></div>`
+    : `<b>DE IPAD VRAAGT</b><span>${esc(f.label)}</span><em>Bevestig hier op de regie (vier-ogen) · nog ${left} s</em><div><button class="sbtn red" data-fe="1">Bevestigen</button><button class="sbtn" data-fe="0">Weigeren</button></div>`;
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('#feBar [data-fe]'); if (b) feAnswer(b.dataset.fe === '1', 'regie'); });
+setInterval(() => { if (!live.fe) return; if (Date.now() - live.fe.t > FE_MS) feAnswer(false, 'tijd'); else feRender(); }, 1000);
+function feSet(on) {
+  if (on) { FE.on = true; try { localStorage.setItem('regiebank-4ogen', '1'); } catch (e) { /* */ } toast('Vier-ogen aan'); logEv('Vier-ogen aan'); renderOut(); return; }
+  fourEyes('Vier-ogen uitzetten', () => { FE.on = false; try { localStorage.setItem('regiebank-4ogen', '0'); } catch (e) { /* */ } toast('Vier-ogen uit'); logEv('Vier-ogen uit'); renderOut(); });
+}
+
 /* ================= extra bediening vanaf de iPad ================= */
 function ctlExtra(a, v) {
   if (a === 'aud' && Array.isArray(v)) {
@@ -4103,6 +4156,12 @@ function ctlExtra(a, v) {
   }
   if (a === 'dark') { setDark(!document.body.classList.contains('dark')); return true; }
   if (a === 'lock') { setLock(!live.locked); return true; }
+  if (a === 'fe' && v && live.fe && v.id === live.fe.id) { if (live.fe.from === 'regie') feAnswer(!!v.ok, 'iPad'); else if (!v.ok) feAnswer(false, 'iPad'); return true; }
+  if (a === 'show' && v === 'reset' && FE.on && SHOW.start) {
+    if (live.fe) return true;
+    live.fe = { id: Math.random().toString(36).slice(2, 10), label: 'Showklok wissen', run: () => { SHOW.start = 0; SHOW.marks = {}; showLastHtml = ''; showSave(); showTick(); renderChk(); }, t: Date.now(), from: 'ipad' };
+    logEv('Vier-ogen gevraagd door iPad: Showklok wissen'); feRender(); return true;
+  }
   if (a === 'show') { if (v === 'start') { SHOW.start = Date.now(); SHOW.marks = { [DB_.idx]: SHOW.start }; } else if (v === 'reset') { SHOW.start = 0; SHOW.marks = {}; showLastHtml = ''; } showSave(); showTick(); return true; }
   if (a === 'win') { openWin(v || undefined); return true; }
   if (a === 'stest') { startTest(); return true; }
@@ -4115,7 +4174,7 @@ function ctlTally() {
   const C = checks(), sm = chkSummary(C);
   const aud = [['master', 'Master', S.audio.master, false, false], ['mic', 'Microfoon', S.audio.mic.db, !!S.audio.mic.mute, false, !!S.audio.mic.on]];
   S.inputs.forEach((x, i) => { const c = S.audio.ch[i]; if (live.nodes[i] && c) aud.push([i, `${i + 1} ${x.name}`, c.db, !!c.mute, !!c.afv]); });
-  return { chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
+  return { fe: live.fe ? { id: live.fe.id, label: live.fe.label, from: live.fe.from, left: Math.max(0, Math.ceil((FE_MS - (Date.now() - live.fe.t)) / 1000)) } : null, chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
 }
 
 /* ================= code op de regie en de iPad ================= */

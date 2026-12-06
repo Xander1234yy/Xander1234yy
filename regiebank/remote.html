@@ -145,6 +145,9 @@ ul.chk li.bad b{color:#ff8a80}ul.chk li.warn b{color:#ffcc66}ul.chk li span{colo
 .p2p.on{background:#0f5a2a;color:#bff0c9}
 .cdp{font:700 12px ui-monospace,Menlo,monospace;padding:3px 7px;border-radius:3px;background:#3a2c0c;color:#ffd27a;white-space:nowrap}.cdp.soon{background:#b3261e;color:#fff}
 .cdbig{font:700 40px ui-monospace,Menlo,monospace;color:#ffb21a;text-align:center;margin:4px 0}
+.feov{position:fixed;left:10px;right:10px;top:calc(60px + env(safe-area-inset-top));z-index:25;background:#1b1b1d;border:3px solid #ff9800;border-radius:12px;padding:18px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.8)}
+.feov b{display:block;font:800 30px "Barlow Semi Condensed",-apple-system,sans-serif;letter-spacing:.1em;color:#ff9800}.feov span{display:block;font:700 22px -apple-system,system-ui;color:#fff;margin:6px 0}.feov em{display:block;font:500 15px -apple-system,system-ui;color:#bbb;font-style:normal}
+.feov div{display:flex;gap:12px;margin-top:14px}.feov div button{flex:1;min-height:64px;font:800 20px -apple-system,system-ui;border-radius:10px}.feov .fey{background:#d32f2f;color:#fff}
 .cdal{position:fixed;left:10px;right:10px;top:calc(60px + env(safe-area-inset-top));z-index:20;background:linear-gradient(180deg,#ffb21a,#e08a00);color:#1a1000;border-radius:10px;padding:18px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.7),0 0 0 3px #000}
 .cdal b{display:block;font:800 36px "Barlow Semi Condensed",-apple-system,sans-serif;letter-spacing:.08em}.cdal span{display:block;font:600 16px -apple-system,system-ui}
 div.dbr .dbt em.cue{color:#9be7a8;font-weight:700}
@@ -156,6 +159,7 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
 <body>
 <header><b>REGIEBANK</b><span id="rec" class="rec"></span><span id="cdP" class="cdp" hidden></span><span id="st">Verbinden…</span><span id="p2p" class="p2p" hidden title="DIRECT = rechtstreeks over de wifi met de regie: blijft werken als het internet wegvalt">INTERNET</span></header>
 <div id="cdAl" class="cdal" hidden></div>
+<div id="feOv" class="feov" role="alertdialog" hidden><b>VIER-OGEN</b><span id="feL"></span><em id="feS"></em><div><button id="feYes" class="fey">BEVESTIGEN</button><button id="feNo">WEIGEREN</button></div></div>
 <div id="lost" hidden></div>
 <nav class="views"><button id="tCtl" class="on">BEDIENEN</button><button id="tMore">MEER</button><button id="tSet">INSTELLINGEN</button></nav>
 <div id="vMore" class="set" hidden>
@@ -457,7 +461,19 @@ button.zapply{flex:none!important;width:auto;padding:0 12px;height:44px;backgrou
   $('#testBtn').addEventListener('click', () => send('test'));
   $('#tCtl').addEventListener('click', () => view(false));
   $('#tSet').addEventListener('click', () => view(true));
+  let feId = '';
+  function feShow(f) {
+    const ov = $('#feOv'); if (!ov) return;
+    if (!f) { ov.hidden = true; feId = ''; return; }
+    feId = f.id; ov.hidden = false; $('#feL').textContent = f.label;
+    const mine = f.from === 'ipad';
+    $('#feS').textContent = mine ? `Wacht op bevestiging op de regie… nog ${f.left} s` : `De regie vraagt jouw bevestiging · nog ${f.left} s`;
+    $('#feYes').hidden = mine; $('#feNo').textContent = mine ? 'ANNULEREN' : 'WEIGEREN';
+  }
+  $('#feYes').addEventListener('click', () => { if (feId) send('fe', { id: feId, ok: true }); $('#feOv').hidden = true; });
+  $('#feNo').addEventListener('click', () => { if (feId) send('fe', { id: feId, ok: false }); $('#feOv').hidden = true; });
   function render() {
+    feShow(T && T.fe);
     if (!T) return;
     renderSet(); renderMore();
     busBtns('pgm', T.bus.pgm, 'pgm'); busBtns('pvw', T.bus.pvw, 'pvw');
