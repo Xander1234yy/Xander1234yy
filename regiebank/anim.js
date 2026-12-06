@@ -315,8 +315,8 @@
     const s = h / 1080;
     rays(x, w / 2, h * 0.42, Math.hypot(w, h), t, 18, 'rgba(224,123,46,.10)', 1);
     const k1 = eBack(seg(u, 0.2, 0.6)), k2 = eBack(seg(u, 0.55, 0.95)), k3 = eBack(seg(u, 0.9, 1.3));
-    if (k1 > 0) slab(x, 'WAT IS', w / 2, h * 0.22, h * 0.14, G, { s: lerp(2, 1, k1), r: -0.04 });
-    if (k2 > 0) slab(x, 'LOOS', w / 2, h * 0.4, h * 0.22, R, { s: lerp(2.2, 1, k2), r: -0.04 });
+    if (k1 > 0) slab(x, 'WAT IS', w / 2, h * 0.22, h * 0.14, R, { s: lerp(2, 1, k1), r: -0.04 });
+    if (k2 > 0) slab(x, 'LOOS', w / 2, h * 0.4, h * 0.22, GOLD, { s: lerp(2.2, 1, k2), r: -0.04 });
     if (k3 > 0) slab(x, 'IN BAEK?', w / 2, h * 0.6, h * 0.17, G, { s: lerp(2, 1, k3), r: -0.04 });
     /* flitsen */
     for (let i = 0; i < 40; i++) {

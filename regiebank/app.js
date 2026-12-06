@@ -38,7 +38,7 @@ const S = {
   count: { on: false, a: 0, label: 'We beginnen over', mins: 5, remain: 300, end: 0, running: false },
   brb: { on: false, a: 0, title: 'Zo terug', sub: 'De uitzending gaat zo verder', bg: '#101010' },
   zaal: { on: false, a: 0, scene: 'logo', t0: 0, prev: '', prevT0: 0, loc: 0, act: '', rep: 'Freddy Flits & Sofie Sensatie', brief: 'Vastelaovend wurd aafgesjaf!',
-    nieuws: 'Brief uit Den Haag: Vastelaovend in gevaar!', tl: 'Efkes later…', num: '11', pman: '', ptap: [], ptitle: 'Jeugprins', pname: '', aword: 'APPLAUS!', applaus: '', text: 'Bedank alle vriewilligers van de jeugzitting',
+    nieuws: 'Breef oet Den Haag: Vastelaovend in gevaar!', tl: 'Efkes later…', num: '11', pman: '', ptap: [], ptitle: 'Jeugprins', pname: '', aword: 'APPLAUS!', applaus: '', text: 'Bedank alle vriewilligers van de jeugzitting',
     tgt: '14:11', post: 'En ’t bès verkleide kindj is…', mtitle: 'Klappemeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie Vastelaoves Zaake · Den Haag', callIn: 0, credits: '' },
   audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
   macros: defMacros(),
@@ -2797,7 +2797,7 @@ function zaalCard() {
   const per = {
     live: `<div class="row"><label>Locatie</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zloc="${i}">${esc(l.n)}</button>`).join('')}</div>
       ${f('act', 'Act-tekst')}<p class="note">Leeg = ${esc(A.LOCS[z.loc]?.act || '')}</p>${f('rep', 'Reporters')}`,
-    brief: f('brief', 'Tekst brief', 90), nieuws: f('nieuws', 'Breaking-balk', 120), timelapse: f('tl', 'Tekst', 40),
+    brief: f('brief', 'Tekst brief', 90), nieuws: f('nieuws', 'Breakend-nuuts-balk', 120), timelapse: f('tl', 'Tekst', 40),
     loterij: f('num', 'Nummer', 6), applaus: `${f('aword', 'Grote tekst', 24)}${f('applaus', 'Onderregel', 60)}<p class="note">Grote tekst leeg = APPLAUS!. Bv. BRAVO!, MERCI!, ALLEWIEL! of een naam. Onderregel = kleine regel eronder.</p>`, tekst: f('text', 'Tekst', 90),
     elfelf: `${f('tgt', 'Aftrap om', 5)}<p class="note">Telt af tot deze tijd (bv. 14:11). De laatste 11 seconden groot in beeld, daarna knal + ALLEWIEL!</p>`,
     brievenbus: f('post', 'Tekst brief', 90),
@@ -3851,6 +3851,9 @@ load();
     for (const k in M) if (z[k] === M[k][0]) z[k] = M[k][1];
     localStorage.setItem('regiebank-limb2', '1'); save();
   } catch (e) { /* */ }
+})();
+(function limb3() {
+  try { if (localStorage.getItem('regiebank-limb3')) return; if (S.zaal.nieuws === 'Brief uit Den Haag: Vastelaovend in gevaar!') S.zaal.nieuws = 'Breef oet Den Haag: Vastelaovend in gevaar!'; localStorage.setItem('regiebank-limb3', '1'); save(); } catch (e) { /* */ }
 })();
 /* ================= startcontrole ================= */
 try { navigator.getBattery?.().then((b) => { live.batt = b; }).catch(() => {}); } catch (e) { /* */ }
