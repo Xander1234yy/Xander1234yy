@@ -39,7 +39,7 @@ const S = {
   brb: { on: false, a: 0, title: 'Zo terug', sub: 'De uitzending gaat zo verder', bg: '#101010' },
   zaal: { on: false, a: 0, scene: 'logo', t0: 0, prev: '', prevT0: 0, loc: 0, act: '', rep: 'Freddy Flits & Sofie Sensatie', brief: 'Vastelaovend wurd aafgesjaf!',
     nieuws: 'Breef oet Den Haag: Vastelaovend in gevaar!', tl: 'Efkes later…', num: '11', pman: '', ptap: [], ptitle: 'Jeugprins', pname: '', aword: 'APPLAUS!', applaus: '', text: 'Bedank alle vriewilligers van de jeugzitting',
-    tgt: '14:11', post: 'En ’t bès verkleide kindj is…', mtitle: 'Klappemeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie Vastelaoves Zaake · Den Haag', callIn: 0, credits: '' },
+    tgt: '14:11', post: 'En ’t bès verkleide kindj is…', mtitle: 'Klappemeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie Vastelaoves Zaake · Den Haag', callIn: 0, callImg: '', credits: '' },
   audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
   macros: defMacros(),
   iso: false, res: '1080', gpu: true,
@@ -50,7 +50,7 @@ const S = {
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
-const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'credits'];
+const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'credits'];
 const zLen = (k) => (k === 'credits' ? 3000 : 120);
 const live = { tvs: {}, zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
 let room = '';
@@ -2760,7 +2760,7 @@ function renderKeysPane() {
 }
 const keyForm = $('#keyForm');
 const zaalIn = () => S.inputs.findIndex((x) => x.type === 'zaal');
-const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'pman', 'loc', 'callIn'].includes(k);
+const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'pman', 'loc', 'callIn', 'callImg'].includes(k);
 function zPendMark(el, k) {
   const same = el.value === String(S.zaal[k] ?? '');
   el.classList.toggle('zpend', !same);
@@ -2803,7 +2803,7 @@ function zaalCard() {
     brievenbus: f('post', 'Tekst brief', 90),
     onthul: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}<p class="note"><b>Jeugprins</b> komt uit de <b>Pottentaot</b> (het beeld splijt open), <b>Adjudant</b> uit de <b>kluis</b> (kluisdeur zwaait open). Daarna komt de naam letter voor letter. Vul de naam pas vlak voor het moment in.</p>`,
     meter: `${f('mtitle', 'Titel', 40)}<p class="note">${live.meter?.an ? '<span class="ok">● Microfoon meet mee</span>' : live.meter?.err ? '<span class="warn">' + esc(live.meter.err) + '</span>' : 'Microfoon start vanzelf zodra je de applausmeter kiest.'} Gemeten met de microfoon van deze Mac. Opnieuw kiezen = record wissen.</p>`,
-    videobel: `${f('caller', 'Wie belt', 50)}${f('csub', 'Onderregel', 70)}<div class="row"><label>Beeld</label><select data-zcall><option value="0">Getekende minister</option>${S.inputs.map((x, i) => `<option value="${i + 1}" ${+z.callIn === i + 1 ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div><p class="note">Eerst gaat de telefoon over, na 3 seconden is er verbinding. Kies een camera (bv. de iPhone bij de minister) om haar echt in beeld te hebben.</p>`,
+    videobel: `${f('caller', 'Wie belt', 50)}${f('csub', 'Onderregel', 70)}<div class="row"><label>Beeld</label><select data-zcall><option value="0">${z.callImg ? 'Foto (hieronder)' : 'Getekende minister'}</option>${S.inputs.map((x, i) => `<option value="${i + 1}" ${+z.callIn === i + 1 ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div><div class="row"><label>Foto</label><select data-zimg><option value="">Geen foto</option>${live.media.filter((m) => m.kind === 'image').map((m) => `<option value="${esc(m.id)}" ${z.callImg === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file">Nieuwe foto<input type="file" accept="image/*" data-zimgfile></span></div><p class="note">Eerst gaat de telefoon over, na 3 seconden is er verbinding. Kies een camera (bv. de iPhone bij de minister) om haar live in beeld te hebben, of zet bij <b>Foto</b> een foto van haar: die beweegt licht mee alsof ze echt belt. De foto blijft alleen op deze laptop (media pool) en gaat niet op internet.</p>`,
     aftiteling: `<div class="row"><textarea data-f="credits" rows="10" style="width:100%" placeholder="Leeg = standaard aftiteling">${esc(z.credits || '')}</textarea></div><p class="note">Eén naam per regel. Regel die eindigt op <b>:</b> = kopje. Regel in HOOFDLETTERS = grote titel. Lege regel = ruimte. Leeg laten = standaard (uit het draaiboek).</p>`,
     prins: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}
       <div class="row"><label>Tempo</label><button class="sbtn ${z.pman ? '' : 'on'}" data-zpm="">Automatisch</button><button class="sbtn ${z.pman ? 'on' : ''}" data-zpm="1">Zelf klikken</button></div>
@@ -2845,7 +2845,15 @@ async function loadLogo(id) {
   img.onerror = () => { if (live.logo === img) toast('Logo kan niet geladen worden: kies het opnieuw bij Graphics › Logo (of open de show opnieuw)'); };
   img.src = URL.createObjectURL(rec.blob); live.logo = img;
 }
-keyForm.addEventListener('change', (e) => { if (e.target.dataset.zcall !== undefined) { S.zaal.callIn = +e.target.value | 0; save(); sendTally(true); } });
+keyForm.addEventListener('change', async (e) => {
+  if (e.target.dataset.zcall !== undefined) { S.zaal.callIn = +e.target.value | 0; save(); sendTally(true); }
+  else if (e.target.dataset.zimg !== undefined) { S.zaal.callImg = e.target.value; callPicLoad(); save(); renderKeysPane(); }
+  else if (e.target.dataset.zimgfile !== undefined) {
+    const f = e.target.files?.[0]; if (!f) return;
+    const m = await addMedia(f); if (!m || !m.id) return;
+    S.zaal.callImg = m.id; S.zaal.callIn = 0; callPicLoad(); save(); renderKeysPane(); toast('Foto staat klaar voor de videobel (alleen op deze laptop bewaard)');
+  }
+});
 keyForm.addEventListener('change', async (e) => {
   const f = e.target.dataset.f, g = grp(e);
   if (e.target.dataset.box !== undefined) { S.ss.boxes[+e.target.dataset.box] = +e.target.value; renderBuses(); save(); return; }
@@ -3471,7 +3479,18 @@ function meterTick() {
   if (m.t0 !== z.t0) { m.t0 = z.t0; z.peak = 0; }
   z.lvl = m.lvl; z.peak = Math.max(z.peak || 0, m.lvl);
 }
-if (window.ZaalAnim) ZaalAnim.feed = () => { const i = (S.zaal.callIn | 0) - 1; return i >= 0 && S.inputs[i] && MEDIA_TYPES.includes(S.inputs[i].type) ? srcReady(i) : null; };
+/* videobel-foto uit de media pool (blijft op deze laptop) */
+const callPic = { id: '', img: null, url: '' };
+async function callPicLoad() {
+  const id = S.zaal.callImg || '';
+  if (id === callPic.id) return;
+  callPic.id = id; if (callPic.url) URL.revokeObjectURL(callPic.url); callPic.img = null; callPic.url = '';
+  if (!id) return;
+  const rec = await mediaBlob(id); if (!rec || callPic.id !== id) return;
+  const url = URL.createObjectURL(rec.blob), img = new Image(); img.onload = () => { if (callPic.id === id) { callPic.img = img; callPic.url = url; } else URL.revokeObjectURL(url); }; img.src = url;
+}
+setInterval(callPicLoad, 1000);
+if (window.ZaalAnim) ZaalAnim.feed = () => { const i = (S.zaal.callIn | 0) - 1; if (i >= 0 && S.inputs[i] && MEDIA_TYPES.includes(S.inputs[i].type)) return srcReady(i); return S.zaal.callImg && callPic.id === S.zaal.callImg ? callPic.img : null; };
 
 /* ================= draaiboek (loopt mee met de show, kan meeluisteren) ================= */
 /* elk onderdeel: titel, korte notitie, zaal-tv-animatie (+ plaats), en woorden waarop hij vanzelf doorspringt */

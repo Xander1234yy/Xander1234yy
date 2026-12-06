@@ -1241,7 +1241,16 @@
       for (let i = 0; i < 4; i++) { x.fillStyle = i < 3 + (Math.sin(sec) > 0 ? 1 : 0) ? '#7ad3a0' : '#445'; x.fillRect(-cw / 2 + cw * 0.55 + i * 12 * s, -ch / 2 + 56 * s - i * 7 * s, 8 * s, 8 * s + i * 7 * s); }
       x.save(); rrect(x, vx, vy, vw, vh, 20 * s); x.clip();
       const feed = window.ZaalAnim && window.ZaalAnim.feed ? window.ZaalAnim.feed() : null;
-      if (feed && (feed.videoWidth || feed.naturalWidth)) { const fw = feed.videoWidth || feed.naturalWidth, fh = feed.videoHeight || feed.naturalHeight, r = Math.max(vw / fw, vh / fh); x.drawImage(feed, vx + (vw - fw * r) / 2, vy + (vh - fh * r) / 2, fw * r, fh * r); }
+      if (feed && (feed.videoWidth || feed.naturalWidth)) {
+        const fw = feed.videoWidth || feed.naturalWidth, fh = feed.videoHeight || feed.naturalHeight;
+        if (feed.videoWidth) { const r = Math.max(vw / fw, vh / fh); x.drawImage(feed, vx + (vw - fw * r) / 2, vy + (vh - fh * r) / 2, fw * r, fh * r); }
+        else {
+          /* foto: vage versie als achtergrond, de hele foto erop; beweegt licht mee alsof ze echt belt */
+          const rb = Math.max(vw / fw, vh / fh) * 1.1; x.save(); x.filter = 'blur(18px) brightness(.7)'; x.drawImage(feed, vx + (vw - fw * rb) / 2, vy + (vh - fh * rb) / 2, fw * rb, fh * rb); x.restore();
+          const z = 1.04 + 0.015 * Math.sin(sec * 0.9), r = Math.min(vh / fh * z, vw / fw), dx = Math.sin(sec * 0.7) * 5 * s, dy = Math.sin(sec * 1.3) * 4 * s;
+          x.drawImage(feed, vx + (vw - fw * r) / 2 + dx, vy + (vh - fh * r) * 0.5 + dy, fw * r, fh * r);
+        }
+      }
       else {
         const g = x.createLinearGradient(0, vy, 0, vy + vh); g.addColorStop(0, '#d9e2ec'); g.addColorStop(1, '#b9c6d6'); x.fillStyle = g; x.fillRect(vx, vy, vw, vh);
         x.save(); x.translate(vx, vy); x.globalAlpha = 0.5; sil2(x, vw, vh, 'denhaag', '#33506e', 1, 0, false); x.restore();
