@@ -1447,11 +1447,28 @@
     for (let i = 0; i < 30; i++) { const px = ((i * 70 + sec * 40) % (w / s + 140)) - 70, py = 1062 + Math.sin(i * 1.7 + sec * 3) * 4; x.fillStyle = [GOLD, '#ff6b3d', '#ffffff', '#ffd23f'][i % 4]; x.globalAlpha = a * (0.6 + 0.4 * Math.sin(sec * 6 + i * 2)); x.beginPath(); x.arc(px * s, py * s + rise, 7 * s, 0, 7); x.fill(); }
     x.restore();
   }
+  /* één vaste ondergrond voor alle lichte animaties: de skyline van Baek, overal even groot, even hoog en in dezelfde kleur, met af en toe een vliegtuigje */
+  function baek(x, w, h, t, u, o = {}) {
+    const k = eOut(seg(u, o.d || 0, (o.d || 0) + 1.2)), rise = h * 0.06 + (1 - k) * h * 0.4, s = h / 1080, sec = t / 1000;
+    if (k <= 0) return;
+    sil2(x, w, h, 4, o.col || '#24492e', (o.a || 0.28) * k, rise, true);
+    const q = ((sec + 9) * 0.05) % 1.6; if (q < 1.25) { const px = lerp(-0.08, 1.08, q / 1.25) * w, py = h * (0.5 - q * 0.05) + rise;
+      x.save(); x.globalAlpha *= 0.35 * k; x.translate(px, py); x.rotate(-0.06); x.scale(s * 0.9, s * 0.9); x.fillStyle = o.col || '#24492e';
+      x.beginPath(); x.ellipse(0, 0, 46, 7, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(-4, 0); x.lineTo(-18, 24); x.lineTo(4, 24); x.lineTo(15, 0); x.closePath(); x.fill();
+      x.beginPath(); x.moveTo(-37, -1); x.lineTo(-46, -18); x.lineTo(-33, -18); x.lineTo(-27, -1); x.closePath(); x.fill(); x.restore(); }
+  }
   const DECOR = {
-    logo: (x, w, h, t, u) => { sil2(x, w, h, 'limburg', '#c9a07a', 0.22 * eOut(seg(u, 0, 1.2)), (1 - eOut(seg(u, 0, 1.2))) * h * 0.3, true); },
+    logo: (x, w, h, t, u) => { baek(x, w, h, t, u); },
+    draailogo: (x, w, h, t, u) => { baek(x, w, h, t, u); },
+    meter: (x, w, h, t, u) => { baek(x, w, h, t, u); },
+    brievenbus: (x, w, h, t, u) => { baek(x, w, h, t, u, { d: 2.4 }); },
+    onthul: (x, w, h, t, u) => { baek(x, w, h, t, u); },
+    elfelf: (x, w, h, t, u) => { baek(x, w, h, t, u); },
+    welkom: (x, w, h, t, u) => { baek(x, w, h, t, u); },
     allewiel: (x, w, h, t, u) => {
       skyTint(x, w, h, 'rgba(242,182,50,.35)', null, eOut(seg(u, 0, 0.8)));
       bunting(x, w, h, t, eOut(seg(u, 0.1, 0.9)));
+      baek(x, w, h, t, u);
       crowd(x, w, h, t, '#7a2418', 0.26 * eOut(seg(u, 0.2, 1)), { n: 26, walk: 70, hop: 5, hopH: 12, scale: 0.7, rise: (1 - eOut(seg(u, 0.2, 1))) * h * 0.2 });
     },
     brief: (x, w, h, t, u) => {
@@ -1465,7 +1482,7 @@
     },
     nieuws: (x, w, h, t, u) => {
       const k = eOut(seg(u, 0, 1.2)), rise = (1 - k) * h * 0.4, s = h / 1080, ox = (w - 1920 * s) / 2;
-      sil2(x, w, h, 4, '#24492e', 0.28 * k, rise, true);
+      baek(x, w, h, t, u);
       /* reportagewagen met schotel */
       const vx = ox + lerp(-300, 1180, eOut(seg(u, 0.4, 2))) * s, vy = h * 0.855 - 92 * s + rise;
       x.save(); x.globalAlpha *= 0.55 * k; x.fillStyle = '#c0402a'; x.fillRect(vx, vy, 230 * s, 70 * s); x.fillRect(vx + 230 * s, vy + 22 * s, 60 * s, 48 * s);
@@ -1486,7 +1503,7 @@
     loterij: (x, w, h, t, u) => {
       const k = eOut(seg(u, 0, 1.2)), rise = (1 - k) * h * 0.4;
       skyTint(x, w, h, 'rgba(242,182,50,.3)', null, k);
-      sil2(x, w, h, 'kermis', '#9a4d16', 0.3 * k, rise, false);
+      baek(x, w, h, t, u);
       ferris(x, w, h, t, '#9a4d16', 0.22 * k, rise);
       lights(x, w, h, t, 0.7 * k, rise);
     },
@@ -1494,18 +1511,18 @@
       const k = eOut(seg(u, 0, 1));
       skyTint(x, w, h, 'rgba(90,40,110,.28)', 'rgba(242,182,50,0)', k);
       if (u > 6) fireworks(x, w, h, t, seg(u, 6, 7));
+      baek(x, w, h, t, u);
       crowd(x, w, h, t, '#3a1f3f', 0.3 * k, { n: 30, arms: true, hop: 4, hopH: u > 6 ? 18 : 6, rise: (1 - k) * h * 0.2 });
     },
     applaus: (x, w, h, t, u) => {
       const k = eOut(seg(u, 0, 0.8));
+      baek(x, w, h, t, u);
       crowd(x, w, h, t, '#7a2418', 0.3 * k, { n: 30, clap: true, hop: 7, hopH: 6, rise: (1 - k) * h * 0.2 });
       crowd(x, w, h, t + 500, '#7a2418', 0.18 * k, { n: 24, clap: true, hop: 6, hopH: 5, scale: 0.75, rise: -h * 0.06 + (1 - k) * h * 0.2 });
     },
     tekst: (x, w, h, t, u) => {
       const k = eOut(seg(u, 0, 1.2));
-      skyTint(x, w, h, 'rgba(40,40,90,.22)', null, k);
-      sil2(x, w, h, 4, '#2b3550', 0.3 * k, (1 - k) * h * 0.4, true);
-      lights(x, w, h, t, 0.9 * k, (1 - k) * h * 0.4);
+      baek(x, w, h, t, u);
     },
   };
   /* ===== 1. aftellen naar 14.11 u, daarna knal + ALLEWIEL! ===== */
@@ -1514,7 +1531,6 @@
     const tg = new Date(t); tg.setHours(hh, mm, 0, 0); const rem = (tg.getTime() - t) / 1000;
     if (rem > 0) {
       /* skyline van Baek onderin en het logo rechtsboven */
-      skyline(x, w, h, t, 4, seg(u, 0.1, 1.3));
       { const LL = h * 0.33, W2 = LL / 0.62, H2 = LL / 0.97, ka = eBack(seg(u, 0.2, 0.9)); if (ka > 0) { const ls = t / 1000, pk = (ls % 2) < 0.3 ? Math.sin(((ls % 2) / 0.3) * Math.PI) * 0.06 : 0; x.save(); x.translate(w * 0.865, h * 0.01 + LL / 2 + Math.sin(ls * 1.7) * 12 * s); x.rotate(Math.sin(ls * 1.2) * 0.05); x.scale(ka * (1 + pk), ka * (1 + pk)); x.translate(-W2 / 2, -H2 / 2); SC.logo(x, W2, H2, t); x.restore(); } }
       const cx = w * 0.26, cy = h * 0.52, r = h * 0.31, k = eBack(seg(u, 0, 0.7)), d = new Date(t);
       x.save(); x.translate(cx, cy); x.scale(k, k);
@@ -1974,7 +1990,6 @@
     const s = h / 1080, sec = t / 1000, [hh, mm] = String(st.tgt || '14:11').split(/[:.]/).map((n) => +n || 0);
     { const ka = eOut(seg(u, 0, 1.2)); x.save(); x.globalAlpha *= ka * 0.7; rays(x, w / 2, h * 0.3, Math.hypot(w, h), t * 0.35, 20, 'rgba(232,121,30,.07)', 1); x.restore(); }
     bokeh(x, w, h, sec * 0.5, 'rgba(242,182,50,.16)', 14, s, 7);
-    skyline(x, w, h, t, 4, seg(u, 0.2, 1.6));
     /* logo groot in het midden, zacht wiegend */
     { const LL = h * 0.43, W2 = LL / 0.62, H2 = LL / 0.97, ka = eBack(seg(u, 0.1, 1)); if (ka > 0) { x.save(); x.translate(w / 2, h * 0.255 + Math.sin(sec * 1.1) * 8 * s); x.rotate(Math.sin(sec * 0.7) * 0.025); x.scale(ka, ka); x.translate(-W2 / 2, -H2 / 2); SC.logo(x, W2, H2, t); x.restore(); } }
     const a1 = eOut(seg(u, 0.6, 1.2));
