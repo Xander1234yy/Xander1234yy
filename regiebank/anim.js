@@ -2030,8 +2030,19 @@
     if (!identBg) { identBg = new Image(); identBg.src = 'ident-bg.jpg'; }
     if (identBg.complete && identBg.naturalWidth) x.drawImage(identBg, 0, 0, w, h);
     else { const g = x.createLinearGradient(0, h, w, 0); g.addColorStop(0, '#232a3c'); g.addColorStop(0.6, '#2a7f93'); g.addColorStop(1, '#19d5f5'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
-    const k = w / 1280, s = w / 1920;
-    const F = 200 * s, cy = h * 0.455;
+    const k = w / 1280, s = w / 1920, sec = E;
+    /* daarna: skyline van Baek komt omhoog en het logo verschijnt boven het woord (het woord zakt iets) */
+    const q = eInOut(seg(E, 15.3, 16.3)), sk = eOut(seg(E, 15.2, 16.6));
+    if (sk > 0) sil2(x, w, h, 4, '#e6fbff', 0.16 * sk, h * 0.08 + (1 - sk) * h * 0.3);
+    const F = lerp(200, 140, q) * s, cy = lerp(h * 0.455, h * 0.73, q);
+    if (q > 0) {
+      const LL = h * 0.40, W2 = LL / 0.62, H2 = LL / 0.97, ka = Math.max(0, eBack(seg(E, 15.7, 16.45))), lcy = h * 0.30 + (E > 16.3 ? Math.sin((E - 16.3) * 1.1) * 5 * s : 0), rr2 = LL * 0.66;
+      x.save(); x.globalAlpha *= clamp(ka, 0, 1); x.translate(w / 2, lcy); x.scale(ka, ka);
+      x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 40 * s; x.shadowOffsetY = 10 * s;
+      x.fillStyle = CR; x.beginPath(); x.arc(0, 0, rr2, 0, Math.PI * 2); x.fill(); x.shadowColor = 'transparent';
+      x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 10 * s; x.beginPath(); x.arc(0, 0, rr2 + 14 * s, 0, Math.PI * 2); x.stroke();
+      x.translate(-W2 / 2, -H2 / 2 + LL * 0.02); SC.logo(x, W2, H2, E * 1000); x.restore();
+    }
     x.save(); x.font = `700 ${F}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${4 * s}px`; x.textBaseline = 'alphabetic';
     const capH = F * 0.70, R = capH / 2 + 2 * s, gap = 10 * s;
     const wL = x.measureText('P').width, wR = x.measureText('TTENTAOTE').width, tot = wL + gap + 2 * R + gap + wR;
@@ -2053,7 +2064,7 @@
     const b = eOut(seg(E, 14.55, 15.2));
     if (b > 0) {
       x.save(); x.globalAlpha = b; x.fillStyle = '#fff'; x.font = `500 ${64 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${14 * s}px`; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-      x.fillText('JEUGZITTING BAEK', w / 2 + 7 * s, cy + 120 * s + (1 - b) * 24 * s); x.restore();
+      x.font = `500 ${lerp(64, 50, q) * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText('JEUGZITTING BAEK', w / 2 + 7 * s, cy + lerp(120, 92, q) * s + (1 - b) * 24 * s); x.restore();
     }
   }
   SC.ident = (x, w, h, t, st, u) => {
