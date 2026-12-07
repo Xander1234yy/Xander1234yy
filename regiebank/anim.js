@@ -413,7 +413,8 @@
   const SIL = [
     /* Valkenburg: kasteelruïne op de Heunsberg, Wilhelminatoren op de Cauberg, Geulpoort, Grendelpoort, Sint-Nicolaaskerk, kabelbaan */
     (g, b) => {
-      g.globalAlpha = 0.45; b.hill(-60, 960, 430, 800); b.hill(980, 1980, 1480, 820); g.fill(); g.beginPath(); g.globalAlpha = 1;
+      /* heuvels achter: dicht, maar lichter van kleur, zodat de huizen ervoor goed uitkomen en er niets doorheen schijnt */
+      b.hill(-60, 960, 430, 800); b.hill(980, 1980, 1480, 820); g.fill(); g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(251,243,230,.42)'; g.fill(); g.restore(); g.beginPath();
       b.hill(120, 1020, 560, 880); g.fill(); g.beginPath();
       // ruïne: ringmuur met kapotte bovenkant, donjon, tweede toren, poortgebouw
       b.poly(395, 890, 395, 812, 418, 806, 430, 820, 452, 800, 470, 812, 470, 790, 540, 790, 552, 805, 590, 798, 612, 812, 640, 800, 640, 760, 692, 760, 692, 810, 712, 822, 725, 836, 725, 890);
@@ -437,7 +438,7 @@
     },
     /* Venlo: stadhuis (1597) met twee achtkantige hoektorens en bordes, Sint-Martinuskerk, Maasbrug, trapgevels */
     (g, b) => {
-      g.globalAlpha = 0.45; b.houses(0, 1920, 1010, 71, true); g.fill(); g.beginPath(); g.globalAlpha = 1;
+      b.houses(0, 1920, 1010, 71, true); g.fill(); g.beginPath();
       // Maasbrug
       b.rect(-10, 978, 470, 998); for (let i = 0; i < 5; i++) { const x0 = 20 + i * 100; b.rect(x0, 998, x0 + 22, 1080); b.poly(x0 + 22, 998, x0 + 22, 1022, x0 + 100, 1022, x0 + 100, 998); } for (let i = 0; i < 9; i++) b.rect(10 + i * 52, 950, 14 + i * 52, 978);
       // stadhuis
@@ -456,7 +457,7 @@
     },
     /* Sittard: basiliek van het Heilig Hart, stadswal met ronde toren, Sint-Petruskerk (Grote Kerk), Sint-Michielskerk aan de Markt, vakwerkhuis (Kritzraedthuis) */
     (g, b) => {
-      g.globalAlpha = 0.45; b.houses(0, 1920, 1015, 113); g.fill(); g.beginPath(); g.globalAlpha = 1;
+      b.houses(0, 1920, 1015, 113); b.rect(0, 1010, 1920, 1080); g.fill(); g.beginPath();
       // basiliek
       b.rect(170, 900, 400, 1080); b.gable(166, 404, 902, 858); b.rect(244, 820, 336, 904); b.dome(290, 822, 50); b.rect(284, 752, 296, 774); b.spire(290, 12, 754, 726);
       b.rect(392, 760, 444, 1080); b.rect(398, 720, 438, 762); b.spire(418, 48, 720, 640);
@@ -477,7 +478,7 @@
     },
     /* Maastricht: Sint-Servaasbrug, Onze-Lieve-Vrouwebasiliek, Sint-Janskerk (rode toren), Sint-Servaasbasiliek, stadhuis, Helpoort, Mooswief */
     (g, b) => {
-      g.globalAlpha = 0.45; b.houses(600, 1920, 1012, 151); b.hill(1640, 2100, 1900, 900); g.fill(); g.beginPath(); g.globalAlpha = 1;
+      b.houses(600, 1920, 1012, 151); b.hill(1640, 2100, 1900, 900); g.fill(); g.beginPath();
       // Sint-Servaasbrug: stenen bogen
       b.rect(-10, 962, 650, 990);
       for (let i = 0; i < 6; i++) { const x0 = -20 + i * 112, x1 = x0 + 112; b.rect(x0 - 12, 990, x0 + 14, 1080); b.poly(x0 - 22, 1080, x0, 1050, x0 + 4, 1080); g.moveTo(x0, 990); g.lineTo(x0, 1046); g.quadraticCurveTo((x0 + x1) / 2, 998, x1, 1046); g.lineTo(x1, 990); g.closePath(); }
