@@ -21,7 +21,7 @@
     { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet' },
   ];
   const SCENES = [
-    ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanoet…'], ['act', 'Act-animatie'], ['opkomst', 'Opkomst'],
+    ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanoet…'], ['act', 'Act-animatie'], ['opkomst', 'Opkomst'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Pottentaot/kluis + uitroepen'], ['applaus', 'Applaus'], ['tekst', 'Eigen tekst'],
     ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['raket', 'Raket naar de maan'], ['slot', 'Slotbeeld'],
   ];
@@ -1952,6 +1952,20 @@
     const ir = seg(u, 0, 0.6); if (ir < 1) { x.save(); x.fillStyle = '#000'; x.beginPath(); x.rect(0, 0, w, h); const irr = Math.max(1, eOut(ir) * w * 0.8); x.moveTo(w / 2 + irr, h * 0.45); x.arc(w / 2, h * 0.45, irr, 0, Math.PI * 2, true); x.fill('evenodd'); x.restore(); }
   };
   /* ===== 9. slotbeeld: vuurwerk boven Baek, merci en tot volgend jaor ===== */
+  /* ===== draaiend logo: draait steeds een kwartslag (90°), wacht even, en weer verder – eindeloos ===== */
+  SC.draailogo = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = t / 1000, P = 3, TURN = 0.9;
+    { const ka = eOut(seg(u, 0, 0.8)); x.save(); x.globalAlpha *= ka * 0.8; rays(x, w / 2, h / 2, Math.hypot(w, h), t * 0.3, 22, 'rgba(232,121,30,.08)', 1); x.restore(); }
+    bokeh(x, w, h, sec * 0.5, 'rgba(242,182,50,.16)', 14, s, 3);
+    const ph = Math.max(0, u - 0.6), n = Math.floor(ph / P), f = ph - n * P, k = f < TURN ? eBack(f / TURN) : 1;
+    const ang = (n + k) * Math.PI / 2, pop = f < TURN ? 1 + 0.06 * Math.sin((f / TURN) * Math.PI) : 1 + 0.008 * Math.sin(sec * 2);
+    const LL = h * 0.8, W2 = LL / 0.62, H2 = LL / 0.97, ka = eBack(seg(u, 0, 0.7));
+    /* zachte gloed achter het logo */
+    { const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, LL * 0.62); g.addColorStop(0, 'rgba(255,250,235,.85)'); g.addColorStop(1, 'rgba(255,250,235,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+    x.save(); x.translate(w / 2, h / 2); x.rotate(ang); x.scale(ka * pop, ka * pop); x.translate(-W2 / 2, -H2 / 2); SC.logo(x, W2, H2, t); x.restore();
+    /* twinkelingen tijdens het draaien */
+    if (f < TURN && n >= 0 && ph > 0) for (let i = 0; i < 8; i++) { const a = rnd(n * 9 + i) * 7, r = LL * (0.45 + rnd(n * 7 + i) * 0.15); sparkle(x, w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, (12 + rnd(i + n) * 14) * s, GOLD, Math.sin((f / TURN) * Math.PI)); }
+  };
   /* ===== wachtscherm bij binnenkomst: rustig, loopt eindeloos door ===== */
   SC.welkom = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = t / 1000, [hh, mm] = String(st.tgt || '14:11').split(/[:.]/).map((n) => +n || 0);
