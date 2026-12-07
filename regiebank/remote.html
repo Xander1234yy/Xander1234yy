@@ -25,14 +25,14 @@ button small{display:block;font-weight:400;font-size:10px;color:#999;overflow:hi
 button.pgm{background:var(--red);color:#fff}button.pgm small{color:#fde}
 button.pvw{background:var(--green);color:#fff}button.pvw small{color:#dfe}
 button.on{background:var(--amber);color:#1a1000}
-#zaal{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important;gap:8px}
-#zaal button.zt{height:auto;padding:0;overflow:hidden;display:flex;flex-direction:column;border-radius:8px;border:2px solid #000;background:#1e1e1e}
-#zaal button.zt img{width:100%;aspect-ratio:16/9;display:block;object-fit:cover;pointer-events:none}
-#zaal button.zt span{display:block;padding:6px 4px;font-size:12px;line-height:1.15}
-#zaal button.zt em{display:block;font-style:normal;font-size:11px;line-height:1.2;padding:4px 6px;background:#3a3010;color:#ffe08a;text-align:left;font-weight:500}
-#zaal button.zt.on{border-color:var(--amber);box-shadow:0 0 0 2px var(--amber)}#zaal button.zt.on span{background:var(--amber);color:#1a1000}
-#zaal.edit button{outline:2px dashed #666;outline-offset:-5px}
-#zaal.edit button.pick{outline:3px solid #f2b632;transform:scale(1.05);background:#4a3a10;color:#ffd77a}
+.zgr{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important;gap:8px}
+.zgr button.zt{height:auto;padding:0;overflow:hidden;display:flex;flex-direction:column;border-radius:8px;border:2px solid #000;background:#1e1e1e}
+.zgr button.zt img{width:100%;aspect-ratio:16/9;display:block;object-fit:cover;pointer-events:none}
+.zgr button.zt span{display:block;padding:6px 4px;font-size:12px;line-height:1.15}
+.zgr button.zt em{display:block;font-style:normal;font-size:11px;line-height:1.2;padding:4px 6px;background:#3a3010;color:#ffe08a;text-align:left;font-weight:500}
+.zgr button.zt.on{border-color:var(--amber);box-shadow:0 0 0 2px var(--amber)}.zgr button.zt.on span{background:var(--amber);color:#1a1000}
+.zgr.edit button{outline:2px dashed #666;outline-offset:-5px}
+.zgr.edit button.pick{outline:3px solid #f2b632;transform:scale(1.05);background:#4a3a10;color:#ffd77a}
 button.big{height:64px;font-size:17px}
 div.dbr{display:flex;gap:6px;align-items:stretch;margin:0 0 6px}div.dbr button{min-width:52px;height:auto;font-size:20px}div.dbr button.mic.on{background:#d32f2f;color:#fff}
 div.dbr .dbt{flex:1;min-width:0;background:#15120c;border:1px solid #3a3020;border-radius:4px;padding:6px 10px;font:700 15px 'IBM Plex Sans Condensed',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#f3ead2;display:flex;flex-direction:column;gap:2px}
@@ -304,6 +304,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
 <h2>OVERGANG</h2>
 <div class="trans"><div class="grid tbtn"><button class="big" data-a="cut">CUT</button><button class="big" data-a="auto">AUTO</button><button class="big" data-a="ftb" id="ftb">FTB</button><button class="big" data-a="rec" id="recBtn">REC</button></div>
 <div id="tbarv" class="tbarv" role="slider" aria-label="T-bar: schuif om over te gaan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="tgroove"></div><div class="tfill"></div><div class="th"><i></i></div></div></div>
+<div id="zaal2w" hidden><h2>ZAAL-TV · MEER</h2><div id="zaal2" class="grid zgr"></div></div>
 <h2>STIJL</h2><div id="styles" class="grid c3"></div>
 <div class="grid" style="grid-template-columns:1fr;margin-top:6px"><button id="ptB" data-x="pt">PREV TRANS</button></div>
 <h2>DUUR</h2><div id="rates" class="grid c3"></div>
@@ -311,7 +312,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
 </div><div>
 <h2>GRAPHICS</h2><div id="keys" class="grid k"></div>
 <h2>PRESENTATOREN</h2><div id="people" class="people"></div><p class="hint">LIVE = deze naam in beeld. +2 = tweede naam erbij (rechts). Nog eens +2 = weer weg.</p>
-<h2>ZAAL-TV</h2><div id="zaal" class="grid c5"></div>
+<h2>ZAAL-TV</h2><div id="zaal" class="grid c5 zgr"></div>
 <div id="zordBar" class="grid" style="grid-template-columns:1fr 1fr;margin-top:6px"><button id="zOrd" data-zord="edit">⇅ VOLGORDE</button><button id="zOef" data-zoef="1">OEFENMODUS</button></div>
 <div id="zordEdit" hidden><p class="hint" id="zordHint" style="color:#f2b632">Tik een knop om hem op te pakken, tik daarna op de plek waar hij moet komen. De animaties starten niet zolang je aanpast.</p><div class="grid" style="grid-template-columns:2fr 1fr;margin-top:6px"><button data-zord="done" class="on">✓ KLAAR</button><button data-zord="reset">STANDAARD</button></div></div>
 <div id="zloc" class="grid c5" style="margin-top:6px"></div>
@@ -361,7 +362,8 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
   function out(msg) { if (!LOCAL && dcOpen()) { try { lnDc.send(JSON.stringify(msg)); return; } catch (e) {} } if (sig) sig.send(msg); }
   const st = (t) => { $('#st').textContent = t; };
   const KEYS = [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']];
-  let zLastHtml = '';
+  /* breed scherm (iPad liggend): de eerste 15 tegels rechts, de rest links onder de overgang */
+  const ZWIDE = matchMedia('(min-width:900px)'), ZSPLIT = 15; ZWIDE.addEventListener?.('change', () => { try { render(); } catch (e) {} });
   const setH = (el, h) => { if (el && el.__h !== h) { el.innerHTML = h; el.__h = h; } }; /* alleen opnieuw tekenen als er echt iets veranderd is: geen knipperen, geen gemiste tikken */
   const ZS = [['welkom', 'WACHTSCHERM'], ['intro', 'INTRO-FILM'], ['logo', 'LOGO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['live', 'LIVE VANOET'], ['act', 'ACT-ANIMATIE'], ['opkomst', 'OPKOMST'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'POTTENTAOT/KLUIS'], ['applaus', 'APPLAUS'], ['tekst', 'TEKST'], ['elfelf', 'AFTELLEN 14.11'], ['brievenbus', 'BRIEVENBUS'], ['onthul', 'ONTHULLING'], ['meter', 'APPLAUSMETER'], ['videobel', 'VIDEOBEL'], ['raket', 'RAKET'], ['slot', 'SLOTBEELD']];
   const ZL = ['Valkenburg', 'Venlo', 'Sittard', 'Maastricht', 'Baek'];
@@ -616,8 +618,9 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     const ppl = T.people || [];
     setH($('#people'), ppl.length ? ppl.map(([n, f], i) => `<div class="person"><button data-p="${i}" class="${i === T.pcur ? 'on' : ''}">${i + 1}  ${esc(n || '(leeg)')}<small>${esc(f || '')}</small></button><button class="p2 ${i === T.pcur2 ? 'on' : ''}" data-p2="${i}" ${i === T.pcur ? 'disabled' : ''} aria-label="Als tweede naam erbij">+2</button><button class="lv ${i === T.pcur && T.keyers.dsk1 ? 'live' : ''}" data-pl="${i}">LIVE</button></div>`).join('') : '<div class="none">Voeg presentatoren toe op de regie bij Graphics › Naambalk</div>');
     const z = T.zaal || {};
-    { const zh = zOrder().map(([k, n]) => `<button data-zs="${k}" class="zt ${zEdit ? (zPick === k ? 'pick' : '') : z.scene === k ? 'on' : ''}"><img src="thumbs/${k}.jpg" alt="" decoding="async"><span>${n}</span>${T && T.zn && T.zn[k] ? `<em>📝 ${esc(T.zn[k])}</em>` : ''}</button>`).join(''); if (zh !== zLastHtml) { $('#zaal').innerHTML = zh; zLastHtml = zh; } }
-    { const ob = $('#zOef'); ob.classList.toggle('pgm', !!z.oefen); ob.textContent = z.oefen ? '● OEFENMODUS AAN' : 'OEFENMODUS'; } $('#zaal').classList.toggle('edit', zEdit); $('#zordBar').hidden = zEdit; $('#zordEdit').hidden = !zEdit;
+    { const zt = ([k, n]) => `<button data-zs="${k}" class="zt ${zEdit ? (zPick === k ? 'pick' : '') : z.scene === k ? 'on' : ''}"><img src="thumbs/${k}.jpg" alt="" decoding="async"><span>${n}</span>${T && T.zn && T.zn[k] ? `<em>📝 ${esc(T.zn[k])}</em>` : ''}</button>`, all = zOrder(), cut = ZWIDE.matches ? Math.min(ZSPLIT, all.length) : all.length;
+      setH($('#zaal'), all.slice(0, cut).map(zt).join('')); setH($('#zaal2'), all.slice(cut).map(zt).join('')); $('#zaal2w').hidden = cut >= all.length; }
+    { const ob = $('#zOef'); ob.classList.toggle('pgm', !!z.oefen); ob.textContent = z.oefen ? '● OEFENMODUS AAN' : 'OEFENMODUS'; } $('#zaal').classList.toggle('edit', zEdit); $('#zaal2').classList.toggle('edit', zEdit); $('#zordBar').hidden = zEdit; $('#zordEdit').hidden = !zEdit;
     setH($('#zloc'), z.scene === 'live' ? ZL.map((n, i) => `<button data-zl="${i}" class="${z.loc === i ? 'on' : ''}">${n}</button>`).join('') : '');
     $('#zprins').hidden = z.scene !== 'prins';
     document.body.classList.toggle('paired', $('#wait').hidden);
