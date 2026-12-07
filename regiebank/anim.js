@@ -21,7 +21,7 @@
     { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet' },
   ];
   const SCENES = [
-    ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['ident', 'Ringen-intro'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanoet…'], ['act', 'Act-animatie'], ['opkomst', 'Opkomst'],
+    ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['ident', 'EBU-intro'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanoet…'], ['act', 'Act-animatie'], ['opkomst', 'Opkomst'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Pottentaot/kluis + uitroepen'], ['applaus', 'Applaus'], ['tekst', 'Eigen tekst'],
     ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['raket', 'Raket naar de maan'], ['slot', 'Slotbeeld'],
   ];
@@ -2008,110 +2008,30 @@
   };
   /* ===== 9. slotbeeld: vuurwerk boven Baek, merci en tot volgend jaor ===== */
   /* ===== draaiend logo: draait links-rechts om zijn eigen as (als een draaideur), wacht even, en weer verder – eindeloos ===== */
-  /* ===== ident (ringen-intro): doorschijnende halve ringen "(" en ")" golven in lagen door een donkerblauw vlak met wisselende gloed,
-     komen samen in een ring en die ring wordt de O van VASTELA◯VEND. Geluid: ident.m4a (16 s), de tijdlijn hieronder loopt daar precies op. ===== */
-  let identSnd = null;
-  function identSound(t0) {
-    if (!identSnd) { identSnd = new Audio('ident.m4a'); identSnd.preload = 'auto'; }
-    if (identSnd.dataset.t0 !== String(t0)) {
-      identSnd.dataset.t0 = String(t0);
+  /* ===== ident (EBU-intro): speelt het aangeleverde filmpje ebu-ident.mp4 af (beeld én geluid, 16 s) en blijft daarna op het laatste beeld staan ===== */
+  let identVid = null;
+  function identVideo(t0) {
+    if (!identVid) {
+      identVid = document.createElement('video'); identVid.src = 'ebu-ident.mp4'; identVid.playsInline = true; identVid.preload = 'auto'; identVid.setAttribute('playsinline', '');
+    }
+    if (identVid.dataset.t0 !== String(t0)) {
+      identVid.dataset.t0 = String(t0);
       const off = (Date.now() - t0) / 1000;
-      if (off < 16) { try { identSnd.currentTime = Math.max(0, off); } catch (e) { /* */ } identSnd.volume = 1; const p = identSnd.play(); if (p && p.catch) p.catch(() => {}); }
+      try { identVid.currentTime = Math.max(0, Math.min(off, 15.9)); } catch (e) { /* */ }
+      identVid.muted = false; identVid.volume = 1;
+      if (off < 16) { const p = identVid.play(); if (p && p.catch) p.catch(() => { identVid.muted = true; identVid.play().catch(() => {}); }); }
     }
+    return identVid;
   }
-  function stopIdent() { if (identSnd) { if (!identSnd.paused) identSnd.pause(); identSnd.dataset.t0 = ''; } }
-  let identGrain = null;
-  function grainPat(x) {
-    if (!identGrain) { const c = document.createElement('canvas'); c.width = c.height = 192; const g = c.getContext('2d'), d = g.createImageData(192, 192);
-      for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); identGrain = c; }
-    return x.createPattern(identGrain, 'repeat');
-  }
-  /* kleuren uit het voorbeeld */
-  const IC = { navy: '#23283a', navy2: '#1d2333', cyan: '#3fc6e4', cyanL: '#86e6f6', lav: '#8f9cd8', slate: '#58628f', white: '#eef2ff' };
-  /* halve ring: ring (buiten R, dikte th·R) afgesneden door een verticale lijn op afstand c·R van het midden. dir 1 = ")" , -1 = "(" */
-  function halfRing(x, cx, cy, R, th, c, dir, col, a, glow) {
-    if (a <= 0.004 || R < 1) return;
-    x.save(); x.globalAlpha *= a; x.translate(cx, cy); x.scale(dir, 1);
-    x.beginPath(); x.rect(c * R, -R - 2, R * 2, R * 2 + 4); x.clip();
-    const g = x.createLinearGradient(c * R, 0, R, 0); g.addColorStop(0, col); g.addColorStop(1, glow || col);
-    x.fillStyle = g; x.beginPath(); x.arc(0, 0, R, 0, Math.PI * 2); x.arc(0, 0, R * (1 - th), 0, Math.PI * 2, true); x.fill();
-    x.restore();
-  }
+  function stopIdent() { if (identVid) { if (!identVid.paused) identVid.pause(); identVid.dataset.t0 = ''; } }
   SC.ident = (x, w, h, t, st, u) => {
-    if (st.t0) identSound(st.t0);
-    const s = h / 1080, cx = w / 2, cy = h / 2, sec = t / 1000;
-    const env = (a, b, fi = 0.35, fo = 0.35) => Math.min(eOut(seg(u, a, a + fi)), 1 - seg(u, b - fo, b));
-    /* achtergrond: donkerblauw met een gloed die per golf van plek en kleur wisselt */
-    x.fillStyle = IC.navy2; x.fillRect(0, 0, w, h);
-    const glow = (gx, gy, r, col, a) => { if (a <= 0.01) return; const g = x.createRadialGradient(gx, gy, 0, gx, gy, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(30,40,60,0)'); x.save(); x.globalAlpha = a; x.fillStyle = g; x.fillRect(0, 0, w, h); x.restore(); };
-    glow(-0.05 * w, 0.35 * h, 1.0 * w, 'rgba(46,170,205,.9)', env(0, 2.1, 0.3, 0.6));
-    glow(0.72 * w, 0.5 * h, 0.75 * w, 'rgba(150,165,225,.7)', env(1.9, 4.2, 0.6, 0.5));
-    glow(-0.05 * w, 0.4 * h, 1.0 * w, 'rgba(56,200,228,.95)', env(4.6, 7.1, 0.4, 0.6));
-    glow(0.55 * w, 0.1 * h, 1.0 * w, 'rgba(60,190,220,.75)', env(7.3, 9.4, 0.4, 0.5));
-    glow(1.05 * w, -0.05 * h, 1.1 * w, 'rgba(30,210,245,.95)', eOut(seg(u, 9.6, 11.2)));
-    /* golven halve ringen. Elke golf: begin, eind, aantal, richting, snelheid, kleuren, zaadje */
-    const WAVES = [
-      [0.15, 2.1, 22, 1, 0.55, [IC.cyan, IC.cyanL, IC.lav, IC.slate], 1],
-      [1.9, 4.25, 24, 1, 0.22, [IC.lav, IC.slate, IC.lav, IC.white], 2],
-      [4.6, 7.1, 22, 1, 0.5, [IC.cyan, IC.cyanL, IC.lav, IC.slate], 3],
-      [7.3, 9.4, 20, -1, 0.42, [IC.cyan, IC.lav, IC.slate, IC.cyanL], 4],
-      [9.6, 11.1, 18, 1, 0.3, [IC.lav, IC.cyan, IC.slate, IC.cyanL], 5],
-    ];
-    for (const [a, b, n, dir, v, cols, seed] of WAVES) {
-      const ea = env(a, b + 0.45, 0.35, 0.9); if (ea <= 0) continue;
-      const items = [];
-      for (let i = 0; i < n; i++) {
-        const r0 = rnd(seed * 100 + i), r1 = rnd(seed * 100 + i + 31), r2 = rnd(seed * 100 + i + 57), r3 = rnd(seed * 100 + i + 83);
-        const d = 0.25 + r0 * 0.75;                       // diepte: 1 = dichtbij (groot, snel, helder)
-        const R = (0.08 + d * d * 0.62) * h;
-        const k = u - a - r3 * 0.35, xs = (r1 * 1.5 - 0.35) * w;
-        const px = xs + dir * k * v * w * (0.4 + d * 1.1);
-        const py = cy + (r2 - 0.5) * 0.12 * h * (1 - d);
-        const flip = (seed === 4 || seed === 5) && r2 > 0.5 ? -dir : dir;
-        const a2 = ea * Math.min(1, Math.max(0, k * 3)) * (0.35 + d * 0.5);
-        items.push({ d, R, px, py, flip, a2, col: cols[i % cols.length], th: 0.3 + r3 * 0.22, c: 0.12 + r1 * 0.5 });
-      }
-      items.sort((p, q) => p.d - q.d);
-      for (const it of items) halfRing(x, it.px, it.py, it.R, it.th, it.c, it.flip, it.col, it.a2, 'rgba(240,248,255,.25)');
-      /* felle witte gloed in het midden van de tweede golf */
-      if (seed === 2) { const kk = Math.sin(seg(u, 2.4, 3.9) * Math.PI); if (kk > 0) { x.save(); x.globalCompositeOperation = 'lighter'; glow(0.66 * w, 0.48 * h, 0.4 * w, 'rgba(230,236,255,.75)', kk * 0.8); x.restore(); } }
+    x.fillStyle = '#1d2333'; x.fillRect(0, 0, w, h);
+    if (!st.t0) return;
+    const v = identVideo(st.t0);
+    if (v.readyState >= 2 && v.videoWidth) {
+      const sc = Math.max(w / v.videoWidth, h / v.videoHeight), dw = v.videoWidth * sc, dh = v.videoHeight * sc;
+      x.drawImage(v, (w - dw) / 2, (h - dh) / 2, dw, dh);
     }
-    /* ring: halve ringen vliegen naar het midden (9,7–10,9), ring sluit zich (10,9–11,3), straalt (11,3–13,3), krimpt tot de O (13,3–13,8) */
-    const F = 190 * s, sp = 0.05 * F, L = 'VASTELA', Rt = 'VEND';
-    x.font = `600 ${F}px "IBM Plex Sans Condensed", "Arial Narrow", sans-serif`;
-    const mw = (str) => [...str].reduce((q, ch) => q + x.measureText(ch).width + sp, 0) - sp;
-    const wL = mw(L), wR = mw(Rt), D = F * 0.8, gap = sp * 1.6, tot = wL + gap + D + gap + wR, x0 = cx - tot / 2, rcx = x0 + wL + gap + D / 2, rcy = cy - F * 0.02;
-    const RR = 205 * s, kSh = eInOut(seg(u, 13.3, 13.8)), ringR = lerp(RR, D / 2, kSh), ringX = lerp(cx, rcx, kSh), ringY = lerp(cy, rcy, kSh), ringTh = lerp(0.36, 0.26, kSh);
-    { const k = seg(u, 9.9, 11.0); if (k > 0 && k < 1) for (let i = 0; i < 10; i++) { const side = i % 2 ? 1 : -1, e = eInOut(k), dd = lerp(0.75 + rnd(i + 900) * 0.4, 0.05, e) * w * 0.5;
-        halfRing(x, cx + side * dd, cy, lerp(0.42, 0.12, e) * h * (0.7 + rnd(i + 950) * 0.5), 0.3, 0.05, side, i % 3 ? IC.cyan : IC.lav, Math.sin(k * Math.PI) * 0.8, 'rgba(240,248,255,.3)'); } }
-    const kRing = seg(u, 10.85, 11.3);
-    if (kRing > 0) {
-      const ang = eOut(kRing) * Math.PI * 2, rot = -Math.PI / 2 + (1 - eOut(kRing)) * 1.2;
-      /* stralende halve ringen links en rechts die naar buiten wegvliegen (geen vaste opstelling) */
-      /* één uitbarsting: halve ringen schieten van de ring weg naar de randen en verdwijnen (geen vaste opstelling) */
-      for (let i = 0; i < 10; i++) { const k = seg(u, 11.25 + (i >> 1) * 0.12, 12.7 + (i >> 1) * 0.12); if (k <= 0 || k >= 1) continue; const e = eOut(k), side = i % 2 ? 1 : -1, R = RR * (0.7 + e * 1.4 + (i >> 1) * 0.12), dist = RR * 1.05 + e * w * 0.55;
-        halfRing(x, ringX + side * (dist - R * 0.5), ringY, R, 0.3, 0.45, side, i % 4 < 2 ? IC.cyanL : IC.lav, Math.sin(k * Math.PI) * 0.85, 'rgba(240,248,255,.35)'); }
-      x.save(); x.translate(ringX, ringY);
-      const g = x.createLinearGradient(-ringR, -ringR, ringR, ringR); g.addColorStop(0, kSh > 0.6 ? '#ffffff' : '#8fdcf2'); g.addColorStop(1, kSh > 0.6 ? '#ffffff' : '#5ec9e8');
-      x.strokeStyle = g; x.lineWidth = ringR * ringTh; x.lineCap = 'butt';
-      x.beginPath(); x.arc(0, 0, ringR * (1 - ringTh / 2), rot, rot + ang); x.stroke();
-      /* zachte gloed om de ring */
-      if (kSh < 1) { x.globalCompositeOperation = 'lighter'; x.globalAlpha = 0.18 * (1 - kSh) * (0.8 + 0.2 * Math.sin(sec * 3)); x.lineWidth = ringR * ringTh * 2.2; x.strokeStyle = '#4fd8f5'; x.beginPath(); x.arc(0, 0, ringR * (1 - ringTh / 2), 0, Math.PI * 2); x.stroke(); }
-      x.restore();
-    }
-    /* woord schuift vanuit de ring naar buiten (13,7–14,4) */
-    const kT = eOut(seg(u, 13.7, 14.45));
-    if (kT > 0) {
-      x.save(); x.fillStyle = '#ffffff'; x.textBaseline = 'middle'; x.textAlign = 'left';
-      x.beginPath(); x.rect(rcx - D / 2 - gap * 0.4 - (wL + gap) * kT, 0, (wL + gap) * kT, h); x.rect(rcx + D / 2 + gap * 0.4, 0, (wR + gap) * kT, h); x.clip();
-      let px = x0 + (1 - kT) * (wL * 0.3); for (const ch of L) { x.fillText(ch, px, rcy + F * 0.04); px += x.measureText(ch).width + sp; }
-      px = rcx + D / 2 + gap - (1 - kT) * (wR * 0.3); for (const ch of Rt) { x.fillText(ch, px, rcy + F * 0.04); px += x.measureText(ch).width + sp; }
-      x.restore();
-      const ka = eOut(seg(u, 14.2, 14.9)); if (ka > 0) { x.save(); x.globalAlpha = ka; x.fillStyle = 'rgba(255,255,255,.85)'; x.font = `500 ${38 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-        x.fillText('JEUGZITTING BAEK'.split('').join(' '), cx, rcy + F * 0.66 + (1 - ka) * 14 * s); x.restore(); }
-    }
-    /* korrel over alles, zoals in het voorbeeld */
-    x.save(); x.globalAlpha = 0.05; x.globalCompositeOperation = 'overlay'; x.fillStyle = grainPat(x); x.translate((sec * 997) % 192, (sec * 613) % 192); x.fillRect(-192, -192, w + 384, h + 384); x.restore();
   };
   SC.draailogo = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = t / 1000, P = 3, TURN = 1.1;
@@ -2208,8 +2128,8 @@
   function draw(x, w, h, t, st) {
     st = st || {};
     if (st.scene !== 'intro' && st.prev !== 'intro') stopIntro();
-    if (st.scene !== 'ident' && !(st.prev === 'ident' && (t - (st.t0 || 0)) < 450)) stopIdent();
     else if (st.scene !== 'intro' && (t - (st.t0 || 0)) > 450) stopIntro();
+    if (st.scene !== 'ident' && !(st.prev === 'ident' && (t - (st.t0 || 0)) < 450)) stopIdent();
     const tc = st.t0 || 0, tr = ZTR_OF(st, st.scene), dur = tr === 'confetti' ? 900 : tr === 'flits' ? 550 : tr === 'cut' ? 1 : 450, fade = (t - tc) / dur;
     /* tekst aangepast terwijl de animatie loopt: oude tekst zacht laten overvloeien in de nieuwe (animatie loopt gewoon door) */
     const tx = st.tx && t - st.tx.t < 600 && !(st.prev && fade < 1) ? st.tx : null;
