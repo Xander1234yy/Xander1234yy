@@ -1,5 +1,5 @@
 /* Regiebank – offline: eerst netwerk, anders uit de cache */
-const CACHE = 'regiebank-v102';
+const CACHE = 'regiebank-v103';
 const CORE = ['./', 'index.html', 'style.css', 'app.js', 'gl.js', 'sig.js', 'pin.js', 'camera.html', 'remote.html', 'tv.html', 'output.html', 'anim.js', 'prompt.js', 'prompter.html', 'zaal-logo.png', 'logo-pottentaote.png', 'logo-opgerig.png', 'logo-hofkapel.png', 'intro.mp4', 'thumbs/welkom.jpg', 'thumbs/draailogo.jpg', 'thumbs/intro.jpg', 'thumbs/logo.jpg', 'thumbs/allewiel.jpg', 'thumbs/brief.jpg', 'thumbs/nieuws.jpg', 'thumbs/live.jpg', 'thumbs/act.jpg', 'thumbs/opkomst.jpg', 'thumbs/timelapse.jpg', 'thumbs/loterij.jpg', 'thumbs/prins.jpg', 'thumbs/applaus.jpg', 'thumbs/tekst.jpg', 'thumbs/elfelf.jpg', 'thumbs/brievenbus.jpg', 'thumbs/onthul.jpg', 'thumbs/meter.jpg', 'thumbs/videobel.jpg', 'thumbs/raket.jpg', 'thumbs/slot.jpg', 'manifest.webmanifest', 'icon.svg',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
   'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',
