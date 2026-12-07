@@ -2008,7 +2008,7 @@
   };
   /* ===== 9. slotbeeld: vuurwerk boven Baek, merci en tot volgend jaor ===== */
   /* ===== draaiend logo: draait links-rechts om zijn eigen as (als een draaideur), wacht even, en weer verder – eindeloos ===== */
-  /* ===== ident (EBU-intro): speelt het aangeleverde filmpje ebu-ident.mp4 af (beeld én geluid, 16 s) en blijft daarna op het laatste beeld staan ===== */
+  /* ===== ident (EBU-intro): speelt het aangeleverde filmpje ebu-ident.mp4 af (beeld én geluid, 16 s) en eindigt met POTTENTAOTE / JEUGZITTING BAEK ===== */
   let identVid = null;
   function identVideo(t0) {
     if (!identVid) {
@@ -2024,14 +2024,48 @@
     return identVid;
   }
   function stopIdent() { if (identVid) { if (!identVid.paused) identVid.pause(); identVid.dataset.t0 = ''; } }
+  /* eindkaart: vanaf 13,5 s nemen we het over – de ring vliegt in de O van POTTENTAOTE, de letters schuiven eruit, JEUGZITTING BAEK eronder */
+  let identBg = null;
+  function identEnd(x, w, h, E) {
+    if (!identBg) { identBg = new Image(); identBg.src = 'ident-bg.jpg'; }
+    if (identBg.complete && identBg.naturalWidth) x.drawImage(identBg, 0, 0, w, h);
+    else { const g = x.createLinearGradient(0, h, w, 0); g.addColorStop(0, '#232a3c'); g.addColorStop(0.6, '#2a7f93'); g.addColorStop(1, '#19d5f5'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+    const k = w / 1280, s = w / 1920;
+    const F = 200 * s, cy = h * 0.455;
+    x.save(); x.font = `700 ${F}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${4 * s}px`; x.textBaseline = 'alphabetic';
+    const capH = F * 0.70, R = capH / 2 + 2 * s, gap = 10 * s;
+    const wL = x.measureText('P').width, wR = x.measureText('TTENTAOTE').width, tot = wL + gap + 2 * R + gap + wR;
+    const ox = (w - tot) / 2 + wL + gap + R, oy = cy - capH / 2;
+    /* ring: van de plek in het filmpje naar de O */
+    const m = eInOut(seg(E, 13.5, 14.15));
+    const rx = lerp(622 * k, ox, m), ry = lerp(365 * k, oy, m), rr = lerp(102 * k, R, m), th = lerp(0.40, 0.33, m);
+    const c1 = `rgb(${Math.round(lerp(110, 255, m))},${Math.round(lerp(240, 255, m))},${Math.round(lerp(250, 255, m))})`, c2 = `rgb(${Math.round(lerp(90, 255, m))},${Math.round(lerp(175, 255, m))},${Math.round(lerp(235, 255, m))})`;
+    const rg = x.createLinearGradient(rx, ry - rr, rx, ry + rr); rg.addColorStop(0, c1); rg.addColorStop(1, c2);
+    x.fillStyle = rg; x.beginPath(); x.moveTo(rx + rr, ry); x.arc(rx, ry, rr, 0, Math.PI * 2); x.moveTo(rx + rr * (1 - th), ry); x.arc(rx, ry, rr * (1 - th), 0, Math.PI * 2, true); x.fill();
+    /* letters schuiven uit de ring */
+    const a = eOut(seg(E, 14.0, 14.75));
+    if (a > 0) {
+      x.fillStyle = '#fff'; const base = cy;
+      x.save(); x.beginPath(); x.rect(0, 0, ox - R - gap * 0.3, h); x.clip(); x.textAlign = 'left'; x.fillText('P', ox - R - gap - wL + (1 - a) * (wL + gap), base); x.restore();
+      x.save(); x.beginPath(); x.rect(ox + R + gap * 0.3, 0, w, h); x.clip(); x.textAlign = 'left'; x.fillText('TTENTAOTE', ox + R + gap - (1 - a) * (wR + gap), base); x.restore();
+    }
+    x.restore();
+    const b = eOut(seg(E, 14.55, 15.2));
+    if (b > 0) {
+      x.save(); x.globalAlpha = b; x.fillStyle = '#fff'; x.font = `500 ${64 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${14 * s}px`; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+      x.fillText('JEUGZITTING BAEK', w / 2 + 7 * s, cy + 120 * s + (1 - b) * 24 * s); x.restore();
+    }
+  }
   SC.ident = (x, w, h, t, st, u) => {
     x.fillStyle = '#1d2333'; x.fillRect(0, 0, w, h);
     if (!st.t0) return;
-    const v = identVideo(st.t0);
-    if (v.readyState >= 2 && v.videoWidth) {
+    const v = identVideo(st.t0), E = (t - st.t0) / 1000;
+    const cf = seg(E, 13.5, 13.62);
+    if (cf < 1 && v.readyState >= 2 && v.videoWidth) {
       const sc = Math.max(w / v.videoWidth, h / v.videoHeight), dw = v.videoWidth * sc, dh = v.videoHeight * sc;
       x.drawImage(v, (w - dw) / 2, (h - dh) / 2, dw, dh);
     }
+    if (cf > 0) { x.save(); x.globalAlpha = cf; identEnd(x, w, h, E); x.restore(); }
   };
   SC.draailogo = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = t / 1000, P = 3, TURN = 1.1;
