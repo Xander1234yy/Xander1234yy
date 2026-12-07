@@ -1326,16 +1326,49 @@
       [[460, 1000], [520, 990], [1130, 1000], [1410, 995], [1720, 1000], [1780, 990]].forEach(([x0, y0]) => { b.rect(x0, y0, x0 + 50, 1080); b.gable(x0 - 2, x0 + 52, y0, y0 - 30); });
       g.fill();
     },
-    /* Den Haag: Ridderzaal met twee ronde torentjes, het Torentje, Hofvijver, torens erachter */
+    /* Den Haag vanaf de Hofvijver: achter de torens van het centrum (Strijkijzer, Hoftoren, Castalia, De Kroon, Grote Kerk, New Babylon),
+       vooraan het Binnenhof met de Ridderzaal, het Torentje en het Mauritshuis aan de Hofvijver */
     denhaag: (g, b) => {
-      b.rect(140, 760, 230, 1000); b.rect(260, 700, 330, 1000); b.rect(1640, 720, 1720, 1000); b.rect(1750, 780, 1830, 1000); // hoogbouw achter
-      b.rect(620, 860, 1020, 1000); b.gable(620, 1020, 860, 700);
-      for (const cx of [640, 1000]) { b.rect(cx - 30, 760, cx + 30, 1000); b.spire(cx, 70, 760, 690); }
-      b.rect(1120, 900, 1300, 1000); b.gable(1120, 1300, 900, 870);
-      b.rect(1330, 880, 1390, 1000); g.moveTo(1322, 880); g.lineTo(1360, 820); g.lineTo(1398, 880); g.closePath(); b.rect(1357, 795, 1363, 822);
-      b.rect(380, 920, 600, 1000); b.gable(380, 600, 920, 890); b.rect(1410, 930, 1600, 1000);
-      b.rect(0, 1000, 1920, 1012);
+      const R = (x0, y0, x1, y1) => g.rect(x0, y0, x1 - x0, y1 - y0);
+      const P = (...p) => { g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); };
+      const front = () => {
+        // Binnenhof-vleugels links en rechts van de Ridderzaal, met dakkapellen
+        R(560, 905, 830, 1000); P(560, 905, 580, 880, 810, 880, 830, 905); for (let x = 600; x < 800; x += 50) { R(x, 862, x + 18, 882); P(x - 3, 862, x + 9, 850, x + 21, 862); }
+        R(1050, 900, 1300, 1000); b.step(1060, 1140, 900, 846, 3); b.step(1200, 1290, 900, 850, 3); R(1140, 885, 1200, 900);
+        // Ridderzaal: hoge puntgevel, twee ronde torentjes met spitse hoedjes
+        R(840, 850, 1040, 1000); P(840, 850, 940, 728, 1040, 850);
+        for (const cx of [838, 1042]) { R(cx - 17, 790, cx + 17, 1000); P(cx - 20, 790, cx, 718, cx + 20, 790); }
+        R(936, 712, 944, 732);
+        // Het Torentje: achtkantig met koepeldakje en lantaarntje
+        R(1328, 905, 1384, 1000); P(1322, 905, 1326, 890, 1386, 890, 1390, 905); g.moveTo(1328, 890); g.quadraticCurveTo(1356, 840, 1384, 890); g.closePath(); R(1350, 836, 1362, 852); P(1348, 836, 1356, 818, 1364, 836);
+        // Mauritshuis: vierkant klassiek blok met schilddak en schoorstenen
+        R(1420, 880, 1610, 1000); P(1412, 880, 1440, 848, 1590, 848, 1618, 880); R(1460, 830, 1472, 850); R(1558, 830, 1570, 850); P(1488, 880, 1515, 862, 1542, 880);
+        // lage huizen tot de randen
+        R(0, 935, 560, 1000); R(1290, 935, 1430, 1000); R(1610, 925, 1920, 1000);
+        for (const [x0, top] of [[20, 905], [90, 915], [170, 900], [250, 912], [330, 905], [410, 915], [480, 902], [1630, 900], [1700, 910], [1840, 905]]) b.gable(x0, x0 + 64, 936, top);
+      };
+      // achter: de torens van het centrum
+      R(70, 440, 150, 1000); g.moveTo(70, 440); g.quadraticCurveTo(110, 410, 150, 440); g.closePath();          // Strijkijzer (rond kopje)
+      R(190, 420, 262, 1000); P(190, 420, 200, 405, 252, 405, 262, 420); P(208, 405, 226, 380, 244, 405); R(224, 360, 228, 382); // Hoftoren
+      R(298, 570, 352, 1000); P(296, 570, 325, 470, 354, 570); R(368, 570, 422, 1000); P(366, 570, 395, 470, 424, 570); R(352, 640, 368, 1000); // Castalia
+      R(470, 490, 548, 1000); P(466, 490, 470, 470, 482, 490, 494, 462, 509, 490, 524, 462, 536, 490, 548, 470, 552, 490);                   // De Kroon
+      R(1680, 640, 1740, 1000); P(1676, 640, 1684, 610, 1736, 610, 1744, 640); R(1690, 560, 1730, 612); g.moveTo(1690, 560); g.quadraticCurveTo(1710, 520, 1730, 560); g.closePath(); R(1707, 500, 1713, 530); // Grote Kerk
+      R(1780, 470, 1860, 1000); P(1780, 470, 1860, 430, 1860, 470);                                                // New Babylon (schuin dak)
+      R(1240, 640, 1310, 900); R(600, 700, 660, 880); R(1460, 690, 1520, 850);                                      // kantoren erachter
+      front();
+      R(0, 1000, 1920, 1006);
       g.fill();
+      // ramen en gevelopeningen uitsparen
+      g.globalCompositeOperation = 'destination-out'; g.beginPath();
+      const grid = (x0, x1, y0, y1, dx, dy, ww, wh) => { for (let y = y0; y + wh <= y1; y += dy) for (let x = x0; x + ww <= x1; x += dx) R(x, y, x + ww, y + wh); };
+      grid(80, 142, 460, 990, 14, 20, 6, 11); grid(198, 256, 432, 990, 13, 18, 5, 10); grid(306, 346, 585, 990, 12, 22, 5, 12); grid(376, 416, 585, 990, 12, 22, 5, 12);
+      grid(478, 542, 505, 990, 12, 18, 5, 10); grid(1788, 1854, 488, 990, 13, 19, 6, 11); grid(1248, 1304, 650, 895, 12, 18, 5, 10); grid(606, 656, 710, 875, 12, 18, 5, 9); grid(1466, 1516, 700, 845, 12, 18, 5, 9);
+      grid(1426, 1606, 892, 990, 22, 34, 9, 20); for (let x = 1696; x < 1730; x += 14) R(x, 572, x + 6, 600);
+      g.moveTo(966, 820); g.arc(940, 820, 26, 0, 7); g.moveTo(918, 1000); g.lineTo(918, 950); g.arc(940, 950, 22, Math.PI, 0); g.lineTo(962, 1000); g.closePath();
+      for (const cx of [838, 1042]) for (let y = 810; y < 980; y += 40) R(cx - 4, y, cx + 4, y + 16);
+      grid(860, 1030, 880, 940, 24, 60, 8, 34); grid(575, 825, 920, 990, 26, 32, 9, 16); grid(1065, 1295, 915, 990, 26, 32, 9, 16); grid(1336, 1380, 918, 990, 16, 30, 7, 16);
+      g.fill(); g.globalCompositeOperation = 'source-over';
+      g.beginPath();
     },
     /* kermis: tent en draaimolen (het reuzenrad draait apart) */
     kermis: (g, b) => {
@@ -1351,7 +1384,7 @@
     let c = silCache2[ck];
     if (!c) {
       const s = h / 1080, ox = (w - 1920 * s) / 2;
-      c = document.createElement('canvas'); c.width = w; c.height = Math.round(h * 0.55);
+      c = document.createElement('canvas'); c.width = w; c.height = Math.round(h * 0.68);
       const g = c.getContext('2d'); g.translate(ox, c.height - h); g.scale(s, s); g.fillStyle = col; g.beginPath();
       if (SIL2[key]) SIL2[key](g, B(g)); else SIL[key](g, B2(g));
       g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,240,200,.25)';
