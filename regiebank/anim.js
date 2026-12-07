@@ -500,7 +500,6 @@
     },
     /* Baek (Beek): brug met boog, gebouw met schuin dak, Sint-Martinuskerk, de Pottentaot, Asta, verkeerstoren en hangar */
     (g, b) => {
-      g.globalAlpha = 0.45; b.houses(0, 1300, 1015, 211); g.fill(); g.beginPath(); g.globalAlpha = 1;
       // brug met boog
       g.moveTo(70, 1080); g.arc(260, 1080, 190, Math.PI, 0); g.lineTo(420, 1080); g.arc(260, 1080, 158, 0, Math.PI, true); g.closePath(); b.rect(40, 1062, 480, 1080);
       // gebouw met schuin oplopend dak
