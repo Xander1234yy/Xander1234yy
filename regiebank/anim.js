@@ -1952,19 +1952,22 @@
     const ir = seg(u, 0, 0.6); if (ir < 1) { x.save(); x.fillStyle = '#000'; x.beginPath(); x.rect(0, 0, w, h); const irr = Math.max(1, eOut(ir) * w * 0.8); x.moveTo(w / 2 + irr, h * 0.45); x.arc(w / 2, h * 0.45, irr, 0, Math.PI * 2, true); x.fill('evenodd'); x.restore(); }
   };
   /* ===== 9. slotbeeld: vuurwerk boven Baek, merci en tot volgend jaor ===== */
-  /* ===== draaiend logo: draait steeds een kwartslag (90°), wacht even, en weer verder – eindeloos ===== */
+  /* ===== draaiend logo: draait links-rechts om zijn eigen as (als een draaideur), wacht even, en weer verder – eindeloos ===== */
   SC.draailogo = (x, w, h, t, st, u) => {
-    const s = h / 1080, sec = t / 1000, P = 3, TURN = 0.9;
+    const s = h / 1080, sec = t / 1000, P = 3, TURN = 1.1;
     { const ka = eOut(seg(u, 0, 0.8)); x.save(); x.globalAlpha *= ka * 0.8; rays(x, w / 2, h / 2, Math.hypot(w, h), t * 0.3, 22, 'rgba(232,121,30,.08)', 1); x.restore(); }
     bokeh(x, w, h, sec * 0.5, 'rgba(242,182,50,.16)', 14, s, 3);
-    const ph = Math.max(0, u - 0.6), n = Math.floor(ph / P), f = ph - n * P, k = f < TURN ? eBack(f / TURN) : 1;
-    const ang = (n + k) * Math.PI / 2, pop = f < TURN ? 1 + 0.06 * Math.sin((f / TURN) * Math.PI) : 1 + 0.008 * Math.sin(sec * 2);
-    const LL = h * 0.8, W2 = LL / 0.62, H2 = LL / 0.97, ka = eBack(seg(u, 0, 0.7));
-    /* zachte gloed achter het logo */
+    const ph = Math.max(0, u - 0.6), n = Math.floor(ph / P), f = ph - n * P, k = f < TURN ? eOut(f / TURN) : 1;
+    /* elke keer een halve slag: beide kanten tonen het logo gewoon leesbaar */
+    const ang = (n + k) * Math.PI, c = Math.cos(ang), sx = Math.max(0.02, Math.abs(c)), dir = Math.sin(ang);
+    const LL = h * 0.8, W2 = LL / 0.62, H2 = LL / 0.97, ka = eBack(seg(u, 0, 0.7)), bob = Math.sin(sec * 1.3) * 6 * s;
     { const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, LL * 0.62); g.addColorStop(0, 'rgba(255,250,235,.85)'); g.addColorStop(1, 'rgba(255,250,235,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
-    x.save(); x.translate(w / 2, h / 2); x.rotate(ang); x.scale(ka * pop, ka * pop); x.translate(-W2 / 2, -H2 / 2); SC.logo(x, W2, H2, t); x.restore();
-    /* twinkelingen tijdens het draaien */
-    if (f < TURN && n >= 0 && ph > 0) for (let i = 0; i < 8; i++) { const a = rnd(n * 9 + i) * 7, r = LL * (0.45 + rnd(n * 7 + i) * 0.15); sparkle(x, w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, (12 + rnd(i + n) * 14) * s, GOLD, Math.sin((f / TURN) * Math.PI)); }
+    /* schaduw op de grond die meedraait */
+    x.save(); x.globalAlpha *= 0.12 * ka; x.fillStyle = '#5a3a1a'; x.beginPath(); x.ellipse(w / 2, h * 0.93, LL * 0.42 * (0.35 + 0.65 * sx), LL * 0.035, 0, 0, 7); x.fill(); x.restore();
+    x.save(); x.translate(w / 2, h / 2 + bob); x.transform(sx * ka, dir * 0.06 * ka, 0, ka, 0, 0); x.translate(-W2 / 2, -H2 / 2); SC.logo(x, W2, H2, t); x.restore();
+    /* glans die over het logo schuift tijdens het draaien */
+    if (f < TURN && ph > 0) { const a = Math.sin((f / TURN) * Math.PI); x.save(); x.globalAlpha *= 0.25 * a * (1 - sx * 0.5); x.globalCompositeOperation = 'lighter'; const gx = w / 2 + dir * LL * 0.3; const g = x.createRadialGradient(gx, h / 2, 0, gx, h / 2, LL * 0.35 * sx + 10); g.addColorStop(0, 'rgba(255,240,200,1)'); g.addColorStop(1, 'rgba(255,240,200,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.restore();
+      for (let i = 0; i < 6; i++) sparkle(x, w / 2 + (rnd(n * 9 + i) - 0.5) * LL * 1.1, h / 2 + (rnd(n * 7 + i) - 0.5) * LL * 0.9, (12 + rnd(i + n) * 14) * s, GOLD, a); }
   };
   /* ===== wachtscherm bij binnenkomst: rustig, loopt eindeloos door ===== */
   SC.welkom = (x, w, h, t, st, u) => {
