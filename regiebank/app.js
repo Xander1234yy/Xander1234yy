@@ -4945,4 +4945,6 @@ if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.contro
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || document.getElementById('rbUpd')) return; const b = document.createElement('button'); b.id = 'rbUpd'; b.textContent = 'Nieuwe versie van de Regiebank – tik om te vernieuwen'; b.style.cssText = 'position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;padding:14px 20px;border-radius:12px;border:0;background:#f2b632;color:#1a1000;font:700 15px -apple-system,system-ui;box-shadow:0 6px 24px rgba(0,0,0,.5)'; b.onclick = () => location.reload(); document.body.appendChild(b); }); }
 window.__rb = { S, live, act, exec, DB, openWin, PR };
 Object.defineProperty(window, 'regiebankZaal', { get: () => S.zaal });
+/* voor het zaalvenster: alleen de stand overnemen als de regie echt draait (niet tijdens opstarten na herladen) */
+Object.defineProperty(window, 'regiebankZaalLive', { get: () => !!$('#splash')?.hidden });
 }
