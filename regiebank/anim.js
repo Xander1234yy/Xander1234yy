@@ -2059,6 +2059,19 @@
       x.fillStyle = '#fff'; const base = cy;
       x.save(); x.beginPath(); x.rect(0, 0, ox - R - gap * 0.3, h); x.clip(); x.textAlign = 'left'; x.fillText('P', ox - R - gap - wL + (1 - a) * (wL + gap), base); x.restore();
       x.save(); x.beginPath(); x.rect(ox + R + gap * 0.3, 0, w, h); x.clip(); x.textAlign = 'left'; x.fillText('TTENTAOTE', ox + R + gap - (1 - a) * (wR + gap), base); x.restore();
+      /* glinstering: om de 3,5 s glijdt er een lichtstreep over het woord, met een sterretje */
+      const gp = E > 15.0 && a >= 1 ? ((E - 15.0) % 3.5) / 1.1 : 2;
+      if (gp < 1) {
+        const L0 = ox - R - gap - wL, L1 = ox + R + gap + wR, sx = lerp(L0 - 160 * s, L1 + 160 * s, eInOut(gp));
+        const lg = x.createLinearGradient(sx - 110 * s, base - capH, sx + 110 * s, base);
+        lg.addColorStop(0, 'rgba(120,235,255,0)'); lg.addColorStop(0.5, 'rgba(120,235,255,.95)'); lg.addColorStop(1, 'rgba(120,235,255,0)');
+        x.save(); x.fillStyle = lg; x.shadowColor = 'rgba(140,240,255,.8)'; x.shadowBlur = 18 * s;
+        x.fillText('P', L0, base); x.fillText('TTENTAOTE', ox + R + gap, base);
+        x.beginPath(); x.moveTo(ox + R, oy); x.arc(ox, oy, R, 0, Math.PI * 2); x.moveTo(ox + R * 0.67, oy); x.arc(ox, oy, R * 0.67, 0, Math.PI * 2, true); x.fill('evenodd'); x.restore();
+        const sp = Math.sin(clamp((gp - 0.25) / 0.6, 0, 1) * Math.PI);
+        if (sp > 0) { const zx = sx, zy = base - capH - 6 * s, zr = 34 * s * sp; x.save(); x.fillStyle = '#fff'; x.shadowColor = 'rgba(160,245,255,1)'; x.shadowBlur = 20 * s; x.translate(zx, zy); x.rotate(gp * 2);
+          x.beginPath(); for (let i = 0; i < 8; i++) { const rr = i % 2 ? zr * 0.18 : zr, an = i * Math.PI / 4; i ? x.lineTo(Math.cos(an) * rr, Math.sin(an) * rr) : x.moveTo(rr, 0); } x.closePath(); x.fill(); x.restore(); }
+      }
     }
     x.restore();
     const b = eOut(seg(E, 14.55, 15.2));
