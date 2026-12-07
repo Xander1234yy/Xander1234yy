@@ -2009,26 +2009,30 @@
   /* ===== 9. slotbeeld: vuurwerk boven Baek, merci en tot volgend jaor ===== */
   /* ===== draaiend logo: draait links-rechts om zijn eigen as (als een draaideur), wacht even, en weer verder – eindeloos ===== */
   /* ===== ident (ringen-intro): witte ringen en schijven die tollen en kantelen op een rood vlak, en samenkomen in VASTELA◯VEND.
-     Met eigen fanfare (ident.m4a) die precies meeloopt. Tijdlijn in seconden: klap 1,3 · gyroscoop 3,4 · stip 5,9 · grote klap 8,2 · fanfare 9,0 ===== */
+     Met geluid (ident.m4a). Eigen tijdlijn in seconden (wordt uitgerekt op het geluid, zie identU): klap 1,3 · gyroscoop 3,4 · stip 5,9 · grote klap 8,2 ===== */
   let identSnd = null;
   function identSound(t0) {
     if (!identSnd) { identSnd = new Audio('ident.m4a'); identSnd.preload = 'auto'; }
     if (identSnd.dataset.t0 !== String(t0)) {
       identSnd.dataset.t0 = String(t0);
       const off = (Date.now() - t0) / 1000;
-      if (off < 13) { try { identSnd.currentTime = Math.max(0, off); } catch (e) { /* */ } identSnd.volume = 1; const p = identSnd.play(); if (p && p.catch) p.catch(() => {}); }
+      if (off < 16.5) { try { identSnd.currentTime = Math.max(0, off); } catch (e) { /* */ } identSnd.volume = 1; const p = identSnd.play(); if (p && p.catch) p.catch(() => {}); }
     }
   }
   function stopIdent() { if (identSnd) { if (!identSnd.paused) identSnd.pause(); identSnd.dataset.t0 = ''; } }
-  SC.ident = (x, w, h, t, st, u) => {
+  /* het geluid (ident.m4a) duurt 16,5 s: de eerste vorm komt op 1,6 s en de grote klap met het woord op 14,5 s.
+     De animatie is gemaakt op een eigen tijdlijn (vorm 0,15 · klap 8,2) en wordt daarop uitgerekt. */
+  const identU = (u) => (u < 1.6 ? u * 0.15 / 1.6 : u < 14.5 ? 0.15 + (u - 1.6) * (8.05 / 12.9) : 8.2 + (u - 14.5));
+  SC.ident = (x, w, h, t, st, u0) => {
     if (st.t0) identSound(st.t0);
+    const u = identU(u0);
     const s = h / 1080, cx = w / 2, cy = h / 2, W = '#fdf6ec', sec = t / 1000;
     /* rood vlak met diepte, flauwe ringen die langzaam draaien en zwevende lichtjes */
     { const g = x.createRadialGradient(cx, cy * 0.9, h * 0.05, cx, cy, h * 0.95); g.addColorStop(0, '#de2539'); g.addColorStop(0.6, '#b3122a'); g.addColorStop(1, '#6e0716'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
-    { const a = 0.07 * eOut(seg(u, 0, 1.5)); x.save(); x.strokeStyle = `rgba(255,220,210,${a})`; x.lineWidth = 3 * s;
+    { const a = 0.07 * eOut(seg(u0, 0, 1.5)); x.save(); x.strokeStyle = `rgba(255,220,210,${a})`; x.lineWidth = 3 * s;
       for (let i = 1; i <= 7; i++) { x.save(); x.translate(cx, cy); x.rotate(sec * 0.05 * (i % 2 ? 1 : -1)); x.scale(1, 0.92 + 0.08 * Math.sin(sec * 0.4 + i)); x.setLineDash([60 * s * i, 30 * s]); x.beginPath(); x.arc(0, 0, i * 150 * s, 0, Math.PI * 2); x.stroke(); x.restore(); }
       x.restore();
-      x.save(); for (let i = 0; i < 40; i++) { const px = (rnd(i) * w + sec * (8 + rnd(i + 3) * 20) * s) % w, py = (rnd(i + 7) * h - sec * (10 + rnd(i + 9) * 25) * s % h + h) % h, r = (1.5 + rnd(i + 2) * 3.5) * s; x.globalAlpha = (0.15 + 0.25 * Math.sin(sec * 1.5 + i)) * eOut(seg(u, 0, 2)); x.fillStyle = '#ffe6dc'; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); } x.restore(); }
+      x.save(); for (let i = 0; i < 40; i++) { const px = (rnd(i) * w + sec * (8 + rnd(i + 3) * 20) * s) % w, py = (rnd(i + 7) * h - sec * (10 + rnd(i + 9) * 25) * s % h + h) % h, r = (1.5 + rnd(i + 2) * 3.5) * s; x.globalAlpha = (0.15 + 0.25 * Math.sin(sec * 1.5 + i)) * eOut(seg(u0, 0, 2)); x.fillStyle = '#ffe6dc'; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); } x.restore(); }
     /* vorm-hulpjes: ry kantelt om de verticale as, rx om de horizontale, rz draait in het vlak. Met een zachte schaduw voor diepte. */
     const shape = (px, py, ry, rz, fn, a = 1, rx = 0) => { const sx = Math.cos(ry), sy = Math.cos(rx); if (Math.abs(sx) < 0.012 || Math.abs(sy) < 0.012) return;
       x.save(); x.globalAlpha *= a; x.translate(px + 10 * s, py + 14 * s); x.rotate(rz); x.scale(sx, sy); x.globalAlpha *= 0.22; fn('#4a0410'); x.restore();
