@@ -2008,54 +2008,86 @@
   };
   /* ===== 9. slotbeeld: vuurwerk boven Baek, merci en tot volgend jaor ===== */
   /* ===== draaiend logo: draait links-rechts om zijn eigen as (als een draaideur), wacht even, en weer verder – eindeloos ===== */
-  /* ===== ident: witte ringen en schijven die draaien en kantelen op een rood vlak, en samenkomen in VASTELA◯VEND ===== */
+  /* ===== ident (ringen-intro): witte ringen en schijven die tollen en kantelen op een rood vlak, en samenkomen in VASTELA◯VEND.
+     Met eigen fanfare (ident.m4a) die precies meeloopt. Tijdlijn in seconden: klap 1,3 · gyroscoop 3,4 · stip 5,9 · grote klap 8,2 · fanfare 9,0 ===== */
+  let identSnd = null;
+  function identSound(t0) {
+    if (!identSnd) { identSnd = new Audio('ident.m4a'); identSnd.preload = 'auto'; }
+    if (identSnd.dataset.t0 !== String(t0)) {
+      identSnd.dataset.t0 = String(t0);
+      const off = (Date.now() - t0) / 1000;
+      if (off < 13) { try { identSnd.currentTime = Math.max(0, off); } catch (e) { /* */ } identSnd.volume = 1; const p = identSnd.play(); if (p && p.catch) p.catch(() => {}); }
+    }
+  }
+  function stopIdent() { if (identSnd) { if (!identSnd.paused) identSnd.pause(); identSnd.dataset.t0 = ''; } }
   SC.ident = (x, w, h, t, st, u) => {
+    if (st.t0) identSound(st.t0);
     const s = h / 1080, cx = w / 2, cy = h / 2, W = '#fdf6ec', sec = t / 1000;
-    /* rood vlak met diepte */
-    { const g = x.createRadialGradient(cx, cy * 0.9, h * 0.05, cx, cy, h * 0.95); g.addColorStop(0, '#dc2238'); g.addColorStop(1, '#8a0a1c'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
-    /* vorm-hulpjes: rotY kantelt om de verticale as (wordt een ellips), rotZ draait in het vlak */
-    const shape = (px, py, rotY, rotZ, fn, a = 1) => { const sx = Math.cos(rotY); if (Math.abs(sx) < 0.015) return; x.save(); x.globalAlpha *= a; x.translate(px, py); x.rotate(rotZ); x.scale(sx, 1); fn(); x.restore(); };
-    const ring = (px, py, r, th, rotY = 0, rotZ = 0, a = 1) => shape(px, py, rotY, rotZ, () => { x.strokeStyle = W; x.lineWidth = th; x.beginPath(); x.arc(0, 0, Math.max(1, r - th / 2), 0, 7); x.stroke(); }, a);
-    const disc = (px, py, r, rotY = 0, rotZ = 0, a = 1, hole = 0) => shape(px, py, rotY, rotZ, () => { x.fillStyle = W; x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2); if (hole) { x.moveTo(hole, 0); x.arc(0, 0, hole, 0, Math.PI * 2, true); } x.fill('evenodd'); }, a);
-    const half = (px, py, r, rotY, rotZ, a = 1) => shape(px, py, rotY, rotZ, () => { x.fillStyle = W; x.beginPath(); x.arc(0, 0, r, -Math.PI / 2, Math.PI / 2); x.closePath(); x.fill(); }, a);
+    /* rood vlak met diepte, flauwe ringen die langzaam draaien en zwevende lichtjes */
+    { const g = x.createRadialGradient(cx, cy * 0.9, h * 0.05, cx, cy, h * 0.95); g.addColorStop(0, '#de2539'); g.addColorStop(0.6, '#b3122a'); g.addColorStop(1, '#6e0716'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+    { const a = 0.07 * eOut(seg(u, 0, 1.5)); x.save(); x.strokeStyle = `rgba(255,220,210,${a})`; x.lineWidth = 3 * s;
+      for (let i = 1; i <= 7; i++) { x.save(); x.translate(cx, cy); x.rotate(sec * 0.05 * (i % 2 ? 1 : -1)); x.scale(1, 0.92 + 0.08 * Math.sin(sec * 0.4 + i)); x.setLineDash([60 * s * i, 30 * s]); x.beginPath(); x.arc(0, 0, i * 150 * s, 0, Math.PI * 2); x.stroke(); x.restore(); }
+      x.restore();
+      x.save(); for (let i = 0; i < 40; i++) { const px = (rnd(i) * w + sec * (8 + rnd(i + 3) * 20) * s) % w, py = (rnd(i + 7) * h - sec * (10 + rnd(i + 9) * 25) * s % h + h) % h, r = (1.5 + rnd(i + 2) * 3.5) * s; x.globalAlpha = (0.15 + 0.25 * Math.sin(sec * 1.5 + i)) * eOut(seg(u, 0, 2)); x.fillStyle = '#ffe6dc'; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); } x.restore(); }
+    /* vorm-hulpjes: ry kantelt om de verticale as, rx om de horizontale, rz draait in het vlak. Met een zachte schaduw voor diepte. */
+    const shape = (px, py, ry, rz, fn, a = 1, rx = 0) => { const sx = Math.cos(ry), sy = Math.cos(rx); if (Math.abs(sx) < 0.012 || Math.abs(sy) < 0.012) return;
+      x.save(); x.globalAlpha *= a; x.translate(px + 10 * s, py + 14 * s); x.rotate(rz); x.scale(sx, sy); x.globalAlpha *= 0.22; fn('#4a0410'); x.restore();
+      x.save(); x.globalAlpha *= a; x.translate(px, py); x.rotate(rz); x.scale(sx, sy); fn(W); x.restore(); };
+    const ring = (px, py, r, th, ry = 0, rz = 0, a = 1, rx = 0) => shape(px, py, ry, rz, (c) => { x.strokeStyle = c; x.lineWidth = th; x.beginPath(); x.arc(0, 0, Math.max(1, r - th / 2), 0, Math.PI * 2); x.stroke(); }, a, rx);
+    const disc = (px, py, r, ry = 0, rz = 0, a = 1, hole = 0) => shape(px, py, ry, rz, (c) => { x.fillStyle = c; x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2); if (hole) { x.moveTo(hole, 0); x.arc(0, 0, hole, 0, Math.PI * 2, true); } x.fill('evenodd'); }, a);
+    const half = (px, py, r, ry, rz, a = 1) => shape(px, py, ry, rz, (c) => { x.fillStyle = c; x.beginPath(); x.arc(0, 0, r, -Math.PI / 2, Math.PI / 2); x.closePath(); x.fill(); }, a);
+    const arcs = (px, py, r, th, rz, n, a) => shape(px, py, 0, rz, (c) => { x.strokeStyle = c; x.lineWidth = th; x.lineCap = 'round'; for (let i = 0; i < n; i++) { x.beginPath(); x.arc(0, 0, r, i * Math.PI * 2 / n, i * Math.PI * 2 / n + 0.9); x.stroke(); } }, a);
     /* eindbeeld: woord met de ring als O */
     const F = 215 * s, sp = 0.06 * F, L = 'VASTELA', Rt = 'VEND';
     x.font = `700 ${F}px "IBM Plex Sans Condensed", "Arial Narrow", sans-serif`;
     const mw = (str) => [...str].reduce((a, ch) => a + x.measureText(ch).width + sp, 0) - sp;
     const wL = mw(L), wR = mw(Rt), D = F * 0.84, gap = sp * 1.5, tot = wL + gap + D + gap + wR, x0 = cx - tot / 2, rcx = x0 + wL + gap + D / 2, rcy = cy - F * 0.02, rth = D * 0.2;
-    /* 1. grote schijf met gat zwiept door beeld */
-    { const k = seg(u, 0, 1.1); if (k > 0 && k < 1) { const e = eOut(k); disc(lerp(-0.25 * w, 0.95 * w, e), lerp(1.25 * h, 0.2 * h, e), 820 * s, lerp(1.25, 0.15, e), -0.5 + e * 0.6, Math.min(1, k * 6) * (1 - seg(k, 0.85, 1)), 300 * s); } }
-    /* 2. grote ring die tot stilstand tolt, met een halve schijf die erdoorheen veegt */
+    /* 1. grote schijf met gat zwiept door beeld (0,15 – 1,5) */
+    { const k = seg(u, 0.15, 1.5); if (k > 0 && k < 1) { const e = eInOut(k); disc(lerp(-0.3 * w, 1.05 * w, e), lerp(1.3 * h, 0.15 * h, e), 820 * s, lerp(1.3, 0.1, e), -0.5 + e * 0.8, Math.min(1, k * 6) * (1 - seg(k, 0.85, 1)), 300 * s); } }
+    /* 2. hoofdring slaat in (1,3) en tolt tot stilstand */
     const R0 = 330 * s, th0 = 74 * s;
-    const kIn = eOut(seg(u, 0.6, 1.2)), spin = (1 - eOut(seg(u, 0.6, 2.1))) * Math.PI * 5;
-    const kShr = eInOut(seg(u, 2.9, 3.7));
-    const ringR = lerp(lerp(R0 * 2.6, R0, kIn), D / 2, kShr), ringTh = lerp(th0, rth, kShr), ringX = lerp(cx, rcx, kShr), ringY = lerp(cy, rcy, kShr);
-    const spin2 = kShr > 0 && kShr < 1 ? Math.sin(kShr * Math.PI) * Math.PI * 0.9 : 0;
-    if (u > 0.6) ring(ringX, ringY, ringR, ringTh, spin + spin2, 0, kIn);
-    { const k = seg(u, 1.0, 1.9); if (k > 0 && k < 1) half(lerp(1.2 * w, -0.2 * w, eInOut(k)), cy + Math.sin(k * 3) * 60 * s, 600 * s, 0.9 - k * 0.8, 0.2, Math.sin(k * Math.PI)); }
-    /* 3. binnenin: stip die opspringt, uitrekt tot een staafje en plat kantelt */
-    { const a = seg(u, 1.8, 2.0) * (1 - seg(u, 2.75, 2.95)); if (a > 0) {
-        const pop = eBack(seg(u, 1.8, 2.15)), str = eInOut(seg(u, 2.15, 2.5)), flat = eInOut(seg(u, 2.45, 2.8));
-        const r = 46 * s * pop, hh = lerp(r, 150 * s, str);
-        shape(cx, cy, flat * 1.45, flat * Math.PI / 2, () => { x.fillStyle = W; rrect(x, -r, -hh, r * 2, hh * 2, r); x.fill(); }, a);
-        /* twee kleine boogjes die om de stip draaien */
-        for (let i = 0; i < 2; i++) { const an = sec * 4 + i * Math.PI; shape(cx, cy, 0, an, () => { x.strokeStyle = W; x.lineWidth = 16 * s; x.lineCap = 'round'; x.beginPath(); x.arc(0, 0, 150 * s, 0, 1.1); x.stroke(); }, a * (1 - str * 0.6)); }
+    const kIn = eOut(seg(u, 1.3, 1.9)), spin = (1 - eOut(seg(u, 1.3, 3.6))) * Math.PI * 6;
+    const kShr = eInOut(seg(u, 7.3, 8.2));
+    const ringR = lerp(lerp(R0 * 2.8, R0, kIn), D / 2, kShr), ringTh = lerp(th0, rth, kShr), ringX = lerp(cx, rcx, kShr), ringY = lerp(cy, rcy, kShr);
+    const tilt = Math.sin(seg(u, 6.9, 8.2) * Math.PI) * Math.PI * 1.1;
+    /* 3. gyroscoop: twee extra ringen draaien elk om een andere as (3,4 – 5,9) */
+    { const a = eOut(seg(u, 3.4, 3.9)) * (1 - eInOut(seg(u, 5.4, 5.9))); if (a > 0) {
+        const m = lerp(1, 0.55, eInOut(seg(u, 5.4, 5.9)));
+        ring(cx, cy, R0 * lerp(1, 1.42, m === 1 ? 1 : (m - 0.55) / 0.45), th0 * 0.55, 0, Math.PI / 4, a, (u - 3.4) * 2.2);
+        ring(cx, cy, R0 * lerp(1, 0.64, m === 1 ? 1 : (m - 0.55) / 0.45), th0 * 0.7, (u - 3.4) * 2.8, -Math.PI / 6, a);
+        arcs(cx, cy, R0 * 1.75, 14 * s, sec * 1.6, 3, a * 0.8);
       } }
-    /* 4. kantelende schijven die achter de ring wegzakken terwijl hij kleiner wordt */
-    { const k = seg(u, 2.6, 3.6); if (k > 0 && k < 1) for (let i = 0; i < 3; i++) { const an = i * 2.1 + k * 3; disc(ringX + Math.cos(an) * lerp(520, 80, k) * s, ringY + Math.sin(an) * lerp(380, 60, k) * s, lerp(120, 10, k) * s, k * 6 + i, an, Math.sin(k * Math.PI)); } }
-    /* 5. letters schuiven vanuit de ring naar buiten */
-    const kT = eOut(seg(u, 3.55, 4.4));
+    if (u > 1.3) ring(ringX, ringY, ringR, ringTh, spin + tilt, 0, kIn);
+    /* veeg met een halve schijf (2,1 – 3,1) */
+    { const k = seg(u, 2.1, 3.1); if (k > 0 && k < 1) half(lerp(1.25 * w, -0.25 * w, eInOut(k)), cy + Math.sin(k * 3) * 60 * s, 620 * s, 0.9 - k * 0.8, 0.2, Math.sin(k * Math.PI)); }
+    /* 4. stip springt op (5,9), rekt uit tot staafje en kantelt plat, boogjes draaien eromheen */
+    { const a = seg(u, 5.9, 6.05) * (1 - seg(u, 7.0, 7.25)); if (a > 0) {
+        const pop = eBack(seg(u, 5.9, 6.25)), str = eInOut(seg(u, 6.25, 6.6)), flat = eInOut(seg(u, 6.55, 6.95));
+        const r = 46 * s * pop, hh = lerp(r, 150 * s, str);
+        shape(cx, cy, flat * 1.45, flat * Math.PI / 2, (c) => { x.fillStyle = c; rrect(x, -r, -hh, r * 2, hh * 2, r); x.fill(); }, a);
+        arcs(cx, cy, 165 * s, 16 * s, sec * 4, 2, a * (1 - str * 0.5));
+      } }
+    /* 5. schijfjes tollen naar binnen terwijl de ring krimpt (6,9 – 8,2) */
+    { const k = seg(u, 6.9, 8.1); if (k > 0 && k < 1) for (let i = 0; i < 5; i++) { const an = i * 1.26 + k * 4; disc(ringX + Math.cos(an) * lerp(620, 40, eInOut(k)) * s, ringY + Math.sin(an) * lerp(420, 30, eInOut(k)) * s, lerp(110, 8, k) * s, k * 7 + i, an, Math.sin(k * Math.PI)); } }
+    /* 6. grote klap (8,2): vonkjes uit de ring en de letters schuiven naar buiten */
+    { const k = seg(u, 8.2, 9.4); if (k > 0 && k < 1) { x.save(); for (let i = 0; i < 26; i++) { const an = i / 26 * Math.PI * 2 + rnd(i) * 0.3, d = eOut(k) * (180 + rnd(i + 4) * 260) * s; x.globalAlpha = (1 - k) * 0.9; x.fillStyle = i % 3 ? W : '#ffd27a'; x.beginPath(); x.arc(rcx + Math.cos(an) * d, rcy + Math.sin(an) * d, (3 + rnd(i + 8) * 5) * s * (1 - k * 0.5), 0, 7); x.fill(); } x.restore(); }
+      const kf = seg(u, 8.2, 8.55); if (kf > 0 && kf < 1) { x.save(); x.globalAlpha = (1 - kf) * 0.35; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.restore(); } }
+    const kT = eOut(seg(u, 8.2, 9.1));
     if (kT > 0) {
-      x.save(); x.fillStyle = W; x.textBaseline = 'middle'; x.textAlign = 'left';
+      x.save(); x.textBaseline = 'middle'; x.textAlign = 'left';
       x.beginPath(); x.rect(rcx - D / 2 - gap * 0.4 - (wL + gap) * kT, 0, (wL + gap) * kT, h); x.rect(rcx + D / 2 + gap * 0.4, 0, (wR + gap) * kT, h); x.clip();
-      let px = x0 + (1 - kT) * (wL * 0.35); for (const ch of L) { x.fillText(ch, px, rcy + F * 0.04); px += x.measureText(ch).width + sp; }
-      px = rcx + D / 2 + gap - (1 - kT) * (wR * 0.35); for (const ch of Rt) { x.fillText(ch, px, rcy + F * 0.04); px += x.measureText(ch).width + sp; }
+      for (const [col, ox, oy, al] of [['#4a0410', 8 * s, 12 * s, 0.22], [W, 0, 0, 1]]) {
+        x.fillStyle = col; x.globalAlpha = al;
+        let px = x0 + (1 - kT) * (wL * 0.35) + ox; for (const ch of L) { x.fillText(ch, px, rcy + F * 0.04 + oy); px += x.measureText(ch).width + sp; }
+        px = rcx + D / 2 + gap - (1 - kT) * (wR * 0.35) + ox; for (const ch of Rt) { x.fillText(ch, px, rcy + F * 0.04 + oy); px += x.measureText(ch).width + sp; }
+      }
       x.restore();
-      /* lichtstreep die eroverheen glijdt */
-      const ks = seg(u, 4.5, 5.4); if (ks > 0 && ks < 1) { x.save(); x.globalCompositeOperation = 'lighter'; const sxp = lerp(x0 - 200 * s, x0 + tot + 200 * s, ks), g = x.createLinearGradient(sxp - 120 * s, 0, sxp + 120 * s, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,220,200,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(x0 - 40 * s, rcy - F * 0.6, tot + 80 * s, F * 1.2); x.restore(); }
-      /* ondertitel */
-      const ka = eOut(seg(u, 4.4, 5.1)); if (ka > 0) { x.save(); x.globalAlpha = ka; x.fillStyle = 'rgba(253,246,236,.85)'; x.font = `600 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-        const sub = 'JEUGZITTING BAEK'.split('').join('  '); x.fillText(sub, cx, rcy + F * 0.72 + (1 - ka) * 20 * s); x.restore(); }
+      /* lichtstreep, ondertitel, en daarna af en toe een glinstering */
+      const ks = seg(u, 9.3, 10.3); if (ks > 0 && ks < 1) { x.save(); x.globalCompositeOperation = 'lighter'; const sxp = lerp(x0 - 200 * s, x0 + tot + 200 * s, ks), g = x.createLinearGradient(sxp - 140 * s, 0, sxp + 140 * s, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,220,200,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(x0 - 40 * s, rcy - F * 0.6, tot + 80 * s, F * 1.2); x.restore(); }
+      const ka = eOut(seg(u, 9.2, 9.9)); if (ka > 0) { x.save(); x.globalAlpha = ka; x.fillStyle = 'rgba(253,246,236,.9)'; x.font = `600 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+        const sub = 'JEUGZITTING BAEK'.split('').join('  '); x.fillText(sub, cx, rcy + F * 0.72 + (1 - ka) * 20 * s);
+        x.strokeStyle = 'rgba(253,246,236,.6)'; x.lineWidth = 2 * s; const lw = 140 * s * ka, ly = rcy + F * 0.72; x.beginPath(); x.moveTo(cx - 300 * s - lw, ly); x.lineTo(cx - 300 * s, ly); x.moveTo(cx + 300 * s, ly); x.lineTo(cx + 300 * s + lw, ly); x.stroke(); x.restore(); }
+      if (u > 10.5) { const ph = ((u - 10.5) % 6) / 6; if (ph < 0.25) { const k = ph / 0.25; x.save(); x.globalCompositeOperation = 'lighter'; x.globalAlpha = Math.sin(k * Math.PI) * 0.8; x.fillStyle = '#fff'; const px = rcx + D * 0.32, py = rcy - D * 0.32, r = 26 * s; x.beginPath(); x.moveTo(px, py - r); x.lineTo(px + r * 0.18, py - r * 0.18); x.lineTo(px + r, py); x.lineTo(px + r * 0.18, py + r * 0.18); x.lineTo(px, py + r); x.lineTo(px - r * 0.18, py + r * 0.18); x.lineTo(px - r, py); x.lineTo(px - r * 0.18, py - r * 0.18); x.closePath(); x.fill(); x.restore(); } }
     }
   };
   SC.draailogo = (x, w, h, t, st, u) => {
@@ -2153,6 +2185,7 @@
   function draw(x, w, h, t, st) {
     st = st || {};
     if (st.scene !== 'intro' && st.prev !== 'intro') stopIntro();
+    if (st.scene !== 'ident' && !(st.prev === 'ident' && (t - (st.t0 || 0)) < 450)) stopIdent();
     else if (st.scene !== 'intro' && (t - (st.t0 || 0)) > 450) stopIntro();
     const tc = st.t0 || 0, tr = ZTR_OF(st, st.scene), dur = tr === 'confetti' ? 900 : tr === 'flits' ? 550 : tr === 'cut' ? 1 : 450, fade = (t - tc) / dur;
     /* tekst aangepast terwijl de animatie loopt: oude tekst zacht laten overvloeien in de nieuwe (animatie loopt gewoon door) */
