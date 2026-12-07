@@ -361,6 +361,8 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
   function out(msg) { if (!LOCAL && dcOpen()) { try { lnDc.send(JSON.stringify(msg)); return; } catch (e) {} } if (sig) sig.send(msg); }
   const st = (t) => { $('#st').textContent = t; };
   const KEYS = [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']];
+  let zLastHtml = '';
+  const setH = (el, h) => { if (el && el.__h !== h) { el.innerHTML = h; el.__h = h; } }; /* alleen opnieuw tekenen als er echt iets veranderd is: geen knipperen, geen gemiste tikken */
   const ZS = [['welkom', 'WACHTSCHERM'], ['intro', 'INTRO-FILM'], ['logo', 'LOGO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['live', 'LIVE VANOET'], ['act', 'ACT-ANIMATIE'], ['opkomst', 'OPKOMST'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'POTTENTAOT/KLUIS'], ['applaus', 'APPLAUS'], ['tekst', 'TEKST'], ['elfelf', 'AFTELLEN 14.11'], ['brievenbus', 'BRIEVENBUS'], ['onthul', 'ONTHULLING'], ['meter', 'APPLAUSMETER'], ['videobel', 'VIDEOBEL'], ['raket', 'RAKET'], ['slot', 'SLOTBEELD']];
   const ZL = ['Valkenburg', 'Venlo', 'Sittard', 'Maastricht', 'Baek'];
   $('#info').textContent = room ? `Regie ${room}. De regie krijgt de vraag om deze telefoon toe te staan.` : 'Ongeldige link. Scan de QR-code in de regie (Uitvoer) opnieuw.';
@@ -446,10 +448,10 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
   function hello() { if (window.RBPin && RBPin.open()) return; if (sig) sig.send({ type: 'hello', from: cid, kind: 'ctl', pin: pinh, name: /iPhone/.test(navigator.userAgent) ? 'iPhone (afstandsbediening)' : /iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0 ? 'iPad (bedieningspaneel)' : 'Tablet/telefoon (afstandsbediening)' }); }
   function busBtns(id, cur, cls) {
     const srcs = [0, 1, 2, 3, 4, 5, 6, 7, 'ss', 'rpl', 'black'];
-    $('#' + id).innerHTML = srcs.map((s) => {
+    setH($('#' + id), srcs.map((s) => {
       const n = s === 'rpl' ? ['RPL', 'Replay'] : s === 'ss' ? ['SSRC', 'Super'] : s === 'black' ? ['BLK', 'Zwart'] : [String(s + 1), (T.names || [])[s] || ''];
       return `<button data-bus="${id}" data-s="${s}" class="${s === cur ? cls : ''}">${n[0]}<small>${esc(n[1])}</small></button>`;
-    }).join('');
+    }).join(''));
   }
   /* ---------- instellingen ---------- */
   let people = null, pDirty = 0;
@@ -460,8 +462,8 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     const c = T.cfg;
     if (!editing()) {
       if (Date.now() - pDirty > 1500) people = (T.people || []).map((p) => [p[0], p[1]]);
-      $('#sPeople').innerHTML = (people || []).map(([n, f], i) => `<div class="prow ${i === T.pcur ? 'cur' : ''}"><b>${i + 1}</b><input type="text" data-pi="${i}" data-pf="0" maxlength="40" placeholder="Naam" value="${esc(n)}"><input type="text" data-pi="${i}" data-pf="1" maxlength="60" placeholder="Functie" value="${esc(f)}"><button data-pdel="${i}" ${people.length < 2 ? 'disabled' : ''}>×</button></div>`).join('');
-      $('#sNames').innerHTML = (T.names || []).map((n, i) => `<div class="f"><label>Ingang ${i + 1}</label><input type="text" data-ni="${i}" maxlength="20" value="${esc(n)}"></div>`).join('');
+      setH($('#sPeople'), (people || []).map(([n, f], i) => `<div class="prow ${i === T.pcur ? 'cur' : ''}"><b>${i + 1}</b><input type="text" data-pi="${i}" data-pf="0" maxlength="40" placeholder="Naam" value="${esc(n)}"><input type="text" data-pi="${i}" data-pf="1" maxlength="60" placeholder="Functie" value="${esc(f)}"><button data-pdel="${i}" ${people.length < 2 ? 'disabled' : ''}>×</button></div>`).join(''));
+      setH($('#sNames'), (T.names || []).map((n, i) => `<div class="f"><label>Ingang ${i + 1}</label><input type="text" data-ni="${i}" maxlength="20" value="${esc(n)}"></div>`).join(''));
       document.querySelectorAll('#vSet [data-sk]').forEach((el) => { const v = c[el.dataset.sk]; if (v != null && el !== document.activeElement && !el.classList.contains('zpend') && !(Date.now() - (pend[el.dataset.sk] || 0) < 2500)) el.value = v; });
     }
     const fmtV = (k, v) => (k === 'size' || k === 'opacity' ? Math.round(v * 100) + '%' : k === 'master' ? (v > 0 ? '+' : '') + v + ' dB' : v);
@@ -606,17 +608,17 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     if (!T) return;
     renderSet(); renderMore();
     busBtns('pgm', T.bus.pgm, 'pgm'); busBtns('pvw', T.bus.pvw, 'pvw');
-    $('#keys').innerHTML = KEYS.map(([k, n]) => `<button data-k="${k}" class="${T.keyers[k] ? 'on' : ''}">${n}</button>`).join('');
-    $('#macros').innerHTML = (T.macros || []).map((m, i) => `<button data-m="${i}" class="${m ? '' : 'empty'}">M${i + 1}<small>${esc(m || 'leeg')}</small></button>`).join('');
-    $('#styles').innerHTML = STYLES.map(([k, n]) => `<button data-st="${k}" class="${T.style === k ? 'on' : ''}">${n}</button>`).join('');
+    setH($('#keys'), KEYS.map(([k, n]) => `<button data-k="${k}" class="${T.keyers[k] ? 'on' : ''}">${n}</button>`).join(''));
+    setH($('#macros'), (T.macros || []).map((m, i) => `<button data-m="${i}" class="${m ? '' : 'empty'}">M${i + 1}<small>${esc(m || 'leeg')}</small></button>`).join(''));
+    setH($('#styles'), STYLES.map(([k, n]) => `<button data-st="${k}" class="${T.style === k ? 'on' : ''}">${n}</button>`).join(''));
     { const b = $('#ptB'); if (b) { b.classList.toggle('pt', !!T.pt); b.textContent = T.pt ? 'PREV TRANS AAN · overgang alleen op preview' : 'PREV TRANS'; } tbv.classList.toggle('pt', !!T.pt); }
-    $('#rates').innerHTML = RATES.map((r) => `<button data-r="${r}" class="${T.rate === r ? 'on' : ''}">${String(r).replace('.', ',')} s</button>`).join('');
+    setH($('#rates'), RATES.map((r) => `<button data-r="${r}" class="${T.rate === r ? 'on' : ''}">${String(r).replace('.', ',')} s</button>`).join(''));
     const ppl = T.people || [];
-    $('#people').innerHTML = ppl.length ? ppl.map(([n, f], i) => `<div class="person"><button data-p="${i}" class="${i === T.pcur ? 'on' : ''}">${i + 1}  ${esc(n || '(leeg)')}<small>${esc(f || '')}</small></button><button class="p2 ${i === T.pcur2 ? 'on' : ''}" data-p2="${i}" ${i === T.pcur ? 'disabled' : ''} aria-label="Als tweede naam erbij">+2</button><button class="lv ${i === T.pcur && T.keyers.dsk1 ? 'live' : ''}" data-pl="${i}">LIVE</button></div>`).join('') : '<div class="none">Voeg presentatoren toe op de regie bij Graphics › Naambalk</div>';
+    setH($('#people'), ppl.length ? ppl.map(([n, f], i) => `<div class="person"><button data-p="${i}" class="${i === T.pcur ? 'on' : ''}">${i + 1}  ${esc(n || '(leeg)')}<small>${esc(f || '')}</small></button><button class="p2 ${i === T.pcur2 ? 'on' : ''}" data-p2="${i}" ${i === T.pcur ? 'disabled' : ''} aria-label="Als tweede naam erbij">+2</button><button class="lv ${i === T.pcur && T.keyers.dsk1 ? 'live' : ''}" data-pl="${i}">LIVE</button></div>`).join('') : '<div class="none">Voeg presentatoren toe op de regie bij Graphics › Naambalk</div>');
     const z = T.zaal || {};
-    $('#zaal').innerHTML = zOrder().map(([k, n]) => `<button data-zs="${k}" class="zt ${zEdit ? (zPick === k ? 'pick' : '') : z.scene === k ? 'on' : ''}"><img src="thumbs/${k}.jpg" alt="" loading="lazy" decoding="async"><span>${n}</span>${T && T.zn && T.zn[k] ? `<em>📝 ${esc(T.zn[k])}</em>` : ''}</button>`).join('');
+    { const zh = zOrder().map(([k, n]) => `<button data-zs="${k}" class="zt ${zEdit ? (zPick === k ? 'pick' : '') : z.scene === k ? 'on' : ''}"><img src="thumbs/${k}.jpg" alt="" decoding="async"><span>${n}</span>${T && T.zn && T.zn[k] ? `<em>📝 ${esc(T.zn[k])}</em>` : ''}</button>`).join(''); if (zh !== zLastHtml) { $('#zaal').innerHTML = zh; zLastHtml = zh; } }
     { const ob = $('#zOef'); ob.classList.toggle('pgm', !!z.oefen); ob.textContent = z.oefen ? '● OEFENMODUS AAN' : 'OEFENMODUS'; } $('#zaal').classList.toggle('edit', zEdit); $('#zordBar').hidden = zEdit; $('#zordEdit').hidden = !zEdit;
-    $('#zloc').innerHTML = z.scene === 'live' ? ZL.map((n, i) => `<button data-zl="${i}" class="${z.loc === i ? 'on' : ''}">${n}</button>`).join('') : '';
+    setH($('#zloc'), z.scene === 'live' ? ZL.map((n, i) => `<button data-zl="${i}" class="${z.loc === i ? 'on' : ''}">${n}</button>`).join('') : '');
     $('#zprins').hidden = z.scene !== 'prins';
     document.body.classList.toggle('paired', $('#wait').hidden);
     { const pb = $('#pbTap'), on = z.scene === 'prins' && !!z.pman && (z.ptap || 0) < 11; pb.hidden = !on; pb.textContent = `★ PUNT ${(z.ptap || 0) + 1}`; $('#phoneBar').classList.toggle('p3', on); }
@@ -624,17 +626,17 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     { const n = z.ptap || 0; $('#zptap').hidden = !z.pman; $('#zTap').textContent = n >= 11 ? '★ ALLE 11 PUNTEN' : `★ PUNT ${n + 1}  ·  ${n}/11`; $('#zTap').disabled = n >= 11; $('#zTapB').disabled = !n || n >= 11; }
     if (document.activeElement !== $('#zName')) $('#zName').value = z.pname || '';
     const sc = T.scenes || [];
-    $('#scenes').innerHTML = sc.length ? sc.map((n) => `<button data-sc="${esc(n)}">${esc(n)}</button>`).join('') : '<div class="none" style="grid-column:1/-1">Nog geen scènes</div>';
+    setH($('#scenes'), sc.length ? sc.map((n) => `<button data-sc="${esc(n)}">${esc(n)}</button>`).join('') : '<div class="none" style="grid-column:1/-1">Nog geen scènes</div>');
     if (!tbDrag && Date.now() - tbHold > 600) { tTop = T.tTop !== false; tP = T.prog || 0; tbDraw(); }
     $('#ctTime').textContent = mmss(T.ct || 0);
     if (Date.now() - ctHold > 1500 && T.ctMins) { ctm.value = T.ctMins; $('#ctMinsV').textContent = T.ctMins + ' min'; }
     const vids = T.vids || [];
-    $('#vids').innerHTML = vids.length ? vids.map(([i, n, pl, rem]) => `<div class="vrow"><b>${i + 1} ${esc(n)}<small>${rem ? '-' + mmss(rem) : ''}</small></b><button data-vi="${i}" data-vc="${pl ? 'pause' : 'play'}" class="${pl ? 'on' : ''}">${pl ? 'PAUZE' : '▶ SPEEL'}</button><button data-vi="${i}" data-vc="rewind">⏮ BEGIN</button><button data-vi="${i}" data-vc="loop">HERHAAL</button><button data-bus="pvw" data-s="${i}">PVW</button></div>`).join('') : '<div class="none">Nog geen video-ingang. Kies hieronder een video en een ingang.</div>';
+    setH($('#vids'), vids.length ? vids.map(([i, n, pl, rem]) => `<div class="vrow"><b>${i + 1} ${esc(n)}<small>${rem ? '-' + mmss(rem) : ''}</small></b><button data-vi="${i}" data-vc="${pl ? 'pause' : 'play'}" class="${pl ? 'on' : ''}">${pl ? 'PAUZE' : '▶ SPEEL'}</button><button data-vi="${i}" data-vc="rewind">⏮ BEGIN</button><button data-vi="${i}" data-vc="loop">HERHAAL</button><button data-bus="pvw" data-s="${i}">PVW</button></div>`).join('') : '<div class="none">Nog geen video-ingang. Kies hieronder een video en een ingang.</div>');
     const med = T.media || [], selM = $('#vMedia'), selI = $('#vIn');
     if (document.activeElement !== selM && document.activeElement !== selI) {
       const keepM = selM.value, keepI = selI.value;
-      selM.innerHTML = med.length ? med.map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('') : '<option value="">Geen video\'s op de Mac</option>';
-      selI.innerHTML = (T.names || []).map((n, i) => `<option value="${i}">${i + 1} ${esc(n)}</option>`).join('');
+      setH(selM, med.length ? med.map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('') : '<option value="">Geen video\'s op de Mac</option>');
+      setH(selI, (T.names || []).map((n, i) => `<option value="${i}">${i + 1} ${esc(n)}</option>`).join(''));
       if (keepM) selM.value = keepM; if (keepI) selI.value = keepI;
     }
     $('#ftb').classList.toggle('on', !!T.ftb);
