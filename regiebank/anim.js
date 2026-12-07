@@ -430,6 +430,9 @@
       b.rect(196, 940, 236, 1080); b.spire(216, 50, 940, 868); b.rect(300, 940, 340, 1080); b.spire(320, 50, 940, 868); b.rect(232, 965, 304, 1080); b.crenel(232, 304, 965, 12, 7);
       // huizen in het dal
       b.houses(352, 760, 1080, 3); b.houses(1200, 1960, 1080, 17);
+      // station Valkenburg (oudste station van Nederland): neogotisch met middentoren
+      b.rect(20, 990, 180, 1080); b.gable(16, 100, 992, 950); b.gable(100, 184, 992, 950); b.rect(84, 920, 116, 1000); b.spire(100, 40, 920, 868); b.rect(98, 846, 102, 870);
+      b.houses(862, 990, 1080, 9);
       // Grendelpoort: vierkante toren met tentdak
       b.rect(790, 905, 860, 1080); b.poly(782, 905, 825, 845, 868, 905); b.rect(823, 815, 827, 848);
       // Sint-Nicolaaskerk
@@ -441,6 +444,8 @@
       b.houses(0, 1920, 1010, 71, true); g.fill(); g.beginPath();
       // Maasbrug
       b.rect(-10, 978, 470, 998); for (let i = 0; i < 5; i++) { const x0 = 20 + i * 100; b.rect(x0, 998, x0 + 22, 1080); b.poly(x0 + 22, 998, x0 + 22, 1022, x0 + 100, 1022, x0 + 100, 998); } for (let i = 0; i < 9; i++) b.rect(10 + i * 52, 950, 14 + i * 52, 978);
+      // woonblokken aan de Maasboulevard achter de brug
+      b.rect(30, 870, 150, 950); b.rect(168, 892, 300, 950); b.rect(318, 860, 452, 950); b.rect(60, 856, 90, 872); b.rect(360, 846, 400, 862);
       // stadhuis
       b.rect(560, 902, 900, 1080); b.poly(552, 904, 600, 818, 860, 818, 908, 904);
       for (const x of [645, 730, 815]) { b.rect(x - 15, 838, x + 15, 872); b.gable(x - 18, x + 18, 838, 814); }
@@ -474,6 +479,7 @@
       // Kritzraedthuis (vakwerk) met overstek
       b.rect(1324, 960, 1456, 1080); b.rect(1316, 916, 1464, 962); b.gable(1310, 1470, 918, 832);
       b.houses(1480, 1960, 1080, 59);
+      b.houses(0, 166, 1080, 5); b.houses(666, 772, 1080, 77);
       g.fill();
     },
     /* Maastricht: Sint-Servaasbrug, Onze-Lieve-Vrouwebasiliek, Sint-Janskerk (rode toren), Sint-Servaasbasiliek, stadhuis, Helpoort, Mooswief */
@@ -497,6 +503,12 @@
       b.rect(1690, 950, 1810, 1080); b.crenel(1690, 1810, 950, 12, 9); b.rect(1680, 902, 1716, 1080); b.spire(1698, 42, 902, 846); b.rect(1784, 902, 1820, 1080); b.spire(1802, 42, 902, 846);
       // Mooswief
       b.circ(1872, 1012, 9); b.poly(1858, 1080, 1864, 1024, 1880, 1024, 1886, 1080); b.poly(1880, 1030, 1900, 1040, 1898, 1048, 1878, 1040);
+      // Wyck achter de brug: Sint-Martinuskerk met spitse toren en een rij huizen
+      b.rect(150, 780, 192, 962); b.spire(171, 46, 780, 676); b.rect(169, 652, 173, 678); b.rect(192, 880, 330, 962); b.gable(188, 334, 882, 836); b.houses(340, 650, 962, 23);
+      // Bonnefantenmuseum met de raketkoepel
+      b.rect(0, 900, 132, 962); b.rect(40, 820, 88, 900); g.moveTo(40, 822); g.bezierCurveTo(40, 730, 88, 730, 88, 822); g.closePath();
+      // huizen in de gaten tussen de kerken
+      b.houses(866, 942, 1080, 41); b.houses(1346, 1420, 1080, 61); b.houses(1612, 1680, 1080, 83);
       g.fill();
     },
     /* Baek (Beek): brug met boog, gebouw met schuin dak, Sint-Martinuskerk, de Pottentaot, Asta, verkeerstoren en hangar */
@@ -530,11 +542,15 @@
       b.arch(254, 990, 28, 90); b.wins(204, 980, 2, 2, 20, 50, 8, 18, true); b.wins(308, 980, 2, 2, 20, 50, 8, 18, true);
       b.circ(825, 935, 12); b.arch(812, 1010, 26, 70); b.wins(1004, 900, 2, 3, 18, 40, 8, 22, true); b.wins(1060, 990, 6, 1, 22, 0, 10, 50, true); b.circ(1118, 940, 10);
       b.rect(1480, 668, 1520, 676); b.houseWins(352, 760, 1080, 3); b.houseWins(1200, 1960, 1080, 17);
+      b.wins(36, 1010, 6, 2, 24, 34, 10, 18, true); b.arch(90, 1030, 20, 50); b.circ(100, 940, 8); b.houseWins(862, 990, 1080, 9);
+ b.wins(1238, 990, 6, 1, 26, 0, 8, 20, false); b.wins(1492, 700, 1, 5, 0, 26, 8, 12);
     },
     (g, b) => { // Venlo
       b.wins(578, 920, 8, 3, 40, 52, 16, 30); b.wins(530, 830, 2, 5, 22, 50, 10, 22); b.wins(894, 830, 2, 5, 22, 50, 10, 22); b.arch(764, 980, 32, 50);
       b.wins(1166, 720, 2, 2, 28, 80, 16, 58, true); b.circ(1190, 652, 16); b.wins(1182, 586, 2, 1, 12, 0, 6, 26, true); b.wins(1252, 940, 5, 1, 48, 0, 14, 80, true); b.circ(1350, 860, 14);
       b.houseWins(960, 1110, 1080, 31); b.houseWins(1490, 1960, 1080, 47);
+      b.wins(40, 882, 8, 3, 14, 22, 6, 12); b.wins(178, 902, 9, 2, 14, 22, 6, 12); b.wins(328, 872, 9, 3, 14, 22, 6, 12);
+      b.wins(620, 846, 6, 1, 22, 0, 10, 16, true); b.wins(1160, 960, 2, 2, 58, 50, 10, 30, true);
     },
     (g, b) => { // Sittard
       b.wins(190, 940, 5, 2, 44, 60, 16, 34, true); b.circ(290, 870, 14); b.wins(254, 834, 4, 1, 22, 0, 10, 22, true); b.wins(408, 780, 2, 3, 16, 60, 8, 30, true);
@@ -545,6 +561,8 @@
       g.moveTo(1324, 1020); g.lineTo(1456, 1020); g.moveTo(1316, 940); g.lineTo(1464, 940); for (let i = 0; i < 5; i++) { g.moveTo(1324 + i * 26.4, 962); g.lineTo(1324 + (i + 1) * 26.4, 1020); g.moveTo(1316 + i * 29.6, 918); g.lineTo(1316 + (i + 1) * 29.6, 962); }
       g.moveTo(1340, 900); g.lineTo(1440, 900); g.moveTo(1390, 840); g.lineTo(1390, 918); g.stroke(); g.beginPath();
       b.houseWins(1480, 1960, 1080, 59);
+      b.houseWins(0, 166, 1080, 5); b.houseWins(666, 772, 1080, 77); b.wins(606, 950, 3, 3, 18, 40, 8, 18, true); b.wins(460, 1010, 9, 1, 20, 0, 6, 10);
+      b.wins(786, 960, 1, 2, 0, 50, 10, 30, true); b.wins(1336, 980, 5, 2, 24, 50, 10, 28);
     },
     (g, b) => { // Maastricht
       b.wins(706, 820, 6, 3, 24, 70, 10, 34, true); b.arch(752, 1010, 36, 70);
@@ -552,6 +570,9 @@
       b.wins(1176, 790, 2, 4, 18, 60, 10, 30, true); b.wins(1304, 790, 2, 4, 18, 60, 10, 30, true); b.circ(1255, 800, 18); b.arch(1236, 990, 38, 90);
       b.wins(1432, 940, 9, 2, 20, 56, 10, 30); b.circ(1515, 856, 10);
       b.arch(1732, 1000, 36, 80); b.wins(1690, 920, 2, 3, 16, 50, 6, 20, true); b.wins(1794, 920, 2, 3, 16, 50, 6, 20, true);
+      b.wins(160, 800, 2, 4, 14, 40, 6, 22, true); b.circ(171, 760, 8); b.wins(206, 900, 5, 1, 24, 0, 10, 40, true); b.houseWins(340, 650, 962, 23);
+      b.wins(8, 912, 2, 2, 14, 24, 6, 12); b.wins(96, 912, 2, 2, 14, 24, 6, 12); b.wins(50, 830, 3, 3, 12, 22, 5, 12);
+      b.houseWins(866, 942, 1080, 41); b.houseWins(1346, 1420, 1080, 61); b.houseWins(1612, 1680, 1080, 83);
     },
     (g, b) => { // Baek
       b.wins(752, 780, 2, 3, 30, 60, 12, 40, true); b.circ(775, 724, 14); b.wins(832, 930, 5, 1, 44, 0, 12, 80, true); b.circ(930, 850, 14);
