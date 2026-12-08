@@ -1260,10 +1260,83 @@ function drawTitle(x, w, h, a) {
   if (p2 && (p2.name || p2.sub)) { titleBox(x, w, h, a, d.name, d.sub, 'left'); titleBox(x, w, h, a, p2.name, p2.sub, 'right'); return; }
   titleBox(x, w, h, a, d.name, d.sub, d.pos);
 }
+/* ---- huisstijl Baek: alle balkjes komen met dezelfde beweging (logo-rondje ploft, balk veegt open, tekst schuift in) ---- */
+const GC = { r: '#c0402a', dk: '#7a2418', cr: '#fbf3e6', gold: '#f2b632', ink: '#2b2b2b' };
+const gHuis = () => (S.dsk1.gs || 'baek') === 'baek';
+const gSeg = (a, p, q) => clamp((a - p) / (q - p), 0, 1);
+const gE = (k) => 1 - Math.pow(1 - k, 3);
+const gBack = (k) => { const c = 1.9; return k <= 0 ? 0 : k >= 1 ? 1 : 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+function gBadge(x, k, cx, cy, r) {
+  if (k <= 0) return; const sp = gBack(k);
+  x.save(); x.translate(cx, cy); x.rotate((1 - gE(k)) * -2.4); x.scale(sp, sp);
+  x.fillStyle = GC.cr; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill();
+  x.strokeStyle = GC.gold; x.lineWidth = r * 0.12; x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke();
+  try { window.ZaalAnim?.logoMark?.(x, 0, 0, r * 1.7); } catch (e) { /* */ }
+  x.restore();
+}
+function titleBaek(x, w, h, a, name, sub, pos) {
+  const s = sc(w);
+  x.font = `700 ${48 * s}px ${FONT}`; const nw = x.measureText(name).width;
+  x.font = `600 ${27 * s}px ${FONT}`; const sw = x.measureText(sub.toUpperCase()).width + sub.length * 3 * s;
+  const r = 62 * s, nh = 78 * s, shh = sub ? 44 * s : 0, bw = Math.min(Math.max(nw, sw) + 70 * s, w * 0.46), tw = r * 2 + bw - r * 0.6;
+  const bx = pos === 'center' ? (w - tw) / 2 : pos === 'right' ? w - tw - 80 * s : 80 * s;
+  const by = h - nh - shh - (S.ticker.a > 0 ? 110 : 64) * s, cx = bx + r, cy = by + (nh + shh) / 2, px = bx + r * 1.4;
+  const kB = gSeg(a, 0, 0.45), kP = gE(gSeg(a, 0.2, 0.7)), kS = gE(gSeg(a, 0.4, 0.85)), kT = gE(gSeg(a, 0.5, 1));
+  x.save();
+  if (kP > 0) { const g = x.createLinearGradient(px, by, px, by + nh); g.addColorStop(0, '#d24a30'); g.addColorStop(1, GC.dk);
+    x.save(); x.beginPath(); x.rect(px, by - 4 * s, bw * kP, nh + shh + 8 * s); x.clip();
+    x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 18 * s; x.fillStyle = g; x.fillRect(px, by, bw, nh); x.shadowColor = 'transparent';
+    x.fillStyle = GC.gold; x.fillRect(px, by + nh - 4 * s, bw, 4 * s);
+    if (sub && kS > 0) { x.fillStyle = GC.cr; x.fillRect(px, by + nh, bw * kS, shh); }
+    x.globalAlpha = kT; x.textAlign = 'left'; x.textBaseline = 'middle'; const ox = (1 - kT) * -30 * s;
+    x.fillStyle = '#fff'; x.font = `700 ${48 * s}px ${FONT}`; x.fillText(name, px + r * 0.75 + ox, by + nh / 2 + 2 * s, bw - r - 20 * s);
+    if (sub) { x.fillStyle = GC.dk; x.font = `600 ${27 * s}px ${FONT}`; x.letterSpacing = `${3 * s}px`; x.fillText(sub.toUpperCase(), px + r * 0.75 + ox, by + nh + shh / 2 + 1 * s, bw - r - 20 * s); x.letterSpacing = '0px'; }
+    x.restore(); }
+  gBadge(x, kB, cx, cy, r);
+  x.restore();
+}
+function tickerBaek(x, w, h, a, t) {
+  const d = S.ticker, s = sc(w), bh = 56 * s, by = h - bh, k = gE(gSeg(a, 0, 0.6)), kT = gSeg(a, 0.4, 1), r = 40 * s;
+  x.save(); x.beginPath(); x.rect(0, by - r, w * k, bh + r); x.clip();
+  const g = x.createLinearGradient(0, by, 0, h); g.addColorStop(0, '#a83420'); g.addColorStop(1, GC.dk); x.fillStyle = g; x.fillRect(0, by, w, bh);
+  x.fillStyle = GC.gold; x.fillRect(0, by, w, 4 * s);
+  x.save(); x.beginPath(); x.rect(r * 2.4, by, w, bh); x.clip(); x.globalAlpha = kT;
+  x.font = `600 ${27 * s}px ${FONT}`; x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.textAlign = 'left';
+  const txt = d.text + '   •   ', tw = x.measureText(txt).width || 1;
+  for (let X = -((t * d.speed * s) % tw); X < w; X += tw) x.fillText(txt, X + r * 2.6, by + bh / 2 + 2 * s);
+  x.restore(); x.restore();
+  gBadge(x, gSeg(a, 0, 0.45), r * 1.3, by + bh / 2 - 6 * s, r);
+}
+function countBaek(x, w, h, a) {
+  const s = sc(w), bw = 400 * s, bh = 170 * s, bx = (w - bw) / 2, by = h - bh - 80 * s, k = gBack(gSeg(a, 0.1, 0.7)), kT = gSeg(a, 0.5, 1);
+  x.save(); x.translate(w / 2, by + bh / 2); x.scale(k, k); x.translate(-w / 2, -(by + bh / 2));
+  if (k > 0) { x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 20 * s; x.fillStyle = GC.cr; x.fillRect(bx, by, bw, bh); x.shadowColor = 'transparent';
+    x.fillStyle = GC.r; x.fillRect(bx, by, bw, 50 * s); x.fillStyle = GC.gold; x.fillRect(bx, by + 50 * s, bw, 4 * s);
+    x.globalAlpha = kT; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#fff'; x.font = `700 ${26 * s}px ${FONT}`; x.letterSpacing = `${3 * s}px`; x.fillText(String(S.count.label || '').toUpperCase(), w / 2 + 20 * s, by + 27 * s, bw - 110 * s); x.letterSpacing = '0px';
+    x.fillStyle = GC.dk; x.font = `600 ${78 * s}px "IBM Plex Mono", ui-monospace, monospace`; x.fillText(mmss(countRemain()), w / 2, by + 114 * s); }
+  x.restore();
+  gBadge(x, gSeg(a, 0, 0.45), bx + 6 * s, by + 6 * s, 44 * s);
+}
+function brbBaek(x, w, h, a) {
+  const s = sc(w), d = S.brb, k = gE(gSeg(a, 0, 0.7)), kT = gE(gSeg(a, 0.45, 1)), cx = w / 2, cy = h / 2, t = Date.now() / 1000, D = Math.hypot(w, h) / 2;
+  x.save(); x.beginPath(); x.arc(cx, cy, D * k, 0, 7); x.clip();
+  const g = x.createRadialGradient(cx, cy * 0.8, 0, cx, cy, D); g.addColorStop(0, '#d9532f'); g.addColorStop(0.6, GC.r); g.addColorStop(1, GC.dk); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.save(); x.translate(cx, cy * 0.7); x.rotate(t * 0.08); x.fillStyle = 'rgba(242,182,50,.12)';
+  for (let i = 0; i < 18; i++) { x.rotate(Math.PI / 9); x.beginPath(); x.moveTo(0, 0); x.lineTo(D * 2, -D * 0.12); x.lineTo(D * 2, D * 0.12); x.closePath(); x.fill(); } x.restore();
+  x.restore();
+  gBadge(x, gSeg(a, 0.25, 0.75), cx, h * 0.33, 130 * s);
+  x.save(); x.globalAlpha = kT; x.textAlign = 'center'; x.textBaseline = 'middle'; const oy = (1 - kT) * 30 * s;
+  x.fillStyle = GC.cr; x.font = `${88 * s}px "Ultra", Georgia, serif`; x.fillText(d.title, cx, h * 0.6 + oy, w * 0.9);
+  x.fillStyle = GC.gold; x.fillRect(cx - 120 * s, h * 0.6 + 62 * s + oy, 240 * s, 5 * s);
+  x.fillStyle = '#fff'; x.font = `600 ${32 * s}px ${FONT}`; x.fillText(d.sub, cx, h * 0.6 + 110 * s + oy, w * 0.9);
+  x.restore();
+}
 function titleBox(x, w, h, a, name, sub, pos) {
   const d = S.dsk1;
   name = name || ''; sub = sub || '';
   if (!name && !sub) return;
+  if (gHuis()) { titleBaek(x, w, h, a, name, sub, pos); return; }
   const s = sc(w);
   x.save(); x.globalAlpha = a;
   x.font = `700 ${46 * s}px ${FONT}`; const nw = x.measureText(name).width;
@@ -1288,6 +1361,7 @@ function drawLogo(x, w, h, a) {
 function drawTicker(x, w, h, a, t) {
   const d = S.ticker;
   if (a <= 0 || !d.text) return;
+  if (gHuis()) { tickerBaek(x, w, h, a, t); return; }
   const s = sc(w), bh = 52 * s, by = h - bh;
   x.save(); x.globalAlpha = a;
   x.fillStyle = 'rgba(10,10,10,.92)'; x.fillRect(0, by, w, bh);
@@ -1436,6 +1510,7 @@ async function restorePres() {
 function countRemain() { const c = S.count; return c.running ? Math.max(0, (c.end - Date.now()) / 1000) : c.remain; }
 function drawCount(x, w, h, a) {
   if (a <= 0) return;
+  if (gHuis()) { countBaek(x, w, h, a); return; }
   const s = sc(w), bw = 360 * s, bh = 150 * s, bx = (w - bw) / 2, by = h - bh - 80 * s;
   x.save(); x.globalAlpha = a;
   x.fillStyle = 'rgba(12,12,12,.9)'; x.fillRect(bx, by, bw, bh);
@@ -1447,6 +1522,7 @@ function drawCount(x, w, h, a) {
 }
 function drawBrb(x, w, h, a) {
   if (a <= 0) return;
+  if (gHuis()) { brbBaek(x, w, h, a); return; }
   const s = sc(w), d = S.brb;
   x.save(); x.globalAlpha = a;
   x.fillStyle = d.bg; x.fillRect(0, 0, w, h);
@@ -1510,7 +1586,7 @@ function zNextTick() {
   const now = Date.now();
   if (z.scene === 'elfelf') { const [hh, mm] = String(z.tgt || '14:11').split(/[:.]/).map((n) => +n || 0), tg = new Date(now); tg.setHours(hh, mm, 0, 0); el = (now - tg.getTime()) / 1000; if (r.sec == null) sec = 4; }
   else if (z.scene === 'prins' && z.pman) { const tp = Array.isArray(z.ptap) ? z.ptap : []; if (tp.length < 11) return; el = (now - tp[10]) / 1000; if (r.sec == null) sec = 4; }
-  else el = (now - z.t0) / 1000;
+  else el = (now - z.t0 - (window.ZaalAnim.bumpOf?.(z) ? window.ZaalAnim.BUMP_DELAY : 0)) / 1000;
   if (el < sec) return;
   live.znDone = z.t0;
   const from = z.scene; zaalGo(r.next);
@@ -1856,7 +1932,7 @@ function auto() {
   if (S.prog === 0) onAirStart(S.pvw);
   S.auto = true; $('#autoBtn').classList.add('lit');
 }
-function setKeyer(k, on) { if (S[k].on !== on) logEv(`${KEYER_NAMES[k]} ${on ? 'aan' : 'uit'}`); S[k].on = on; if (k === 'count' && on && !S.count.running && S.count.remain > 0) countStart(); renderKeys(); sendTally(); }
+function setKeyer(k, on) { if (S[k].on !== on) { logEv(`${KEYER_NAMES[k]} ${on ? 'aan' : 'uit'}`); if (['dsk1', 'ticker', 'count', 'brb'].includes(k) && gHuis() && S.dsk1.gsnd !== '0') window.RegieSfx?.gfx?.(on); } S[k].on = on; if (k === 'count' && on && !S.count.running && S.count.remain > 0) countStart(); renderKeys(); sendTally(); }
 
 /* ---------- central action dispatcher (macros record from here) ---------- */
 const ACTIONS = {
@@ -2791,6 +2867,8 @@ function renderKeysPane() {
     </div>`).join('')}</div>
     <div class="row"><button class="sbtn" data-padd>+ Presentator</button></div>
     <div class="row"><label>Plaats</label>${[['left', 'Links'], ['center', 'Midden'], ['right', 'Rechts']].map(([v, n]) => `<button class="sbtn ${d1.pos === v ? 'on' : ''}" data-tpos="${v}">${n}</button>`).join('')}<input type="color" data-f="accent" value="${esc(d1.accent)}" aria-label="Accentkleur"></div>
+    <div class="row"><label>Huisstijl</label>${[['baek', 'Baek (rood, logo)'], ['klassiek', 'Klassiek (zwart)']].map(([v, n]) => `<button class="sbtn ${(d1.gs || 'baek') === v ? 'on' : ''}" data-gs="${v}">${n}</button>`).join('')}<button class="sbtn ${d1.gsnd !== '0' ? 'on' : ''}" data-gsnd="1" title="Woesj + belletje als een balk in of uit beeld gaat">🔔 Geluidje</button></div>
+    <p class="note">Huisstijl geldt voor álle balkjes: naambalk, ticker, aftelklok en pauzescherm komen op dezelfde manier in beeld (logo ploft, balk veegt open), met hetzelfde geluidje.</p>
   </div>
   <div class="card" data-g="dsk2"><h3>Logo ${onBtn('dsk2')}</h3>
     <div class="row">${mediaSel('image', d2.mediaId, 'logomedia', 'Baeker Pottentaote (standaard)')}<span class="sbtn file">Nieuw<input type="file" accept="image/*" data-f="logo"></span></div>
@@ -2909,7 +2987,7 @@ function zaalCard() {
     ${(() => { const sc = window.RegieSfx?.cfg || { on: true, vol: 0.8 }; return `<div class="row sfxrow"><label><input type="checkbox" data-sfxon ${sc.on ? 'checked' : ''}> 🔊 Geluid bij animaties</label><label class="sfxvol">volume <input type="range" min="0" max="100" value="${Math.round(sc.vol * 100)}" data-sfxvol><output>${Math.round(sc.vol * 100)}%</output></label><button class="sbtn" data-sfxtest>Test</button></div>`; })()}
     <details class="ztrbox"${live.ztrOpen ? ' open' : ''}><summary>Overgangen per animatie</summary>
       <div class="ztrlist">${A.SCENES.map(([k, n]) => `<label><span>${esc(n)}</span><select data-ztr="${k}">${A.ZTR.map(([v, l]) => `<option value="${v}" ${A.ZTR_OF(z, k) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>
-      <p class="note">Hoe elke animatie in beeld komt. <b>Overvloeien</b> = zacht (standaard), <b>Witte flits</b> = knal, <b>Confetti-veeg</b> = schuine veeg met confetti, <b>Direct</b> = meteen.</p></details>
+      <p class="note">Hoe elke animatie in beeld komt. <b>Overvloeien</b> = zacht (standaard), <b>Witte flits</b> = knal, <b>Confetti-veeg</b> = schuine veeg met confetti, <b>Bumper</b> = 2 tellen logo-filmpje met whoosh ertussen (handig tussen acts en intermezzo's), <b>Direct</b> = meteen.</p></details>
     <details class="ztrbox"${live.zxOpen ? ' open' : ''} data-zx><summary>Daarna automatisch een andere animatie</summary>
       <div class="zxlist">${A.SCENES.map(([k, n]) => { const r = zNextOf(k); return `<label><span>${esc(n)}</span><select data-zxn="${k}"><option value="">— niets, blijft staan —</option>${A.SCENES.filter(([q]) => q !== k).map(([q, m]) => `<option value="${q}" ${r?.next === q ? 'selected' : ''}>→ ${esc(m)}</option>`).join('')}</select><input type="number" min="0" max="3600" step="0.5" data-zxs="${k}" value="${r && r.sec != null ? r.sec : ''}" placeholder="${ZNEXT_DEF[k] ?? 6}" title="na hoeveel seconden (leeg = als de animatie klaar is)"><small>s</small></label>`; }).join('')}</div>
       <p class="note">Kies per animatie welke animatie er <b>direct daarna</b> vanzelf begint. Het getal is na hoeveel seconden; leeg = zodra de animatie klaar is (grijze waarde). Bij <b>Aftellen 14.11</b> tellen de seconden vanaf 14.11 uur, bij de <b>prins in eigen tempo</b> vanaf het 11e punt. Zelf een andere animatie kiezen stopt de automatische stap. Op de tegel zie je ⏭ wat er daarna komt.</p></details>
@@ -2988,6 +3066,8 @@ keyForm.addEventListener('click', (e) => {
   else if (ds.kc) S.key.kcolor = ds.kc;
   else if (ds.ssl) { S.ss.layout = ds.ssl; renderBuses(); }
   else if (ds.tpos) S.dsk1.pos = ds.tpos;
+  else if (ds.gs) { S.dsk1.gs = ds.gs; logEv(`Huisstijl: ${ds.gs}`); }
+  else if (ds.gsnd) S.dsk1.gsnd = S.dsk1.gsnd === '0' ? '1' : '0';
   else if (ds.person !== undefined) act('person', +ds.person);
   else if (ds.p2 !== undefined) { act('person2', +ds.p2); if (S.dsk1.cur2 >= 0 && !S.dsk1.on) act('on', 'dsk1'); }
   else if (ds.plive !== undefined) { act('person', +ds.plive); if (!S.dsk1.on) act('on', 'dsk1'); }

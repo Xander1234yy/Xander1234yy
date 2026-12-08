@@ -48,6 +48,12 @@
     x.save(); x.globalAlpha *= o.a ?? 1; x.translate(cx, cy); if (o.r) x.rotate(o.r); x.scale(s * (o.sx ?? 1), s);
     x.drawImage(img, sx, sy, sw, sh, -w / 2, -h / 2, w, h); x.restore();
   }
+  /* logo-embleem (ring + kaart) of het hele logo, gecentreerd op (cx,cy) met doorsnede d */
+  function logoMark(x, cx, cy, d, full) {
+    if (!ready()) return;
+    if (full) { const L = d * 0.9; for (const k of ['left', 'right', 'ring', 'map', 'title', 'sub']) part(x, k, cx - L / 2, cy - L / 2, L); return; }
+    const L = d * 0.86 / 0.4405; for (const k of ['ring', 'map']) part(x, k, cx - 0.486 * L, cy - 0.3947 * L, L);
+  }
   function font(px) { return `${px}px ${SLAB}`; }
   /** dikke slab-letters met diepte, zoals in het logo */
   function slab(x, txt, cx, cy, size, col, o = {}) {
@@ -2318,10 +2324,14 @@
     if (st.scene !== 'intro' && st.prev !== 'intro') stopIntro();
     else if (st.scene !== 'intro' && (t - (st.t0 || 0)) > 450) stopIntro();
     if (st.scene !== 'ident' && !(st.prev === 'ident' && (t - (st.t0 || 0)) < 450)) stopIdent();
-    const tc = st.t0 || 0, tr = ZTR_OF(st, st.scene), dur = tr === 'confetti' ? 900 : tr === 'flits' ? 550 : tr === 'cut' ? 1 : 450, fade = (t - tc) / dur;
+    const tc0 = st.t0 || 0, tr = ZTR_OF(st, st.scene), bmp = bumpOf(st), tc = tc0 + (bmp ? BD : 0), dur = tr === 'confetti' ? 900 : tr === 'flits' ? 550 : tr === 'cut' ? 1 : 450, fade = (t - tc) / dur;
     /* tekst aangepast terwijl de animatie loopt: oude tekst zacht laten overvloeien in de nieuwe (animatie loopt gewoon door) */
     const tx = st.tx && t - st.tx.t < 600 && !(st.prev && fade < 1) ? st.tx : null;
-    if (st.prev && fade < 1 && tr === 'flits') {
+    if (bmp && t - tc0 < BUMP) {
+      const k = clamp((t - tc0) / BUMP, 0, 1);
+      if (k < 0.5) scene(x, w, h, t, st, st.prev, st.prevT0 || 0); else scene(x, w, h, t, st, st.scene, tc);
+      bumperFx(x, w, h, t, k);
+    } else if (st.prev && fade < 1 && tr === 'flits') {
       scene(x, w, h, t, st, st.scene, tc);
       x.save(); x.globalAlpha = 1 - eOut(clamp(fade, 0, 1)); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.restore();
     } else if (st.prev && fade < 1 && tr === 'confetti') {
@@ -2345,9 +2355,29 @@
       x.fillStyle = '#fff'; x.font = `700 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${6 * s}px`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('OEFENEN', px + pw / 2, py + ph / 2 + 2 * s); x.restore(); }
   }
   /* overgang per animatie: st.ztr = 'scene:type;scene:type' (type: fade, flits, confetti, cut) */
-  const ZTR = [['fade', 'Overvloeien'], ['flits', 'Witte flits'], ['confetti', 'Confetti-veeg'], ['cut', 'Direct']];
+  const ZTR = [['fade', 'Overvloeien'], ['flits', 'Witte flits'], ['confetti', 'Confetti-veeg'], ['bumper', 'Bumper (logo ertussen)'], ['cut', 'Direct']];
+  /* bumper: kort tussenfilmpje met het draaiende logo; de nieuwe animatie begint pas als de bumper opengaat */
+  const BUMP = 1800, BD = 1250;
+  const bumpOf = (st) => !!(st && st.prev && ZTR_OF(st, st.scene) === 'bumper');
+  function bumperFx(x, w, h, t, k) {
+    const r = k < 0.3 ? eInOut(k / 0.3) : k < 0.7 ? 1 : 1 - eInOut((k - 0.7) / 0.3); if (r <= 0) return;
+    const s = h / 1080, R0 = Math.hypot(w, h) / 2 * r, cx = w / 2, cy = h / 2;
+    x.save(); x.beginPath(); x.arc(cx, cy, R0, 0, 7); x.clip();
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, Math.hypot(w, h) / 2); g.addColorStop(0, '#d9532f'); g.addColorStop(0.6, R); g.addColorStop(1, DK); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    rays(x, cx, cy, Math.hypot(w, h), t * 3, 20, 'rgba(242,182,50,.35)', 0.6);
+    const lk = clamp((k - 0.08) / 0.42, 0, 1), sp = eBack(lk), ang = (1 - eOut(lk)) * -Math.PI * 2, L = h * 0.44, br = L * 0.62;
+    if (lk > 0) { x.save(); x.translate(cx, cy - h * 0.04); x.rotate(ang); x.scale(sp, sp);
+      x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 40 * s; x.fillStyle = CR; x.beginPath(); x.arc(0, 0, br, 0, 7); x.fill(); x.shadowColor = 'transparent';
+      x.strokeStyle = GOLD; x.lineWidth = 10 * s; x.beginPath(); x.arc(0, 0, br + 12 * s, 0, 7); x.stroke();
+      logoMark(x, 0, 0, br * 2, true);
+      x.restore(); }
+    const ta = clamp((k - 0.35) / 0.2, 0, 1) * (k > 0.7 ? 1 - (k - 0.7) / 0.15 : 1);
+    if (ta > 0) { x.save(); x.globalAlpha = clamp(ta, 0, 1); x.fillStyle = CR; x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${14 * s}px`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('JEUGZITTING BAEK', cx + 7 * s, cy + h * 0.33); x.restore(); }
+    x.restore();
+    x.save(); x.strokeStyle = GOLD; x.lineWidth = 14 * s; x.beginPath(); x.arc(cx, cy, R0, 0, 7); x.stroke(); x.restore();
+  }
   function ZTR_OF(st, sc) { const m = String(st.ztr || '').split(';').map((p) => p.split(':')).find((p) => p[0] === sc); return m && ZTR.some((z) => z[0] === m[1]) ? m[1] : 'fade'; }
   /* voor de geluiden (sfx.js): dezelfde animatietijd als het beeld, ook bij de prins in eigen tempo */
-  const uOf = (st, t) => { const u = (t - (st.t0 || 0)) / 1000; return st.scene === 'prins' && st.pman && Array.isArray(st.ptap) ? manU(st.ptap, t, u) : u; };
-  window.ZaalAnim = { draw, SCENES, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot };
+  const uOf = (st, t) => { const u = (t - (st.t0 || 0) - (bumpOf(st) ? BD : 0)) / 1000; return st.scene === 'prins' && st.pman && Array.isArray(st.ptap) ? manU(st.ptap, t, u) : u; };
+  window.ZaalAnim = { draw, SCENES, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, bumpOf, BUMP_DELAY: BD, logoMark };
 })();

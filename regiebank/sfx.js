@@ -267,5 +267,24 @@
     try { SCORE[scene](P, { scene, ...st }, window.ZaalAnim.rnd, E, X); } finally { ({ ac, master, bus, noiseBuf } = keep); }
     return oc.startRendering();
   }
-  window.RegieSfx = { get cfg() { return { ...cfg, mute: { ...cfg.mute } }; }, isMuted, setMute, setOn, setVol, test, SCORE: Object.keys(SCORE), _S: S, _ctx: ctx, _score: SCORE, renderScore };
+  /* huisstijl: vast geluidje als een graphic (naambalk, lichtkrant, aftelklok, pauzescherm) in of uit beeld gaat */
+  function gfx(on) {
+    if (!cfg.on || cfg.mute.gfx) return; const c = ctx(); if (!c || c.state !== 'running' || !master) return;
+    const t = c.currentTime + 0.01;
+    if (on) { noise(t, 0.32, { vol: 0.12, f: 400, f2: 4200, q: 1.4, a: 0.2, out: master }); tone(t + 0.2, 1568, 0.5, { vol: 0.07, out: master }); tone(t + 0.2, 2349, 0.35, { vol: 0.035, out: master }); }
+    else noise(t, 0.28, { vol: 0.08, f: 3200, f2: 350, q: 1.4, a: 0.12, out: master });
+  }
+  /* bumper tussen twee animaties (zaal-tv-overgang 'Bumper'): whoosh, knal, en een whoosh bij het openen */
+  let lastBump = 0;
+  function bumpTick() {
+    if (!cfg.on || cfg.mute.bumper) return; const st = window.regiebankZaal; if (!st || !st.t0 || !window.regiebankZaalLive) return;
+    if (st.t0 === lastBump || !window.ZaalAnim?.bumpOf?.(st)) return;
+    lastBump = st.t0; if (Date.now() - st.t0 > 400) return;
+    const c = ctx(); if (!c || c.state !== 'running' || !master) return; const t = c.currentTime + 0.01, o = { out: master };
+    noise(t, 0.5, { vol: 0.16, f: 300, f2: 3800, q: 1.5, a: 0.35, ...o }); tone(t + 0.42, 70, 0.6, { vol: 0.35, f2: 40, ...o }); noise(t + 0.42, 0.5, { vol: 0.1, f: 5000, q: 0.5, ...o });
+    tone(t + 0.55, 1046, 0.5, { vol: 0.06, ...o }); tone(t + 0.62, 1568, 0.5, { vol: 0.05, ...o });
+    noise(t + 1.15, 0.45, { vol: 0.13, f: 3500, f2: 400, q: 1.5, a: 0.25, ...o });
+  }
+  setInterval(bumpTick, 40);
+  window.RegieSfx = { get cfg() { return { ...cfg, mute: { ...cfg.mute } }; }, isMuted, setMute, setOn, setVol, test, SCORE: Object.keys(SCORE), _S: S, _ctx: ctx, _score: SCORE, renderScore, gfx };
 })();
