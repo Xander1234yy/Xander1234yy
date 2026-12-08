@@ -524,10 +524,17 @@
       g.fill(); g.save(); g.translate(1135 - 260 * 0.42, 1036 - 940 * 0.42); g.scale(0.42, 0.42); potShape(g); g.restore(); g.beginPath();
       // Asta: hoog blok met schuin dak
       b.poly(1196, 1080, 1196, 926, 1336, 872, 1336, 1080);
-      // Sint-Martinuskerk
-      b.rect(730, 940, 820, 1080); b.rect(740, 760, 810, 1080); b.rect(748, 700, 802, 762); b.spire(775, 62, 700, 516); b.rect(773, 490, 777, 518);
-      for (const cx of [746, 804]) b.spire(cx, 14, 702, 668);
-      b.rect(810, 882, 1050, 1080); b.gable(806, 1054, 884, 818); b.dome(1050, 1080, 70); for (let i = 0; i < 5; i++) b.poly(830 + i * 44, 1080, 830 + i * 44, 920, 840 + i * 44, 920, 846 + i * 44, 1080);
+      // Sint-Martinuskerk (naar de foto): romaans schip met dakkapelletjes en zijbeuk, dwarsgevel, en rechts de vierkante toren met laag piramidedak en haan
+      { const C = 990;
+        b.rect(752, 1012, 952, 1080); b.poly(748, 1014, 772, 996, 952, 996, 952, 1014);                         // zijbeuk met lessenaarsdak
+        b.rect(770, 948, 952, 1000); b.poly(764, 950, 790, 912, 952, 912, 952, 950);                              // schip met dak
+        for (const dx of [828, 878]) { b.rect(dx - 7, 916, dx + 7, 930); b.gable(dx - 9, dx + 9, 917, 902); }     // dakkapelletjes
+        b.rect(904, 944, 952, 1080); b.gable(900, 956, 946, 906);                                                  // dwarsgevel
+        b.poly(C - 42, 1080, C - 40, 770, C + 40, 770, C + 42, 1080);                                              // toren (iets taps)
+        b.rect(C - 44, 758, C + 44, 771);                                                                          // kroonlijst
+        b.poly(C - 46, 759, C, 722, C + 46, 759);                                                                  // laag piramidedak
+        b.rect(C - 1.2, 700, C + 1.2, 724); b.poly(C - 1, 706, C + 9, 702, C + 6, 708, C + 10, 710, C - 1, 710);   // spits met haan
+        b.rect(C - 50, 1030, C + 50, 1080); b.gable(C - 54, C + 54, 1032, 1004); }                                 // portaal met puntgevel
       // verkeerstoren van Maastricht Aachen Airport: achtkantige schacht, uitkragende kraag met patrijspoorten, schuine glazen kanzel, dakrand en antennes
       { const C = 1455;
         b.rect(1340, 926, 1442, 1080); b.rect(1340, 1002, 1520, 1080);                                              // gebouwen ervoor (hoog en laag)
@@ -585,7 +592,13 @@
       b.houseWins(866, 942, 1080, 41); b.houseWins(1346, 1420, 1080, 61); b.houseWins(1612, 1680, 1080, 83);
     },
     (g, b) => { // Baek
-      b.wins(752, 780, 2, 3, 30, 60, 12, 40, true); b.circ(775, 724, 14); b.wins(832, 930, 5, 1, 44, 0, 12, 80, true); b.circ(930, 850, 14);
+      { const C = 990; // kerk: galmgaten met boogjes, klok, smalle venstertjes, roosvenster, banden, portaaldeuren, ramen in schip en zijbeuk
+        for (let i = 0; i < 5; i++) b.arch(C - 33 + i * 13.6, 776, 9, 24);
+        b.rect(C - 41, 806, C + 41, 807.6); b.circ(C, 828, 10.5); b.rect(C - 40, 935, C + 40, 936.6);
+        for (const o of [-12, 0, 12]) b.rect(C + o - 1.6, 878, C + o + 1.6, 897);
+        b.circ(C, 978, 11); b.circ(C, 1018, 6);
+        for (const o of [-20, 20]) b.arch(C + o - 9, 1048, 18, 32);
+        b.wins(784, 958, 6, 1, 19, 0, 7, 16, true); b.wins(768, 1028, 7, 1, 19, 0, 8, 22, true); b.wins(916, 960, 3, 1, 9, 0, 5, 36, true); }
       { const C = 1455; // verkeerstoren: ruiten van de kanzel, naden, patrijspoorten; ramen in de gebouwen ervoor
         for (const [a0, a1] of [[-57, -47], [-45, -28], [-26, 0.5], [2.5, 27], [29, 48.5], [50.5, 57]]) b.poly(C + a0 * 0.97, 785, C + a0, 768, C + a0 * 0.86, 747, C + a1 * 0.86, 747, C + a1, 768, C + a1 * 0.97, 785);
         for (let i = -4; i < 4; i++) b.rect(C + i * 11.5 + 1, 740, C + i * 11.5 + 10.5, 744.5);
@@ -1364,7 +1377,7 @@
       b.rect(640, 960, 860, 1080); b.step(710, 790, 960, 900, 2); for (const cx of [665, 835]) { b.rect(cx - 18, 905, cx + 18, 960); b.spire(cx, 30, 905, 840); }
       b.rect(940, 860, 1000, 1080); b.spire(970, 64, 860, 760); b.rect(1000, 980, 1120, 1080); b.gable(1000, 1120, 980, 945);
       b.rect(1220, 820, 1290, 1080); b.rect(1230, 760, 1280, 820); b.spire(1255, 40, 760, 680); b.rect(1290, 990, 1400, 1080);
-      b.rect(1500, 850, 1560, 1080); b.spire(1530, 64, 850, 740); b.rect(1560, 980, 1700, 1080); b.gable(1560, 1700, 980, 940);
+      b.rect(1500, 830, 1560, 1080); b.rect(1497, 820, 1563, 832); b.poly(1495, 821, 1530, 793, 1565, 821); b.rect(1529, 776, 1531, 795); b.rect(1380, 980, 1500, 1080); b.gable(1380, 1500, 980, 942);
       [[460, 1000], [520, 990], [1130, 1000], [1410, 995], [1720, 1000], [1780, 990]].forEach(([x0, y0]) => { b.rect(x0, y0, x0 + 50, 1080); b.gable(x0 - 2, x0 + 52, y0, y0 - 30); });
       g.fill();
     },
