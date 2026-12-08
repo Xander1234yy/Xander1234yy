@@ -1455,7 +1455,7 @@ function drawZaal(x, w, h, a) {
 function zaalGo(scene) {
   if (live.pauze) { pauzeWarn(); return; }
   if (!window.ZaalAnim?.SCENES.some(([k]) => k === scene)) return;
-  const z = S.zaal; z.prev = z.scene; z.prevT0 = z.t0; z.scene = scene; z.t0 = Date.now();
+  const z = S.zaal; z.prev = z.scene; z.prevT0 = z.t0; z.scene = scene; z.t0 = Date.now(); live.zedit = null;
   if (scene === 'prins') z.ptap = [];
   if (paneOn('keys')) renderKeysPane();
 }
@@ -2788,9 +2788,11 @@ function zPendMark(el, k) {
   const same = el.value === String(S.zaal[k] ?? '');
   el.classList.toggle('zpend', !same);
   let b = el.parentNode.querySelector(`[data-zapply="${k}"]`);
-  if (!same && !b) { b = document.createElement('button'); b.className = 'sbtn zapply'; b.dataset.zapply = k; b.type = 'button'; b.title = 'Zet deze tekst op de zaal-tv (Enter). Esc = terug naar wat er nu staat'; b.textContent = '✓ Zet live'; el.after(b); }
+  if (!same && !b) { b = document.createElement('button'); b.className = 'sbtn zapply'; b.dataset.zapply = k; b.type = 'button'; b.title = 'Zet deze tekst op de zaal-tv (Enter). Esc = terug naar wat er nu staat'; b.textContent = zEditOff() ? '✓ Opslaan' : '✓ Zet live'; el.after(b); }
   if (same && b) b.remove();
 }
+/* bewerk je de instellingen van een animatie die nu niet speelt? */
+const zEditOff = () => !!(live.zedit && live.zedit !== S.zaal.scene);
 /* tekst op de zaal-tv aanpassen zonder dat de animatie opnieuw begint: zacht overvloeien */
 function zaalText(k, v) {
   if (!zTextKey(k)) return;
@@ -2806,7 +2808,7 @@ function zActSync() { S.zaal.act = (S.zaal.acts || {})[S.zaal.loc | 0] || ''; }
 function zApplyEl(el) {
   const k = el.dataset.f; if (!k) return;
   zaalText(k, el.value); el.value = String(S.zaal[k] ?? ''); zPendMark(el, k);
-  toast('Tekst staat op de zaal-tv');
+  toast(zEditOff() ? 'Opgeslagen: staat klaar voor als je die animatie start' : 'Tekst staat op de zaal-tv');
 }
 keyForm.addEventListener('click', (e) => {
   const b = e.target.closest('[data-zapply]'); if (!b) return;
@@ -2842,9 +2844,15 @@ function zaalCard() {
       ${z.pman ? `<div class="row"><button class="sbtn zpunt" data-ztap="1" ${(z.ptap || []).length >= 11 ? 'disabled' : ''}>★ ${(z.ptap || []).length >= 11 ? 'Alle 11 punten' : `PUNT ${(z.ptap || []).length + 1}`} <small>(J)</small></button><button class="sbtn" data-ztap="-1" ${(z.ptap || []).length && (z.ptap || []).length < 11 ? '' : 'disabled'}>↶ Terug</button><span class="note">${(z.ptap || []).length} / 11</span></div>` : ''}
       <p class="note">Eerst tellen de 11 punten af: bij <b>Jeugprins</b> rond de <b>Pottentaot</b>, bij <b>Adjudant</b> op de <b>kluis</b>. Daarna volgt het uitroepen. <b>Zelf klikken</b>: elke klik (toets <b>J</b>, of op de iPad) = volgend punt, in jouw tempo. Na punt 11 gaat het beeld open en volgt het uitroepen vanzelf. Vul de naam pas vlak voor het moment in.</p>`,
   };
+  /* instellingen van elke animatie, ook als hij niet speelt */
+  const ed = live.zedit && A.SCENES.some(([q]) => q === live.zedit) ? live.zedit : z.scene, edName = (A.SCENES.find(([q]) => q === ed) || [, ed])[1];
+  const sfxM = !!window.RegieSfx?.isMuted?.(ed), film = ed === 'intro' || ed === 'ident';
+  const edBlock = `<div class="zedit${ed !== z.scene ? ' off' : ''}"><div class="row zedrow"><label>Instellingen van</label><select data-zedit>${A.SCENES.map(([q, m]) => `<option value="${q}" ${q === ed ? 'selected' : ''}>${q === z.scene ? '● ' : ''}${esc(m)}</option>`).join('')}</select>${ed === z.scene ? '<span class="zedst on">● speelt nu</span>' : `<span class="zedst">speelt nu niet – wijzigingen worden bewaard</span><button class="sbtn" data-zs="${ed}">▶ Start ${esc(edName)}</button>`}</div>
+    <div class="row"><label class="zsnd"><input type="checkbox" data-sfxmute="${ed}" ${sfxM ? '' : 'checked'}> ${sfxM ? '🔇' : '🔊'} Geluid bij ${esc(edName)}${film ? ' (filmgeluid)' : ''}</label></div>
+    ${per[ed] || ''}</div>`;
   return `<div class="card" data-g="zaal"><h3>Zaal-tv <span class="note" style="margin-left:auto">staat altijd aan op ingang ${zaalIn() + 1 || '–'}</span></h3>
-    <div class="zgrid">${A.SCENES.map(([k, n]) => `<button class="sbtn zt ${z.scene === k ? 'on' : ''}" data-zs="${k}"><img src="thumbs/${k}.jpg" alt="" loading="lazy" decoding="async"><span>${esc(n)}</span>${ZN[k] ? `<em>📝 ${esc(ZN[k])}</em>` : ''}${zNextOf(k) ? `<i class="znx">⏭ ${esc((A.SCENES.find(([q]) => q === zNextOf(k).next) || [, ''])[1])}</i>` : ''}</button>`).join('')}</div>
-    ${per[z.scene] || ''}
+    <div class="zgrid">${A.SCENES.map(([k, n]) => `<button class="sbtn zt ${z.scene === k ? 'on' : ''}" data-zs="${k}"><img src="thumbs/${k}.jpg" alt="" loading="lazy" decoding="async"><span>${esc(n)}</span>${ZN[k] ? `<em>📝 ${esc(ZN[k])}</em>` : ''}${window.RegieSfx?.isMuted?.(k) ? '<b class="zmute" title="Geluid uit">🔇</b>' : ''}<b class="zgear" data-zedit-k="${k}" title="Instellingen van deze animatie (zonder te starten)">⚙</b>${zNextOf(k) ? `<i class="znx">⏭ ${esc((A.SCENES.find(([q]) => q === zNextOf(k).next) || [, ''])[1])}</i>` : ''}</button>`).join('')}</div>
+    ${edBlock}
     <div class="row"><button class="sbtn" data-zgo>↻ Opnieuw</button><button class="sbtn" data-zwin>Zaal-tv venster</button><button class="sbtn ${z.oefen ? 'red on' : ''}" data-zoefen>${z.oefen ? '● Oefenmodus aan' : 'Oefenmodus'}</button></div>
     ${(() => { const sc = window.RegieSfx?.cfg || { on: true, vol: 0.8 }; return `<div class="row sfxrow"><label><input type="checkbox" data-sfxon ${sc.on ? 'checked' : ''}> 🔊 Geluid bij animaties</label><label class="sfxvol">volume <input type="range" min="0" max="100" value="${Math.round(sc.vol * 100)}" data-sfxvol><output>${Math.round(sc.vol * 100)}%</output></label><button class="sbtn" data-sfxtest>Test</button></div>`; })()}
     <details class="ztrbox"${live.ztrOpen ? ' open' : ''}><summary>Overgangen per animatie</summary>
@@ -2938,6 +2946,7 @@ keyForm.addEventListener('click', (e) => {
     const ins = $('#keyForm').querySelectorAll('[data-pk="name"]'); ins[ins.length - 1]?.focus();
     return;
   }
+  else if (e.target.closest?.('[data-zedit-k]')) { live.zedit = e.target.closest('[data-zedit-k]').dataset.zeditK; renderKeysPane(); keyForm.querySelector('.zedit')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
   else if (ds.zs) { zaalGo(ds.zs); save(); return; }
   else if (ds.zoefen !== undefined) { S.zaal.oefen = S.zaal.oefen ? '' : '1'; save(); sendTally(true); renderKeysPane(); return; }
   else if (ds.zgo !== undefined) { zaalGo(S.zaal.scene); return; }
@@ -4546,6 +4555,8 @@ keyForm.addEventListener('change', (e) => {
   S.zaal.ztr = [...m].map((p) => p.join(':')).join(';'); save();
 });
 keyForm.addEventListener('toggle', (e) => { if (e.target.classList?.contains('ztrbox')) { if (e.target.hasAttribute('data-zn')) live.znOpen = e.target.open; else if (e.target.hasAttribute('data-zx')) live.zxOpen = e.target.open; else live.ztrOpen = e.target.open; } }, true);
+keyForm.addEventListener('change', (e) => { if (e.target.matches?.('[data-zedit]')) { live.zedit = e.target.value; renderKeysPane(); } });
+window.addEventListener('regiebank-sfxmute', () => { if (paneOn('keys')) renderKeysPane(); });
 /* daarna automatisch: S.zaal.znext = 'scene:volgende:seconden;…' (seconden leeg = standaardduur van die animatie) */
 keyForm.addEventListener('change', (e) => {
   const k = e.target.dataset?.zxn || e.target.dataset?.zxs; if (!k) return;

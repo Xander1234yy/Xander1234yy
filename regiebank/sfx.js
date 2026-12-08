@@ -4,8 +4,9 @@
    Intro-film en EBU-intro hebben hun eigen geluid en krijgen hier niets extra. */
 (function () {
   const KEY = 'regiebank-sfx';
-  let cfg = { on: true, vol: 0.8 };
+  let cfg = { on: true, vol: 0.8, mute: {} };
   try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { /* */ }
+  if (!cfg.mute || typeof cfg.mute !== 'object') cfg.mute = {};
   const saveCfg = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* */ } };
 
   let ac = null, master = null, bus = null, noiseBuf = null;
@@ -230,16 +231,19 @@
       const [hh, mm] = String(st.tgt || '14:11').split(/[:.]/).map((n) => +n || 0), tg = new Date(now); tg.setHours(hh, mm, 0, 0);
       const tt = tg.getTime() / 1000 + dt; if (tt > w0 && tt <= w1) try { fn(base + Math.max(0, tt - wall)); } catch (e) { /* */ }
     };
-    sc(P, st, window.ZaalAnim.rnd, E, X);
+    if (!cfg.mute[st.scene]) sc(P, st, window.ZaalAnim.rnd, E, X);
     lastU = Math.max(u0, u1); lastWall = w1;
   }
   setInterval(tick, 30);
 
   /* ---------- bediening (in het paneel Zaal-tv) ---------- */
+  /* geluid per animatie uit/aan (ook het filmgeluid van intro-film en EBU-intro) */
+  const isMuted = (k) => !!cfg.mute[k];
+  function setMute(k, m) { if (m) cfg.mute[k] = true; else delete cfg.mute[k]; saveCfg(); if (m && bus && cur && cur.split(':')[0] === k) { try { bus.gain.setTargetAtTime(0, ac.currentTime, 0.05); } catch (e) { /* */ } } }
   function setOn(v) { cfg.on = !!v; saveCfg(); if (master) master.gain.setTargetAtTime(cfg.on ? cfg.vol : 0, ac.currentTime, 0.05); }
   function setVol(v) { cfg.vol = Math.max(0, Math.min(1, +v)); saveCfg(); if (master && cfg.on) master.gain.setTargetAtTime(cfg.vol, ac.currentTime, 0.05); }
   function test() { const c = ctx(); if (!c) return; newBus(); const t = c.currentTime + 0.05; S.kick(t); S.fanfare(t, JINGLE, 0.17); S.crash(t + 0.45, 0.25); }
-  document.addEventListener('change', (e) => { if (e.target.matches?.('[data-sfxon]')) setOn(e.target.checked); });
+  document.addEventListener('change', (e) => { if (e.target.matches?.('[data-sfxon]')) setOn(e.target.checked); if (e.target.matches?.('[data-sfxmute]')) { setMute(e.target.dataset.sfxmute, !e.target.checked); window.dispatchEvent(new CustomEvent('regiebank-sfxmute')); } });
   document.addEventListener('input', (e) => { if (e.target.matches?.('[data-sfxvol]')) { setVol(e.target.value / 100); const o = e.target.parentElement?.querySelector('output'); if (o) o.textContent = Math.round(cfg.vol * 100) + '%'; } });
   document.addEventListener('click', (e) => { if (e.target.closest?.('[data-sfxtest]')) { e.preventDefault(); test(); } });
   /* offline opnemen van één animatie (voor voorbeeldfilmpjes en testen) */
@@ -254,5 +258,5 @@
     try { SCORE[scene](P, { scene, ...st }, window.ZaalAnim.rnd, E, X); } finally { ({ ac, master, bus, noiseBuf } = keep); }
     return oc.startRendering();
   }
-  window.RegieSfx = { get cfg() { return { ...cfg }; }, setOn, setVol, test, SCORE: Object.keys(SCORE), _S: S, _ctx: ctx, _score: SCORE, renderScore };
+  window.RegieSfx = { get cfg() { return { ...cfg, mute: { ...cfg.mute } }; }, isMuted, setMute, setOn, setVol, test, SCORE: Object.keys(SCORE), _S: S, _ctx: ctx, _score: SCORE, renderScore };
 })();

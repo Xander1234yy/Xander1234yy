@@ -1331,7 +1331,7 @@
     if (vid.dataset.t0 !== String(t0)) {
       vid.dataset.t0 = String(t0);
       try { vid.currentTime = Math.max(0, (Date.now() - t0) / 1000); } catch (e) { /* */ }
-      vid.muted = false; vid.volume = 1;
+      vid.muted = false;
       const p = vid.play(); if (p && p.catch) p.catch(() => { vid.muted = true; vid.play().catch(() => {}); });
     }
     return vid;
@@ -1340,6 +1340,7 @@
   SC.intro = (x, w, h, t, st, u) => {
     if (u < INTRO_LEN + 0.2) {
       const v = introVid(st.t0);
+      { const vm = !!(window.RegieSfx && window.RegieSfx.isMuted && window.RegieSfx.isMuted('intro')); if (v.volume !== (vm ? 0 : 1)) v.volume = vm ? 0 : 1; }
       if (v.readyState >= 2 && v.videoWidth) {
         const vw = v.videoWidth, vh = v.videoHeight, sc = Math.max(h / vh, 0), dw = vw * sc, dh = vh * sc;
         x.drawImage(v, (w - dw) / 2, (h - dh) / 2, dw, dh);
@@ -2041,7 +2042,7 @@
       identVid.dataset.t0 = String(t0);
       const off = (Date.now() - t0) / 1000;
       try { identVid.currentTime = Math.max(0, Math.min(off, 15.9)); } catch (e) { /* */ }
-      identVid.muted = false; identVid.volume = 1;
+      identVid.muted = false;
       if (off < 16) { const p = identVid.play(); if (p && p.catch) p.catch(() => { identVid.muted = true; identVid.play().catch(() => {}); }); }
     }
     return identVid;
@@ -2107,6 +2108,7 @@
     x.fillStyle = '#1d2333'; x.fillRect(0, 0, w, h);
     if (!st.t0) return;
     const v = identVideo(st.t0), E = (t - st.t0) / 1000;
+    { const vm = !!(window.RegieSfx && window.RegieSfx.isMuted && window.RegieSfx.isMuted('ident')); if (v.volume !== (vm ? 0 : 1)) v.volume = vm ? 0 : 1; }
     const cf = seg(E, 13.5, 13.62);
     if (cf < 1 && v.readyState >= 2 && v.videoWidth) {
       const sc = Math.max(w / v.videoWidth, h / v.videoHeight), dw = v.videoWidth * sc, dh = v.videoHeight * sc;
