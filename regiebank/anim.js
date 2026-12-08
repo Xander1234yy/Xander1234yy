@@ -528,8 +528,17 @@
       b.rect(730, 940, 820, 1080); b.rect(740, 760, 810, 1080); b.rect(748, 700, 802, 762); b.spire(775, 62, 700, 516); b.rect(773, 490, 777, 518);
       for (const cx of [746, 804]) b.spire(cx, 14, 702, 668);
       b.rect(810, 882, 1050, 1080); b.gable(806, 1054, 884, 818); b.dome(1050, 1080, 70); for (let i = 0; i < 5; i++) b.poly(830 + i * 44, 1080, 830 + i * 44, 920, 840 + i * 44, 920, 846 + i * 44, 1080);
-      // verkeerstoren
-      b.rect(1440, 802, 1470, 1080); b.poly(1414, 802, 1496, 802, 1486, 752, 1424, 752); b.rect(1418, 742, 1492, 752); b.rect(1453, 690, 1457, 744);
+      // verkeerstoren van Maastricht Aachen Airport: achtkantige schacht, uitkragende kraag met patrijspoorten, schuine glazen kanzel, dakrand en antennes
+      { const C = 1455;
+        b.rect(1340, 926, 1442, 1080); b.rect(1340, 1002, 1520, 1080);                                              // gebouwen ervoor (hoog en laag)
+        b.rect(1376, 862, 1378, 926); b.rect(1385, 862, 1387, 926); for (let y = 866; y < 926; y += 9) b.rect(1376, y, 1387, y + 1.6); // vakwerkmast
+        b.rect(C - 36, 853, C + 36, 1080);                                                                           // schacht
+        b.poly(C - 44, 874, C - 60, 842, C - 60, 801, C - 56, 790, C + 56, 790, C + 60, 801, C + 60, 842, C + 44, 874);   // kraag: recht, onderkant schuin naar binnen
+        b.poly(C - 56, 787, C - 60, 768, C - 50, 744, C - 48, 738, C + 48, 738, C + 50, 744, C + 60, 768, C + 56, 787); // glazen kanzel
+        b.rect(C - 47, 724, C + 47, 739); b.poly(C - 47, 725, C - 40, 714, C + 40, 714, C + 47, 725);               // dakrand en dak
+        b.rect(C + 20, 689, C + 22.5, 715); b.rect(C + 7, 703, C + 9, 715); b.rect(C - 9, 699, C - 7, 715);        // antennes
+        b.poly(C - 14, 707, C - 8, 698, C - 2, 707, C - 3.5, 708, C - 8, 701.5, C - 12.5, 708);                       // pijlantenne
+        b.rect(C + 31, 709, C + 32.5, 725); b.rect(C - 32, 714, C - 30.5, 725); }
       // hangar
       g.moveTo(1520, 1080); g.lineTo(1520, 982); g.quadraticCurveTo(1700, 902, 1880, 982); g.lineTo(1880, 1080); g.closePath();
       // windzak
@@ -577,7 +586,16 @@
     },
     (g, b) => { // Baek
       b.wins(752, 780, 2, 3, 30, 60, 12, 40, true); b.circ(775, 724, 14); b.wins(832, 930, 5, 1, 44, 0, 12, 80, true); b.circ(930, 850, 14);
-      b.rect(1420, 760, 1490, 794); b.wins(1560, 1000, 8, 2, 40, 36, 24, 20);
+      { const C = 1455; // verkeerstoren: ruiten van de kanzel, naden, patrijspoorten; ramen in de gebouwen ervoor
+        for (const [a0, a1] of [[-57, -47], [-45, -28], [-26, 0.5], [2.5, 27], [29, 48.5], [50.5, 57]]) b.poly(C + a0 * 0.97, 785, C + a0, 768, C + a0 * 0.86, 747, C + a1 * 0.86, 747, C + a1, 768, C + a1 * 0.97, 785);
+        for (let i = -4; i < 4; i++) b.rect(C + i * 11.5 + 1, 740, C + i * 11.5 + 10.5, 744.5);
+        for (const o of [-46, -31, -15.5, 0, 15.5, 31, 46]) b.rect(C + o - 0.6, 792, C + o + 0.6, 842); b.poly(C - 60, 842, C + 60, 842, C + 59, 844.5, C - 59, 844.5); b.poly(C - 54, 854, C + 54, 854, C + 52.5, 856, C - 52.5, 856);
+        b.rect(1373, 862, 1390, 863.6); b.rect(1371, 874, 1392, 875.6);
+        b.circ(C - 14, 815, 4.4); b.circ(C + 40, 816, 3.8); b.circ(C - 52, 816, 2.4); b.circ(C - 1, 954, 4.6);
+        b.rect(C - 12.6, 856, C - 11.4, 1002); b.rect(C + 13.4, 856, C + 14.6, 1002); b.rect(C - 36, 905, C + 36, 906.2); b.rect(C - 36, 990, C + 36, 991.2);
+        b.rect(C - 47, 731, C + 47, 732.2);
+        b.rect(1350, 950, 1372, 990); b.rect(1380, 950, 1387, 990); b.wins(1394, 1028, 4, 1, 28, 0, 18, 36); b.rect(1503, 1028, 1514, 1064); }
+      b.wins(1560, 1000, 8, 2, 40, 36, 24, 20);
       for (let i = 1; i < 14; i++) { const a = Math.PI + (i / 14) * Math.PI; b.circ(260 + Math.cos(a) * 174, 1080 + Math.sin(a) * 174, 6); } // gaatjes in de boog
       b.wins(1222, 960, 3, 3, 36, 36, 14, 18); // ramen Asta
     },
@@ -628,8 +646,8 @@
         blink(x, wing[0], wing[1], 6 * s, ph ? '#ff2a1a' : '#ffffff', 1); blink(x, tail[0], tail[1], 6 * s, ph ? '#ffffff' : '#ff2a1a', 1); }
       x.restore();
       /* verkeerstoren: rood licht op de mast, witte lampjes op de rand van de kanzel */
-      blink(x, X(1455), Y(689), 7 * s, '#ff2a1a', Math.sin(sec * 3.2) > 0 ? 1 : 0.15);
-      { const on = Math.sin(sec * 3.2) <= 0; for (const tx of [1420, 1490]) blink(x, X(tx), Y(743), 6 * s, '#ffffff', on ? 1 : 0); }
+      blink(x, X(1476.5), Y(688), 7 * s, '#ff2a1a', Math.sin(sec * 3.2) > 0 ? 1 : 0.15);
+      { const on = Math.sin(sec * 3.2) <= 0; for (const tx of [1409, 1501]) blink(x, X(tx), Y(727), 6 * s, '#ffffff', on ? 1 : 0); }
       x.globalAlpha = k;
       for (let i = 0; i < 26; i++) { const px = ((i * 80 + sec * 45) % 2100) - 90, py = 1062 + Math.sin(i * 1.7 + sec * 3) * 4; const on = 0.6 + 0.4 * Math.sin(sec * 6 + i * 2); x.fillStyle = [GOLD, '#ff6b3d', '#ffffff', '#ffd23f'][i % 4]; x.globalAlpha = k * on; x.beginPath(); x.arc(X(px), Y(py), 7 * s, 0, 7); x.fill(); }
     }
@@ -1182,8 +1200,8 @@
       sil2(x, w, h, 4, '#0a0d22', 1, -h * 0.2);
       /* verkeerstoren en overvliegend vliegtuig met rood-witte knipperlichten */
       { const rs = -h * 0.2, SX = (v) => (w - 1920 * s) / 2 + v * s, SY = (v) => v * s + rs, ph = Math.sin(sec * 3.2) > 0;
-        blink(x, SX(1455), SY(689), 8 * s, '#ff2a1a', ph ? 1 : 0.15);
-        for (const tx of [1420, 1490]) blink(x, SX(tx), SY(743), 7 * s, '#ffffff', ph ? 0 : 1);
+        blink(x, SX(1476.5), SY(688), 8 * s, '#ff2a1a', ph ? 1 : 0.15);
+        for (const tx of [1409, 1501]) blink(x, SX(tx), SY(727), 7 * s, '#ffffff', ph ? 0 : 1);
         const q = ((sec + 1.5) * 0.085) % 1.3, px = lerp(-0.12, 1.12, q) * w, py = h * (0.47 - q * 0.08), ps = s * 1.7;
         if (q < 1.25) {
           plane(x, px, py, ps, sec, ph);
@@ -1410,6 +1428,11 @@
       c = document.createElement('canvas'); c.width = w; c.height = Math.round(h * 0.68);
       const g = c.getContext('2d'); g.translate(ox, c.height - h); g.scale(s, s); g.fillStyle = col; g.beginPath();
       if (SIL2[key]) SIL2[key](g, B(g)); else SIL[key](g, B2(g));
+      if (key === 4) { /* verkeerstoren: de glazen kanzel brandt licht (vooral 's avonds mooi) */
+        const C = 1455, bb = B2(g); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(175,240,225,.34)'; g.beginPath();
+        for (const [a0, a1] of [[-57, -47], [-45, -28], [-26, 0.5], [2.5, 27], [29, 48.5], [50.5, 57]]) bb.poly(C + a0 * 0.97, 785, C + a0, 768, C + a0 * 0.86, 747, C + a1 * 0.86, 747, C + a1, 768, C + a1 * 0.97, 785);
+        for (let i = -4; i < 4; i++) bb.rect(C + i * 11.5 + 1, 740, C + i * 11.5 + 10.5, 744.5);
+        g.fill(); g.globalCompositeOperation = 'source-over'; }
       g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,240,200,.25)';
       for (let i = 0; i < 220; i++) g.fillRect(rnd(i + 7) * 1920, 760 + rnd(i + 51) * 300, 7, 11);
       if (fadeMid) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-out'; const mg = g.createLinearGradient(0, 0, 0, c.height * 0.6); mg.addColorStop(0, 'rgba(0,0,0,.9)'); mg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = mg; g.fillRect(w * 0.25, 0, w * 0.5, c.height * 0.6); }
@@ -2149,7 +2172,7 @@
     { const q = ((sec + 4) * 0.08) % 1.4, ph = Math.sin(sec * 3.2) > 0; if (q < 1.25) plane(x, lerp(-0.12, 1.12, q) * w, h * (0.7 - q * 0.12) + rise * 0.3, s * 1.5, sec, ph); }
     sil2(x, w, h, 4, '#0a0d22', 1, rise);
     { const SX = (v) => (w - 1920 * s) / 2 + v * s, SY = (v) => v * s + rise, ph = Math.sin(sec * 3.2) > 0;
-      blink(x, SX(1455), SY(689), 8 * s, '#ff2a1a', ph ? 1 : 0.15); for (const tx of [1420, 1490]) blink(x, SX(tx), SY(743), 7 * s, '#ffffff', ph ? 0 : 1);
+      blink(x, SX(1476.5), SY(688), 8 * s, '#ff2a1a', ph ? 1 : 0.15); for (const tx of [1409, 1501]) blink(x, SX(tx), SY(727), 7 * s, '#ffffff', ph ? 0 : 1);
     }
     /* tekst */
     const cap = eOut(seg(u, 0.5, 1)); if (cap > 0) { x.save(); x.globalAlpha = cap; x.font = `700 ${40 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${12 * s}px`; x.fillStyle = '#ffe6a0'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('JEUGZITTING BAEK', w / 2, h * 0.12); x.restore(); }
