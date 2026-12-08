@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Regiebank" />
+  <meta name="theme-color" content="#161616" />
+  <title>Regiebank</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="icon" href="icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&family=Barlow+Semi+Condensed:wght@500;600;700&family=Ultra&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><b>REGIEBANK</b><span id="clock" class="clock">00:00:00</span><button id="showClk" class="showclk" title="Showklok: hoe lang de show loopt, hoe lang dit onderdeel al duurt en de verwachte eindtijd. Klik voor de startcontrole.">SHOW –</button><span id="netSt" class="net" title="Verbinding voor draadloze camera's">NET</span><span id="saveSt" class="savest ok">✓ OPGESLAGEN</span><span id="perfSt" class="perfst ok">– FPS</span><button id="waBtn" class="wabtn" title="WhatsApp-groep meelezen (alleen lezen)">💬<b id="waN" hidden></b></button><button id="zlvl" class="zlvl" title="Zaalgeluid: hoe hard de zaal klinkt (microfoon van de regie). Tik om aan of uit te zetten."><i></i><span>🔊 ZAAL</span></button><span id="dbBar" class="dbbar" aria-label="Draaiboek"></span></div>
+    <div class="tally-box">
+      <span id="onAir" class="onair">ON AIR</span>
+      <span id="streamSt" class="onair live" hidden>STREAM</span>
+      <span id="autoSt" class="onair auto" hidden>AUTO-REGIE</span>
+      <button id="srBtn" class="tbtn" title="Zoeken: typ een naam, camera, animatie of draaiboekpunt (⌘K of /)">🔍</button>
+      <button id="chkBtn" class="tbtn chk" title="Startcontrole: staat alles klaar voor de show?">CHECK</button>
+      <button id="lockBtn" class="tbtn lock" title="Regie op slot zetten (tegen per ongeluk klikken)">🔓</button>
+      <button id="darkBtn" class="tbtn" title="Donkere regiestand: de regie wordt gedimd zodat hij in een donkere zaal niet opvalt">☾</button>
+      <button id="pauzeBtn" class="tbtn pauze" title="Pauzestand: logo op alle schermen en ALLE knoppen op slot (regie, iPads, iPhones, toetsen). Nog een keer = terug naar de show">⏸ PAUZE</button>
+      <button id="panicBtn" class="tbtn panic" title="Noodknop (Esc): direct het logo op programma en zaal-tv, graphics weg. Nog een keer = terug zoals het was">NOOD: LOGO</button>
+      <button id="recBtn" class="rec" title="Opnemen (R)"><i></i><span id="recTime">REC</span></button>
+      <button id="vidBtn" class="tbtn" title="Video of afbeelding importeren en op een ingang zetten">Video importeren</button><input type="file" id="vidFile" accept="video/*,image/*" hidden>
+      <button id="padBtn" class="tbtn" title="QR-code om de iPad als bedieningspaneel te koppelen">iPad koppelen</button>
+      <button id="setBtn" class="tbtn" title="Instellingen (uitvoer, tv, opnemen, ingangen, graphics) openen naast het beeld">Instellingen</button>
+      <button id="winBtn" class="tbtn" title="Programmabeeld in een apart venster, om naar de tv (HDMI) te slepen">Tv-venster</button>
+      <button id="fullBtn" class="tbtn" title="Programma schermvullend">Volledig</button>
+      <button id="mvOnlyBtn" class="tbtn" title="Alleen de multiview op dit scherm; bedienen met de iPad (afstandsbediening)">Alleen beeld</button>
+    </div>
+  </header>
+
+  <main class="app">
+    <section class="mv-wrap">
+      <canvas id="mv" aria-label="Multiview: preview, programma en ingangen"></canvas>
+      <div id="outMon" class="outmon" hidden aria-label="Wat er nu echt op de tv staat"></div>
+    </section>
+
+    <section class="panel" aria-label="Schakelpaneel">
+      <div class="buses">
+        <div class="bus-row"><span class="bus-label">PROGRAM</span><div id="pgmBus" class="bus"></div></div>
+        <div class="bus-row"><span class="bus-label">PREVIEW</span><div id="pvwBus" class="bus"></div></div>
+        <div class="keys-row">
+          <span class="bus-label">KEYS</span>
+          <button class="key" data-k="key" title="Key (K)">KEY 1</button>
+          <button class="key" data-k="dsk1" title="Naambalk (T)">NAAM</button>
+          <button class="key" data-k="dsk2" title="Logo (L)">LOGO</button>
+          <button class="key" data-k="ticker" title="Lichtkrant">TEKST</button>
+          <button class="key" data-k="pres" title="Presentatie">DIA</button>
+          <button class="key" data-k="count" title="Aftelklok">KLOK</button>
+          <button class="key" data-k="brb" title="Pauzescherm">PAUZE</button>
+          <span class="sep"></span>
+          <button id="rplBtn" class="key" title="Replay (P)">REPLAY</button>
+        </div>
+        <div class="keys-row">
+          <span class="bus-label">TRANSITION</span>
+          <div id="styles" class="seg"></div>
+          <div id="rates" class="seg"></div>
+          <button id="ptBtn" class="key" title="PREV TRANS: overgang eerst op preview proberen (U)">PREV TRANS</button>
+          <span class="sep"></span>
+          <div id="macroBtns" class="seg"></div>
+        </div>
+      </div>
+      <div class="trans">
+        <div class="tgrid">
+          <button id="cutBtn" class="big" title="Cut (spatie)">CUT</button>
+          <button id="autoBtn" class="big" title="Auto (Enter)">AUTO</button>
+          <button id="ftbBtn" class="big ftb" title="Fade to black (F)">FTB</button>
+        </div>
+        <div id="tbar" class="tbar" aria-label="Overgangshendel" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+          <div class="tfill"></div><div class="thandle"></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <nav class="tabs" role="tablist">
+        <button class="tab on" data-tab="inputs">Ingangen</button>
+        <button class="tab" data-tab="audio">Audio</button>
+        <button class="tab" data-tab="keys">Graphics</button>
+        <button class="tab" data-tab="macros">Macro's</button>
+        <button class="tab" data-tab="scenes">Scènes</button>
+        <button class="tab" data-tab="dir">Regie</button>
+        <button class="tab" data-tab="out">Uitvoer</button>
+        <button class="tab" data-tab="kb">Toetsen</button>
+      </nav>
+      <div class="pane on" id="pane-inputs"><div id="cableBar"></div><div id="mediaPool"></div><div id="inputList"></div></div>
+      <div class="pane" id="pane-audio"><div id="audioList"></div></div>
+      <div class="pane" id="pane-keys"><div id="keyForm"></div></div>
+      <div class="pane" id="pane-macros"><div id="macroForm"></div></div>
+      <div class="pane" id="pane-scenes"><div id="sceneForm"></div></div>
+      <div class="pane" id="pane-dir"><div id="dirForm"></div></div>
+      <div class="pane" id="pane-out"><div id="outForm"></div></div>
+      <div class="pane" id="pane-kb"><div id="kbForm"></div></div>
+    </aside>
+  </main>
+
+  <div id="fs" class="fs" hidden>
+    <canvas id="fsCanvas"></canvas>
+    <button id="fsClose" class="fs-close">Sluiten</button>
+  </div>
+
+  <div id="splash" class="splash">
+    <div class="splash-card">
+      <b>REGIEBANK</b>
+      <button id="startBtn" class="start">Start</button>
+      <div id="resumeBox" class="resume" hidden><p id="resumeTxt"></p><button id="freshBtn" class="fresh">of: opnieuw beginnen (niets terugzetten)</button></div>
+    </div>
+  </div>
+
+  <div id="ask" class="ask" role="alertdialog" aria-labelledby="askText" hidden>
+    <div class="ask-card"><b>TOESTAAN?</b><p id="askText"></p>
+      <div class="row"><button id="askNo" class="sbtn">Weigeren</button><button id="askYes" class="sbtn on">Toestaan</button></div></div>
+  </div>
+
+  <div id="mvHint" class="mvhint" hidden>
+    <div class="qr"></div>
+    <div><b>IPAD ALS BEDIENINGSPANEEL</b><p>Scan deze code met de iPad (of open de link) en tik op Verbinden. Sta de iPad daarna hier toe.</p><code></code>
+    <p><b>MET USB-C-KABEL (ZONDER INTERNET)</b><br>Sluit de iPad aan, kies op de Mac bij Bediening­scentrum › Scherm­synchronisatie de iPad (Sidecar), klik op Paneel-venster en sleep dat venster naar de iPad.</p>
+    <div class="row"><button id="mvPanelWin" class="sbtn">Paneel-venster</button><button id="mvHintClose" class="sbtn">Verbergen</button></div></div>
+  </div>
+  <div id="vidAsk" class="ask" hidden>
+    <div class="ask-card"><b>OP WELKE INGANG?</b><p id="vidAskName"></p>
+      <div id="vidAskBtns" class="vidgrid"></div>
+      <div class="row"><button id="vidAskNo" class="sbtn">Annuleren</button></div></div>
+  </div>
+  <div id="chk" class="ask" role="dialog" aria-labelledby="chkTitle" hidden>
+    <div class="ask-card chk-card"><div class="chk-head"><b id="chkTitle">STARTCONTROLE</b><span id="chkSum" class="chksum"></span></div>
+      <div class="chkshow"><b>STARTTEST</b><span id="stTxt">Nog niet gedaan</span><ul id="stList" class="chklist"></ul>
+        <div class="row"><button id="stBtn" class="sbtn">▶ Starttest (± 15 s)</button></div>
+        <p class="note">Test alles één voor één en meet het echt na: elke camera (beeld? zwart? bevroren?), video's, tv-venster en zaal-tv, de iPad (reactietijd en of hij zonder internet werkt), internet, snelheid, opslag en stroom. Er verandert niets aan het beeld en er gaat niets naar de tv's. Kan ook vanaf de iPad (MEER).</p></div>
+      <ul id="chkList" class="chklist"></ul>
+      <div class="chkshow"><b>SHOWKLOK</b><span id="chkShowTxt"></span>
+        <div class="row"><label for="chkEnd">Gepland einde</label><input id="chkEnd" type="text" inputmode="numeric" placeholder="bv. 17.00" maxlength="5"><button id="chkStart" class="sbtn">Start nu</button><button id="chkReset" class="sbtn">Reset</button></div>
+        <div class="row"><label for="chkTgt">Aftrap om</label><input id="chkTgt" type="text" inputmode="numeric" placeholder="14:11" maxlength="5"><label for="chkDoors">Deuren open</label><input id="chkDoors" type="number" min="0" max="180" step="5" style="width:64px"><span class="note">min vooraf</span></div>
+        <p class="note">Vóór de show telt de klok bovenin af naar de aftrap (dezelfde tijd als de zaal-tv-aftelling). Op de regie en de iPad komt een grote melding bij <b>deuren open</b>, <b>nog 5 minuten</b>, <b>nog 1 minuut</b> en <b>showtijd</b>.</p>
+        <p class="note">De showklok start vanzelf zodra het draaiboek van "Aftellen" naar de aftrap gaat. Terug naar stap 1 zet hem weer op nul.</p></div>
+      <div class="chkshow"><b>ZONDER INTERNET</b><ul id="chkOff" class="chklist"></ul><div class="row"><button id="chkOffBtn" class="sbtn">Werkt het zonder internet? Test</button></div></div>
+      <div class="row"><button id="chkClose" class="sbtn on">Sluiten</button></div></div>
+  </div>
+  <div id="sr" class="srov" hidden><div class="srcard"><input id="srIn" type="text" placeholder="Zoek: camera, naam, animatie, draaiboek, macro…" autocomplete="off" spellcheck="false" aria-label="Zoeken"><ul id="srList"></ul><p class="srhint">↑↓ kiezen · ↵ uitvoeren · ⇧↵ camera direct live · Esc sluiten</p></div></div>
+  <div id="lockOv" class="lockov" hidden><span>🔒 REGIE OP SLOT</span></div>
+  <div id="cdAl" class="cdal" role="alert" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="pin.js"></script>
+  <script src="sig.js"></script>
+  <script src="gl.js"></script>
+  <script src="anim.js"></script>
+  <script src="sfx.js"></script>
+  <script src="prompt.js"></script>
+  <script src="app.js"></script>
+<aside id="waPan" class="wapan" hidden aria-label="WhatsApp-groep">
+  <header><span id="waDot" class="wadot"></span><b id="waTitle">WhatsApp</b><button id="waClose" title="Sluiten">✕</button></header>
+  <div id="waList" class="walist"></div>
+  <footer id="waFoot"></footer>
+</aside>
+</body>
+</html>

@@ -1,0 +1,27 @@
+REGIEBANK – WHATSAPP-LEZER
+==========================
+
+Wat doet het?
+De regiebank laat de berichten van één WhatsApp-groep live zien.
+Het programma leest alleen. Het verstuurt niets, praat niet met WhatsApp
+en bewaart niets. Alleen de regiebank op deze Mac kan erbij.
+
+EENMALIG INSTELLEN
+1. Zet de WhatsApp-app uit de App Store op de regie-Mac en log in.
+2. Systeeminstellingen > Privacy en beveiliging > Volledige schijftoegang:
+   zet "Terminal" aan (klik op + als hij er niet tussen staat;
+   Terminal staat in Programma's > Hulpprogramma's).
+3. Klik met de RECHTERmuisknop op "Start WhatsApp-lezer.command" > Open > Open.
+   (Vraagt de Mac om "ontwikkelaarshulpmiddelen" te installeren: klik Installeer
+   en wacht tot het klaar is. Dat is eenmalig.)
+4. Kies het nummer van jullie groep en druk op Enter.
+
+TIJDENS DE SHOW
+- Dubbelklik "Start WhatsApp-lezer.command" en laat het venster open.
+- In de regiebank: tik op 💬 in de bovenbalk.
+- Stoppen: sluit het Terminal-venster.
+
+Andere groep kiezen: verwijder "gekozen-groep.txt" en start opnieuw.
+
+Werkt het niet na een WhatsApp-update? Dan is de opslag van WhatsApp
+veranderd en moet de lezer aangepast worden.

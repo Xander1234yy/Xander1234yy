@@ -1,0 +1,5247 @@
+/* Regiebank – live videomixer in de browser */
+{
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const pad2 = (n) => String(n).padStart(2, '0');
+const mmss = (s) => { s = Math.max(0, Math.ceil(s)); return `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`; };
+let W = 1280, H = 720;
+const PW = 960, PH = 540, N = 8;
+const FONT = '"IBM Plex Sans Condensed", sans-serif';
+const sc = (w) => w / 1280;
+
+/* ================= state ================= */
+const TYPES = { none: 'Leeg', camera: 'HDMI / camera (via USB-kabel)', remote: 'iPhone / laptop', screen: 'Scherm / venster (bv. PowerPoint live)', video: 'Videobestand', playlist: 'Afspeellijst', image: 'Afbeelding', color: 'Kleur', bars: 'Testbeeld', demo: 'Klok', zaal: 'Zaal-tv (animaties)', vak: 'Vakje van een multiviewer' };
+/* vak: één kwart van een andere ingang (bv. een HDMI quad-multiviewer met 4 camera's in één beeld) */
+const VAKKEN = ['Linksboven', 'Rechtsboven', 'Linksonder', 'Rechtsonder'];
+const isVak = (inp) => inp?.type === 'vak' && S.inputs[inp.from]?.type && S.inputs[inp.from].type !== 'vak';
+const isMed = (inp) => !!inp && (MEDIA_TYPES.includes(inp.type) || inp.type === 'vak');
+const MEDIA_TYPES = ['image', 'camera', 'remote', 'video', 'playlist', 'screen'];
+const defInputs = () => [
+  { name: 'CAM 1', type: 'camera' }, { name: 'CAM 2', type: 'remote' }, { name: 'ZAAL-TV', type: 'zaal' },
+  { name: 'In 4' }, { name: 'In 5' }, { name: 'In 6' }, { name: 'Bars', type: 'bars' }, { name: 'Klok', type: 'demo' },
+].map((o, i) => ({ type: 'none', color: '#000000', fit: 'cover', deviceId: '', loop: true, startOnAir: false, mirror: false, mediaId: '', list: [], ptz: [null, null, null, null], ...o, i }));
+const defEq = () => ({ hp: false, low: 0, mid: 0, high: 0, comp: false });
+const defMacros = () => Array.from({ length: 8 }, (_, i) => ({ name: `Macro ${i + 1}`, steps: [] }));
+
+const S = {
+  inputs: defInputs(),
+  pgm: 6, pvw: 0, prog: 0, auto: false, tFromTop: true, stingRun: false,
+  trans: { style: 'mix', wipe: 'h', dip: '#000000', rate: 1, dve: 'slide', dir: 'l', soft: 0, bw: 0, bc: '#ffffff' },
+  sting: { mediaId: '', cut: 0.5, luma: false },
+  ftb: { on: false, a: 0 },
+  key: { on: false, a: 0, src: 0, mode: 'pip', size: 0.33, x: 0.62, y: -0.55, border: 4, bcolor: '#ffffff', kcolor: '#00ff00', sim: 0.18, smooth: 0.10, spill: 0.5 },
+  ss: { layout: '2', boxes: [0, 1, 2, 3], bg: '#101010', border: 3, bcolor: '#ffffff' },
+  dsk1: { on: false, a: 0, name: 'Ralph Huntjens', sub: 'Burgemeister Gullit', accent: '#e0201b', pos: 'left', people: null, cur: 0, cur2: -1 },
+  dsk2: { on: false, a: 0, corner: 'tr', size: 0.09, opacity: 0.85, mediaId: '' },
+  ticker: { on: false, a: 0, text: 'Welkom bij de uitzending  •  Volg ons online', speed: 120, bg: '#e0201b' },
+  pres: { on: false, a: 0, mode: 'full', idx: 0, name: '', src: 'file' },
+  count: { on: false, a: 0, label: 'We beginnen over', mins: 5, remain: 300, end: 0, running: false },
+  brb: { on: false, a: 0, title: 'Zo terug', sub: 'De uitzending gaat zo verder', bg: '#101010' },
+  zaal: { on: false, a: 0, scene: 'logo', t0: 0, prev: '', prevT0: 0, loc: 0, act: '', rep: 'Freddy Flits & Sofie Sensatie', brief: 'Vastelaovend wurd aafgesjaf!',
+    nieuws: 'Breef oet Den Haag: Vastelaovend in gevaar!', tl: 'Efkes later…', num: '11', pman: '', ptap: [], ptitle: 'Jeugprins', pname: '', aword: 'APPLAUS!', applaus: '', text: 'Bedank alle vriewilligers van de jeugzitting',
+    tgt: '14:11', wtime: '', wmsg: 'Zet diene telefoon op stil|Pak get te drinke en gaot zitte|Allewiel!', post: 'En ’t bès verkleide kindj is…', mtitle: 'Klappemeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie Vastelaoves Zaake · Den Haag', callIn: 0, callImg: '', callFace: '', cfx: '0.5', cfy: '0.4', cfz: '0.55', cmy: '0.52', bmImg: '', bfx: '0.5', bfy: '0.4', bfz: '0.55', bmy: '0.52', talkw: '', credits: '' },
+  audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
+  macros: defMacros(),
+  iso: false, res: '1080', gpu: true,
+  replay: { on: false, src: 'pgm', speed: 0.5, len: 8, auto: true },
+  fps: 30, lite: false, macCam: false,
+  autodir: { on: false, cams: [0, 1], wide: '', hold: 4, sens: -45, style: 'cut' },
+  stream: { url: '', token: '' },
+  turn: { url: '', user: '', cred: '' },
+};
+const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
+const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide'];
+const zLen = (k) => (k === 'credits' ? 3000 : k === 'ztr' || k === 'znext' ? 800 : k === 'zhide' ? 400 : k === 'wmsg' ? 300 : 120);
+const live = { tvs: {}, zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
+let room = '';
+try { room = localStorage.getItem('regiebank-room') || ''; } catch (e) { /* */ }
+if (!room) { room = window.RBSignal ? RBSignal.rid(8) : 'LOCAL'; try { localStorage.setItem('regiebank-room', room); } catch (e) { /* */ } }
+let approved = [];
+try { approved = JSON.parse(localStorage.getItem('regiebank-approved') || '[]'); } catch (e) { approved = []; }
+const isApproved = (id, kind) => approved.some((a) => a.id === id && (!kind || a.kind === kind));
+const saveApproved = () => { try { localStorage.setItem('regiebank-approved', JSON.stringify(approved)); } catch (e) { /* */ } };
+
+/* ---------- snapshot / persist ---------- */
+const keep = (o, ks) => Object.fromEntries(ks.map((k) => [k, o[k]]));
+function snapshot() {
+  return JSON.parse(JSON.stringify({
+    inputs: S.inputs.map((x) => keep(x, ['name', 'type', 'color', 'fit', 'deviceId', 'loop', 'startOnAir', 'mirror', 'mediaId', 'list', 'ptz', 'from', 'q', 'trim'])),
+    pgm: S.pgm, pvw: S.pvw, trans: S.trans, sting: S.sting,
+    key: keep(S.key, ['src', 'mode', 'size', 'x', 'y', 'border', 'bcolor', 'kcolor', 'sim', 'smooth', 'spill']),
+    ss: S.ss,
+    dsk1: keep(S.dsk1, ['name', 'sub', 'accent', 'pos', 'people', 'cur', 'cur2']), dsk2: keep(S.dsk2, ['corner', 'size', 'opacity', 'mediaId']),
+    ticker: keep(S.ticker, ['text', 'speed', 'bg']), pres: keep(S.pres, ['mode', 'idx', 'name', 'src']),
+    count: keep(S.count, ['label', 'mins']), brb: keep(S.brb, ['title', 'sub', 'bg']), zaal: { ...keep(S.zaal, ZAAL_KEYS), acts: S.zaal.acts || {} },
+    onAir: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
+    audio: { master: S.audio.master, monitor: S.audio.monitor, limiter: S.audio.limiter, mic: { ...S.audio.mic, on: false }, ch: S.audio.ch },
+  }));
+}
+function assignSnap(d) {
+  ['trans', 'sting', 'key', 'ss', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'].forEach((k) => { if (d[k]) Object.assign(S[k], d[k]); });
+  if (!S.zaal.acts || typeof S.zaal.acts !== 'object') S.zaal.acts = S.zaal.act ? { [S.zaal.loc | 0]: S.zaal.act } : {};
+  if (d.audio) {
+    S.audio.master = d.audio.master ?? 0; S.audio.monitor = d.audio.monitor ?? true; S.audio.limiter = d.audio.limiter ?? true;
+    Object.assign(S.audio.mic, d.audio.mic, { on: S.audio.mic.on }); S.audio.mic.eq = { ...defEq(), ...(d.audio.mic?.eq || {}) };
+    S.audio.ch = d.audio.ch || {};
+  }
+  if (d.pgm !== undefined) S.pgm = d.pgm;
+  if (d.pvw !== undefined) S.pvw = d.pvw;
+}
+let saveT;
+const miscObj = () => ({ iso: S.iso, stream: S.stream, turn: S.turn, res: S.res, gpu: S.gpu, fps: S.fps, lite: S.lite, macCam: S.macCam, replay: S.replay, autodir: S.autodir });
+/* automatisch opslaan: bij elke wijziging, elke 3 seconden als controle, en bij sluiten of wegklikken van de pagina */
+let lastSaved = '', saveOk = true, savedAt = 0;
+function autoSave(force) {
+  if (window.__rbNoSave) return;
+  try {
+    const a = JSON.stringify(snapshot()), b = JSON.stringify(S.macros), c = JSON.stringify(miscObj()), sig = a + b + c;
+    if (!force && sig === lastSaved) return;
+    localStorage.setItem('regiebank', a); localStorage.setItem('regiebank-macros', b); localStorage.setItem('regiebank-misc', c);
+    lastSaved = sig; saveOk = true; savedAt = Date.now();
+  } catch (e) { saveOk = false; }
+  showSaved();
+}
+/* belastingsmeter: echte beelden per seconde en hoe zwaar elk beeld is */
+let fpsCnt = 0, fpsT = performance.now(), fpsReal = 0;
+function showPerf() {
+  const el = document.getElementById('perfSt'); if (!el) return;
+  const load = Math.round(((live.perfMs || 0) / (1000 / S.fps)) * 100), slow = fpsReal < S.fps * 0.8 || load > 80;
+  el.className = `perfst ${slow ? (fpsReal < S.fps * 0.55 || load > 110 ? 'bad' : 'warn') : 'ok'}`;
+  el.textContent = `${fpsReal}/${S.fps} FPS · ${load}%`;
+  el.title = `De regie haalt ${fpsReal} van de ${S.fps} beelden per seconde; elk beeld kost ${Math.round(live.perfMs || 0)} ms (${load}% van de beschikbare tijd). Resolutie ${S.res}, ${S.lite ? 'lichte modus aan' : 'lichte modus uit'}, ${live.gl ? 'grafische chip' : 'processor'}, ${(live.outs || []).length} venster(s).`;
+}
+function showSaved() {
+  const el = document.getElementById('saveSt'); if (!el) return;
+  el.className = `savest ${saveOk ? 'ok' : 'bad'}${Date.now() - savedAt < 1200 ? ' flash' : ''}`;
+  el.textContent = saveOk ? '✓ OPGESLAGEN' : '! NIET OPGESLAGEN';
+  el.title = saveOk ? `Alles wordt automatisch bewaard op dit apparaat${savedAt ? ' · laatst ' + new Date(savedAt).toLocaleTimeString('nl-NL') : ''}` : 'Opslag vol of uitgeschakeld: maak ruimte (Uitvoer › opnames/media) of exporteer de show';
+}
+function save() {
+  clearTimeout(saveT);
+  if (window.__rbNoSave) return;
+  saveT = setTimeout(() => autoSave(true), 150);
+}
+/* automatische back-ups: elke 5 minuten (alleen als er iets veranderd is), de laatste 12 blijven bewaard */
+const BK_KEY = 'regiebank-backups';
+function backups() { try { return JSON.parse(localStorage.getItem(BK_KEY) || '[]'); } catch (e) { return []; } }
+function makeBackup(force) {
+  if (window.__rbNoSave) return;
+  autoSave();
+  const ls = {}; for (const k of SHOW_KEYS) { try { const v = localStorage.getItem(k); if (v != null) ls[k] = v; } catch (e) { /* */ } }
+  const list = backups(), sig = JSON.stringify(ls);
+  if (!force && list[0] && JSON.stringify(list[0].ls) === sig) return;
+  list.unshift({ at: Date.now(), ls });
+  for (let n = 12; n > 0; n--) { try { localStorage.setItem(BK_KEY, JSON.stringify(list.slice(0, n))); return; } catch (e) { /* te vol: minder bewaren */ } }
+}
+function restoreBackup(i) {
+  const b = backups()[i]; if (!b) return;
+  if (!confirm(`Back-up van ${new Date(b.at).toLocaleString('nl-NL')} terugzetten? De huidige stand wordt eerst zelf als back-up bewaard. Media blijven staan.`)) return;
+  fourEyes('Back-up terugzetten', () => restoreBackupGo(b));
+}
+function restoreBackupGo(b) {
+  makeBackup(true);
+  const keepMisc = localStorage.getItem('regiebank-misc');
+  for (const k of SHOW_KEYS) { try { if (b.ls[k] != null) localStorage.setItem(k, b.ls[k]); } catch (e) { /* */ } }
+  if (keepMisc) try { localStorage.setItem('regiebank-misc', keepMisc); } catch (e) { /* */ }
+  clearTimeout(saveT); window.__rbNoSave = true; location.reload();
+}
+/* ---------- show bewaren / openen: alle instellingen + media in één .regiebank-bestand ---------- */
+const SHOW_KEYS = ['regiebank', 'regiebank-macros', 'regiebank-misc', 'regiebank-scenes', 'regiebank-keys', 'regiebank-tvq2', 'regiebank-prompt'];
+const SHOW_MAGIC = 'REGIEBANK-SHOW-1\n';
+async function exportShow() {
+  clearTimeout(saveT);
+  try {
+    localStorage.setItem('regiebank', JSON.stringify(snapshot()));
+    localStorage.setItem('regiebank-macros', JSON.stringify(S.macros));
+    localStorage.setItem('regiebank-misc', JSON.stringify(miscObj()));
+  } catch (e) { /* */ }
+  const ls = {};
+  for (const k of SHOW_KEYS) { try { const v = localStorage.getItem(k); if (v != null) ls[k] = v; } catch (e) { /* */ } }
+  /* wachtwoorden en tokens gaan niet mee in het bestand */
+  try { const m = JSON.parse(ls['regiebank-misc'] || '{}'); if (m.stream) m.stream.token = ''; if (m.turn) m.turn.cred = ''; ls['regiebank-misc'] = JSON.stringify(m); } catch (e) { /* */ }
+  let media = [];
+  try { media = await DB.all('media'); } catch (e) { /* */ }
+  const parts = [], list = [];
+  let off = 0;
+  for (const r of media) {
+    if (!r.blob) continue;
+    const { blob, ...meta } = r;
+    list.push({ ...meta, type: blob.type, size: blob.size, off });
+    parts.push(blob); off += blob.size;
+  }
+  const head = JSON.stringify({ app: 'regiebank', v: 1, at: Date.now(), ls, media: list });
+  const hb = new TextEncoder().encode(head);
+  const file = new Blob([SHOW_MAGIC, String(hb.length).padStart(12, '0'), hb, ...parts], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(file);
+  const a = Object.assign(document.createElement('a'), { href: url, download: `regiebank-show-${stamp()}.regiebank` });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
+  toast(`Show bewaard (${mb(file.size)}): ${list.length} mediabestand${list.length === 1 ? '' : 'en'} mee`);
+}
+async function importShow(file) {
+  try {
+    const magic = await file.slice(0, SHOW_MAGIC.length).text();
+    if (magic !== SHOW_MAGIC) throw new Error('dit is geen Regiebank-show');
+    const hl = +(await file.slice(SHOW_MAGIC.length, SHOW_MAGIC.length + 12).text());
+    const start = SHOW_MAGIC.length + 12, head = JSON.parse(await file.slice(start, start + hl).text()), base = start + hl;
+    if (head.app !== 'regiebank') throw new Error('onbekend bestand');
+    if (!confirm(`Show openen van ${new Date(head.at).toLocaleString('nl-NL')}? Je huidige instellingen en media op dit apparaat worden vervangen. Opnames blijven staan.`)) return;
+    if (!await feWait('Andere show openen (alles wordt vervangen)')) return;
+    toast('Show openen…');
+    /* oude wachtwoorden op dit apparaat bewaren */
+    /* wachtwoorden én apparaat-instellingen (resolutie, beelden/sec, lichte modus, grafische chip) van dít apparaat houden:
+       een Mac kan 4K/8K aan, een iPad niet */
+    let keep = {}; try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); keep = { token: m.stream?.token || '', cred: m.turn?.cred || '', res: m.res || '1080', fps: m.fps || 30, lite: !!m.lite, gpu: m.gpu !== false, macCam: !!m.macCam }; } catch (e) { keep = { res: '1080', fps: 30, lite: false, gpu: true }; }
+    for (const r of await DB.all('media').catch(() => [])) await DB.del('media', r.id).catch(() => {});
+    for (const m of head.media || []) {
+      const { off, size, type, ...meta } = m;
+      /* echte kopie van de bytes opslaan: een 'verwijzing' naar het gekozen bestand werkt op iPad/Safari na herladen niet meer
+         (iOS geeft maar tijdelijk toegang tot dat bestand), waardoor logo's en dia's leeg bleven */
+      const bytes = await file.slice(base + off, base + off + size).arrayBuffer();
+      await DB.put('media', { ...meta, blob: new Blob([bytes], { type: type || '' }) });
+    }
+    for (const k of SHOW_KEYS) { try { if (head.ls[k] != null) localStorage.setItem(k, head.ls[k]); else localStorage.removeItem(k); } catch (e) { /* */ } }
+    try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); if (m.stream && !m.stream.token) m.stream.token = keep.token; if (m.turn && !m.turn.cred) m.turn.cred = keep.cred; Object.assign(m, { res: keep.res, fps: keep.fps, lite: keep.lite, gpu: keep.gpu, macCam: !!keep.macCam }); localStorage.setItem('regiebank-misc', JSON.stringify(m)); } catch (e) { /* */ }
+    clearTimeout(saveT); window.__rbNoSave = true;
+    location.reload();
+  } catch (e) { toast('Openen mislukt: ' + (e.message || e)); }
+}
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem('regiebank') || 'null');
+    if (d) { d.inputs?.forEach((x, i) => { if (S.inputs[i]) Object.assign(S.inputs[i], x, { ptz: x.ptz || [null, null, null, null] }); }); assignSnap(d); }
+    const m = JSON.parse(localStorage.getItem('regiebank-macros') || 'null');
+    if (Array.isArray(m)) m.forEach((x, i) => { if (S.macros[i]) S.macros[i] = { name: x.name, steps: x.steps || [] }; });
+    const misc = JSON.parse(localStorage.getItem('regiebank-misc') || 'null');
+    if (misc) { S.iso = !!misc.iso; Object.assign(S.stream, misc.stream); Object.assign(S.turn, misc.turn); S.res = misc.res || '720'; S.gpu = misc.gpu !== false; S.fps = [25, 30, 60].includes(misc.fps) ? misc.fps : 30; S.lite = !!misc.lite; S.macCam = !!misc.macCam; Object.assign(S.replay, misc.replay); Object.assign(S.autodir, misc.autodir); }
+  } catch (e) { /* negeren */ }
+}
+
+/* ================= IndexedDB: media pool + opnames ================= */
+const DB = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('regiebank', 2);
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      if (!db.objectStoreNames.contains('media')) db.createObjectStore('media', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('chunks')) db.createObjectStore('chunks', { keyPath: ['rec', 'seq'] });
+      if (!db.objectStoreNames.contains('recs')) db.createObjectStore('recs', { keyPath: 'id' });
+    };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const tx = async (store, mode, fn) => {
+    const db = await open();
+    return new Promise((res, rej) => {
+      const t = db.transaction(store, mode), q = fn(t.objectStore(store));
+      t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+    });
+  };
+  const range = (id) => IDBKeyRange.bound([id, 0], [id, Infinity]);
+  return {
+    put: (st, rec) => tx(st, 'readwrite', (s) => s.put(rec)),
+    get: (st, id) => tx(st, 'readonly', (s) => s.get(id)),
+    all: (st) => tx(st, 'readonly', (s) => s.getAll()),
+    del: (st, id) => tx(st, 'readwrite', (s) => s.delete(id)),
+    chunks: (id) => tx('chunks', 'readonly', (s) => s.getAll(range(id))),
+    delChunks: (id) => tx('chunks', 'readwrite', (s) => s.delete(range(id))),
+  };
+})();
+async function refreshMedia() {
+  try { live.media = (await DB.all('media')).filter((r) => r.kind !== 'pres').map(({ blob, ...r }) => ({ ...r, size: blob.size })).sort((a, b) => b.added - a.added); }
+  catch (e) { live.media = []; }
+  renderMediaPool();
+}
+async function addMedia(file) {
+  const kind = file.type.startsWith('video') ? 'video' : file.type.startsWith('image') ? 'image' : null;
+  if (!kind) { toast('Alleen video of afbeelding'); return null; }
+  const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  try { await DB.put('media', { id, name: file.name, kind, blob: file, added: Date.now() }); }
+  catch (e) { toast('Opslag vol; bestand alleen voor deze sessie'); return { id: null, kind, blob: file, name: file.name }; }
+  await refreshMedia();
+  return { id, kind, blob: file, name: file.name };
+}
+/* de intro-film van de Jeugdzitting staat standaard in de media pool (één keer toevoegen) */
+async function addIntroMedia() {
+  try {
+    let id = (live.media || []).find((m) => m.name === 'Intro Vastelaovend.mp4')?.id;
+    if (!id && !localStorage.getItem('regiebank-intro')) {
+      const r = await fetch('intro.mp4'); if (!r.ok) return;
+      const b = await r.blob(), m = await addMedia(new File([b], 'Intro Vastelaovend.mp4', { type: 'video/mp4' }));
+      id = m?.id;
+    }
+    if (id) localStorage.setItem('regiebank-intro', '1');
+    /* scherpe intro (1080×1080, 30 beelden/sec) over de oudere versie heen zetten (eenmalig) */
+    if (id && !localStorage.getItem('regiebank-intro3')) {
+      const r = await fetch('intro.mp4', { cache: 'reload' });
+      if (r.ok) {
+        const rec = await mediaBlob(id), b = await r.blob();
+        if (rec && b.size > 400000 && b.size < 650000) { await DB.put('media', { ...rec, blob: new Blob([b], { type: 'video/mp4' }) }); localStorage.setItem('regiebank-intro3', '1'); }
+        S.inputs.forEach((x, i) => { if (x.type === 'video' && x.mediaId === id && $('#splash').hidden) attachMedia(i, id); });
+      }
+    }
+    /* intro op ingang 3 zetten als die daarvoor klaarstaat */
+    const inp = S.inputs[2];
+    if (id && inp.type === 'video' && !inp.mediaId && inp.name === 'INTRO') {
+      inp.mediaId = id;
+      if (!$('#splash').hidden) { save(); return; }
+      await attachMedia(2, id); inp.name = 'INTRO'; renderAll(); save();
+    }
+  } catch (e) { /* offline: later opnieuw */ }
+}
+async function mediaBlob(id) { try { return await DB.get('media', id); } catch (e) { return null; } }
+
+/* ================= canvases ================= */
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const pgmC = mk(W, H), pgmX = pgmC.getContext('2d');
+const pvwC = mk(PW, PH), pvwX = pvwC.getContext('2d');
+const keyC = mk(480, 270), keyX = keyC.getContext('2d', { willReadFrequently: true });
+const ovC = mk(W, H), ovX = ovC.getContext('2d');
+const ovPC = mk(PW, PH), ovPX = ovPC.getContext('2d');
+const glC = mk(W, H + PH); // boven: programma (W×H), daaronder: de hele multiview, alles op de grafische chip
+const mv = $('#mv'), mvX = mv.getContext('2d');
+const fsC = $('#fsCanvas'), fsX = fsC.getContext('2d');
+fsC.width = W; fsC.height = H;
+// Safari levert pas frames aan captureStream als het canvas in het document staat
+pgmC.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none';
+document.body.appendChild(pgmC);
+const gen = {};
+let curT = 0, frameNo = 0;
+const RES = { 720: 1280, 1080: 1920, 2160: 3840, 4320: 7680 };
+const IS_TABLET = /iPad|iPhone|Android/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0);
+const resName = (r) => (r === '4320' ? '8K' : r === '2160' ? '4K' : r + 'p');
+let maxTex = 0;
+function gpuMax() {
+  if (maxTex) return maxTex;
+  try { const g = document.createElement('canvas').getContext('webgl'); maxTex = Math.min(g.getParameter(g.MAX_TEXTURE_SIZE), g.getParameter(g.MAX_RENDERBUFFER_SIZE), g.getParameter(g.MAX_VIEWPORT_DIMS)[0]); } catch (e) { maxTex = 4096; }
+  return maxTex;
+}
+function setRes(r) {
+  if (live.recorder || live.whip) { toast('Stop eerst opname/stream'); return; }
+  r = String(r); if (!RES[r]) r = '720';
+  /* iPad/iPhone: maximaal 4K (8K past niet in het geheugen van een tablet en maakt alles traag) */
+  if (IS_TABLET && RES[r] > 3840) { if (S.res !== r) toast('8K kan niet op een iPad: 4K gekozen'); r = '2160'; }
+  if (RES[r] > 1920 && (!live.gl || RES[r] > gpuMax())) { toast(live.gl ? `Deze grafische chip kan maximaal ${gpuMax()} pixels breed` : 'Zet eerst Rekenen op Grafische chip voor 4K/8K'); if (S.res === r) r = '1080'; else return; }
+  S.res = r;
+  W = RES[r]; H = W * 9 / 16;
+  pgmC.width = W; pgmC.height = H;
+  sizeGLC();
+  Object.keys(gen).forEach((k) => delete gen[k]);
+}
+/* het GPU-canvas zelf staat (bijgesneden) onder de multiview: geen kopie van GPU naar beeld nodig.
+   Het multiview-canvas erboven is doorzichtig en tekent alleen randen en namen. */
+let glcKey = '';
+function placeGLC() {
+  if (!live.gl || !mv.width) return;
+  const key = [glC.width, glC.height, mv.width, mv.height, mv.clientWidth, mv.clientHeight, mv.offsetLeft, mv.offsetTop, H].join();
+  if (key === glcKey && glC.parentNode === mv.parentNode) return;
+  glcKey = key;
+  const wrap = mv.parentNode;
+  if (glC.parentNode !== wrap) { wrap.style.position = 'relative'; glC.className = 'glview'; wrap.insertBefore(glC, mv); mv.classList.add('over'); }
+  const sx = mv.clientWidth / mv.width, sy = mv.clientHeight / mv.height;
+  glC.style.width = `${glC.width * sx}px`; glC.style.height = `${glC.height * sy}px`;
+  glC.style.left = `${mv.offsetLeft}px`; glC.style.top = `${mv.offsetTop - H * sy}px`;
+  glC.style.clipPath = `inset(${H * sy}px ${(glC.width - mv.width) * sx}px ${(glC.height - H - mv.height) * sy}px 0)`;
+}
+function sizeGLC() {
+  const mw = mv.width || PW, mh = mv.height || PH, cw = Math.max(W, mw, PW), ch = H + Math.max(mh, PH);
+  let ch2 = false;
+  if (glC.width !== cw) { glC.width = cw; ch2 = true; }
+  if (glC.height !== ch) { glC.height = ch; ch2 = true; }
+  if (ch2) placeGLC();
+}
+function initGL() {
+  live.gl = S.gpu && window.RBGL ? window.RBGL(glC) : null;
+}
+
+/* ================= sources ================= */
+function stopSource(i) {
+  const s = live.src[i];
+  if (s) {
+    if (S.inputs[i].type !== 'remote') s.stream?.getTracks().forEach((t) => t.stop());
+    if (s.el && s.el.tagName === 'VIDEO') { s.el.pause(); s.el.removeAttribute('src'); }
+    if (s.url) URL.revokeObjectURL(s.url);
+  }
+  if (live.pcs[i]) { try { live.pcs[i].pc.close(); } catch (e) { /* */ } delete live.pcs[i]; }
+  disconnectChannel(i);
+  live.gl?.forget('in' + i);
+  live.src[i] = null;
+}
+function newVideo(muted) {
+  const v = document.createElement('video');
+  v.muted = muted; v.playsInline = true; v.autoplay = true; v.setAttribute('playsinline', '');
+  return v;
+}
+/* scherm of venster van deze computer, bijvoorbeeld PowerPoint met animaties en video */
+async function startScreen(i) {
+  stopSource(i);
+  const video = newVideo(true);
+  live.src[i] = { el: video, status: 'Venster kiezen…', screen: true };
+  try {
+    if (!navigator.mediaDevices?.getDisplayMedia) throw new Error('niet ondersteund');
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 }, width: { ideal: Math.min(W, 3840) }, height: { ideal: Math.min(H, 2160) } }, audio: true });
+    if (S.inputs[i].type !== 'screen') { stream.getTracks().forEach((t) => t.stop()); return; }
+    stream.getVideoTracks().forEach((t) => { try { t.contentHint = 'detail'; } catch (e) { /* */ } t.addEventListener('ended', () => { if (live.src[i]?.stream === stream) live.src[i] = { status: 'Delen gestopt: klik op Kies venster', screen: true }; renderInputs(); }); });
+    video.srcObject = stream; await video.play().catch(() => {});
+    live.src[i] = { el: video, stream, status: '', screen: true };
+    if (stream.getAudioTracks().length) connectStream(i, stream);
+  } catch (e) {
+    live.src[i] = { status: e.name === 'NotAllowedError' ? 'Geen toestemming: klik op Kies venster' : 'Scherm delen kan niet in deze browser', screen: true };
+  }
+  renderInputs();
+}
+/* ingebouwde laptopcamera (FaceTime HD e.d.): staat standaard uit, die kost de Mac veel rekenkracht */
+const isBuiltinCam = (d) => !!d && /facetime|built-?in|ingebouwd|isight|integrated|interne/i.test(d.label || '') && !/iphone|continuity|desk view/i.test(d.label || '');
+const skipBuiltin = () => !IS_TABLET && !S.macCam;
+async function startCamera(i) {
+  stopSource(i);
+  const inp = S.inputs[i], video = newVideo(true);
+  live.src[i] = { el: video, status: 'Camera starten…' };
+  if (skipBuiltin()) {
+    if (!live.devices?.some((d) => d.kind === 'videoinput' && d.label)) await listDevices();
+    const cams = (live.devices || []).filter((d) => d.kind === 'videoinput');
+    const cur = cams.find((d) => d.deviceId === inp.deviceId);
+    if (!cur || isBuiltinCam(cur)) {
+      const others = cams.filter((d) => d.label && !isBuiltinCam(d));
+      const used = new Set(S.inputs.filter((x, k) => k !== i && x.type === 'camera').map((x) => x.deviceId));
+      const pick = others.find((d) => !used.has(d.deviceId));
+      if (!pick) { live.src[i] = { status: cams.length && !cams.some((d) => d.label) ? 'Klik bij Ingangen op Alle camera\'s' : 'Mac-camera staat uit · sluit een camera aan' }; renderInputs(); return; }
+      inp.deviceId = pick.deviceId; save();
+    }
+  }
+  try {
+    const vc = { width: { ideal: Math.min(W, 3840) }, height: { ideal: Math.min(H, 2160) }, frameRate: { ideal: 30 } };
+    if (inp.deviceId) vc.deviceId = { exact: inp.deviceId }; else vc.facingMode = 'user';
+    const stream = await navigator.mediaDevices.getUserMedia({ video: vc, audio: false });
+    if (S.inputs[i].type !== 'camera') { stream.getTracks().forEach((t) => t.stop()); return; }
+    video.srcObject = stream;
+    await video.play().catch(() => {});
+    live.src[i] = { el: video, stream, status: '' };
+    const tr = stream.getVideoTracks()[0];
+    tr.addEventListener('ended', () => { if (live.src[i]) live.src[i].status = 'Camera gestopt'; });
+    tr.addEventListener('mute', () => { if (live.src[i]) live.src[i].status = 'Camera gepauzeerd door iPadOS'; });
+    tr.addEventListener('unmute', () => { if (live.src[i]) live.src[i].status = ''; });
+    await listDevices();
+  } catch (e) {
+    live.src[i] = { status: e.name === 'NotAllowedError' ? 'Geen toegang tot camera' : 'Camera niet beschikbaar' };
+  }
+  renderInputs();
+}
+function useVideoBlob(i, blob, name) {
+  stopSource(i);
+  const url = URL.createObjectURL(blob), v = newVideo(false);
+  v.autoplay = false; v.src = url; v.loop = S.inputs[i].loop; v.preload = 'auto';
+  live.src[i] = { el: v, url, file: name, status: '' };
+  connectChannel(i, v);
+  /* 'start bij live' (zoals de intro): stil op het eerste beeld wachten tot de ingang op programma gaat */
+  if (!S.inputs[i].startOnAir || S.pgm === i) v.play().catch(() => {});
+}
+function useImageBlob(i, blob, name) {
+  stopSource(i);
+  const url = URL.createObjectURL(blob), img = new Image();
+  img.src = url;
+  live.src[i] = { el: img, url, file: name, status: '' };
+}
+async function attachMedia(i, id) {
+  const inp = S.inputs[i];
+  inp.mediaId = id;
+  const rec = id ? await mediaBlob(id) : null;
+  if (!rec) { stopSource(i); if (id) live.src[i] = { status: 'Bestand niet meer in media pool' }; return; }
+  inp.type = rec.kind;
+  if (rec.kind === 'video') useVideoBlob(i, rec.blob, rec.name); else useImageBlob(i, rec.blob, rec.name);
+  if (/^In \d$/.test(inp.name)) inp.name = rec.name.replace(/\.[^.]+$/, '').slice(0, 14);
+}
+/* ---------- afspeellijst ---------- */
+async function playlistStart(i, idx) {
+  const inp = S.inputs[i], list = inp.list || [];
+  if (!list.length) { stopSource(i); live.src[i] = { status: 'Afspeellijst is leeg' }; renderInputs(); return; }
+  idx = ((idx % list.length) + list.length) % list.length;
+  const s = live.src[i];
+  let el = s?.pl ? s.el : null;
+  if (!el) {
+    stopSource(i);
+    el = newVideo(false); el.autoplay = false; el.preload = 'auto';
+    el.addEventListener('ended', () => {
+      const s2 = live.src[i]; if (!s2 || s2.el !== el) return;
+      const n = s2.idx + 1;
+      if (n < (S.inputs[i].list || []).length || S.inputs[i].loop) playlistStart(i, n);
+    });
+    connectChannel(i, el);
+  }
+  const rec = await mediaBlob(list[idx]);
+  if (!rec) { live.src[i] = { el, pl: true, idx, status: 'Clip ontbreekt in media pool' }; return; }
+  if (s?.url) URL.revokeObjectURL(s.url);
+  const url = URL.createObjectURL(rec.blob);
+  el.loop = false; el.src = url;
+  live.src[i] = { el, pl: true, idx, url, file: rec.name, status: '' };
+  el.play().catch(() => {});
+  renderInputs();
+}
+async function startInput(i) {
+  const t = S.inputs[i].type;
+  if (t === 'camera') return startCamera(i);
+  if (t === 'screen') { if (live.src[i]?.stream && live.src[i].screen) return; stopSource(i); live.src[i] = { status: 'Klik op Kies venster (bij Ingangen)' }; return; }
+  if (t === 'remote') { stopSource(i); live.src[i] = { status: 'Wacht op iPhone…' }; requestRemote(i); return; }
+  if (t === 'playlist') { stopSource(i); return playlistStart(i, 0); }
+  if ((t === 'video' || t === 'image') && S.inputs[i].mediaId) return attachMedia(i, S.inputs[i].mediaId);
+  stopSource(i);
+}
+function setType(i, type) {
+  S.inputs[i].type = type;
+  if (type !== 'video' && type !== 'image') S.inputs[i].mediaId = '';
+  if (type === 'screen') { startScreen(i); renderAll(); save(); return; }
+  startInput(i).then(renderAll);
+  renderAll(); save();
+}
+async function listDevices() {
+  try { live.devices = await navigator.mediaDevices.enumerateDevices(); } catch (e) { live.devices = []; }
+}
+async function loadSting(id) {
+  if (live.sting) { live.sting.el.pause(); URL.revokeObjectURL(live.sting.url); live.gl?.forget('sting'); live.sting = null; }
+  const rec = id ? await mediaBlob(id) : null;
+  if (!rec || rec.kind !== 'video') return;
+  const url = URL.createObjectURL(rec.blob), el = newVideo(true);
+  el.autoplay = false; el.preload = 'auto'; el.src = url;
+  live.sting = { el, url, ready: false };
+  el.addEventListener('loadeddata', () => { if (live.sting?.el === el) live.sting.ready = true; });
+  el.load();
+}
+
+/* ================= devices: toestemming, iPhone-camera's, afstandsbediening ================= */
+/* wacht tot de netwerkadressen verzameld zijn, zodat ze in het aanbod zelf meegaan */
+const gather = (pc, ms) => new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, ms); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
+function iceServers() {
+  const list = [...(window.RBSignal ? RBSignal.ICE : [])];
+  if (S.turn.url.trim()) list.push({ urls: S.turn.url.split(/[\s,]+/).filter(Boolean), username: S.turn.user, credential: S.turn.cred });
+  return list;
+}
+function initSignal() {
+  netShow(window.RBSignal && window.supabase ? 'connecting' : 'offline');
+  if (!window.RBSignal) return;
+  live.sig = RBSignal.connect(room, onSig, (st) => {
+    netShow(st);
+    if (st === 'online') { requestRemote('all'); sendTally(true); }
+  });
+}
+let netLast = 'connecting';
+function netShow(st) {
+  netLast = st = st || netLast;
+  const el = $('#netSt'), off = !navigator.onLine || (st !== 'online' && st !== 'connecting');
+  el.className = `net ${off ? 'cable' : st}`; el.textContent = off ? 'KABEL' : 'NET';
+  el.title = st === 'online' ? `Regie ${room} online` : 'Geen netwerk: kabel-camera\'s, kabel-uitgang, opnemen en alles in de regie werken gewoon door';
+}
+window.addEventListener('online', () => netShow());
+window.addEventListener('offline', () => netShow());
+function requestRemote(slot) { live.sig?.send({ type: 'request', slot }); }
+function welcome(m) {
+  live.sig.send({ type: 'go', to: m.from, ice: iceServers() });
+  sendTally(true);
+  if (m.kind === 'tv') startTv(m);
+}
+/* ---------- tv-uitgangen via het netwerk ---------- */
+async function startTv(m) {
+  try { await startTv2(m); } catch (e) { const t = live.tvs[m.from]; if (t) { t.state = `Fout: ${e.message || e}`; renderOut(); } console.error(e); }
+}
+async function startTv2(m) {
+  stopTv(m.from, true);
+  await RBSignal.unlockIce();
+  const view = m.view === 'mv' ? 'mv' : 'pgm';
+  ensureAudio();
+  const stream = view === 'mv' ? mv.captureStream(25) : programStream();
+  const pc = new RTCPeerConnection({ iceServers: iceServers() });
+  const q = tvQ();
+  stream.getVideoTracks().forEach((t) => { try { t.contentHint = q === 'scherp' ? '' : 'motion'; } catch (e) { /* */ } });
+  stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+  RBSignal.preferH264(pc);
+  try {
+    const vs = pc.getSenders().find((x) => x.track && x.track.kind === 'video');
+    const p = vs.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
+    const big = view === 'pgm' && H > 720;
+    /* via wifi maximaal 4K (8K past niet door een draadloos netwerk); 8K gaat via de kabel-uitgang */
+    Object.assign(p.encodings[0], q === 'scherp'
+      ? { maxBitrate: H >= 2160 ? 25e6 : big ? 14e6 : 8e6, maxFramerate: 30, priority: 'high', networkPriority: 'high', scaleResolutionDownBy: view === 'pgm' && H > 2160 ? H / 2160 : 1 }
+      : { maxBitrate: 5e6, maxFramerate: 30, scaleResolutionDownBy: big ? H / 720 : 1 });
+    p.degradationPreference = q === 'scherp' ? 'maintain-resolution' : 'maintain-framerate';
+    await vs.setParameters(p).catch(() => {});
+  } catch (e) { /* standaard */ }
+  const tv = { pc, view, name: String(m.name || 'Tv').slice(0, 30), stream, pending: [], ready: false, state: 'Verbinden…', t: Date.now(), oid: RBSignal.rid(6), me: {}, them: {}, ans: 'nee' };
+  tv.diagT = setInterval(() => {
+    if (live.tvs[m.from] !== tv) return clearInterval(tv.diagT);
+    if (pc.connectionState === 'connected') { tvStats(tv); return; }
+    tv.state = `Verbinden… ice:${pc.iceConnectionState} · antwoord:${tv.ans} · regie ${RBSignal.fmt(tv.me)} · tv ${RBSignal.fmt(tv.them)}`; tvStateShow(m.from);
+  }, 1000);
+  pc.addEventListener('icecandidate', (e) => { if (e.candidate) RBSignal.count(e.candidate, tv.me); });
+  live.tvs[m.from] = tv;
+  pc.onicecandidate = (e) => { if (e.candidate) live.sig.send({ type: 'tvice', to: m.from, oid: tv.oid, cand: e.candidate.toJSON() }); };
+  pc.onconnectionstatechange = () => {
+    if (live.tvs[m.from] !== tv) return;
+    if (pc.connectionState === 'failed' && !RBSignal.ipUnlocked()) toast('Tv mislukt: sta microfoon toe in Safari (alleen nodig om het wifi-adres te vinden)');
+    const st = pc.connectionState;
+    tv.state = st === 'connected' ? 'Verbonden' : st === 'failed' ? `Mislukt · regie ${RBSignal.fmt(tv.me)} · tv ${RBSignal.fmt(tv.them)}` : st === 'disconnected' ? 'Onderbroken…' : tv.state;
+    if (st === 'closed') stopTv(m.from);
+    if (st === 'failed') setTimeout(() => { if (live.tvs[m.from] === tv) stopTv(m.from); }, 20000);
+    if (st === 'connected') logEv(`Tv "${tv.name}" verbonden`);
+    renderOut();
+  };
+  await pc.setLocalDescription(await pc.createOffer());
+  await gather(pc, 2500);
+  if (live.tvs[m.from] !== tv) return;
+  live.sig.send({ type: 'tvoffer', to: m.from, oid: tv.oid, sdp: pc.localDescription.sdp });
+  renderOut();
+}
+function tvQ() { try { return localStorage.getItem('regiebank-tvq2') || 'scherp'; } catch (e) { return 'scherp'; } }
+function tvStateShow(id) {
+  const t = live.tvs[id], el = document.querySelector(`[data-tvst="${CSS.escape(id)}"]`);
+  if (t && el) el.textContent = t.state; else if (t && !el) renderOut();
+}
+async function tvStats(tv) {
+  const now = Date.now(); if (now - (tv.stT || 0) < 2000) return;
+  try {
+    const r = await tv.pc.getStats(); let o = null, pair = null;
+    r.forEach((s) => { if (s.type === 'outbound-rtp' && (s.kind || s.mediaType) === 'video') o = s; if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') pair = s; });
+    if (!o) return;
+    const dt = (o.timestamp - (tv.lastTs || o.timestamp)) / 1000, db = o.bytesSent - (tv.lastB || o.bytesSent);
+    tv.lastTs = o.timestamp; tv.lastB = o.bytesSent; tv.stT = now;
+    const mbit = dt > 0 ? (db * 8 / dt / 1e6).toFixed(1) : '…';
+    const rtt = pair && pair.currentRoundTripTime != null ? ` · ${Math.round(pair.currentRoundTripTime * 1000)} ms` : '';
+    const lim = o.qualityLimitationReason && o.qualityLimitationReason !== 'none' ? ` · beperkt door ${o.qualityLimitationReason === 'bandwidth' ? 'wifi' : o.qualityLimitationReason === 'cpu' ? 'rekenkracht' : o.qualityLimitationReason}` : '';
+    const id = Object.keys(live.tvs).find((k) => live.tvs[k] === tv);
+    tv.state = `Verbonden · ${o.frameHeight || '?'}p ${Math.round(o.framesPerSecond || 0)} fps · ${mbit} Mbit/s${rtt}${lim}`;
+    if (id) tvStateShow(id);
+  } catch (e) { /* */ }
+}
+function stopTv(id, silent) {
+  const t = live.tvs[id]; if (!t) return;
+  delete live.tvs[id];
+  try { t.pc.close(); } catch (e) { /* */ }
+  t.stream.getVideoTracks().forEach((tr) => tr.stop());
+  clearInterval(t.diagT);
+  if (!silent) renderOut();
+}
+const tvLink = (view) => `${baseUrl()}tv.html#${room}${view === 'mv' ? '-mv' : ''}`;
+function askNext() {
+  const box = $('#ask'), m = live.ask[0];
+  if (!m) { box.hidden = true; return; }
+  $('#askText').textContent = m.kind === 'ctl'
+    ? `${m.name || 'Een apparaat'} wil de regie bedienen als afstandsbediening.`
+    : m.kind === 'tv' ? `${m.name || 'Een scherm'} wil het ${m.view === 'mv' ? 'multiview-beeld' : 'programmabeeld'} tonen (tv-uitgang).`
+    : `${m.name || 'Een iPhone'} wil verbinden als camera op ingang ${m.slot + 1}.`;
+  box.hidden = false;
+}
+$('#askYes').addEventListener('click', () => {
+  const m = live.ask.shift(); if (!m) return;
+  if (m.kind === 'tv') RBSignal.unlockIce();
+  approved = approved.filter((a) => a.id !== m.from);
+  approved.push({ id: m.from, kind: m.kind, name: m.name || (m.kind === 'ctl' ? 'Afstandsbediening' : m.kind === 'tv' ? 'Tv' : 'iPhone'), at: Date.now() });
+  saveApproved(); welcome(m); askNext(); renderOut();
+});
+$('#askNo').addEventListener('click', () => { const m = live.ask.shift(); if (m) live.sig.send({ type: 'deny', to: m.from }); askNext(); });
+async function onSig(m) {
+  if (m.type === 'hello') {
+    const kind = m.kind === 'ctl' ? 'ctl' : m.kind === 'tv' ? 'tv' : 'cam';
+    if (kind === 'cam' && !(m.slot >= 0 && m.slot < N)) return;
+    m.kind = kind;
+    if (kind === 'cam') live.camNames = { ...live.camNames, [m.from]: String(m.name || '') };
+    if (!pinCheckHello(m)) return;
+    const busy = kind === 'tv' && live.tvs[m.from];
+    if (busy && (busy.pc.connectionState === 'connected' || Date.now() - busy.t < 10000)) return;
+    if (isApproved(m.from, kind)) welcome(m);
+    else if (!live.ask.some((a) => a.from === m.from)) { live.ask.push(m); askNext(); }
+  } else if (m.type === 'offer') {
+    const i = m.slot;
+    if (!(i >= 0 && i < N) || !isApproved(m.from, 'cam')) return;
+    if (S.inputs[i].type === 'none') { S.inputs[i].type = 'remote'; if (/^In \d$/.test(S.inputs[i].name)) S.inputs[i].name = /Laptop/.test(live.camNames?.[m.from] || '') ? `LAPTOP ${i + 1}` : `CAM ${i + 1}`; renderAll(); save(); }
+    if (S.inputs[i].type !== 'remote') return;
+    stopSource(i);
+    live.sig.send({ type: 'kick', slot: i, keep: m.from });
+    const pc = new RTCPeerConnection({ iceServers: iceServers() });
+    const entry = { pc, cid: m.from, pending: [], ready: false };
+    live.pcs[i] = entry;
+    const video = newVideo(true);
+    live.src[i] = { el: video, status: 'Verbinden…' };
+    pc.ontrack = (e) => {
+      const stream = e.streams[0] || new MediaStream([e.track]);
+      if (video.srcObject !== stream) { video.srcObject = stream; video.play().catch(() => {}); }
+      live.src[i] = { el: video, stream, status: '' };
+      if (e.track.kind === 'audio') connectStream(i, stream);
+      renderInputs();
+    };
+    pc.onicecandidate = (e) => { if (e.candidate) live.sig.send({ type: 'ice', to: m.from, cand: e.candidate.toJSON() }); };
+    pc.onconnectionstatechange = () => {
+      if (live.pcs[i] !== entry) return;
+      const s = pc.connectionState;
+      if (live.src[i]) live.src[i].status = s === 'connected' ? '' : s === 'failed' ? 'Verbinding mislukt (ander netwerk? stel TURN in)' : s === 'disconnected' ? 'Verbinding weg…' : live.src[i].status;
+      if (s === 'connected') sendTally(true);
+    };
+    await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+    entry.ready = true;
+    for (const c of entry.pending) { try { await pc.addIceCandidate(c); } catch (e) { /* */ } }
+    await pc.setLocalDescription(await pc.createAnswer());
+    await gather(pc, 2000);
+    if (live.pcs[i] !== entry) return;
+    live.sig.send({ type: 'answer', to: m.from, sdp: pc.localDescription.sdp });
+  } else if (m.type === 'ice' && m.to === 'mixer') {
+    const e = live.pcs[m.slot];
+    if (!e || e.cid !== m.from) return;
+    if (e.ready) { try { await e.pc.addIceCandidate(m.cand); } catch (err) { /* */ } } else e.pending.push(m.cand);
+  } else if (m.type === 'michello' && typeof m.from === 'string' && m.from.startsWith('mic-')) {
+    const r = live.rmicRtc; if (r && r.from === m.from && (r.pc.connectionState === 'connected' || (['new', 'connecting'].includes(r.pc.connectionState) && Date.now() - r.t < 8000))) return;
+    live.sig?.send({ type: 'micgo', to: m.from, ice: iceServers() });
+  } else if (m.type === 'micoffer' && typeof m.from === 'string' && m.from.startsWith('mic-') && m.sdp) {
+    rmicRtcStart(m);
+  } else if (m.type === 'mic' && typeof m.from === 'string' && m.from.startsWith('mic-') && Number.isFinite(+m.db)) {
+    live.rmic = { db: clamp(+m.db, -100, 0), t: Date.now(), from: m.from };
+    if (Date.now() - (live.rmicAck || 0) > 800) { live.rmicAck = Date.now(); live.sig?.send({ type: 'micack', to: m.from, on: S.zaal.scene === 'meter' || !!live.zmeter, use: meterPhone() }); }
+  } else if (m.type === 'ctl' && isApproved(m.from, 'ctl')) { m._bc = false; if (!live.pin || live.pinOk[m.from]) handleCtl(m); else live.sig.send({ type: 'pinask', to: m.from }); }
+  else if (m.type === 'tvanswer' && live.tvs[m.from]) {
+    const tv = live.tvs[m.from];
+    if (m.oid && m.oid !== tv.oid) return;
+    if (tv.ready) return;
+    RBSignal.countSdp(m.sdp, tv.them);
+    try { await tv.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); tv.ans = 'ja'; } catch (e) { tv.ans = 'fout ' + (e.name || ''); return; }
+    tv.ready = true;
+    for (const c of tv.pending) { try { await tv.pc.addIceCandidate(c); } catch (e) { /* */ } }
+  } else if (m.type === 'tvice' && m.to === 'mixer' && live.tvs[m.from]) {
+    const tv = live.tvs[m.from];
+    if (m.oid && m.oid !== tv.oid) return;
+    RBSignal.count(m.cand, tv.them);
+    if (tv.ready) { try { await tv.pc.addIceCandidate(m.cand); } catch (e) { /* */ } } else tv.pending.push(m.cand);
+  } else if (m.type === 'bye' && live.tvs[m.from]) stopTv(m.from);
+  else if (m.type === 'reply' && isApproved(m.from, 'cam') && m.slot >= 0 && m.slot < N) {
+    const text = String(m.text || '').slice(0, 40);
+    live.replies[m.slot] = { text, t: Date.now() };
+    toast(`${S.inputs[m.slot].name}: ${text}`); logEv(`${S.inputs[m.slot].name} meldt: ${text}`);
+  }
+}
+/* instellingen vanaf de iPad: alleen deze velden, met controle op de waarden */
+function remoteSet(k, v) {
+  const str = (n) => String(v ?? '').slice(0, n), num = (a, b) => clamp(+v || 0, a, b);
+  if (k === 'people' && Array.isArray(v)) {
+    const d = S.dsk1;
+    d.people = v.slice(0, 40).map((p) => ({ name: String(p?.[0] ?? '').slice(0, 40), sub: String(p?.[1] ?? '').slice(0, 60) }));
+    fixPeople(); d.name = d.people[d.cur].name; d.sub = d.people[d.cur].sub;
+  }
+  else if (k === 'name' && Array.isArray(v) && S.inputs[v[0]]) S.inputs[v[0]].name = String(v[1] ?? '').slice(0, 20) || `In ${v[0] + 1}`;
+  else if (k === 'pos' && ['left', 'center', 'right'].includes(v)) S.dsk1.pos = v;
+  else if (k === 'ticker') S.ticker.text = str(300);
+  else if (k === 'speed') S.ticker.speed = num(30, 300);
+  else if (k === 'corner' && ['tl', 'tr', 'bl', 'br'].includes(v)) S.dsk2.corner = v;
+  else if (k === 'size') S.dsk2.size = num(0.05, 0.4);
+  else if (k === 'ctLabel') S.count.label = str(60);
+  else if (k === 'mins') { S.count.mins = Math.round(num(1, 180)); if (!S.count.running) S.count.remain = S.count.mins * 60; }
+  else if (k === 'brbT') S.brb.title = str(60);
+  else if (k === 'brbS') S.brb.sub = str(80);
+  else if (k === 'accent' && /^#[0-9a-f]{6}$/i.test(v)) S.dsk1.accent = v;
+  else if (k === 'tbg' && /^#[0-9a-f]{6}$/i.test(v)) S.ticker.bg = v;
+  else if (k === 'opacity') S.dsk2.opacity = num(0.1, 1);
+  else if (k === 'master') S.audio.master = Math.round(num(-60, 10));
+  else if (k === 'backup') { makeBackup(true); toast('Back-up gemaakt (via iPad)'); }
+  else if (typeof k === 'string' && k.startsWith('z.') && zTextKey(k.slice(2))) { zaalText(k.slice(2), v); if (paneOn('keys')) renderKeysPane(); return; }
+  else if (typeof k === 'string' && k.startsWith('z.') && ZAAL_KEYS.includes(k.slice(2)) && k !== 'z.scene' && k !== 'z.zhide') { const zk = k.slice(2); S.zaal[zk] = zk === 'loc' ? clamp(+v | 0, 0, 4) : zk === 'callIn' ? clamp(+v | 0, 0, N) : String(v ?? '').slice(0, zLen(zk)); if (zk === 'loc') zActSync(); else if (zk === 'act') zActStore(); }
+  else if (k === 'res' && RES[v]) { if (live.recorder || live.whip) toast('Stop eerst opname/stream'); else setRes(v); }
+  else if (k === 'fps' && [25, 30, 60].includes(+v)) { if (!(live.recorder || live.whip)) { S.fps = +v; perfWarned = false; } }
+  else if (k === 'lite') { S.lite = !!v; perfWarned = true; }
+  else if (k === 'macCam') { S.macCam = !!v; S.inputs.forEach((x, i) => { if (x.type === 'camera') startCamera(i); }); }
+  else if (k === 'tvq' && ['snel', 'scherp'].includes(v)) {
+    try { localStorage.setItem('regiebank-tvq2', v); } catch (e) { /* */ }
+    Object.keys(live.tvs).forEach((id) => { const t = live.tvs[id]; startTv({ from: id, view: t.view, name: t.name }); });
+  }
+  else return;
+  save(); renderBuses(); renderInputs();
+  if (paneOn('keys')) renderKeysPane();
+  if (paneOn('out')) renderOut();
+}
+/* bedieningspaneel op dezelfde Mac (apart venster, bv. naar de iPad gesleept via Sidecar met een USB-C-kabel):
+   praat rechtstreeks met de regie, zonder internet */
+try {
+  live.bc = new BroadcastChannel('regiebank-local');
+  live.bc.onmessage = (e) => {
+    const m = e.data || {};
+    if (m.type === 'hello' && m.kind === 'ctl') { live.bc.postMessage({ type: 'go', to: m.from }); sendTally(true); }
+    else if (m.type === 'ctl') { m._bc = true; handleCtl(m); }
+  };
+} catch (e) { live.bc = null; }
+const panelLink = () => `${baseUrl()}remote.html#local`;
+function openPanel() {
+  if (IS_TABLET) { toast('Het paneel-venster is voor de Mac. Op de iPad: scan de QR-code die op de Mac staat.'); return; }
+  const w = window.open(panelLink(), 'rbpanel', 'popup,width=1180,height=820');
+  if (!w) toast('Venster geblokkeerd: sta pop-ups toe');
+}
+/* ontvangstbewijs naar de iPad/iPhone: die trilt of kleurt dan groen (of rood als het op slot zit) */
+function ctlAck(m, ok) {
+  const msg = { type: 'ack', to: m.from, id: m.id, ok };
+  try { if (m._dc) lnSend(m.from, msg); else if (m._bc) live.bc?.postMessage(msg); else live.sig?.send(msg); } catch (e) { /* */ }
+}
+function handleCtl(m) {
+  const { a, v } = m;
+  live.ctlLast = Date.now(); if (m.thumbs) live.thumbWant = Date.now();
+  if (thCtl(m)) return;
+  if (lnCtl(m)) return;
+  if (a === 'ping') return;
+  if (a === 'pauze') { pauzeSet(v === undefined || v === null ? !live.pauze : !!v); if (m.id) ctlAck(m, true); return; }
+  if (live.pauze) { if (m.id) ctlAck(m, false); pauzeWarn(); sendTally(true); return; }
+  if (m.id) setTimeout(() => ctlAck(m, true), 0);
+  if (ctlExtra(a, v)) { sendTally(true); return; }
+  if (a === 'test') { testCard(!live.test); return; }
+  if (['pvw', 'pgm'].includes(a)) act(a, typeof v === 'string' && /^\d$/.test(v) ? +v : v);
+  else if (['cut', 'auto', 'ftb', 'rec', 'replay', 'panic'].includes(a)) act(a);
+  else if (a === 'ptz') act('ptz', v);
+  else if ((a === 'on' || a === 'off') && KEYERS.includes(v)) act(a, v);
+  else if (a === 'macro' && v >= 0 && v < 8) runMacro(v);
+  else if (a === 'pres') presGo(v);
+  else if (a === 'style' && STYLES.some(([k]) => k === v)) act('style', v);
+  else if (a === 'rate' && RATES.includes(+v)) act('rate', +v);
+  else if (a === 'person') { act('person', +v); if (m.live && !S.dsk1.on) act('on', 'dsk1'); }
+  else if (a === 'person2') { act('person2', +v); if (m.live && S.dsk1.cur2 >= 0 && !S.dsk1.on) act('on', 'dsk1'); }
+  else if (a === 'scene' && typeof v === 'string') act('scene', v);
+  else if (a === 'set') remoteSet(m.k, v);
+  else if (a === 'zaal' && typeof v === 'string') { zaalGo(v); }
+  else if (a === 'ptap') pTap(+v < 0 ? -1 : 1);
+  else if (a === 'db') { if (v === 'next') dbGo(DB_.idx + 1); else if (v === 'prev') dbGo(DB_.idx - 1); else if (v === 'mic') dbListen(!(DB_.listen && live.sr)); else if (v === 'probe') probeer(); else if (v === 'probeinf') probeer(true); else if (v === 'follow') { DB_.follow = !DB_.follow; dbSave(); sendTally(true); } else if (typeof v === 'number') dbGo(v, 'force'); }
+  else if (a === 'zaalset' && Array.isArray(v) && zTextKey(v[0])) { zaalText(v[0], v[1]); if (paneOn('keys')) renderKeysPane(); }
+  else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene' && v[0] !== 'zhide') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : v[0] === 'callIn' ? clamp(+v[1] | 0, 0, N) : String(v[1] ?? '').slice(0, zLen(v[0])); if (v[0] === 'loc') zActSync(); else if (v[0] === 'act') zActStore(); if (paneOn('keys')) renderKeysPane(); save(); }
+  else if (a === 'vid' && Array.isArray(v) && S.inputs[v[0]]) {
+    const i = v[0], el = live.src[i]?.el;
+    if (v[1] === 'play') el?.play?.().catch(() => {}); else if (v[1] === 'pause') el?.pause?.(); else if (v[1] === 'rewind' && el) el.currentTime = 0;
+    else if (v[1] === 'loop') { S.inputs[i].loop = !S.inputs[i].loop; if (el) el.loop = S.inputs[i].loop; save(); }
+  }
+  else if (a === 'assign' && Array.isArray(v) && S.inputs[v[0]] && (live.media || []).some((m) => m.id === v[1])) {
+    const i = v[0]; S.inputs[i].type = 'video'; attachMedia(i, v[1]).then(() => { renderAll(); sendTally(true); }); save(); renderAll();
+  }
+  else if (a === 'tbar' && !S.stingRun) tbarSet(clamp(+v || 0, 0, 1));
+  else if (a === 'pt') ptToggle(v === undefined || v === null ? !live.pt : !!v);
+  else if (a === 'count') { if (v === 'start') countStart(); else if (v === 'pause') countPause(); else if (v === 'reset') countReset(); if (paneOn('keys')) renderKeysPane(); }
+  sendTally(true);
+}
+let lastTally = '';
+function sendTally(force) {
+  if (!live.sig && !live.bc) return;
+  const pgm = [], pvw = [];
+  for (let i = 0; i < N; i++) { if (onAirWeight(i) > 0) pgm.push(i); else if (involves(S.pvw, i)) pvw.push(i); }
+  const msg = {
+    type: 'tally', pgm, pvw, names: S.inputs.map((x) => x.name),
+    bus: { pgm: S.pgm, pvw: S.pvw }, pvwNo: SAFE.on && !hasSignal(S.pvw), keyers: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
+    ftb: S.ftb.on, panic: !!live.panic, pauze: !!live.pauze, test: !!live.test, ...(Date.now() - (live.ctlLast || 0) < 20000 && typeof ctlTally === 'function' ? ctlTally() : {}), db: typeof dbTally === 'function' ? dbTally() : null, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
+    macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
+    style: S.trans.style, rate: S.trans.rate, prog: Math.round(curP() * 100) / 100, pt: !!live.pt, tTop: S.tFromTop,
+    ct: Math.ceil(countRemain()), ctMins: S.count.mins,
+    zn: ZN, zaal: { scene: S.zaal.scene, oefen: !!S.zaal.oefen, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length },
+    vids: S.inputs.map((x, i) => {
+      if (x.type !== 'video' && x.type !== 'playlist') return null;
+      const el = live.src[i]?.el, d = el && isFinite(el.duration) ? el.duration : 0;
+      return [i, x.name, !!(el && !el.paused), d ? Math.ceil(d - el.currentTime) : 0, x.mediaId || ''];
+    }).filter(Boolean),
+    media: (live.media || []).filter((m) => m.kind === 'video').slice(0, 40).map((m) => [m.id, m.name]),
+    people: (fixPeople(), S.dsk1.people.map((p) => [p.name, p.sub])), pcur: S.dsk1.cur, pcur2: S.dsk1.cur2, scenes: scenes.map((x) => x.name),
+    cfg: {
+      pos: S.dsk1.pos, ticker: S.ticker.text, speed: S.ticker.speed, corner: S.dsk2.corner, size: S.dsk2.size,
+      ctLabel: S.count.label, mins: S.count.mins, brbT: S.brb.title, brbS: S.brb.sub,
+      res: S.res, fps: S.fps, lite: S.lite, macCam: S.macCam, tvq: tvQ(), gpu: !!live.gl, tablet: IS_TABLET,
+      accent: S.dsk1.accent, tbg: S.ticker.bg, opacity: S.dsk2.opacity, master: S.audio.master, saved: saveOk,
+      perf: `${fpsReal}/${S.fps} FPS · ${Math.round(((live.perfMs || 0) / (1000 / S.fps)) * 100)}%`,
+      perfLvl: fpsReal < S.fps * 0.55 ? 'bad' : fpsReal < S.fps * 0.8 ? 'warn' : 'ok',
+      ...Object.fromEntries(ZAAL_KEYS.filter((k) => k !== 'scene').map((k) => [`z.${k}`, S.zaal[k]])),
+    },
+  };
+  const k = JSON.stringify(msg);
+  if (force || k !== lastTally) { lastTally = k; live.sig?.send(msg); try { live.bc?.postMessage(msg); } catch (e) { /* */ } lnBroadcast(k); }
+}
+setInterval(() => sendTally(true), 3000);
+setInterval(() => { if (S.count.running || S.inputs.some((x, i) => (x.type === 'video' || x.type === 'playlist') && live.src[i]?.el && !live.src[i].el.paused)) sendTally(); }, 1000);
+const baseUrl = () => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}`;
+const camLink = (i) => `${baseUrl()}camera.html#${room}-${i + 1}`;
+const ctlLink = () => `${baseUrl()}remote.html#${room}`;
+function qrSvg(text) {
+  if (!window.qrcode) return '';
+  const q = window.qrcode(0, 'M'); q.addData(text); q.make();
+  return q.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
+}
+
+/* ================= digitale zoom per ingang ================= */
+const Z0 = () => ({ z: 1, x: 0.5, y: 0.5 });
+const zoomOf = (i) => live.zoom[i] || Z0();
+function cropOf(i, sw, sh, mirror) {
+  const z = zoomOf(i), vi = S.inputs[i];
+  let bx = 0, by = 0, bw = sw, bh = sh;
+  if (vi?.type === 'vak') { const q = clamp(vi.q | 0, 0, 3), tr = clamp(+vi.trim || 0, 0, 0.2); bw = sw / 2; bh = sh / 2; bx = (q % 2) * bw; by = (q >> 1) * bh; bx += bw * tr; by += bh * tr; bw *= 1 - 2 * tr; bh *= 1 - 2 * tr; }
+  if (z.z <= 1.001) return [bx, by, bw, bh];
+  const cw = bw / z.z, ch = bh / z.z, zx = mirror ? 1 - z.x : z.x;
+  return [bx + clamp(zx * bw - cw / 2, 0, bw - cw), by + clamp(z.y * bh - ch / 2, 0, bh - ch), cw, ch];
+}
+function stepZoom(dt) {
+  const k = 1 - Math.exp(-dt * 4);
+  live.zt.forEach((t, i) => {
+    if (!t) return;
+    const c = { ...zoomOf(i) };
+    let done = true;
+    for (const f of ['z', 'x', 'y']) { c[f] += (t[f] - c[f]) * k; if (Math.abs(t[f] - c[f]) > 0.002) done = false; }
+    live.zoom[i] = done ? { ...t } : c;
+    if (done) live.zt[i] = null;
+  });
+}
+function ptzGo(v) {
+  const [i, k] = String(v).split(':').map(Number);
+  if (!S.inputs[i]) return;
+  if (k < 0) { live.zt[i] = Z0(); return; }
+  const p = S.inputs[i].ptz?.[k];
+  if (p) live.zt[i] = { ...p }; else toast(`Preset ${k + 1} van ingang ${i + 1} is leeg`);
+}
+
+/* ================= replay (herhaling met slow-motion) ================= */
+const RW = 960, RH = 540; // replay-geheugen (lichter voor de Mac, scherp genoeg voor herhalingen)
+const rpC = mk(RW, RH), rpX = rpC.getContext('2d');
+const rpOut = mk(RW, RH), rpOX = rpOut.getContext('2d');
+rpOX.fillStyle = '#000'; rpOX.fillRect(0, 0, RW, RH);
+// kies het snelste beeldformaat op dit apparaat (Safari: JPEG, Chrome: WebP)
+let rpFmt = 'image/jpeg';
+(async () => {
+  const t = mk(RW, RH), tx = t.getContext('2d'); tx.fillStyle = '#345'; tx.fillRect(0, 0, RW, RH);
+  const time = (type) => new Promise((res) => { const t0 = performance.now(); t.toBlob((b) => res(b && b.type === type ? performance.now() - t0 : 1e9), type, 0.72); });
+  const j = await time('image/jpeg'), w = await time('image/webp');
+  rpFmt = w < j * 0.7 ? 'image/webp' : 'image/jpeg';
+})();
+function rpCapture(now) {
+  const r = live.rp, src = S.replay.src;
+  /* het replay-geheugen kost veel (elk beeld van de chip halen en inpakken): alleen als het aan staat */
+  if (!S.replay.on) { if (r.frames.length) r.frames = []; return; }
+  if (now - r.last < (S.lite ? 66 : 40) || r.busy > 1) return;
+  if (src === 'pgm' ? (S.pgm === 'rpl' || (S.prog > 0 && S.pvw === 'rpl')) : typeof src !== 'number') return;
+  r.last = now;
+  if (src === 'pgm') drawPgmTo(rpX, RW, RH); else drawSrc(rpX, src, RW, RH, curT);
+  r.busy++;
+  rpC.toBlob((b) => {
+    r.busy--;
+    if (!b) return;
+    r.frames.push({ t: now, b });
+    while (r.frames.length && r.frames[0].t < now - 30000) r.frames.shift();
+  }, rpFmt, 0.8);
+}
+const rpSeconds = () => { const f = live.rp.frames; return f.length > 1 ? (f[f.length - 1].t - f[0].t) / 1000 : 0; };
+function replayStart(onAir) {
+  const r = live.rp, end = performance.now();
+  if (!S.replay.on) { S.replay.on = true; save(); if (paneOn('dir')) renderDir(); toast('Replay-geheugen staat nu aan: over een paar seconden kun je herhalen'); return false; }
+  const frames = r.frames.filter((f) => f.t >= end - S.replay.len * 1000);
+  if (frames.length < 5) { toast('Nog te weinig beeld in het replay-geheugen'); return false; }
+  if (r.play) r.play.cache.forEach((bm) => bm && bm.close());
+  const ret = S.pgm === 'rpl' ? r.play?.ret : S.pgm;
+  r.play = { frames, t0: frames[0].t, i: 0, pos: 0, cache: new Map(), done: false, hold: 0, ret, shown: -1 };
+  logEv(`Replay ${S.replay.len} s · ${Math.round(S.replay.speed * 100)}%`);
+  if (onAir && S.pgm !== 'rpl' && S.prog === 0 && !S.stingRun) { S.pvw = 'rpl'; renderBuses(); auto(); }
+  return true;
+}
+function replayStep(dt) {
+  const p = live.rp.play;
+  if (!p) return;
+  if (!p.done) {
+    p.pos += dt * 1000 * S.replay.speed;
+    const target = p.t0 + p.pos;
+    while (p.i < p.frames.length - 1 && p.frames[p.i + 1].t <= target) p.i++;
+    if (p.i >= p.frames.length - 1) { p.done = true; p.hold = 0; }
+  } else p.hold += dt;
+  for (let k = p.i; k < Math.min(p.frames.length, p.i + 8); k++) {
+    if (p.cache.has(k)) continue;
+    p.cache.set(k, null);
+    createImageBitmap(p.frames[k].b).then((bm) => { if (live.rp.play === p) p.cache.set(k, bm); else bm.close(); }).catch(() => {});
+  }
+  for (const [k, bm] of p.cache) if (k < p.i - 2) { if (bm) bm.close(); p.cache.delete(k); }
+  for (let k = p.i; k >= Math.max(0, p.i - 8); k--) {
+    const bm = p.cache.get(k);
+    if (bm) { if (p.shown !== k) { rpOX.drawImage(bm, 0, 0, RW, RH); p.shown = k; } break; }
+  }
+  if (p.done && p.hold > 0.6 && S.replay.auto && S.pgm === 'rpl' && !S.auto && S.prog === 0 && p.ret != null && p.ret !== 'rpl') {
+    S.pvw = p.ret; p.ret = null; renderBuses(); auto();
+  }
+}
+function drawReplay(x, w, h) {
+  x.drawImage(rpOut, 0, 0, w, h);
+  const s = sc(w), txt = `HERHALING${S.replay.speed < 1 ? `  ${Math.round(S.replay.speed * 100)}%` : ''}`;
+  x.font = `700 ${22 * s}px ${FONT}`;
+  const tw = x.measureText(txt).width + 24 * s;
+  x.fillStyle = 'rgba(224,32,27,.92)'; x.fillRect(40 * s, 36 * s, tw, 36 * s);
+  x.fillStyle = '#fff'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(txt, 52 * s, 54 * s);
+}
+
+/* ================= auto-regie: schakelen op wie er praat ================= */
+const AD = { last: 0, cand: null, candT: 0, lastSwitch: 0, quiet: 0, lv: {} };
+const rbuf = new Float32Array(512);
+function rmsDb(an) {
+  an.getFloatTimeDomainData(rbuf);
+  let sum = 0; for (let k = 0; k < rbuf.length; k++) sum += rbuf[k] * rbuf[k];
+  return 10 * Math.log10(sum / rbuf.length + 1e-12);
+}
+function autoDirector(now) {
+  const a = S.autodir;
+  if (!a.on || now - AD.last < 100) return;
+  AD.last = now;
+  const wide = a.wide === '' ? null : +a.wide;
+  const pool = [...a.cams, ...(wide == null ? [] : [wide])];
+  if (!a.cams.length || !pool.includes(S.pgm) || S.prog > 0 || S.auto || S.stingRun) { AD.cand = null; return; }
+  const lv = a.cams.map((i) => {
+    const n = live.nodes[i], test = window.__rbLevels;
+    const db = test ? (test[i] ?? -90) : n?.pre ? rmsDb(n.pre) : -90;
+    AD.lv[i] = (AD.lv[i] ?? db) * 0.6 + db * 0.4;
+    return [i, AD.lv[i]];
+  }).sort((p, q) => q[1] - p[1]);
+  const active = lv.filter(([, d]) => d > a.sens);
+  let want = null;
+  if (!active.length) { AD.quiet += 0.1; if (AD.quiet > 5 && wide != null) want = wide; }
+  else {
+    AD.quiet = 0;
+    want = active.length > 1 && active[0][1] - active[1][1] < 4 && wide != null ? wide : active[0][0];
+  }
+  if (want == null || want === S.pgm) { AD.cand = null; return; }
+  if (AD.cand !== want) { AD.cand = want; AD.candT = now; return; }
+  if (now - AD.candT < 700 || now - AD.lastSwitch < a.hold * 1000) return;
+  AD.lastSwitch = now; AD.cand = null;
+  S.pvw = want; renderBuses();
+  if (a.style === 'cut') cut(); else auto();
+}
+
+/* ================= logboek ================= */
+function logEv(text, kind = '') {
+  live.log.push({ t: Date.now(), text, kind });
+  if (live.log.length > 1000) live.log.shift();
+  if (paneOn('dir')) renderDirLog();
+}
+function logPgm() { if (S.pgm !== live.lastLogged) { live.lastLogged = S.pgm; logEv(srcName(S.pgm), 'pgm'); } }
+const hms = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); return `${h ? h + ':' : ''}${pad2(Math.floor(s / 60) % 60)}:${pad2(s % 60)}`; };
+function chapters() {
+  const start = live.lastRecStart || live.log[0]?.t || Date.now();
+  const ev = live.log.filter((e) => e.kind === 'pgm' && e.t >= start - 1000);
+  const before = [...live.log].reverse().find((e) => e.kind === 'pgm' && e.t < start - 1000);
+  const out = [{ t: start, text: before?.text || ev[0]?.text || 'Begin' }];
+  for (const e of ev) {
+    if (e.t - start < 10000) { out[0].text = e.text; continue; }
+    const last = out[out.length - 1];
+    if (e.t - last.t < 10000) { if (out.length > 1) { last.text = e.text; } continue; }
+    if (last.text !== e.text) out.push(e);
+  }
+  return out.map((e) => `${hms(e.t - start)} ${e.text.replace(/^\d+ /, '')}`).join('\n');
+}
+
+/* ================= berichten aan cameramensen ================= */
+function say(slot, text) {
+  text = String(text || '').trim().slice(0, 80);
+  if (!text || !live.sig) { if (!live.sig) toast('Geen verbinding'); return; }
+  live.sig.send({ type: 'say', slot, text });
+  toast(`Naar ${slot === 'all' ? "alle camera's" : S.inputs[slot]?.name || 'camera'}: ${text}`);
+}
+const SAY_QUICK = ['Inzoomen', 'Uitzoomen', 'Stil houden', 'Zo live', 'Je bent live', 'Klaar, vrij'];
+
+/* ================= drawing sources (2D) ================= */
+function fitRect(sw, sh, w, h, fit) {
+  if (fit === 'fill' || !sw || !sh) return [0, 0, w, h];
+  const r = fit === 'cover' ? Math.max(w / sw, h / sh) : Math.min(w / sw, h / sh);
+  const dw = sw * r, dh = sh * r;
+  return [(w - dw) / 2, (h - dh) / 2, dw, dh];
+}
+const BARS = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'];
+function drawBars(x, w, h) {
+  const bw = w / 7;
+  BARS.forEach((c, k) => { x.fillStyle = c; x.fillRect(k * bw, 0, bw + 1, h * 0.75); });
+  ['#0000c0', '#111', '#c000c0', '#111', '#00c0c0', '#111', '#c0c0c0'].forEach((c, k) => { x.fillStyle = c; x.fillRect(k * bw, h * 0.75, bw + 1, h * 0.08); });
+  x.fillStyle = '#00214c'; x.fillRect(0, h * 0.83, w * 0.18, h);
+  x.fillStyle = '#fff'; x.fillRect(w * 0.18, h * 0.83, w * 0.18, h);
+  x.fillStyle = '#32006a'; x.fillRect(w * 0.36, h * 0.83, w * 0.18, h);
+  x.fillStyle = '#131313'; x.fillRect(w * 0.54, h * 0.83, w, h);
+  /* beweging: zo zie je meteen of het beeld nog loopt (staat het stil, dan hapert er iets) */
+  const now = Date.now(), d = new Date(now), u = h / 1080, sy = h * 0.75, sh = h * 0.08;
+  { const q = (now % 3000) / 3000, k = q < 0.5 ? q * 2 : 2 - q * 2, bw2 = Math.max(8, 70 * u); x.fillStyle = '#fff'; x.fillRect(k * (w - bw2), sy, bw2, sh); }
+  { const cx = w * 0.6, cy = h * 0.915, r = h * 0.055, a = (now / 1000) * Math.PI * 2;
+    x.strokeStyle = '#444'; x.lineWidth = Math.max(2, 6 * u); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke();
+    x.strokeStyle = '#ffd23f'; x.beginPath(); x.arc(cx, cy, r, a, a + 1.6); x.stroke();
+    x.fillStyle = d.getMilliseconds() < 500 ? '#ff3b30' : '#5a1210'; x.beginPath(); x.arc(cx, cy, r * 0.32, 0, 7); x.fill(); }
+  { const tc = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}:${pad2(Math.floor(d.getMilliseconds() / 40))}`;
+    x.fillStyle = '#fff'; x.font = `600 ${Math.round(h * 0.075)}px "IBM Plex Mono", ui-monospace, Menlo, monospace`; x.textAlign = 'left'; x.textBaseline = 'middle';
+    x.fillText(tc, w * 0.66, h * 0.9); x.fillStyle = '#9a9a9a'; x.font = `600 ${Math.round(h * 0.03)}px "IBM Plex Sans Condensed", sans-serif`; x.fillText('TESTBEELD · LIVE', w * 0.66, h * 0.96); }
+  if (live.test) testOverlay(x, w, h);
+}
+/* testkaart: randen (valt er iets weg op de tv?), veilige zones, cirkel (scheef/uitgerekt?) en fijne lijnen (scherp?) */
+function testOverlay(x, w, h) {
+  const u = h / 1080; x.save();
+  x.strokeStyle = '#fff'; x.lineWidth = Math.max(2, 3 * u); x.strokeRect(x.lineWidth / 2, x.lineWidth / 2, w - x.lineWidth, h - x.lineWidth);
+  x.setLineDash([12 * u, 10 * u]); x.lineWidth = 2 * u;
+  for (const f of [0.05, 0.1]) { x.strokeStyle = f === 0.05 ? '#fff' : '#ffd23f'; x.strokeRect(w * f, h * f, w * (1 - 2 * f), h * (1 - 2 * f)); }
+  x.setLineDash([]);
+  x.fillStyle = '#fff'; const a = 46 * u;
+  for (const [cx, cy, dx, dy] of [[0, 0, 1, 1], [w, 0, -1, 1], [0, h, 1, -1], [w, h, -1, -1]]) { x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + dx * a, cy); x.lineTo(cx, cy + dy * a); x.closePath(); x.fill(); }
+  x.strokeStyle = '#fff'; x.lineWidth = 4 * u; x.beginPath(); x.arc(w / 2, h / 2, h * 0.36, 0, 7); x.stroke();
+  x.beginPath(); x.moveTo(w / 2 - 40 * u, h / 2); x.lineTo(w / 2 + 40 * u, h / 2); x.moveTo(w / 2, h / 2 - 40 * u); x.lineTo(w / 2, h / 2 + 40 * u); x.stroke();
+  /* fijne lijnen: 1, 2 en 4 pixels breed */
+  const gx = w / 2 - 330 * u, gy = h / 2 + 70 * u;
+  [1, 2, 4].forEach((lw, k) => { for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#000' : '#fff'; x.fillRect(Math.round(gx + k * 230 * u + i * lw), gy, lw, 70 * u); } x.fillStyle = '#fff'; x.font = `600 ${18 * u}px "IBM Plex Sans Condensed",sans-serif`; x.textAlign = 'left'; x.textBaseline = 'top'; x.fillText(`${lw} px`, gx + k * 230 * u, gy + 76 * u); });
+  const pw = 760 * u, ph = 120 * u; x.fillStyle = 'rgba(0,0,0,.82)'; x.fillRect(w / 2 - pw / 2, h / 2 - ph - 20 * u, pw, ph);
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `700 ${44 * u}px "IBM Plex Sans Condensed",sans-serif`; x.fillText('REGIEBANK · TESTBEELD', w / 2, h / 2 - ph * 0.68 - 20 * u);
+  x.font = `500 ${26 * u}px "IBM Plex Mono",monospace`; x.fillText(`${w}×${h} · toon 1 kHz −18 dB`, w / 2, h / 2 - ph * 0.26 - 20 * u);
+  x.restore();
+}
+/* testbeeld + toon aan/uit: zet het testbeeld op programma met een 1 kHz-piep, en daarna weer terug zoals het was */
+function testCard(on) {
+  if (!!live.test === !!on) return;
+  if (on) {
+    live.test = { prev: S.pgm };
+    setPgm('bars');
+    try {
+      const ac = ensureAudio(), o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = 1000; g.gain.value = dbToGain(-18); o.connect(g); g.connect(live.nodes.master.gain); o.start();
+      Object.assign(live.test, { o, g });
+    } catch (e) { /* geen geluid */ }
+    logEv('Testbeeld + toon aan'); toast('Testbeeld + toon (1 kHz) staan op programma. Nog een keer = terug');
+  } else {
+    const t = live.test; live.test = null;
+    try { t.o?.stop(); t.g?.disconnect(); } catch (e) { /* */ }
+    if (S.pgm === 'bars' && t.prev !== 'bars') setPgm(t.prev);
+    logEv('Testbeeld uit'); toast('Testbeeld uit');
+  }
+  $('#testBtn')?.classList.toggle('on', !!live.test); sendTally(true);
+}
+function drawClock(x, w, h) {
+  x.fillStyle = '#0a0a0a'; x.fillRect(0, 0, w, h);
+  const d = new Date(), f = Math.floor((d.getMilliseconds() / 1000) * 25);
+  x.fillStyle = '#e8e8e8'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `500 ${Math.round(h * 0.17)}px ui-monospace, Menlo, monospace`;
+  x.fillText(`${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}:${pad2(f)}`, w / 2, h / 2);
+}
+const SS_LAYOUTS = {
+  '2': [[0.02, 0.265, 0.47, 0.47], [0.51, 0.265, 0.47, 0.47]],
+  '3': [[0.02, 0.18, 0.64, 0.64], [0.68, 0.18, 0.3, 0.3], [0.68, 0.52, 0.3, 0.3]],
+  '4': [[0.01, 0.01, 0.485, 0.485], [0.505, 0.01, 0.485, 0.485], [0.01, 0.505, 0.485, 0.485], [0.505, 0.505, 0.485, 0.485]],
+};
+const ssBoxes = () => S.ss.boxes.slice(0, SS_LAYOUTS[S.ss.layout].length);
+function drawSS(x, w, h, t, forMv) {
+  x.fillStyle = S.ss.bg; x.fillRect(0, 0, w, h);
+  const b = S.ss.border * sc(w);
+  SS_LAYOUTS[S.ss.layout].forEach(([rx, ry, rw, rh], k) => {
+    const X = rx * w, Y = ry * h, BW = rw * w, BH = rh * h;
+    if (b > 0) { x.fillStyle = S.ss.bcolor; x.fillRect(X - b, Y - b, BW + 2 * b, BH + 2 * b); }
+    x.save(); x.beginPath(); x.rect(X, Y, BW, BH); x.clip(); x.translate(X, Y);
+    drawSrc(x, S.ss.boxes[k], BW, BH, t, forMv); x.restore();
+  });
+}
+function srcReady(i) {
+  const vi = S.inputs[i]; if (vi?.type === 'vak') return isVak(vi) ? srcReady(vi.from) : null;
+  const el = live.src[i]?.el;
+  return el && (el.tagName === 'IMG' ? el.complete && el.naturalWidth : el.readyState >= 2 && el.videoWidth) ? el : null;
+}
+const srcFit = (inp) => (inp.type === 'image' && inp.fit === 'cover' ? 'contain' : inp.fit);
+/** Teken bron src (0..7, 'ss', 'black', 'bars') vol in rechthoek */
+function drawSrc(x, src, w, h, t, forMv) {
+  if (src === 'black') { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); return; }
+  if (src === 'bars') { drawBars(x, w, h); return; }
+  if (src === 'ss') { drawSS(x, w, h, t, forMv); return; }
+  if (src === 'rpl') { drawReplay(x, w, h); return; }
+  const inp = S.inputs[src], s = live.src[src];
+  if (!inp) return;
+  if (inp.type === 'color') { x.fillStyle = inp.color; x.fillRect(0, 0, w, h); return; }
+  if (inp.type === 'bars') { drawBars(x, w, h); return; }
+  if (inp.type === 'demo') { drawClock(x, w, h); return; }
+  if (inp.type === 'zaal') { let ok = false; if (window.ZaalAnim) { x.save(); try { ZaalAnim.draw(x, w, h, Date.now(), S.zaal); ok = true; } catch (e) { console.warn(e); } x.restore(); } if (!ok) { x.fillStyle = '#fbf0dc'; x.fillRect(0, 0, w, h); } return; }
+  x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
+  if (isMed(inp)) {
+    const el = srcReady(src);
+    if (el) {
+      const sw = el.videoWidth || el.naturalWidth, sh = el.videoHeight || el.naturalHeight;
+      const [cx, cy, cw, ch] = cropOf(src, sw, sh, inp.mirror);
+      const [dx, dy, dw, dh] = fitRect(cw, ch, w, h, srcFit(inp));
+      if (inp.mirror) { x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(el, cx, cy, cw, ch, w - dx - dw, dy, dw, dh); x.restore(); }
+      else x.drawImage(el, cx, cy, cw, ch, dx, dy, dw, dh);
+    } else if (forMv) noSignal(x, w, h, inp.type === 'vak' ? (isVak(inp) ? `Wacht op ingang ${(inp.from | 0) + 1}…` : 'Kies de multiviewer-ingang') : s?.status || (inp.type === 'camera' ? 'Camera starten…' : inp.type === 'remote' ? 'Wacht op iPhone…' : 'Kies een bestand'));
+  } else if (forMv) noSignal(x, w, h, 'Geen signaal');
+}
+function noSignal(x, w, h, msg) {
+  x.fillStyle = '#6b6b6b'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `500 ${Math.max(10, Math.round(h * 0.09))}px ${FONT}`;
+  x.fillText(msg, w / 2, h / 2, w * 0.9);
+}
+const involves = (src, i) => src === i || (src === 'ss' && ssBoxes().includes(i));
+
+/* ================= transitions (2D) ================= */
+function drawAt(x, src, w, h, t, ox, oy = 0) { x.save(); x.translate(ox, oy); drawSrc(x, src, w, h, t); x.restore(); }
+/* DVE: per beeld een verschuiving, schaal, draaiing en doorzichtigheid (zelfde voor 2D en GPU) */
+const DIRS = { l: [-1, 0], r: [1, 0], u: [0, -1], d: [0, 1] };
+const easeIO = (p) => (p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p));
+function dvePlan(style, p, w, h) {
+  const tr = S.trans, [dx, dy] = DIRS[tr.dir] || DIRS.l, e = easeIO(p), A = { ox: 0, oy: 0, s: 1, r: 0, a: 1 }, B = { ...A };
+  let back = 'A', dark = 0;
+  if (style === 'push') { Object.assign(A, { ox: dx * w * e, oy: dy * h * e }); Object.assign(B, { ox: dx * w * (e - 1), oy: dy * h * (e - 1) }); }
+  else switch (tr.dve) {
+    case 'zoom': { const q = 1 - (1 - p) ** 3; Object.assign(B, { s: 0.05 + 0.95 * q, a: Math.min(1, p * 3) }); dark = 0.4 * e; break; }
+    case 'spin': Object.assign(B, { s: 0.02 + 0.98 * e, r: (1 - e) * Math.PI * 1.5, a: Math.min(1, p * 4) }); dark = 0.45 * e; break;
+    case 'swoosh': back = 'B'; Object.assign(A, { ox: dx * w * 1.15 * p * p, oy: dy * h * 1.15 * p * p, s: 1 - 0.3 * p, r: (dx || dy) * 0.12 * p }); dark = 0.45 * (1 - e); break;
+    case 'squeeze': back = 'B'; Object.assign(A, { s: Math.max(0.001, 1 - e), a: Math.min(1, (1 - p) * 3) }); dark = 0.45 * (1 - e); break;
+    default: Object.assign(B, { ox: -dx * w * (1 - e), oy: -dy * h * (1 - e) }); dark = 0.35 * e; /* slide: nieuw beeld schuift over het oude */
+  }
+  return { A, B, back, dark };
+}
+function drawXf(x, src, w, h, t, f) {
+  if (f.a <= 0 || f.s <= 0) return;
+  x.save(); x.globalAlpha = f.a; x.translate(w / 2 + f.ox, h / 2 + f.oy); if (f.r) x.rotate(f.r); if (f.s !== 1) x.scale(f.s, f.s); x.translate(-w / 2, -h / 2);
+  drawSrc(x, src, w, h, t); x.restore();
+}
+function wipePath(x, w, h, p, pad) {
+  const tr = S.trans, m = (a, b) => a + (b - a) * p; x.beginPath();
+  if (tr.wipe === 'h') x.rect(0, 0, m(-pad, w + pad), h);
+  else if (tr.wipe === 'v') x.rect(0, 0, w, m(-pad, h + pad));
+  else if (tr.wipe === 'circle') x.arc(w / 2, h / 2, Math.max(0, m(-pad, Math.hypot(w, h) / 2 + pad)), 0, Math.PI * 2);
+  else if (tr.wipe === 'barn') { const hw = Math.max(0, m(-pad, w / 2 + pad)); x.rect(w / 2 - hw, 0, hw * 2, h); }
+  else if (tr.wipe === 'box') { const hw = Math.max(0, m(-pad, w / 2 + pad)), hh = hw * h / w; x.rect(w / 2 - hw, h / 2 - hh, hw * 2, hh * 2); }
+  else { const r = Math.max(0, m(-pad, (w + h) / 2 + pad)); x.moveTo(w / 2, h / 2 - r); x.lineTo(w / 2 + r, h / 2); x.lineTo(w / 2, h / 2 + r); x.lineTo(w / 2 - r, h / 2); x.closePath(); }
+}
+function drawTransition(x, a, b, p, w, h, t) {
+  const tr = S.trans, style = tr.style === 'sting' ? 'mix' : tr.style;
+  if (style === 'mix') { drawSrc(x, a, w, h, t); x.globalAlpha = p; drawSrc(x, b, w, h, t); x.globalAlpha = 1; }
+  else if (style === 'dip') {
+    drawSrc(x, p < 0.5 ? a : b, w, h, t);
+    x.globalAlpha = p < 0.5 ? p * 2 : (1 - p) * 2; x.fillStyle = tr.dip; x.fillRect(0, 0, w, h); x.globalAlpha = 1;
+  } else if (style === 'push' || style === 'dve') {
+    const P = dvePlan(style, p, w, h), bg = P.back === 'A' ? [a, P.A] : [b, P.B], fg = P.back === 'A' ? [b, P.B] : [a, P.A];
+    x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
+    drawXf(x, bg[0], w, h, t, bg[1]);
+    if (P.dark > 0) { x.globalAlpha = P.dark; x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.globalAlpha = 1; }
+    drawXf(x, fg[0], w, h, t, fg[1]);
+  } else {
+    const k = w / 1920, soft = (tr.soft || 0) * k, bw = (tr.bw || 0) * k, pad = soft + bw + 1;
+    drawSrc(x, a, w, h, t);
+    x.save(); wipePath(x, w, h, p, pad);
+    x.clip(); drawSrc(x, b, w, h, t); x.restore();
+    if (bw > 0) { x.save(); wipePath(x, w, h, p, pad); x.lineWidth = bw; x.strokeStyle = tr.bc || '#fff'; x.stroke(); x.restore(); }
+  }
+}
+
+/* ================= keyers & graphics ================= */
+function keyRect(w, h) {
+  const k = S.key, kw = w * k.size, kh = h * k.size;
+  const cx = w / 2 + k.x * (w - kw) / 2, cy = h / 2 + k.y * (h - kh) / 2;
+  return [cx - kw / 2, cy - kh / 2, kw, kh];
+}
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function keyParams() {
+  const k = S.key, [kr, kg, kb] = hexRgb(k.kcolor);
+  return {
+    cb: -0.169 * kr - 0.331 * kg + 0.5 * kb, cr: 0.5 * kr - 0.419 * kg - 0.081 * kb,
+    sim: k.sim, smooth: k.smooth, spill: k.spill, dom: kg >= kr && kg >= kb ? 1 : kb > kg && kb >= kr ? 2 : 0,
+  };
+}
+function chroma(t) {
+  const k = S.key, w = keyC.width, h = keyC.height, kp = keyParams();
+  drawSrc(keyX, k.src, w, h, t);
+  const img = keyX.getImageData(0, 0, w, h), d = img.data;
+  const kl = Math.hypot(kp.cb, kp.cr) || 1, sim = kp.sim * 255, sm = Math.max(1, kp.smooth * 255);
+  for (let p = 0; p < d.length; p += 4) {
+    const r = d[p], g = d[p + 1], b = d[p + 2];
+    const cb = -0.169 * r - 0.331 * g + 0.5 * b, cr = 0.5 * r - 0.419 * g - 0.081 * b;
+    const a = clamp((Math.hypot(cb - kp.cb, cr - kp.cr) - sim) / sm, 0, 1);
+    d[p + 3] = a * 255;
+    if (a > 0 && kp.spill > 0 && (cb * kp.cb + cr * kp.cr) / kl > 0) {
+      if (kp.dom === 1) { const lim = (r + b) / 2; if (g > lim) d[p + 1] = g - (g - lim) * kp.spill; }
+      else if (kp.dom === 2) { const lim = (r + g) / 2; if (b > lim) d[p + 2] = b - (b - lim) * kp.spill; }
+    }
+  }
+  keyX.putImageData(img, 0, 0);
+}
+function drawKey(x, w, h, t, a) {
+  const k = S.key;
+  if (a <= 0 || k.src == null) return;
+  const [rx, ry, rw, rh] = keyRect(w, h);
+  x.save(); x.globalAlpha = a;
+  if (k.mode === 'chroma') {
+    if (x === pgmX || !live.keyFrameDone) { chroma(t); live.keyFrameDone = true; }
+    x.drawImage(keyC, rx, ry, rw, rh);
+  } else {
+    if (k.border > 0) { const b = k.border * sc(w); x.fillStyle = k.bcolor; x.fillRect(rx - b, ry - b, rw + b * 2, rh + b * 2); }
+    x.beginPath(); x.rect(rx, ry, rw, rh); x.clip();
+    x.translate(rx, ry); drawSrc(x, k.src, rw, rh, t);
+  }
+  x.restore();
+}
+function drawTitle(x, w, h, a) {
+  const d = S.dsk1;
+  if (a <= 0) return;
+  const p2 = d.cur2 >= 0 && d.cur2 !== d.cur ? d.people?.[d.cur2] : null;
+  /* twee presentatoren: eerste links, tweede rechts (ieder met eigen balk) */
+  if (p2 && (p2.name || p2.sub)) { titleBox(x, w, h, a, d.name, d.sub, 'left'); titleBox(x, w, h, a, p2.name, p2.sub, 'right'); return; }
+  titleBox(x, w, h, a, d.name, d.sub, d.pos);
+}
+/* ---- huisstijl Baek: alle balkjes komen met dezelfde beweging (logo-rondje ploft, balk veegt open, tekst schuift in) ---- */
+const GC = { r: '#c0402a', dk: '#7a2418', cr: '#fbf3e6', gold: '#f2b632', ink: '#2b2b2b' };
+const gHuis = () => (S.dsk1.gs || 'baek') === 'baek';
+const gSeg = (a, p, q) => clamp((a - p) / (q - p), 0, 1);
+const gE = (k) => 1 - Math.pow(1 - k, 3);
+const gBack = (k) => { const c = 1.9; return k <= 0 ? 0 : k >= 1 ? 1 : 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+function gBadge(x, k, cx, cy, r) {
+  if (k <= 0) return; const sp = gBack(k);
+  x.save(); x.translate(cx, cy); x.rotate((1 - gE(k)) * -2.4); x.scale(sp, sp);
+  x.fillStyle = GC.cr; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill();
+  x.strokeStyle = GC.gold; x.lineWidth = r * 0.12; x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke();
+  try { window.ZaalAnim?.logoMark?.(x, 0, 0, r * 1.7); } catch (e) { /* */ }
+  x.restore();
+}
+function titleBaek(x, w, h, a, name, sub, pos) {
+  const s = sc(w);
+  x.font = `700 ${48 * s}px ${FONT}`; const nw = x.measureText(name).width;
+  x.font = `600 ${27 * s}px ${FONT}`; const sw = x.measureText(sub.toUpperCase()).width + sub.length * 3 * s;
+  const r = 62 * s, nh = 78 * s, shh = sub ? 44 * s : 0, bw = Math.min(Math.max(nw, sw) + 70 * s, w * 0.46), tw = r * 2 + bw - r * 0.6;
+  const bx = pos === 'center' ? (w - tw) / 2 : pos === 'right' ? w - tw - 80 * s : 80 * s;
+  const by = h - nh - shh - (S.ticker.a > 0 ? 110 : 64) * s, cx = bx + r, cy = by + (nh + shh) / 2, px = bx + r * 1.4;
+  const kB = gSeg(a, 0, 0.45), kP = gE(gSeg(a, 0.2, 0.7)), kS = gE(gSeg(a, 0.4, 0.85)), kT = gE(gSeg(a, 0.5, 1));
+  x.save();
+  if (kP > 0) { const g = x.createLinearGradient(px, by, px, by + nh); g.addColorStop(0, '#d24a30'); g.addColorStop(1, GC.dk);
+    x.save(); x.beginPath(); x.rect(px, by - 4 * s, bw * kP, nh + shh + 8 * s); x.clip();
+    x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 18 * s; x.fillStyle = g; x.fillRect(px, by, bw, nh); x.shadowColor = 'transparent';
+    x.fillStyle = GC.gold; x.fillRect(px, by + nh - 4 * s, bw, 4 * s);
+    if (sub && kS > 0) { x.fillStyle = GC.cr; x.fillRect(px, by + nh, bw * kS, shh); }
+    x.globalAlpha = kT; x.textAlign = 'left'; x.textBaseline = 'middle'; const ox = (1 - kT) * -30 * s;
+    x.fillStyle = '#fff'; x.font = `700 ${48 * s}px ${FONT}`; x.fillText(name, px + r * 0.75 + ox, by + nh / 2 + 2 * s, bw - r - 20 * s);
+    if (sub) { x.fillStyle = GC.dk; x.font = `600 ${27 * s}px ${FONT}`; x.letterSpacing = `${3 * s}px`; x.fillText(sub.toUpperCase(), px + r * 0.75 + ox, by + nh + shh / 2 + 1 * s, bw - r - 20 * s); x.letterSpacing = '0px'; }
+    x.restore(); }
+  gBadge(x, kB, cx, cy, r);
+  x.restore();
+}
+function tickerBaek(x, w, h, a, t) {
+  const d = S.ticker, s = sc(w), bh = 56 * s, by = h - bh, k = gE(gSeg(a, 0, 0.6)), kT = gSeg(a, 0.4, 1), r = 40 * s;
+  x.save(); x.beginPath(); x.rect(0, by - r, w * k, bh + r); x.clip();
+  const g = x.createLinearGradient(0, by, 0, h); g.addColorStop(0, '#a83420'); g.addColorStop(1, GC.dk); x.fillStyle = g; x.fillRect(0, by, w, bh);
+  x.fillStyle = GC.gold; x.fillRect(0, by, w, 4 * s);
+  x.save(); x.beginPath(); x.rect(r * 2.4, by, w, bh); x.clip(); x.globalAlpha = kT;
+  x.font = `600 ${27 * s}px ${FONT}`; x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.textAlign = 'left';
+  const txt = d.text + '   •   ', tw = x.measureText(txt).width || 1;
+  for (let X = -((t * d.speed * s) % tw); X < w; X += tw) x.fillText(txt, X + r * 2.6, by + bh / 2 + 2 * s);
+  x.restore(); x.restore();
+  gBadge(x, gSeg(a, 0, 0.45), r * 1.3, by + bh / 2 - 6 * s, r);
+}
+function countBaek(x, w, h, a) {
+  const s = sc(w), bw = 400 * s, bh = 170 * s, bx = (w - bw) / 2, by = h - bh - 80 * s, k = gBack(gSeg(a, 0.1, 0.7)), kT = gSeg(a, 0.5, 1);
+  x.save(); x.translate(w / 2, by + bh / 2); x.scale(k, k); x.translate(-w / 2, -(by + bh / 2));
+  if (k > 0) { x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 20 * s; x.fillStyle = GC.cr; x.fillRect(bx, by, bw, bh); x.shadowColor = 'transparent';
+    x.fillStyle = GC.r; x.fillRect(bx, by, bw, 50 * s); x.fillStyle = GC.gold; x.fillRect(bx, by + 50 * s, bw, 4 * s);
+    x.globalAlpha = kT; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#fff'; x.font = `700 ${26 * s}px ${FONT}`; x.letterSpacing = `${3 * s}px`; x.fillText(String(S.count.label || '').toUpperCase(), w / 2 + 20 * s, by + 27 * s, bw - 110 * s); x.letterSpacing = '0px';
+    x.fillStyle = GC.dk; x.font = `600 ${78 * s}px "IBM Plex Mono", ui-monospace, monospace`; x.fillText(mmss(countRemain()), w / 2, by + 114 * s); }
+  x.restore();
+  gBadge(x, gSeg(a, 0, 0.45), bx + 6 * s, by + 6 * s, 44 * s);
+}
+function brbBaek(x, w, h, a) {
+  const s = sc(w), d = S.brb, k = gE(gSeg(a, 0, 0.7)), kT = gE(gSeg(a, 0.45, 1)), cx = w / 2, cy = h / 2, t = Date.now() / 1000, D = Math.hypot(w, h) / 2;
+  x.save(); x.beginPath(); x.arc(cx, cy, D * k, 0, 7); x.clip();
+  const g = x.createRadialGradient(cx, cy * 0.8, 0, cx, cy, D); g.addColorStop(0, '#d9532f'); g.addColorStop(0.6, GC.r); g.addColorStop(1, GC.dk); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.save(); x.translate(cx, cy * 0.7); x.rotate(t * 0.08); x.fillStyle = 'rgba(242,182,50,.12)';
+  for (let i = 0; i < 18; i++) { x.rotate(Math.PI / 9); x.beginPath(); x.moveTo(0, 0); x.lineTo(D * 2, -D * 0.12); x.lineTo(D * 2, D * 0.12); x.closePath(); x.fill(); } x.restore();
+  x.restore();
+  gBadge(x, gSeg(a, 0.25, 0.75), cx, h * 0.33, 130 * s);
+  x.save(); x.globalAlpha = kT; x.textAlign = 'center'; x.textBaseline = 'middle'; const oy = (1 - kT) * 30 * s;
+  x.fillStyle = GC.cr; x.font = `${88 * s}px "Ultra", Georgia, serif`; x.fillText(d.title, cx, h * 0.6 + oy, w * 0.9);
+  x.fillStyle = GC.gold; x.fillRect(cx - 120 * s, h * 0.6 + 62 * s + oy, 240 * s, 5 * s);
+  x.fillStyle = '#fff'; x.font = `600 ${32 * s}px ${FONT}`; x.fillText(d.sub, cx, h * 0.6 + 110 * s + oy, w * 0.9);
+  x.restore();
+}
+function titleBox(x, w, h, a, name, sub, pos) {
+  const d = S.dsk1;
+  name = name || ''; sub = sub || '';
+  if (!name && !sub) return;
+  if (gHuis()) { titleBaek(x, w, h, a, name, sub, pos); return; }
+  const s = sc(w);
+  x.save(); x.globalAlpha = a;
+  x.font = `700 ${46 * s}px ${FONT}`; const nw = x.measureText(name).width;
+  x.font = `500 ${26 * s}px ${FONT}`; const sw = x.measureText(sub).width;
+  const bw = Math.min(Math.max(nw, sw) + 56 * s, w * 0.44), bh = (sub ? 104 : 72) * s;
+  const bx = (pos === 'center' ? (w - bw) / 2 : pos === 'right' ? w - bw - 80 * s : 80 * s) + (1 - a) * (pos === 'right' ? 40 : -40) * s;
+  const by = h - bh - (S.ticker.a > 0 ? 110 : 70) * s;
+  x.fillStyle = 'rgba(14,14,14,.88)'; x.fillRect(bx, by, bw, bh);
+  x.fillStyle = d.accent; x.fillRect(bx, by, 8 * s, bh);
+  x.fillStyle = '#fff'; x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  x.font = `700 ${46 * s}px ${FONT}`; x.fillText(name, bx + 30 * s, by + 54 * s, bw - 44 * s);
+  if (sub) { x.fillStyle = '#cfcfcf'; x.font = `500 ${26 * s}px ${FONT}`; x.fillText(sub, bx + 30 * s, by + 88 * s, bw - 44 * s); }
+  x.restore();
+}
+function drawLogo(x, w, h, a) {
+  const d = S.dsk2, img = live.logo;
+  if (a <= 0 || !img || !img.naturalWidth) return;
+  const lw = w * d.size, lh = lw * img.naturalHeight / img.naturalWidth, m = w * 0.03;
+  const lx = d.corner.includes('l') ? m : w - lw - m, ly = d.corner.includes('t') ? m : h - lh - m;
+  x.save(); x.globalAlpha = a * d.opacity; x.drawImage(img, lx, ly, lw, lh); x.restore();
+}
+function drawTicker(x, w, h, a, t) {
+  const d = S.ticker;
+  if (a <= 0 || !d.text) return;
+  if (gHuis()) { tickerBaek(x, w, h, a, t); return; }
+  const s = sc(w), bh = 52 * s, by = h - bh;
+  x.save(); x.globalAlpha = a;
+  x.fillStyle = 'rgba(10,10,10,.92)'; x.fillRect(0, by, w, bh);
+  x.fillStyle = d.bg; x.fillRect(0, by, 6 * s, bh);
+  x.beginPath(); x.rect(0, by, w, bh); x.clip();
+  x.font = `500 ${26 * s}px ${FONT}`; x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.textAlign = 'left';
+  const txt = d.text + '        ', tw = x.measureText(txt).width || 1;
+  for (let X = -((t * d.speed * s) % tw); X < w; X += tw) x.fillText(txt, X + 20 * s, by + bh / 2);
+  x.restore();
+}
+/* ---------- presentatie (PowerPoint/Keynote/Google Slides als PDF, of losse afbeeldingen) ---------- */
+live.slides = []; live.slideCache = new Map();
+function presImg(k) {
+  const sl = live.slides[k]; if (!sl) return null;
+  const c = live.slideCache.get(k); if (c && c !== 'busy') return c;
+  if (!c) {
+    live.slideCache.set(k, 'busy');
+    createImageBitmap(sl.blob).then((bm) => {
+      live.slideCache.set(k, bm);
+      for (const key of [...live.slideCache.keys()]) if (Math.abs(key - S.pres.idx) > 2) { const v = live.slideCache.get(key); if (v && v.close) v.close(); live.slideCache.delete(key); }
+    }).catch(() => live.slideCache.delete(k));
+  }
+  return null;
+}
+let presLast = null;
+function drawPres(x, w, h, a) {
+  if (a <= 0) return;
+  let img, iw, ih;
+  if (typeof S.pres.src === 'number') {
+    /* PowerPoint live: het gedeelde PowerPoint-venster, exact en met animaties */
+    const el = live.src[S.pres.src]?.el; if (!el || !el.videoWidth) return;
+    img = el; iw = el.videoWidth; ih = el.videoHeight;
+  } else {
+    if (!live.slides.length) return;
+    const k = S.pres.idx; presImg(k + 1); presImg(k - 1);
+    img = presImg(k) || presLast; if (!img) return;
+    presLast = img; iw = img.width; ih = img.height;
+  }
+  const s = sc(w), m = S.pres.mode;
+  let bw, bh, bx, by;
+  const fit = (mw, mh) => { const r = Math.min(mw / iw, mh / ih); return [iw * r, ih * r]; };
+  if (m === 'side') { [bw, bh] = fit(w * 0.66, h * 0.86); bx = w - bw - 40 * s; by = (h - bh) / 2; }
+  else if (m === 'pip') { [bw, bh] = fit(w * 0.32, h * 0.32); bx = w - bw - 40 * s; by = h - bh - 40 * s; }
+  else { [bw, bh] = fit(w, h); bx = (w - bw) / 2; by = (h - bh) / 2; }
+  x.save(); x.globalAlpha = a;
+  if (m === 'full') { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); }
+  else { x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 24 * s; x.fillStyle = '#000'; x.fillRect(bx, by, bw, bh); x.shadowBlur = 0; }
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(img, bx, by, bw, bh);
+  x.restore();
+}
+function presGo(v) {
+  const n = live.slides.length; if (!n) { toast('Laad eerst een presentatie (Graphics › Presentatie)'); return; }
+  const k = v === 'next' ? S.pres.idx + 1 : v === 'prev' ? S.pres.idx - 1 : v === 'first' ? 0 : +v;
+  S.pres.idx = clamp(isFinite(k) ? k : 0, 0, n - 1);
+  presImg(S.pres.idx);
+  if (paneOn('keys')) renderKeysPane();
+  sendTally(true); save();
+}
+let pdfjsP = null;
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return pdfjsP || (pdfjsP = new Promise((res, rej) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+    sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'; res(window.pdfjsLib); };
+    sc.onerror = () => { pdfjsP = null; rej(new Error('pdf.js niet geladen (eerst één keer met internet openen)')); };
+    document.head.appendChild(sc);
+  }));
+}
+const loadScript = (src) => new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)?.dataset.ok) return res(); const sc = document.createElement('script'); sc.src = src; sc.onload = () => { sc.dataset.ok = '1'; res(); }; sc.onerror = () => { sc.remove(); rej(new Error('kon de PowerPoint-lezer niet laden (eerst één keer met internet openen)')); }; document.head.appendChild(sc); });
+const PPTX_JS = 'https://cdn.jsdelivr.net/npm/pptx-preview@1.0.7/dist/pptx-preview.umd.js', H2I_JS = 'https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js';
+/* PowerPoint (.pptx) direct in de browser: dia's opbouwen en daarna als beeld vastleggen */
+async function pptxSlides(file, tw, onProg) {
+  await loadScript(PPTX_JS); await loadScript(H2I_JS);
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:-100000px;top:0;pointer-events:none';
+  document.body.appendChild(box);
+  try {
+    const v = window.pptxPreview.init(box, { width: tw, height: Math.round(tw * 9 / 16), mode: 'list' });
+    await v.preview(await file.arrayBuffer());
+    await new Promise((r) => setTimeout(r, 300));
+    if (document.fonts?.ready) await document.fonts.ready;
+    const wrap = box.querySelector('.pptx-preview-wrapper'); if (wrap) { wrap.style.height = 'auto'; wrap.style.overflow = 'visible'; }
+    const els = [...box.querySelectorAll('.pptx-preview-slide-wrapper')], out = [];
+    for (const [k, el] of els.entries()) {
+      onProg(k + 1, els.length);
+      const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight), opt = { width: w, height: h, pixelRatio: 1, backgroundColor: '#ffffff', style: { margin: '0' } };
+      let c = await window.htmlToImage.toCanvas(el, opt);
+      if (RBSignal.webkit) c = await window.htmlToImage.toCanvas(el, opt); // Safari tekent plaatjes pas bij de tweede keer
+      out.push({ blob: await toJpeg(c) }); c.width = c.height = 0;
+    }
+    try { v.destroy(); } catch (e) { /* */ }
+    return out;
+  } finally { box.remove(); }
+}
+const toJpeg = (c) => new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92));
+async function loadPresFiles(files) {
+  files = [...files]; if (!files.length) return;
+  if (files.some((f) => /\.(ppt|key|odp)$/i.test(f.name))) {
+    live.presMsg = 'ppt'; renderKeysPane();
+    if (files.every((f) => /\.(ppt|key|odp)$/i.test(f.name))) return;
+  }
+  live.presMsg = '';
+  const slides = [], tw = Math.min(Math.max(W, 1920), 3840);
+  let name = files[0].name.replace(/\.[^.]+$/, '');
+  try {
+    for (const f of files.sort((a, b) => a.name.localeCompare(b.name, 'nl', { numeric: true }))) {
+      if (/\.pptx$/i.test(f.name)) {
+        live.presMsg = 'PowerPoint openen…'; renderKeysPane();
+        slides.push(...await pptxSlides(f, tw, (k, n) => { live.presMsg = `Dia ${k} van ${n} klaarzetten…`; renderKeysPane(); }));
+      } else if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
+        const lib = await loadPdfJs();
+        const doc = await lib.getDocument({ data: await f.arrayBuffer() }).promise;
+        for (let p = 1; p <= doc.numPages; p++) {
+          live.presMsg = `Dia ${p} van ${doc.numPages} omzetten…`; renderKeysPane();
+          const page = await doc.getPage(p), v1 = page.getViewport({ scale: 1 });
+          const vp = page.getViewport({ scale: tw / v1.width });
+          const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+          const cx = c.getContext('2d', { alpha: false }); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+          await page.render({ canvasContext: cx, viewport: vp }).promise;
+          slides.push({ blob: await toJpeg(c) });
+          c.width = c.height = 0;
+        }
+      } else if (/^image\//.test(f.type)) slides.push({ blob: f });
+    }
+  } catch (e) { live.presMsg = 'Kon de presentatie niet laden: ' + (e.message || e); renderKeysPane(); return; }
+  if (!slides.length) { live.presMsg = 'Geen dia\'s gevonden. Kies een PDF of afbeeldingen.'; renderKeysPane(); return; }
+  live.slideCache.forEach((v) => v && v.close && v.close()); live.slideCache.clear(); presLast = null;
+  live.slides.forEach((sl) => sl.url && URL.revokeObjectURL(sl.url));
+  live.slides = slides; S.pres.idx = 0; S.pres.name = name; live.presMsg = '';
+  presImg(0);
+  try {
+    for (const r of await DB.all('media')) if (r.kind === 'pres') await DB.del('media', r.id);
+    for (const [k, sl] of slides.entries()) await DB.put('media', { id: `pres:${String(k).padStart(4, '0')}`, kind: 'pres', name, blob: sl.blob, added: 0 });
+  } catch (e) { /* alleen in geheugen */ }
+  toast(`Presentatie "${name}" geladen: ${slides.length} dia's`);
+  renderKeysPane(); sendTally(true); save();
+}
+async function restorePres() {
+  try {
+    const rs = (await DB.all('media')).filter((r) => r.kind === 'pres').sort((a, b) => (a.id < b.id ? -1 : 1));
+    if (rs.length) { live.slides = rs.map((r) => ({ blob: r.blob })); S.pres.idx = clamp(S.pres.idx, 0, rs.length - 1); presImg(S.pres.idx); }
+  } catch (e) { /* */ }
+}
+function countRemain() { const c = S.count; return c.running ? Math.max(0, (c.end - Date.now()) / 1000) : c.remain; }
+function drawCount(x, w, h, a) {
+  if (a <= 0) return;
+  if (gHuis()) { countBaek(x, w, h, a); return; }
+  const s = sc(w), bw = 360 * s, bh = 150 * s, bx = (w - bw) / 2, by = h - bh - 80 * s;
+  x.save(); x.globalAlpha = a;
+  x.fillStyle = 'rgba(12,12,12,.9)'; x.fillRect(bx, by, bw, bh);
+  x.fillStyle = '#bdbdbd'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `500 ${24 * s}px ${FONT}`;
+  x.fillText(S.count.label, w / 2, by + 34 * s, bw - 30 * s);
+  x.fillStyle = '#fff'; x.font = `500 ${72 * s}px "IBM Plex Mono", ui-monospace, monospace`;
+  x.fillText(mmss(countRemain()), w / 2, by + 96 * s);
+  x.restore();
+}
+function drawBrb(x, w, h, a) {
+  if (a <= 0) return;
+  if (gHuis()) { brbBaek(x, w, h, a); return; }
+  const s = sc(w), d = S.brb;
+  x.save(); x.globalAlpha = a;
+  x.fillStyle = d.bg; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `600 ${84 * s}px ${FONT}`; x.fillText(d.title, w / 2, h * 0.45, w * 0.9);
+  x.fillStyle = '#9a9a9a'; x.font = `500 ${30 * s}px ${FONT}`; x.fillText(d.sub, w / 2, h * 0.45 + 80 * s, w * 0.9);
+  x.restore();
+}
+/* Zaal-tv: animaties met het logo (anim.js), schermvullend */
+function drawZaal(x, w, h, a) {
+  if (a <= 0 || !window.ZaalAnim) return;
+  x.save(); x.globalAlpha = a; try { ZaalAnim.draw(x, w, h, Date.now(), S.zaal); } catch (e) { console.warn(e); } x.restore();
+}
+/* ---- animaties verwijderen (met code) ---- */
+const zHidden = () => String(S.zaal.zhide || '').split(',').filter((k) => k && k !== 'logo');
+const zIsHidden = (k) => zHidden().includes(k);
+const zName = (k) => (window.ZaalAnim?.SCENES.find(([q]) => q === k) || [, k])[1];
+function zCode(title, sub, fn) {
+  if (live.pin) { pinAsk(title, sub, fn); return; }
+  toast('Stel eerst een code in'); pinSet(() => pinAsk(title, sub, fn), true);
+}
+function zDel(k) {
+  if (k === 'logo') { toast('Het logo kan niet weg: dat is het noodbeeld'); return; }
+  zCode(`${zName(k)} verwijderen?`, 'Tik de code van de regie. Je kunt hem later terugzetten bij ‘Verwijderde animaties’.', () => {
+    const h = zHidden(); if (!h.includes(k)) h.push(k); S.zaal.zhide = h.join(',');
+    if (live.zedit === k) live.zedit = null;
+    if (S.zaal.scene === k) zaalGo('logo');
+    logEv(`Zaal-tv: animatie ${zName(k)} verwijderd`); toast(`🗑 ${zName(k)} verwijderd`);
+    save(); sendTally(true); renderKeysPane();
+  });
+}
+function zUndel(k) {
+  zCode(`${zName(k)} terugzetten?`, 'Tik de code van de regie.', () => {
+    S.zaal.zhide = zHidden().filter((q) => q !== k).join(',');
+    logEv(`Zaal-tv: animatie ${zName(k)} teruggezet`); toast(`↩ ${zName(k)} staat er weer`);
+    save(); sendTally(true); renderKeysPane();
+  });
+}
+function zaalGo(scene) {
+  if (live.pauze) { pauzeWarn(); return; }
+  if (!window.ZaalAnim?.SCENES.some(([k]) => k === scene)) return;
+  if (zIsHidden(scene)) { toast('Deze animatie is verwijderd. Zet hem eerst terug (met code).'); return; }
+  const z = S.zaal; z.prev = z.scene; z.prevT0 = z.t0; z.scene = scene; z.t0 = Date.now(); live.zedit = null;
+  if (scene === 'prins') z.ptap = [];
+  if (paneOn('keys')) renderKeysPane();
+}
+/* ---- daarna automatisch een andere animatie ---- */
+/* standaardduur: het moment dat de animatie 'klaar' is (seconden na de start) */
+const ZNEXT_DEF = { kaart: 7.5, welkom: 10, intro: 7, logo: 6, draailogo: 8, ident: 17, allewiel: 5, brief: 6, nieuws: 4.5, live: 4.5, act: 7, opkomst: 6, timelapse: 4.5, loterij: 7, prins: 9, applaus: 5, tekst: 5, elfelf: 4, brievenbus: 4.5, onthul: 9, meter: 15, videobel: 20, raket: 16, slot: 10 };
+function zNextOf(k) {
+  const p = String(S.zaal.znext || '').split(';').find((q) => q.split(':')[0] === k);
+  /* ansichtkaart gaat standaard vanzelf door naar Live vanoet (zelfde plaats), tenzij je iets anders kiest */
+  if (!p) return k === 'kaart' ? { next: 'live', sec: null } : null;
+  const [, next, sec] = p.split(':'); if (!next) return null;
+  return { next, sec: sec === '' || sec == null ? null : +sec };
+}
+function zNextTick() {
+  const z = S.zaal, r = zNextOf(z.scene); if (!r || !z.t0 || live.pauze || live.znDone === z.t0) return;
+  if (!window.ZaalAnim?.SCENES.some(([q]) => q === r.next) || zIsHidden(r.next)) return;
+  let sec = r.sec ?? ZNEXT_DEF[z.scene] ?? 6, el;
+  const now = Date.now();
+  if (z.scene === 'elfelf') { const [hh, mm] = String(z.tgt || '14:11').split(/[:.]/).map((n) => +n || 0), tg = new Date(now); tg.setHours(hh, mm, 0, 0); el = (now - tg.getTime()) / 1000; if (r.sec == null) sec = 4; }
+  else if (z.scene === 'prins' && z.pman) { const tp = Array.isArray(z.ptap) ? z.ptap : []; if (tp.length < 11) return; el = (now - tp[10]) / 1000; if (r.sec == null) sec = 4; }
+  else el = (now - z.t0 - (window.ZaalAnim.bumpOf?.(z) ? window.ZaalAnim.BUMP_DELAY : 0)) / 1000;
+  if (el < sec) return;
+  live.znDone = z.t0;
+  const from = z.scene; zaalGo(r.next);
+  logEv(`Zaal-tv: na ${(window.ZaalAnim.SCENES.find(([q]) => q === from) || [, from])[1]} vanzelf verder met ${(window.ZaalAnim.SCENES.find(([q]) => q === r.next) || [, r.next])[1]}`);
+  save(); sendTally(true);
+}
+setInterval(zNextTick, 100);
+/* 11 punten in eigen tempo: elke tik = volgend punt (d = -1: laatste terug). Na het 11e punt gaat het vanzelf verder. */
+function pTap(d) {
+  const z = S.zaal;
+  if (z.scene !== 'prins') { if (d < 0) return; z.pman = '1'; zaalGo('prins'); }
+  if (!Array.isArray(z.ptap)) z.ptap = [];
+  if (d < 0) { if (z.ptap.length && z.ptap.length < 11) z.ptap.pop(); else if (z.ptap.length >= 11) { toast('Punt 11 is al gegeven: ↻ Opnieuw om over te doen'); return; } }
+  else if (!z.pman) { z.pman = '1'; toast('Tempo: zelf klikken'); }
+  else if (z.ptap.length < 11) z.ptap.push(Date.now());
+  else return;
+  if (paneOn('keys')) renderKeysPane();
+  save(); sendTally(true);
+}
+/** Graphics bovenop het beeld. Geeft true als er iets zichtbaar is. */
+function drawOverlays(x, w, h, t, isPgm) {
+  const A = (k) => (isPgm ? S[k].a : S[k].on ? 1 : 0);
+  if (!['dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'].some((k) => A(k) > 0)) return false;
+  drawPres(x, w, h, A('pres'));
+  drawLogo(x, w, h, A('dsk2'));
+  drawZaal(x, w, h, A('zaal'));
+  drawTicker(x, w, h, A('ticker'), t);
+  drawTitle(x, w, h, A('dsk1'));
+  drawCount(x, w, h, A('count'));
+  drawBrb(x, w, h, A('brb'));
+  return true;
+}
+
+/* ================= compose: CPU (2D) ================= */
+function stingBg() { return S.prog < S.sting.cut ? S.pgm : S.pvw; }
+function compose(x, w, h, t, isPgm) {
+  if (isPgm && S.stingRun) {
+    drawSrc(x, stingBg(), w, h, t);
+    const el = live.sting?.el;
+    if (el) { x.save(); if (S.sting.luma) x.globalCompositeOperation = 'screen'; x.drawImage(el, 0, 0, w, h); x.restore(); }
+  } else if (isPgm) { if (S.prog > 0) drawTransition(x, S.pgm, S.pvw, S.prog, w, h, t); else drawSrc(x, S.pgm, w, h, t); }
+  else if (live.pt && live.ptP > 0) drawTransition(x, S.pgm, S.pvw, live.ptP, w, h, t);
+  else drawSrc(x, S.pvw, w, h, t);
+  drawKey(x, w, h, t, isPgm ? S.key.a : (S.key.on ? 1 : 0));
+  drawOverlays(x, w, h, t, isPgm);
+  if (isPgm && S.ftb.a > 0) { x.globalAlpha = S.ftb.a; x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.globalAlpha = 1; }
+}
+
+/* ================= compose: GPU (WebGL) ================= */
+function genCanvas(src) {
+  const zl = typeof src === 'number' && S.inputs[src]?.type === 'zaal', key = String(src), [cw, ch] = src === 'ss' ? [W, H] : zl ? [Math.min(W, 1920), Math.min(H, 1080)] : [960, 540];
+  let g = gen[key];
+  if (!g || g.c.width !== cw) { g = gen[key] = { c: mk(cw, ch), f: -1 }; g.x = g.c.getContext('2d'); }
+  const v = genVer(src);
+  if (g.f !== frameNo && (v == null || v !== g.v)) { drawSrc(g.x, src, cw, ch, curT); g.v = v; }
+  g.f = frameNo;
+  return g.c;
+}
+/* stilstaande bronnen (testbeeld) maar één keer tekenen; de klok alleen als de tijd verspringt */
+function genVer(src) {
+  const inp = typeof src === 'number' ? S.inputs[src] : null;
+  if (src === 'bars' || inp?.type === 'bars') return (live.test ? 't' : 'b') + Math.floor(Date.now() / 40);
+  if (inp?.type === 'demo') { const d = new Date(); return Math.floor(d.getTime() / 40); }
+  return null;
+}
+/* versie van het huidige beeld van een video/afbeelding: telt op bij elk nieuw videoframe (requestVideoFrameCallback),
+   zodat de grafische chip alleen nieuwe beelden hoeft te krijgen */
+function frameVer(el) {
+  if (el.tagName !== 'VIDEO') return el.currentSrc || el.src || 1;
+  if (el.requestVideoFrameCallback) {
+    if (!el.__rbvf) { el.__rbv = 1; el.__rbvf = true; const tick = () => { el.__rbv++; el.requestVideoFrameCallback(tick); }; el.requestVideoFrameCallback(tick); }
+    return el.__rbv + ':' + el.videoWidth;
+  }
+  return el.currentTime + ':' + el.videoWidth + ':' + (el.paused ? 0 : frameNo);
+}
+function srcGL(src, x, y, w, h, alpha, extra = {}) {
+  const g = live.gl;
+  const black = () => g.draw({ x, y, w, h, color: [0, 0, 0, 1], alpha, ...extra });
+  if (src === 'black') return black();
+  const inp = typeof src === 'number' ? S.inputs[src] : null;
+  if (inp && inp.type === 'color') { const [r, gg, b] = hexRgb(inp.color); return g.draw({ x, y, w, h, color: [r / 255, gg / 255, b / 255, 1], alpha, ...extra }); }
+  if (isMed(inp)) {
+    const el = srcReady(src);
+    if (!el) return extra.chroma ? null : black();
+    const tex = g.tex('in' + (inp.type === 'vak' ? inp.from : src), el, frameVer(el));
+    if (!tex) return black();
+    const sw = el.videoWidth || el.naturalWidth, sh = el.videoHeight || el.naturalHeight, fit = srcFit(inp);
+    const [cx, cy, cw, ch] = cropOf(src, sw, sh, inp.mirror);
+    let u0 = cx / sw, v0 = cy / sh, du = cw / sw, dv = ch / sh, dx = x, dy = y, dw = w, dh = h;
+    if (fit === 'cover') { const r = Math.max(w / cw, h / ch), fu = (w / r) / cw, fv = (h / r) / ch; u0 += du * (1 - fu) / 2; v0 += dv * (1 - fv) / 2; du *= fu; dv *= fv; }
+    else if (fit === 'contain') { if (!extra.chroma) black(); const r = Math.min(w / cw, h / ch); dw = cw * r; dh = ch * r; dx = x + (w - dw) / 2; dy = y + (h - dh) / 2; }
+    let uv = [u0, v0, u0 + du, v0 + dv];
+    if (inp.mirror) uv = [uv[2], uv[1], uv[0], uv[3]];
+    return g.draw({ tex, x: dx, y: dy, w: dw, h: dh, uv, alpha, ...extra });
+  }
+  const gc = genCanvas(src), tex = g.tex('gen' + String(src), gc, gen[String(src)]?.v ?? undefined);
+  return tex ? g.draw({ tex, x, y, w, h, alpha, ...extra }) : black();
+}
+function transGL(a, b, p, vw, vh) {
+  const g = live.gl, tr = S.trans, style = tr.style === 'sting' ? 'mix' : tr.style;
+  const full = (src, alpha, extra) => srcGL(src, 0, 0, vw, vh, alpha, extra);
+  if (style === 'mix') { full(a, 1); full(b, p); }
+  else if (style === 'dip') { full(p < 0.5 ? a : b, 1); const [r, gg, bb] = hexRgb(tr.dip); g.draw({ color: [r / 255, gg / 255, bb / 255, 1], alpha: p < 0.5 ? p * 2 : (1 - p) * 2 }); }
+  else if (style === 'push' || style === 'dve') {
+    const P = dvePlan(style, p, vw, vh);
+    const put = (src, f) => { if (f.a <= 0 || f.s <= 0) return; const w2 = vw * f.s, h2 = vh * f.s; srcGL(src, (vw - w2) / 2 + f.ox, (vh - h2) / 2 + f.oy, w2, h2, f.a, f.r ? { rot: f.r } : undefined); };
+    if (P.back === 'A') put(a, P.A); else put(b, P.B);
+    if (P.dark > 0) g.draw({ color: [0, 0, 0, 1], alpha: P.dark });
+    if (P.back === 'A') put(b, P.B); else put(a, P.A);
+  } else {
+    const k = vw / 1920, [r, gg, bb] = hexRgb(tr.bc || '#ffffff');
+    full(a, 1); full(b, 1, { wipe: { type: tr.wipe, p, soft: (tr.soft || 0) * k, bw: (tr.bw || 0) * k, bc: [r / 255, gg / 255, bb / 255] } });
+  }
+}
+function composeGL(isPgm, rx = 0, ry = 0, vw = W, vh = H, main = true) {
+  const g = live.gl;
+  g.viewport(rx, ry, vw, vh, glC.height);
+  const full = (src, alpha, extra) => srcGL(src, 0, 0, vw, vh, alpha, extra);
+  if (isPgm && S.stingRun) {
+    full(stingBg(), 1);
+    const el = live.sting?.el;
+    if (el && el.readyState >= 2) { const tex = g.tex('sting', el, frameVer(el)); if (tex) g.draw({ tex, luma: S.sting.luma }); }
+  } else if (isPgm && S.prog > 0) transGL(S.pgm, S.pvw, S.prog, vw, vh);
+  else if (!isPgm && live.pt && live.ptP > 0) transGL(S.pgm, S.pvw, live.ptP, vw, vh);
+  else full(isPgm ? S.pgm : S.pvw, 1);
+  const ka = isPgm ? S.key.a : (S.key.on ? 1 : 0), k = S.key;
+  if (ka > 0 && k.src != null) {
+    const [rx, ry, rw, rh] = keyRect(vw, vh);
+    if (k.mode === 'chroma') srcGL(k.src, rx, ry, rw, rh, ka, { chroma: keyParams() });
+    else {
+      if (k.border > 0) { const b = k.border * sc(vw), [r, gg, bb] = hexRgb(k.bcolor); g.draw({ x: rx - b, y: ry - b, w: rw + 2 * b, h: rh + 2 * b, color: [r / 255, gg / 255, bb / 255, 1], alpha: ka }); }
+      srcGL(k.src, rx, ry, rw, rh, ka);
+    }
+  }
+  const oc = isPgm ? ovC : ovPC, ox = isPgm ? ovX : ovPX, ok = isPgm ? 'ov' : 'ovp';
+  if (main) {
+    /* graphics-laag: op 4K/8K tekenen we die op max. 4K (lichte modus 1080p) en schaalt de chip hem op; leeg = niets wissen of uploaden */
+    if (isPgm) { const ow = Math.min(W, S.lite ? 1920 : 3840); if (oc.width !== ow) { oc.width = ow; oc.height = ow * 9 / 16; live.ovDirty = live.ovDirty || {}; live.ovDirty[ok] = false; } }
+    live.ovDirty = live.ovDirty || {};
+    if (live.ovDirty[ok]) ox.clearRect(0, 0, oc.width, oc.height);
+    live.ovDirty[ok] = drawOverlays(ox, oc.width, oc.height, curT, isPgm);
+  }
+  if (live.ovDirty?.[ok]) { const tex = g.tex(ok, oc); if (tex) g.draw({ tex }); }
+  if (isPgm && S.ftb.a > 0) g.draw({ color: [0, 0, 0, 1], alpha: S.ftb.a });
+}
+
+/* ================= multiview ================= */
+let mvLayout = [];
+function sizeMv() {
+  const r = mv.getBoundingClientRect(), dpr = Math.min(live.outs?.length ? 1 : 1.5, window.devicePixelRatio || 1, 1600 / Math.max(1, r.width));
+  mv.width = Math.round(r.width * dpr); mv.height = Math.round(r.height * dpr);
+  const w = mv.width, bh = w / 2 * 9 / 16, sw = w / 4, sh = sw * 9 / 16;
+  if (live.gl) { sizeGLC(); placeGLC(); }
+  mvLayout = [{ id: 'pvw', x: 0, y: 0, w: w / 2, h: bh }, { id: 'pgm', x: w / 2, y: 0, w: w / 2, h: bh }];
+  for (let i = 0; i < N; i++) mvLayout.push({ id: i, x: (i % 4) * sw, y: bh + Math.floor(i / 4) * sh, w: sw, h: sh });
+}
+const mvRO = new ResizeObserver(sizeMv); mvRO.observe(mv);
+function label(x, text, cx, by, size, bg) {
+  x.font = `500 ${size}px ${FONT}`;
+  const tw = x.measureText(text).width + size;
+  x.fillStyle = bg || '#000'; x.fillRect(cx - tw / 2, by - size * 1.5, tw, size * 1.4);
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, cx, by - size * 0.8);
+}
+/* multiview op de grafische chip: elk vakje wordt direct op de juiste (kleine) maat getekend,
+   met dezelfde texturen als het programmabeeld. Daarna is het één kopie naar het scherm. */
+function composeMvGL() {
+  const g = live.gl;
+  if (!mv.width) return false;
+  for (const c of mvLayout) {
+    const x0 = Math.round(c.x), y0 = Math.round(c.y), w0 = Math.round(c.x + c.w) - x0, h0 = Math.round(c.y + c.h) - y0;
+    if (c.id === 'pvw') composeGL(false, x0, H + y0, w0, h0, true);
+    else if (c.id === 'pgm') composeGL(true, x0, H + y0, w0, h0, false);
+    else { g.viewport(x0, H + y0, w0, h0, glC.height); srcGL(c.id, 0, 0, w0, h0, 1); }
+  }
+  return true;
+}
+function noSigMsg(i) {
+  const inp = S.inputs[i], s = live.src[i];
+  if (!inp || ['color', 'bars', 'demo', 'zaal'].includes(inp.type)) return null;
+  if (inp.type === 'vak') return srcReady(i) ? null : isVak(inp) ? `Wacht op ingang ${(inp.from | 0) + 1}` : 'Kies de multiviewer-ingang';
+  if (MEDIA_TYPES.includes(inp.type)) return srcReady(i) ? null : s?.status || (inp.type === 'camera' ? 'Camera starten…' : inp.type === 'remote' ? 'Wacht op iPhone…' : 'Kies een bestand');
+  return 'Geen signaal';
+}
+function drawMv(t, gpu) {
+  const x = mvX, w = mv.width;
+  if (!w) return;
+  if (gpu) x.clearRect(0, 0, w, mv.height);
+  else { x.fillStyle = '#000'; x.fillRect(0, 0, mv.width, mv.height); }
+  glC.style.visibility = gpu ? 'visible' : 'hidden';
+  const ls = Math.max(10, Math.round(w / 70));
+  for (const c of mvLayout) {
+    x.save(); x.translate(c.x, c.y);
+    if (gpu) { if (typeof c.id === 'number') { const m = noSigMsg(c.id); if (m) noSignal(x, c.w, c.h, m); } }
+    else if (c.id === 'pvw') { if (live.fromGL) x.drawImage(glC, 0, H, PW, PH, 0, 0, c.w, c.h); else x.drawImage(pvwC, 0, 0, c.w, c.h); }
+    else if (c.id === 'pgm') drawPgmTo(x, c.w, c.h);
+    else { x.beginPath(); x.rect(0, 0, c.w, c.h); x.clip(); drawSrc(x, c.id, c.w, c.h, t, true); }
+    x.restore();
+    const num = typeof c.id === 'number';
+    const onPgm = c.id === 'pgm' || (num && onAirWeight(c.id) > 0);
+    const onPvw = c.id === 'pvw' || (num && involves(S.pvw, c.id) && !onPgm);
+    const lw = Math.max(2, w / 400);
+    x.lineWidth = lw; x.strokeStyle = onPgm ? '#e0201b' : onPvw ? '#14a84b' : '#262626';
+    x.strokeRect(c.x + lw / 2, c.y + lw / 2, c.w - lw, c.h - lw);
+    /* preview zonder beeld: knipperende rode rand + melding, vóórdat iemand op CUT drukt */
+    if (c.id === 'pvw' && SAFE.on && !hasSignal(S.pvw)) {
+      const on = Date.now() % 900 < 550, bw = lw * 4;
+      if (on) { x.lineWidth = bw; x.strokeStyle = '#ff1a1a'; x.strokeRect(c.x + bw / 2, c.y + bw / 2, c.w - bw, c.h - bw); }
+      const t1 = '⚠ GEEN BEELD', fs = ls * 1.6; x.font = `700 ${fs}px ${FONT}`;
+      const tw = x.measureText(t1).width + fs; x.fillStyle = on ? '#d00000' : '#7a0000'; x.fillRect(c.x + (c.w - tw) / 2, c.y + ls * 1.2, tw, fs * 1.6);
+      x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t1, c.x + c.w / 2, c.y + ls * 1.2 + fs * 0.8);
+      x.font = `500 ${ls}px ${FONT}`; x.fillStyle = '#ffb3b3'; x.fillText(`${srcName(S.pvw)}: ${noSigMsg(S.pvw) || 'geen signaal'}`, c.x + c.w / 2, c.y + ls * 1.2 + fs * 1.6 + ls * 0.8, c.w * 0.9);
+    }
+    const name = c.id === 'pvw' ? 'PREVIEW' : c.id === 'pgm' ? 'PROGRAM' : `${c.id + 1}  ${S.inputs[c.id].name}`;
+    label(x, name, c.x + c.w / 2, c.y + c.h - 4, num ? ls : ls * 1.2, num && onPgm ? '#c8141a' : num && onPvw ? '#0b8a3e' : null);
+    const rep = num && live.replies[c.id];
+    if (rep && Date.now() - rep.t < 6000) label(x, rep.text, c.x + c.w / 2, c.y + ls * 2.2, ls, '#b86a00');
+    if (num && zoomOf(c.id).z > 1.01) { x.font = `500 ${ls}px ${FONT}`; x.fillStyle = '#f08c00'; x.textAlign = 'right'; x.textBaseline = 'top'; x.fillText(`${zoomOf(c.id).z.toFixed(1)}×`, c.x + c.w - 12 * lw, c.y + 4 * lw); }
+    if (num && live.nodes[c.id]) {
+      const lv = level(live.nodes[c.id].an), mh = c.h * 0.6;
+      x.fillStyle = '#111'; x.fillRect(c.x + c.w - 8 * lw, c.y + 4 * lw, 3 * lw, mh);
+      x.fillStyle = lv > 0.9 ? '#e0201b' : lv > 0.7 ? '#d6b400' : '#14a84b';
+      x.fillRect(c.x + c.w - 8 * lw, c.y + 4 * lw + mh * (1 - lv), 3 * lw, mh * lv);
+    }
+    if (num && (S.inputs[c.id].type === 'video' || S.inputs[c.id].type === 'playlist')) {
+      const el = live.src[c.id]?.el;
+      if (el && isFinite(el.duration) && el.duration > 0) {
+        const rem = el.duration - el.currentTime, s = live.src[c.id];
+        const txt = `${s.pl ? `${s.idx + 1}/${S.inputs[c.id].list.length}  ` : ''}-${mmss(rem)}`;
+        x.font = `500 ${ls}px "IBM Plex Mono", monospace`;
+        const tw = x.measureText(txt).width + ls * 0.8;
+        x.fillStyle = rem < 10 && !el.paused ? '#c8141a' : '#000'; x.fillRect(c.x + 4 * lw, c.y + 4 * lw, tw, ls * 1.4);
+        x.fillStyle = '#fff'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(txt, c.x + 4 * lw + ls * 0.4, c.y + 4 * lw + ls * 0.7);
+      }
+    }
+    /* video met 'start bij live' die nog wacht: duidelijk laten zien dat hij klaarstaat */
+    const wid = num ? c.id : c.id === 'pvw' && typeof S.pvw === 'number' ? S.pvw : null;
+    if (wid != null && S.inputs[wid]?.startOnAir && ['video', 'playlist'].includes(S.inputs[wid].type) && !(onAirWeight(wid) > 0)) {
+      const el = live.src[wid]?.el;
+      if (el && el.paused && el.currentTime < 0.2) {
+        const big = c.id === 'pvw', fs = big ? ls * 1.5 : ls, t1 = '▶ KLAAR · START BIJ LIVE', t2 = big ? 'Druk op CUT of AUTO' : 'CUT / AUTO';
+        x.font = `600 ${fs}px ${FONT}`; const bw = Math.max(x.measureText(t1).width, x.measureText(t2).width) + fs * 1.6, bh = fs * 3.2;
+        const bx = c.x + (c.w - bw) / 2, by = c.y + (c.h - bh) / 2 - fs * 0.6;
+        x.fillStyle = 'rgba(11,138,62,.92)'; x.fillRect(bx, by, bw, bh);
+        x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t1, c.x + c.w / 2, by + bh * 0.33);
+        x.font = `500 ${fs * 0.8}px ${FONT}`; x.fillStyle = '#d6ffe2'; x.fillText(t2, c.x + c.w / 2, by + bh * 0.72);
+      }
+    }
+  }
+  if (live.recorder) { x.fillStyle = '#e0201b'; x.beginPath(); x.arc(w - ls * 1.5, ls * 1.5, ls * 0.6, 0, 7); x.fill(); }
+}
+/* video of afbeelding op een vakje van de multiview slepen = die ingang speelt hem af */
+const mvWrap = mv.parentNode;
+mvWrap.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.items || [])].some((it) => it.kind === 'file')) { e.preventDefault(); mvWrap.classList.add('drop'); } });
+mvWrap.addEventListener('dragleave', () => mvWrap.classList.remove('drop'));
+mvWrap.addEventListener('drop', async (e) => {
+  e.preventDefault(); mvWrap.classList.remove('drop');
+  const files = [...(e.dataTransfer?.files || [])].filter((f) => /^(video|image)\//.test(f.type));
+  if (!files.length) { toast('Sleep een video of afbeelding'); return; }
+  const r = mv.getBoundingClientRect(), sx = mv.width / r.width;
+  const px = (e.clientX - r.left) * sx, py = (e.clientY - r.top) * sx;
+  let c = mvLayout.find((c) => typeof c.id === 'number' && px >= c.x && px < c.x + c.w && py >= c.y && py < c.y + c.h);
+  let i = c ? c.id : S.inputs.findIndex((x) => x.type === 'none');
+  if (i < 0) { toast('Sleep de video op een van de 8 vakjes'); return; }
+  for (const f of files) {
+    const m = await addMedia(f);
+    if (!m?.id) continue;
+    S.inputs[i].type = m.kind; S.inputs[i].name = f.name.replace(/\.[^.]+$/, '').slice(0, 16);
+    await attachMedia(i, m.id);
+    toast(`${f.name} staat nu op ingang ${i + 1}`);
+    i = S.inputs.findIndex((x) => x.type === 'none'); if (i < 0) break;
+  }
+  save(); renderAll(); sendTally(true);
+});
+/* knop 'Video importeren': bestand kiezen, dan kiezen op welke ingang (1-8) */
+let vidPending = null;
+$('#vidBtn').addEventListener('click', () => { $('#vidFile').value = ''; $('#vidFile').click(); });
+$('#vidFile').addEventListener('change', () => {
+  const f = $('#vidFile').files[0]; if (!f) return;
+  vidPending = f;
+  $('#vidAskName').textContent = f.name;
+  $('#vidAskBtns').innerHTML = S.inputs.map((x, i) => `<button class="sbtn ${x.type === 'none' ? 'on' : ''}" data-vin="${i}"><b>${i + 1}</b><small>${esc(x.name)}</small></button>`).join('');
+  $('#vidAsk').hidden = false;
+});
+$('#vidAskNo').addEventListener('click', () => { vidPending = null; $('#vidAsk').hidden = true; });
+$('#vidAskBtns').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-vin]'); if (!b || !vidPending) return;
+  const i = +b.dataset.vin, f = vidPending; vidPending = null; $('#vidAsk').hidden = true;
+  toast('Importeren…');
+  const m = await addMedia(f); if (!m) return;
+  S.inputs[i].type = m.kind; S.inputs[i].name = f.name.replace(/\.[^.]+$/, '').slice(0, 16);
+  if (m.id) await attachMedia(i, m.id); else if (m.kind === 'video') useVideoBlob(i, f, f.name); else useImageBlob(i, f, f.name);
+  save(); renderAll(); sendTally(true);
+  toast(`${f.name} staat op ingang ${i + 1}. Kies hem bij Preview of op de iPad bij Video's.`);
+});
+mv.addEventListener('click', (e) => {
+  const r = mv.getBoundingClientRect(), sx = mv.width / r.width;
+  const px = (e.clientX - r.left) * sx, py = (e.clientY - r.top) * sx;
+  const c = mvLayout.find((c) => typeof c.id === 'number' && px >= c.x && px < c.x + c.w && py >= c.y && py < c.y + c.h);
+  if (c) act('pvw', c.id);
+});
+
+/* ================= switching ================= */
+function onAirStart(src) {
+  const list = src === 'ss' ? ssBoxes() : typeof src === 'number' ? [src] : [];
+  for (const i of list) {
+    const inp = S.inputs[i], el = live.src[i]?.el;
+    if ((inp.type === 'video' || inp.type === 'playlist') && el && inp.startOnAir) { el.currentTime = 0; el.play().catch(() => {}); }
+    /* zaal-tv gaat live: de animatie begint van voren af aan */
+    if (inp.type === 'zaal') { const z = S.zaal; z.prev = ''; z.t0 = Date.now(); }
+  }
+}
+function stopSting() { if (S.stingRun) { S.stingRun = false; live.sting?.el.pause(); } }
+/* ================= lege ingang blokkeren: geen zwart/"wacht op iPhone" per ongeluk live ================= */
+const SAFE = { on: (() => { try { return localStorage.getItem('regiebank-safe') !== '0'; } catch (e) { return true; } })() };
+function hasSignal(src) {
+  if (typeof src !== 'number') return true; /* SSRC, replay, zwart, testbeeld: bewust gekozen */
+  const inp = S.inputs[src]; if (!inp || inp.type === 'none') return false;
+  if (isMed(inp)) return !!srcReady(src);
+  return true;
+}
+live.blk = null;
+function guardLive(src) {
+  if (!SAFE.on || live.probe || hasSignal(src)) return true;
+  const k = String(src), now = Date.now(), b = live.blk;
+  if (b && b.k === k && now - b.t0 < 5000 && now - b.tl > 300) { live.blk = null; logEv(`Toch live zonder beeld: ${srcName(src)}`); return true; }
+  if (b && b.k === k && now - b.t0 < 5000) { b.tl = now; return false; }
+  live.blk = { k, t0: now, tl: now };
+  toast(`⚠ ${srcName(src)} heeft geen beeld: niet live gezet. Nog een keer drukken = toch live`);
+  logEv(`Geblokkeerd: ${srcName(src)} zonder beeld`);
+  return false;
+}
+function setPvw(src) { if (S.prog > 0) return; S.pvw = src; renderBuses(); }
+function setPgm(src) { if (live.test && src !== 'bars') { const t = live.test; live.test = null; try { t.o?.stop(); t.g?.disconnect(); } catch (e) { /* */ } $('#testBtn')?.classList.remove('on'); } stopSting(); S.prog = 0; S.auto = false; S.pgm = src; onAirStart(src); cueAfterCut(); renderBuses(); updateTbar(); logPgm(); }
+function cut() { if (!guardLive(S.pvw)) return; if (live.test) testCard(false); stopSting(); const a = S.pgm; S.pgm = S.pvw; S.pvw = a; S.prog = 0; S.auto = false; onAirStart(S.pgm); cueAfterCut(); renderBuses(); updateTbar(); logPgm(); }
+function finishTrans() { stopSting(); const a = S.pgm; S.pgm = S.pvw; S.pvw = a; S.prog = 0; S.auto = false; S.tFromTop = !S.tFromTop; cueAfterCut(); renderBuses(); updateTbar(); logPgm(); }
+function auto() {
+  if (live.pt) { if (S.prog > 0 || S.stingRun) return; if (live.ptP >= 0.999) live.ptP = 0; live.ptAuto = true; updateTbar(); return; }
+  if (S.auto || S.stingRun) return;
+  if (S.prog === 0 && !guardLive(S.pvw)) return;
+  if (S.trans.style === 'sting' && S.prog === 0) {
+    if (live.sting?.ready) { const v = live.sting.el; v.currentTime = 0; v.play().catch(() => {}); S.stingRun = true; onAirStart(S.pvw); $('#autoBtn').classList.add('lit'); return; }
+    toast('Kies eerst een stinger-video (Graphics › Overgang)');
+  }
+  if (S.prog === 0) onAirStart(S.pvw);
+  S.auto = true; $('#autoBtn').classList.add('lit');
+}
+function setKeyer(k, on) { if (S[k].on !== on) { logEv(`${KEYER_NAMES[k]} ${on ? 'aan' : 'uit'}`); if (['dsk1', 'ticker', 'count', 'brb'].includes(k) && gHuis() && S.dsk1.gsnd !== '0') window.RegieSfx?.gfx?.(on); } S[k].on = on; if (k === 'count' && on && !S.count.running && S.count.remain > 0) countStart(); renderKeys(); sendTally(); }
+
+/* ---------- central action dispatcher (macros record from here) ---------- */
+const ACTIONS = {
+  pvw: { n: 'Preview', v: 'src' }, pgm: { n: 'Programma', v: 'src' }, cut: { n: 'Cut' }, auto: { n: 'Auto' }, ftb: { n: 'Fade to black' },
+  on: { n: 'Keyer aan', v: 'keyer' }, off: { n: 'Keyer uit', v: 'keyer' }, style: { n: 'Overgang', v: 'style' }, rate: { n: 'Duur (s)', v: 'num' },
+  replay: { n: 'Replay op programma' }, ptz: { n: 'Zoom-preset', v: 'ptz' }, person: { n: 'Presentator kiezen', v: 'person' },
+  wait: { n: 'Wacht (s)', v: 'num' }, rec: { n: 'Opname start/stop' }, scene: { n: 'Scène laden', v: 'scene' },
+};
+/* naambalk: lijst met presentatoren; de gekozen persoon staat in beeld */
+const DEF_PEOPLE = [{ name: 'Ralph Huntjens', sub: 'Burgemeister Gullit' }, { name: 'Noor Wishaupt', sub: 'Minister Christine Le Duc' }, { name: 'Finn Rutten', sub: 'Freddy Flits' }, { name: 'Esmee', sub: 'Sofie Sensatie' }];
+function fixPeople() {
+  const d = S.dsk1;
+  /* nog het voorbeeld (Jan Jansen) of leeg: de presentatoren van de Jeugzitting erin zetten */
+  const demo = !Array.isArray(d.people) || !d.people.length ? (!d.name || d.name === 'Jan Jansen' || d.name === DEF_PEOPLE[0].name) : d.people.length === 1 && d.people[0].name === 'Jan Jansen' && d.people[0].sub === 'Presentator';
+  if (demo) { d.people = DEF_PEOPLE.map((x) => ({ ...x })); d.cur = 0; d.name = d.people[0].name; d.sub = d.people[0].sub; }
+  else if (!Array.isArray(d.people) || !d.people.length) d.people = [{ name: d.name || '', sub: d.sub || '' }];
+  d.cur = clamp(+d.cur || 0, 0, d.people.length - 1);
+  const c2 = Number(d.cur2); d.cur2 = Number.isInteger(c2) && c2 >= 0 && c2 < d.people.length && c2 !== d.cur ? c2 : -1;
+}
+/* tweede naam erbij (staat rechts naast de eerste). Nog eens = weer weg */
+function pick2(i) {
+  fixPeople(); const d = S.dsk1;
+  if (!d.people[i]) return;
+  d.cur2 = d.cur2 === i || i === d.cur ? -1 : i;
+  logEv(d.cur2 >= 0 ? `Naambalk: tweede naam ${d.people[i].name || '(leeg)'}` : 'Naambalk: tweede naam weg'); sendTally(true); save();
+}
+function pickPerson(i) {
+  fixPeople();
+  const d = S.dsk1, p = d.people[i];
+  if (!p) return;
+  if (d.cur2 === i) d.cur2 = -1;
+  d.cur = i; d.name = p.name; d.sub = p.sub;
+  logEv(`Naambalk: ${p.name || '(leeg)'}`); sendTally(); save();
+}
+function exec(a, v) {
+  if (live.pauze) { pauzeWarn(); return; }
+  switch (a) {
+    case 'pvw': setPvw(v); break;
+    case 'pgm': if (S.pgm !== v && !guardLive(v)) break; setPgm(v); break;
+    case 'cut': cut(); break;
+    case 'panic': panic(); break;
+    case 'auto': auto(); break;
+    case 'ftb': S.ftb.on = !S.ftb.on; break;
+    case 'on': if (KEYERS.includes(v)) setKeyer(v, true); break;
+    case 'off': if (KEYERS.includes(v)) setKeyer(v, false); break;
+    case 'style': S.trans.style = v; renderTransSel(); if (paneOn('keys')) renderKeysPane(); break;
+    case 'rate': S.trans.rate = +v; renderTransSel(); break;
+    case 'rec': toggleRec(); break;
+    case 'scene': recallScene(v); break;
+    case 'replay': replayStart(true); break;
+    case 'ptz': ptzGo(v); break;
+    case 'person': pickPerson(+v); if (paneOn('keys')) renderKeysPane(); break;
+    case 'person2': pick2(+v); if (paneOn('keys')) renderKeysPane(); break;
+    default: break;
+  }
+}
+/* NOODKNOP: alles in één keer veilig — logo op programma én zaal-tv, graphics weg. Nog een keer = terug zoals het was. */
+function panic() {
+  const z = zaalIn();
+  if (live.panic) {
+    const p = live.panic; live.panic = null;
+    if (S.stingRun) stopSting(); S.prog = 0; S.auto = false;
+    if (p.pgm != null) setPgm(p.pgm);
+    KEYERS.forEach((k) => { if (p.keys[k]) setKeyer(k, true); });
+    if (p.zscene && p.zscene !== 'logo') zaalGo(p.zscene);
+    logEv('Noodknop uit: terug naar de show'); toast('Terug naar de show');
+  } else {
+    live.panic = { pgm: S.pgm, keys: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])), zscene: S.zaal.scene };
+    if (S.stingRun) stopSting(); S.prog = 0; S.auto = false; S.ftb.on = false; S.ftb.a = 0;
+    KEYERS.forEach((k) => { if (S[k].on) setKeyer(k, false); S[k].a = 0; });
+    if (S.zaal.scene !== 'logo') zaalGo('logo');
+    setPgm(z >= 0 ? z : 'black');
+    logEv('NOODKNOP: logo op alle schermen'); toast('NOODKNOP: logo op alle schermen. Nog een keer = terug');
+  }
+  renderPanic(); renderAll(); updateTbar(); sendTally(true);
+}
+/* pauzestand: logo op alles en alle knoppen op slot (regie, iPads, iPhones, toetsen) tot je hem weer uitzet */
+function pauzeWarn() { if (Date.now() - (live.pauzeWarnT || 0) > 2500) { live.pauzeWarnT = Date.now(); toast('Pauzestand: alles staat op slot. Zet eerst PAUZE UIT'); } }
+function pauzeSet(on) {
+  on = !!on; if (on === !!live.pauze) { renderPauze(); return; }
+  if (on) { if (!live.panic) panic(); live.pauze = true; logEv('PAUZESTAND aan: logo op alles, knoppen op slot'); toast('Pauzestand: logo op alles, alle knoppen op slot'); }
+  else { live.pauze = false; if (live.panic) panic(); logEv('Pauzestand uit: terug naar de show'); toast('Pauzestand uit: terug naar de show'); }
+  renderPauze(); sendTally(true);
+}
+function renderPauze() {
+  document.body.classList.toggle('pauze', !!live.pauze);
+  const b = $('#pauzeBtn'); if (b) { b.classList.toggle('on', !!live.pauze); b.textContent = live.pauze ? '⏸ PAUZE UIT' : '⏸ PAUZE'; }
+}
+function renderPanic() { const b = $('#panicBtn'); if (b) { b.classList.toggle('on', !!live.panic); b.textContent = live.panic ? 'TERUG NAAR SHOW' : 'NOOD: LOGO'; } }
+function act(a, v) {
+  const r = live.mrec;
+  if (r) {
+    const now = Date.now(), gap = (now - r.t) / 1000;
+    if (r.steps.length && gap >= 0.3) r.steps.push({ a: 'wait', v: Math.round(gap * 10) / 10 });
+    r.steps.push(v === undefined ? { a } : { a, v }); r.t = now;
+  }
+  exec(a, v);
+  save();
+}
+
+/* ================= T-bar ================= */
+const tbar = $('#tbar'), thandle = $('.thandle', tbar);
+/* PREV TRANS: AUTO en de hendel spelen de overgang af op het previewscherm; programma blijft staan */
+const curP = () => (live.pt ? live.ptP || 0 : S.prog);
+function tbarSet(p) {
+  if (live.pauze) { pauzeWarn(); updateTbar(); return; }
+  if (live.pt) { live.ptAuto = false; live.ptP = p; if (p >= 0.999) ptDone(); else updateTbar(); return; }
+  if (S.prog === 0 && p > 0) { if (!guardLive(S.pvw)) { tbDrag = null; updateTbar(); return; } onAirStart(S.pvw); }
+  S.auto = false; S.prog = p;
+  if (p >= 0.999) finishTrans(); else updateTbar();
+}
+function ptDone() { live.ptP = 0; live.ptAuto = false; S.tFromTop = !S.tFromTop; updateTbar(); sendTally(true); }
+function ptToggle(on) {
+  on = !!on; if (!!live.pt === on) return;
+  if (on && (S.prog > 0 || S.auto || S.stingRun)) { toast('Wacht tot de overgang klaar is'); return; }
+  live.pt = on; live.ptP = 0; live.ptAuto = false;
+  logEv(`PREV TRANS ${on ? 'aan' : 'uit'}`);
+  if (on) toast('PREV TRANS aan: AUTO en de hendel proberen de overgang op preview. CUT gaat wél live.');
+  updateTbar(); sendTally(true);
+}
+function updateTbar() {
+  const p = curP(), pos = S.tFromTop ? p : 1 - p;
+  thandle.style.top = `${pos * (tbar.clientHeight - thandle.offsetHeight)}px`;
+  tbar.setAttribute('aria-valuenow', Math.round(p * 100));
+  $('#autoBtn').classList.toggle('lit', S.auto || S.stingRun || !!live.ptAuto);
+  $('#autoBtn').classList.toggle('pt', !!live.pt); tbar.classList.toggle('pt', !!live.pt);
+  const pb = $('#ptBtn'); if (pb) pb.classList.toggle('on', !!live.pt);
+}
+let tbDrag = null;
+function tbarMove(e) {
+  const r = tbar.getBoundingClientRect(), range = r.height - thandle.offsetHeight;
+  const pos0 = S.tFromTop ? tbDrag.p : 1 - tbDrag.p;
+  const pos = clamp(pos0 + (e.clientY - tbDrag.y) / range, 0, 1);
+  const p = S.tFromTop ? pos : 1 - pos;
+  if (p >= 0.999) tbDrag = null;
+  tbarSet(p);
+}
+tbar.addEventListener('pointerdown', (e) => { if (S.stingRun) return; tbar.setPointerCapture(e.pointerId); if (live.pt) live.ptAuto = false; else S.auto = false; tbDrag = { y: e.clientY, p: curP() }; updateTbar(); });
+tbar.addEventListener('pointermove', (e) => { if (tbDrag) tbarMove(e); });
+tbar.addEventListener('pointerup', () => { tbDrag = null; });
+tbar.addEventListener('pointercancel', () => { tbDrag = null; });
+const tbRO = new ResizeObserver(updateTbar); tbRO.observe(tbar);
+
+/* ================= audio ================= */
+const dbToGain = (db) => (db <= -60 ? 0 : 10 ** (db / 20));
+function ensureAudio() {
+  if (live.ac) { if (live.ac.state === 'suspended') live.ac.resume(); return live.ac; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  const ac = new AC();
+  const master = ac.createGain(), lim = ac.createDynamicsCompressor(), an = ac.createAnalyser(), mon = ac.createGain();
+  an.fftSize = 1024;
+  const dest = ac.createMediaStreamDestination();
+  const sink = ac.createGain(); sink.gain.value = 0; sink.connect(ac.destination);
+  master.connect(lim); lim.connect(an); lim.connect(mon); mon.connect(ac.destination); lim.connect(dest);
+  live.ac = ac; live.nodes.master = { gain: master, lim, an, mon, dest, sink };
+  applyAudio();
+  return ac;
+}
+function mkChain(src) {
+  const ac = live.ac;
+  const dl = ac.createDelay(1.0);
+  const hp = ac.createBiquadFilter(); hp.type = 'highpass';
+  const low = ac.createBiquadFilter(); low.type = 'lowshelf'; low.frequency.value = 120;
+  const mid = ac.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 1500; mid.Q.value = 0.9;
+  const high = ac.createBiquadFilter(); high.type = 'highshelf'; high.frequency.value = 7000;
+  const comp = ac.createDynamicsCompressor();
+  const fader = ac.createGain(), afv = ac.createGain(), an = ac.createAnalyser();
+  an.fftSize = 1024;
+  src.connect(dl); dl.connect(hp); hp.connect(low); low.connect(mid); mid.connect(high); high.connect(comp); comp.connect(fader); fader.connect(afv); afv.connect(an); an.connect(live.nodes.master.gain);
+  const pre = ac.createAnalyser(); pre.fftSize = 512; comp.connect(pre); pre.connect(live.nodes.master.sink);
+  return { src, dl, hp, low, mid, high, comp, fader, afv, an, pre };
+}
+function chDefaults(i) { S.audio.ch[i] = { db: 0, mute: false, afv: true, delay: 0, ...(S.audio.ch[i] || {}) }; S.audio.ch[i].eq = { ...defEq(), ...(S.audio.ch[i].eq || {}) }; }
+function connectChannel(i, el) {
+  if (!ensureAudio()) return;
+  try { live.nodes[i] = mkChain(live.ac.createMediaElementSource(el)); chDefaults(i); } catch (e) { /* niet koppelbaar */ }
+  applyAudio();
+}
+function connectStream(i, stream) {
+  if (!ensureAudio() || live.nodes[i]) return;
+  try { live.nodes[i] = mkChain(live.ac.createMediaStreamSource(stream)); chDefaults(i); } catch (e) { /* */ }
+  applyAudio();
+}
+function disconnectChannel(i) {
+  const n = live.nodes[i];
+  if (!n) return;
+  try { n.an.disconnect(); n.pre?.disconnect(); n.src.disconnect(); } catch (e) { /* al los */ }
+  delete live.nodes[i];
+}
+async function setMic(on) {
+  S.audio.mic.on = on;
+  const old = live.nodes.mic;
+  if (old) { old.stream.getTracks().forEach((t) => t.stop()); try { old.an.disconnect(); } catch (e) { /* */ } delete live.nodes.mic; }
+  if (on && ensureAudio()) {
+    try {
+      const c = { echoCancellation: true, noiseSuppression: true };
+      if (S.audio.mic.deviceId) c.deviceId = { exact: S.audio.mic.deviceId };
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: c });
+      live.nodes.mic = { ...mkChain(live.ac.createMediaStreamSource(stream)), stream };
+      await listDevices();
+    } catch (e) { S.audio.mic.on = false; toast('Geen toegang tot de microfoon'); }
+  }
+  applyAudio(); renderAudio();
+}
+function onAirWeight(i) {
+  let w = 0;
+  if (S.stingRun) { if (involves(stingBg(), i)) w = 1; }
+  else {
+    if (involves(S.pgm, i)) w = Math.max(w, 1 - S.prog);
+    if (S.prog > 0 && involves(S.pvw, i)) w = Math.max(w, S.prog);
+  }
+  if (S.key.src === i) w = Math.max(w, S.key.a);
+  return w * (1 - S.ftb.a) * (1 - S.brb.a);
+}
+function applyEq(n, eq, t) {
+  n.hp.frequency.setTargetAtTime(eq.hp ? 90 : 10, t, 0.02);
+  n.low.gain.setTargetAtTime(eq.low, t, 0.02); n.mid.gain.setTargetAtTime(eq.mid, t, 0.02); n.high.gain.setTargetAtTime(eq.high, t, 0.02);
+  n.comp.threshold.setTargetAtTime(eq.comp ? -24 : 0, t, 0.02); n.comp.ratio.setTargetAtTime(eq.comp ? 4 : 1, t, 0.02);
+}
+function applyAudio() {
+  const m = live.nodes.master;
+  if (!m) return;
+  const t = live.ac.currentTime;
+  m.gain.gain.setTargetAtTime(dbToGain(S.audio.master), t, 0.02);
+  m.mon.gain.setTargetAtTime(S.audio.monitor ? 1 : 0, t, 0.02);
+  m.lim.threshold.setTargetAtTime(S.audio.limiter ? -2 : 0, t, 0.02); m.lim.ratio.setTargetAtTime(S.audio.limiter ? 20 : 1, t, 0.02);
+  for (const k of Object.keys(live.nodes)) {
+    if (k === 'master') continue;
+    const n = live.nodes[k], c = k === 'mic' ? S.audio.mic : S.audio.ch[k];
+    if (!c) continue;
+    n.fader.gain.setTargetAtTime(c.mute ? 0 : dbToGain(c.db), t, 0.02);
+    n.afv.gain.setTargetAtTime(c.afv && k !== 'mic' ? onAirWeight(+k) : 1, t, 0.03);
+    n.dl.delayTime.setTargetAtTime((c.delay || 0) / 1000, t, 0.05);
+    if (c.eq) applyEq(n, c.eq, t);
+  }
+}
+const fbuf = new Float32Array(1024);
+function level(an) {
+  an.getFloatTimeDomainData(fbuf);
+  let pk = 0; for (let k = 0; k < fbuf.length; k++) pk = Math.max(pk, Math.abs(fbuf[k]));
+  return clamp((20 * Math.log10(pk || 1e-6) + 60) / 60, 0, 1);
+}
+function updateMeters() {
+  for (const m of $$('#audioList .meter i')) { const n = live.nodes[m.dataset.ch]; m.style.width = n ? `${level(n.an) * 100}%` : '0%'; }
+}
+
+/* ================= opnemen (veilig, in stukjes naar opslag) ================= */
+function pickMime() {
+  const mp4 = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4'], webm = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  // Safari levert MP4 per seconde aan; Chrome pas aan het eind, daar dus WebM voor veilig wegschrijven
+  const safari = /Safari/.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|Edg/.test(navigator.userAgent);
+  const opts = safari ? [...mp4, ...webm] : [...webm, ...mp4];
+  return opts.find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+}
+const stamp = () => { const d = new Date(); return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`; };
+async function refreshRecs() {
+  let list = [];
+  try { list = await DB.all('recs'); } catch (e) { list = []; }
+  live.recs = [...live.memRecs, ...list.sort((a, b) => b.at - a.at)];
+  renderOut();
+}
+function startRecorder(stream, label, bps, onDone) {
+  const mime = pickMime();
+  let rec;
+  try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: bps } : {}); } catch (e) { return null; }
+  const type = (mime || 'video/webm').split(';')[0];
+  const id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const meta = { id, name: `regiebank-${label}-${stamp()}.${type.includes('mp4') ? 'mp4' : 'webm'}`, type, at: Date.now(), dur: 0, size: 0, done: false };
+  let seq = 0, chain = DB.put('recs', meta).catch(() => { meta.mem = true; });
+  const mem = [];
+  rec.ondataavailable = (e) => {
+    if (!e.data.size) return;
+    const n = seq++, blob = e.data;
+    meta.size += blob.size; meta.dur = (Date.now() - meta.at) / 1000;
+    chain = chain.then(() => (meta.mem ? Promise.reject() : DB.put('chunks', { rec: id, seq: n, blob })))
+      .then(() => { if (n % 10 === 0) return DB.put('recs', { ...meta }); })
+      .catch(() => { mem.push(blob); });
+  };
+  rec.onstop = () => {
+    chain = chain.then(async () => {
+      meta.done = true; meta.dur = (Date.now() - meta.at) / 1000;
+      if (mem.length) {
+        // opslag faalde (deels): bewaar in het geheugen
+        const parts = meta.mem ? [] : (await DB.chunks(id).catch(() => [])).map((c) => c.blob);
+        live.memRecs.unshift({ ...meta, blob: new Blob([...parts, ...mem], { type }) });
+        await DB.del('recs', id).catch(() => {}); await DB.delChunks(id).catch(() => {});
+      } else await DB.put('recs', { ...meta }).catch(() => {});
+      await refreshRecs();
+      onDone && onDone();
+    });
+  };
+  rec.start(1000);
+  return rec;
+}
+async function recBlob(r) {
+  if (r.blob) return r.blob;
+  const parts = await DB.chunks(r.id);
+  return new Blob(parts.map((c) => c.blob), { type: r.type });
+}
+async function recoverRecs() {
+  try {
+    const list = await DB.all('recs');
+    const broken = list.filter((r) => !r.done);
+    for (const r of broken) { const parts = await DB.chunks(r.id).catch(() => []); r.size = parts.reduce((n, c) => n + c.blob.size, 0); r.done = true; r.name = r.name.replace(/(\.\w+)$/, '-hersteld$1'); await DB.put('recs', r); }
+    if (broken.length) toast(`${broken.length} onderbroken opname${broken.length > 1 ? 's' : ''} hersteld (zie Uitvoer)`);
+  } catch (e) { /* */ }
+  refreshRecs();
+}
+function programStream() {
+  const stream = pgmC.captureStream(S.fps);
+  live.nodes.master?.dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+  return stream;
+}
+function toggleRec() {
+  if (live.recorder) { live.recorder.stop(); live.isoRecs.forEach((r) => r.stop()); live.isoRecs = []; return; }
+  if (!window.MediaRecorder || !pgmC.captureStream) { toast('Opnemen niet ondersteund'); return; }
+  ensureAudio();
+  const rec = startRecorder(programStream(), 'pgm', H >= 4320 ? 100e6 : H >= 2160 ? 45e6 : H >= 1080 ? 12e6 : 6e6, () => toast('Opname opgeslagen'));
+  if (!rec) { toast(H > 1080 ? `Opnemen in ${resName(S.res)} lukt niet in deze browser: zet de resolutie lager` : 'Opname kon niet starten'); return; }
+  rec.addEventListener('stop', () => { logEv('Opname gestopt'); live.recorder = null; $('#recBtn').classList.remove('on'); $('#recTime').textContent = 'REC'; sendTally(true); });
+  live.recorder = rec; live.recStart = Date.now(); live.lastRecStart = live.recStart; logEv('Opname gestart'); live.lastLogged = null; logPgm();
+  $('#recBtn').classList.add('on');
+  if (S.iso) {
+    for (let i = 0; i < N; i++) {
+      const s = live.src[i];
+      if (s?.stream && (S.inputs[i].type === 'camera' || S.inputs[i].type === 'remote')) {
+        const r = startRecorder(s.stream, `iso${i + 1}`, 5e6);
+        if (r) live.isoRecs.push(r);
+      }
+    }
+  }
+  sendTally(true);
+}
+async function shareRec(r) {
+  const blob = await recBlob(r);
+  const file = new File([blob], r.name, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: r.name }); } catch (e) { /* geannuleerd */ }
+  } else downloadRec(r);
+}
+async function downloadRec(r) {
+  const blob = await recBlob(r), url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement('a'), { href: url, download: r.name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+async function deleteRec(r) {
+  if (r.blob) live.memRecs = live.memRecs.filter((x) => x !== r);
+  else { await DB.del('recs', r.id).catch(() => {}); await DB.delChunks(r.id).catch(() => {}); }
+  refreshRecs();
+}
+function still() { live.stillWant = 3; setTimeout(still2, 150); }
+function still2() {
+  pgmC.toBlob(async (blob) => {
+    if (!blob) return;
+    const free = S.inputs.findIndex((x) => x.type === 'none');
+    const i = free < 0 ? N - 1 : free;
+    const file = new File([blob], `still-${stamp()}.png`, { type: 'image/png' });
+    const m = await addMedia(file);
+    S.inputs[i].type = 'image'; S.inputs[i].name = `Still ${i + 1}`; S.inputs[i].fit = 'contain';
+    if (m?.id) await attachMedia(i, m.id); else useImageBlob(i, blob, file.name);
+    renderAll(); save(); toast(`Still → ingang ${i + 1}`);
+  }, 'image/png');
+}
+
+/* ================= livestream (WHIP) ================= */
+async function startStream() {
+  const url = S.stream.url.trim();
+  if (!/^https:\/\//.test(url)) { toast('Vul een https WHIP-adres in'); return; }
+  ensureAudio();
+  setStreamState('Verbinden…');
+  const pc = new RTCPeerConnection({ iceServers: iceServers() });
+  const stream = programStream();
+  stream.getTracks().forEach((t) => pc.addTransceiver(t, { direction: 'sendonly', streams: [stream] }));
+  try {
+    const vt = pc.getTransceivers().find((t) => t.sender.track?.kind === 'video');
+    const caps = RTCRtpSender.getCapabilities?.('video');
+    if (vt && caps && vt.setCodecPreferences) vt.setCodecPreferences([...caps.codecs.filter((c) => /h264/i.test(c.mimeType)), ...caps.codecs.filter((c) => !/h264/i.test(c.mimeType))]);
+    const p = vt.sender.getParameters(); p.encodings = p.encodings?.length ? p.encodings : [{}]; p.encodings[0].maxBitrate = H >= 2160 ? 20e6 : H >= 1080 ? 6e6 : 4.5e6; if (H > 2160) p.encodings[0].scaleResolutionDownBy = H / 2160; await vt.sender.setParameters(p).catch(() => {});
+  } catch (e) { /* standaard codec */ }
+  live.whip = { pc, location: null };
+  pc.onconnectionstatechange = () => {
+    const s = pc.connectionState;
+    setStreamState(s === 'connected' ? 'Live' : s === 'failed' ? 'Mislukt' : s === 'disconnected' ? 'Onderbroken…' : 'Verbinden…');
+    $('#streamSt').hidden = s !== 'connected';
+  };
+  try {
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise((res) => { if (pc.iceGatheringState === 'complete') res(); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') res(); }); setTimeout(res, 2500); });
+    const headers = { 'Content-Type': 'application/sdp' };
+    if (S.stream.token) headers.Authorization = `Bearer ${S.stream.token}`;
+    const r = await fetch(url, { method: 'POST', headers, body: pc.localDescription.sdp });
+    if (!r.ok) throw new Error(`Server antwoordde ${r.status}`);
+    const loc = r.headers.get('Location');
+    live.whip.location = loc ? new URL(loc, url).href : null;
+    await pc.setRemoteDescription({ type: 'answer', sdp: await r.text() });
+  } catch (e) {
+    setStreamState(`Fout: ${e.message || e}`); try { pc.close(); } catch (err) { /* */ } live.whip = null;
+  }
+  renderOut();
+}
+async function stopStream() {
+  const w = live.whip; if (!w) return;
+  live.whip = null;
+  try { w.pc.close(); } catch (e) { /* */ }
+  if (w.location) { const headers = S.stream.token ? { Authorization: `Bearer ${S.stream.token}` } : {}; fetch(w.location, { method: 'DELETE', headers }).catch(() => {}); }
+  $('#streamSt').hidden = true; setStreamState('Gestopt'); renderOut();
+}
+let streamState = 'Niet verbonden';
+function setStreamState(s) { streamState = s; const el = $('#streamState'); if (el) el.textContent = s; }
+
+/* ================= output window / fullscreen / scherm wakker ================= */
+window.regiebankOutput = pgmC;
+window.regiebankMV = mv;
+/* kabel-uitgang: venster voor een tv/beamer via HDMI/USB-C of een iPad via Sidecar. Werkt zonder wifi of internet. */
+async function extScreen(kind) {
+  /* Chrome/Edge: het tweede scherm (tv) opzoeken; alleen zonder vraag als er al toestemming is */
+  if (!window.getScreenDetails) return { can: false };
+  let st = 'prompt';
+  try { st = (await navigator.permissions.query({ name: 'window-management' })).state; } catch (e) { /* oudere Chrome */ }
+  if (st !== 'granted') return { can: true, st };
+  try {
+    const d = await window.getScreenDetails(), others = d.screens.filter((x) => x !== d.currentScreen);
+    /* meerdere schermen (bv. zaal-tv via HDMI + Apple TV via AirPlay): zaal-tv liefst op de kabel, multiview op een ander scherm dan de zaal-tv */
+    const air = (x) => /airplay|apple ?tv/i.test(x.label || ''), key = (x) => `${x.left},${x.top},${x.width}x${x.height}`;
+    const zaalAt = (live.outScr || {}).zaal;
+    let pick = null;
+    if (kind === 'zaal') pick = others.find((x) => !air(x) && !x.isPrimary) || others.find((x) => !air(x));
+    else if (kind === 'mv') pick = others.find((x) => key(x) !== zaalAt && air(x)) || others.find((x) => key(x) !== zaalAt && !x.isPrimary) || others.find((x) => key(x) !== zaalAt);
+    pick = pick || others.find((x) => !x.isPrimary) || others[0] || null;
+    if (pick && kind) { live.outScr = live.outScr || {}; live.outScr[kind] = key(pick); }
+    return { can: true, st, ext: pick };
+  } catch (e) { return { can: true, st: 'denied' }; }
+}
+async function openWin(kind) {
+  const mvw = kind === 'mv', zw = kind === 'zaal';
+  const url = mvw ? 'output.html#mv' : zw ? 'output.html#zaal' : 'output.html', name = mvw ? 'regiebank-uit-mv' : zw ? 'regiebank-zaal' : 'regiebank-uit';
+  const sc = await extScreen(kind), ext = sc.ext;
+  const feat = ext ? `popup,left=${ext.availLeft},top=${ext.availTop},width=${ext.availWidth},height=${ext.availHeight},fullscreen` : 'popup,width=1280,height=720';
+  const w = window.open(url, name, feat);
+  if (!w) { toast('Venster geblokkeerd: sta pop-ups toe voor deze site'); return; }
+  live.outs = (live.outs || []).filter((o) => o.win !== w && !o.win.closed);
+  live.outs.push({ win: w, mv: mvw, zaal: zw, x: null });
+  setTimeout(sizeMv, 50);
+  if (ext) {
+    toast(`${zw ? 'Zaal-tv' : mvw ? 'Multiview' : 'Tv-beeld'} staat schermvullend op ${ext.label || 'het tweede scherm'}`);
+    /* voor de zekerheid: na het laden nog een keer schermvullend vragen */
+    w.addEventListener?.('load', () => { try { if (!w.document.fullscreenElement) w.document.documentElement.requestFullscreen?.({ screen: ext })?.catch?.(() => {}); } catch (e) { /* */ } });
+    return;
+  }
+  if (sc.can && sc.st !== 'denied') {
+    toast('Klik op "Toestaan" (vensters beheren): dan gaat het tv-beeld voortaan vanzelf schermvullend naar de tv');
+    try {
+      const d = await window.getScreenDetails(), e2 = d.screens.find((x) => x !== d.currentScreen);
+      if (e2) { w.moveTo(e2.availLeft, e2.availTop); w.resizeTo(e2.availWidth, e2.availHeight); toast('Op de tv gezet. Klik één keer in het tv-beeld voor schermvullend'); }
+      else toast('Geen tweede scherm gevonden. Sluit de tv aan en klik nog een keer op Tv-venster');
+    } catch (e) { toast('Sleep het venster naar de tv en klik erin voor schermvullend'); }
+  } else toast(sc.can ? 'Sleep het venster naar de tv en klik erin voor schermvullend (of sta "vensters beheren" toe in de adresbalk)' : 'Sleep het venster naar de tv en klik erin voor schermvullend');
+}
+/* kabel-uitgang: elk nieuw beeld direct in het venster op de tv zetten, in hetzelfde ritme als de regie (geen haperingen door twee klokken) */
+function pgmNeeded() {
+  if (live.stillWant > 0) { live.stillWant--; return true; }
+  return !!(live.recorder || live.whip || Object.keys(live.tvs).length || live.isoRecs?.length || (live.outs || []).some((o) => !o.x));
+}
+function drawPgmTo(x, w, h) { if (live.fromGL) x.drawImage(glC, 0, 0, W, H, 0, 0, w, h); else x.drawImage(pgmC, 0, 0, w, h); }
+function pushOuts() {
+  if (!live.outs?.length) return;
+  live.outs = live.outs.filter((o) => {
+    try {
+      if (o.win.closed) return false;
+      if (!o.x) { const c = o.win.document.getElementById('c'); if (!c) return true; o.c = c; o.x = c.getContext('2d', { alpha: false }); }
+      /* niet groter tekenen dan het scherm waar het venster op staat (8K-regie op een 4K-tv = 4× minder werk) */
+      /* altijd scherp: volle programmaresolutie, maar niet groter dan het scherm (max 1080p, dat is wat een tv-kabel vloeiend trekt) */
+      const scr = Math.round((o.win.screen?.width || W) * (o.win.devicePixelRatio || 1)), pw = Math.min(W, Math.max(1280, scr), 1920);
+      const zp = Math.min(Math.max(1280, scr), 1920), sw = o.mv ? mv.width : o.zaal ? zp : pw, sh = o.mv ? mv.height : Math.round((o.zaal ? zp : pw) * 9 / 16);
+      /* zaal-tv: het venster tekent zelf, in het ritme van zijn eigen scherm (60 beelden/s, los van de regie) */
+      if (o.zaal) { o.win.rbZ = { w: sw, h: sh }; o.win.rbLast = Date.now(); return true; }
+      if (o.c.width !== sw || o.c.height !== sh) { o.c.width = sw; o.c.height = sh; }
+      if (o.mv) { if (live.fromGL) o.x.drawImage(glC, 0, H, mv.width, mv.height, 0, 0, sw, sh); o.x.drawImage(mv, 0, 0); } else drawPgmTo(o.x, sw, sh);
+      o.win.rbLast = Date.now();
+      return true;
+    } catch (e) { o.x = null; return !o.win.closed; }
+  });
+  if (!live.outs.length) sizeMv();
+}
+function openFs() {
+  const fs = $('#fs'); fs.hidden = false;
+  const req = fs.requestFullscreen || fs.webkitRequestFullscreen;
+  if (req) try { const p = req.call(fs); if (p && p.catch) p.catch(() => {}); } catch (e) { /* */ }
+}
+function closeFs() {
+  $('#fs').hidden = true;
+  const ex = document.exitFullscreen || document.webkitExitFullscreen;
+  if ((document.fullscreenElement || document.webkitFullscreenElement) && ex) ex.call(document).catch?.(() => {});
+}
+async function keepAwake() {
+  try { if (navigator.wakeLock && (!live.wake || live.wake.released)) live.wake = await navigator.wakeLock.request('screen'); } catch (e) { /* niet toegestaan */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('#splash').hidden) keepAwake(); });
+
+/* ================= scenes ================= */
+let scenes = [];
+try { scenes = JSON.parse(localStorage.getItem('regiebank-scenes') || '[]'); } catch (e) { scenes = []; }
+const saveScenes = () => { try { localStorage.setItem('regiebank-scenes', JSON.stringify(scenes)); } catch (e) { toast('Opslag vol'); } };
+async function recallScene(name) {
+  const scn = scenes.find((s) => s.name === name);
+  if (!scn) return;
+  const d = scn.data;
+  d.inputs.forEach((x, i) => {
+    const cur = S.inputs[i];
+    const changed = cur.type !== x.type || cur.mediaId !== x.mediaId || cur.deviceId !== x.deviceId || JSON.stringify(cur.list || []) !== JSON.stringify(x.list || []);
+    Object.assign(cur, x);
+    if (changed) startInput(i).then(renderInputs);
+  });
+  const oldSting = S.sting.mediaId;
+  assignSnap(d);
+  stopSting(); S.prog = 0; S.auto = false;
+  KEYERS.forEach((k) => { S[k].on = !!d.onAir?.[k]; });
+  loadLogo(S.dsk2.mediaId);
+  if (S.sting.mediaId !== oldSting) loadSting(S.sting.mediaId);
+  renderAll(); updateTbar(); applyAudio(); toast(`Scène: ${name}`);
+}
+
+/* ================= macros ================= */
+async function runMacro(i) {
+  const m = S.macros[i];
+  if (!m.steps.length) { toast('Macro is leeg'); return; }
+  if (live.macro) { live.macro.stop = true; if (live.macro.i === i) return; }
+  const run = { i, stop: false }; live.macro = run; renderMacroBtns();
+  for (const st of m.steps) {
+    if (run.stop) break;
+    if (st.a === 'wait') { const end = Date.now() + st.v * 1000; while (Date.now() < end && !run.stop) await sleep(30); }
+    else exec(st.a, st.v);
+  }
+  if (live.macro === run) live.macro = null;
+  renderMacroBtns(); save();
+}
+const KEYER_NAMES = { key: 'Key 1', dsk1: 'Naambalk', dsk2: 'Logo', ticker: 'Lichtkrant', pres: 'Presentatie', count: 'Aftelklok', brb: 'Pauzescherm', zaal: 'Zaal-tv' };
+const srcName = (s) => (s === 'rpl' ? 'Replay' : s === 'black' ? 'Zwart' : s === 'bars' ? 'Testbeeld' : s === 'ss' ? 'SuperSource' : `${s + 1} ${S.inputs[s]?.name || ''}`);
+function describe(st) {
+  const A = ACTIONS[st.a]; if (!A) return st.a;
+  let v = '';
+  if (A.v === 'src') v = srcName(st.v);
+  else if (A.v === 'keyer') v = KEYER_NAMES[st.v] || st.v;
+  else if (A.v === 'ptz') { const [i, k] = String(st.v).split(':').map(Number); v = k < 0 ? `${srcName(i)} reset` : `${srcName(i)} P${k + 1}`; }
+  else if (A.v) v = String(st.v);
+  return v ? `${A.n}: ${v}` : A.n;
+}
+
+/* ================= aftelklok ================= */
+function countStart() { const c = S.count; if (c.remain <= 0) c.remain = c.mins * 60; c.end = Date.now() + c.remain * 1000; c.running = true; }
+function countPause() { const c = S.count; c.remain = countRemain(); c.running = false; }
+function countReset() { const c = S.count; c.running = false; c.remain = c.mins * 60; }
+
+/* ================= UI: buses / panel ================= */
+const busSrcs = () => [...Array(N).keys(), 'ss', 'rpl', 'black', 'bars'];
+const busName = (s) => (s === 'rpl' ? ['RPL', 'Replay'] : s === 'black' ? ['BLK', 'Zwart'] : s === 'bars' ? ['BARS', 'Test'] : s === 'ss' ? ['SSRC', 'Super'] : [String(s + 1), S.inputs[s].name]);
+function renderBuses() {
+  for (const [id, cur] of [['pgmBus', S.pgm], ['pvwBus', S.pvw]]) {
+    $('#' + id).innerHTML = busSrcs().map((s) => {
+      const [a, b] = busName(s);
+      return `<button class="bk ${s === cur ? (id === 'pgmBus' ? 'pgm' : 'pvw') : ''}" data-s="${s}"><span class="cap">${esc(a)}</span><small>${esc(b)}</small></button>`;
+    }).join('');
+  }
+  $('#onAir').classList.toggle('live', S.pgm !== 'black' && S.ftb.a < 1);
+  $$('#inputList .num').forEach((n) => { const i = +n.dataset.i; n.className = `num ${onAirWeight(i) > 0 ? 'pgm' : involves(S.pvw, i) ? 'pvw' : ''}`; });
+  sendTally();
+  keyHintsSoon();
+}
+let khT = 0;
+function keyHintsSoon() { if (khT) return; khT = requestAnimationFrame(() => { khT = 0; if (typeof keyHints === 'function') keyHints(); }); }
+const parseSrc = (v) => (/^\d$/.test(v) ? +v : v);
+$('#pgmBus').addEventListener('click', (e) => { const b = e.target.closest('.bk'); if (b) act('pgm', parseSrc(b.dataset.s)); });
+$('#pvwBus').addEventListener('click', (e) => { const b = e.target.closest('.bk'); if (b) act('pvw', parseSrc(b.dataset.s)); });
+const STYLES = [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH'], ['dve', 'DVE'], ['sting', 'STING']];
+const DVES = [['slide', 'Inschuiven'], ['zoom', 'Inzoomen'], ['spin', 'Draaien'], ['swoosh', 'Wegzwiepen'], ['squeeze', 'Wegknijpen']];
+const RATES = [0.5, 1, 2];
+function renderTransSel() {
+  $('#styles').innerHTML = STYLES.map(([k, n]) => `<button data-st="${k}" class="${S.trans.style === k ? 'on' : ''}">${n}</button>`).join('');
+  $('#rates').innerHTML = RATES.map((r) => `<button data-r="${r}" class="${S.trans.rate === r ? 'on' : ''}">${String(r).replace('.', ',')}s</button>`).join('');
+  keyHintsSoon();
+}
+function renderMacroBtns() {
+  $('#macroBtns').innerHTML = [0, 1, 2, 3].map((i) => `<button data-m="${i}" class="${live.macro?.i === i ? 'on' : ''} ${S.macros[i].steps.length ? '' : 'empty'}" title="${esc(S.macros[i].name)}">M${i + 1}</button>`).join('');
+  keyHintsSoon();
+}
+$('#styles').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act('style', b.dataset.st); });
+$('#ptBtn')?.addEventListener('click', () => { ptToggle(!live.pt); if (paneOn('keys')) renderKeysPane(); });
+$('#rates').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act('rate', +b.dataset.r); });
+$('#macroBtns').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) runMacro(+b.dataset.m); });
+function renderKeys() { $$('.key[data-k]').forEach((b) => b.classList.toggle('on', S[b.dataset.k].on)); }
+$$('.key[data-k]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.k; act(S[k].on ? 'off' : 'on', k); }));
+$('#cutBtn').addEventListener('click', () => act('cut'));
+$('#autoBtn').addEventListener('click', () => act('auto'));
+$('#panicBtn').addEventListener('click', () => act('panic'));
+$('#pauzeBtn').addEventListener('click', () => pauzeSet(!live.pauze));
+$('#fullBtn').addEventListener('click', openFs);
+/* alleen beeld: de Mac toont alleen de multiview, bedienen doe je op de iPad (afstandsbediening) */
+function setMvOnly(on) {
+  document.body.classList.toggle('mvonly', on);
+  if (!on) { document.body.classList.remove('drawer'); $('#setBtn').classList.remove('on'); }
+  $('#mvOnlyBtn').classList.toggle('on', on);
+  try { localStorage.setItem('regiebank-view', on ? 'mv' : ''); } catch (e) { /* */ }
+  showPadHint(on && !live.ctlSeen);
+  requestAnimationFrame(() => { sizeMv(); updateTbar(); });
+}
+$('#mvOnlyBtn').addEventListener('click', () => setMvOnly(!document.body.classList.contains('mvonly')));
+/* in 'alleen beeld': instellingen als uitschuifpaneel rechts (standaard op Uitvoer) */
+$('#setBtn').addEventListener('click', () => {
+  const on = !document.body.classList.contains('drawer');
+  document.body.classList.toggle('drawer', on); $('#setBtn').classList.toggle('on', on);
+  if (on && !$('.tab.on[data-tab="out"]') && !live.drawerUsed) $('.tab[data-tab="out"]').click();
+  live.drawerUsed = true;
+});
+$('#mvPanelWin').addEventListener('click', openPanel);
+function showPadHint(on) {
+  const card = $('#mvHint');
+  card.hidden = !on;
+  if (on) { card.querySelector('.qr').innerHTML = qrSvg(ctlLink()); card.querySelector('code').textContent = ctlLink(); }
+  $('#padBtn').classList.toggle('on', on);
+}
+$('#padBtn').addEventListener('click', () => showPadHint($('#mvHint').hidden));
+$('#mvHintClose').addEventListener('click', () => { live.ctlSeen = true; showPadHint(false); });
+try { if (localStorage.getItem('regiebank-view') === 'mv') setTimeout(() => setMvOnly(true), 0); } catch (e) { /* */ }
+$('#rplBtn').addEventListener('click', () => act('replay'));
+$('#winBtn').addEventListener('click', () => openWin());
+$('#fsClose').addEventListener('click', closeFs);
+
+/* ================= UI: tabs ================= */
+const paneOn = (id) => $('#pane-' + id).classList.contains('on');
+$$('.tab').forEach((t) => t.addEventListener('click', () => {
+  $$('.tab').forEach((x) => x.classList.toggle('on', x === t));
+  $$('.pane').forEach((p) => p.classList.toggle('on', p.id === 'pane-' + t.dataset.tab));
+  ({ audio: renderAudio, out: renderOut, macros: renderMacros, scenes: renderScenes, keys: renderKeysPane, dir: renderDir, kb: renderKbPane })[t.dataset.tab]?.();
+}));
+const typing = (sel) => document.activeElement?.closest?.(sel) && document.activeElement.matches('input[type=text], input:not([type])');
+
+/* ================= UI: media pool ================= */
+const mb = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.round(n / 1e3)} kB`);
+function renderMediaPool() {
+  $('#mediaPool').innerHTML = `<div class="card"><h3>Media pool <span class="note" style="margin-left:auto">${live.media.length} bestand${live.media.length === 1 ? '' : 'en'}</span></h3>
+    <div class="row"><span class="sbtn file">Toevoegen<input type="file" accept="video/*,image/*" multiple data-mp="add"></span></div>
+    ${live.media.map((m) => `<div class="row mrow"><span class="mk">${m.kind === 'video' ? 'VID' : 'IMG'}</span><span class="mname">${esc(m.name)}</span><span class="note">${mb(m.size)}</span><button class="sbtn x" data-del="${esc(m.id)}" aria-label="Verwijder">✕</button></div>`).join('')}
+  </div>`;
+}
+$('#mediaPool').addEventListener('change', async (e) => {
+  if (e.target.dataset.mp !== 'add') return;
+  for (const f of e.target.files) await addMedia(f);
+  renderInputs(); if (paneOn('keys')) renderKeysPane();
+});
+$('#mediaPool').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Zeker?'; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = '✕'; } }, 2500); return; }
+  await DB.del('media', b.dataset.del).catch(() => {});
+  await refreshMedia(); renderInputs();
+});
+
+/* ================= UI: inputs pane ================= */
+function mediaSel(kind, cur, f = 'media', none = '') {
+  const items = live.media.filter((m) => m.kind === kind);
+  return `<select data-f="${f}"><option value="">${none || (items.length ? 'Kies uit media pool…' : 'Media pool is leeg')}</option>${items.map((m) => `<option value="${esc(m.id)}" ${cur === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`;
+}
+function fitSel(inp) {
+  return `<select data-f="fit" style="flex:0 1 120px">${[['cover', 'Vullen'], ['contain', 'Passend'], ['fill', 'Uitrekken']].map(([k, n]) => `<option value="${k}" ${inp.fit === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+}
+const mediaName = (id) => live.media.find((m) => m.id === id)?.name || 'Ontbrekend bestand';
+function inputCard(inp, i) {
+  const s = live.src[i];
+  const typeSel = `<select data-f="type">${Object.entries(TYPES).map(([k, n]) => `<option value="${k}" ${inp.type === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+  let extra = '';
+  if (inp.type === 'camera') {
+    const cams = live.devices.filter((d) => d.kind === 'videoinput');
+    extra = `<div class="row"><label>Apparaat</label><select data-f="deviceId"><option value="">Voorcamera (standaard)</option>${cams.map((d, k) => `<option value="${esc(d.deviceId)}" ${inp.deviceId === d.deviceId ? 'selected' : ''}>${esc(d.label || 'Camera ' + (k + 1))}${skipBuiltin() && isBuiltinCam(d) ? ' (uit)' : ''}</option>`).join('')}</select></div>
+      <div class="row"><label>Beeld</label>${fitSel(inp)}<button class="sbtn ${inp.mirror ? 'on' : ''}" data-act="mirror">Spiegel</button><button class="sbtn" data-act="restart">Herstart</button></div>`;
+  } else if (inp.type === 'remote') {
+    const link = camLink(i), connected = s?.stream && !s.status;
+    extra = `<div class="remote"><div class="qr">${qrSvg(link)}</div><div class="rinfo">
+      <p class="note">${connected ? '<span class="ok">● Verbonden</span>' : 'iPhone: scan de QR-code. Laptop: open de link hieronder en kies Camera of Deel scherm. Je krijgt hier de vraag om hem toe te staan.'}</p>
+      <p class="note mono">Regie ${esc(room)} · ingang ${i + 1}</p>
+      ${connected ? '' : `<p class="note mono linktxt">${esc(link)}</p>`}
+      <div class="row"><button class="sbtn" data-act="copy">Kopieer link</button><button class="sbtn" data-act="reconnect">Opnieuw</button></div></div></div>
+      <div class="row"><label>Beeld</label>${fitSel(inp)}<button class="sbtn ${inp.mirror ? 'on' : ''}" data-act="mirror">Spiegel</button></div>`;
+  } else if (inp.type === 'screen') {
+    extra = `<div class="row"><button class="sbtn on" data-act="pickscreen">${s?.stream ? 'Ander venster' : 'Kies venster'}</button>${fitSel(inp)}</div>
+      <p class="note">Kies het PowerPoint-, Keynote- of browservenster. Start de diavoorstelling in een venster (PowerPoint: Diavoorstelling › Instellen › Bladeren door een persoon (venster)) zodat je je Mac-scherm vrij houdt.</p>`;
+  } else if (inp.type === 'video') {
+    extra = `<div class="row">${mediaSel('video', inp.mediaId)}<span class="sbtn file">Nieuw<input type="file" accept="video/*" data-f="file"></span></div>
+      ${s?.el ? `<div class="row"><button class="sbtn" data-act="play">Afspelen</button><button class="sbtn" data-act="pause">Pauze</button><button class="sbtn" data-act="rewind">Naar begin</button></div>` : ''}
+      <div class="row"><button class="sbtn ${inp.loop ? 'on' : ''}" data-act="loop">Herhalen</button><button class="sbtn ${inp.startOnAir ? 'on' : ''}" data-act="soa">Start bij live</button>${fitSel(inp)}</div>`;
+  } else if (inp.type === 'playlist') {
+    const list = inp.list || [];
+    extra = `<ol class="steps plist">${list.map((id, k) => `<li class="${s?.idx === k ? 'cur' : ''}"><span>${esc(mediaName(id))}</span><span><button class="sbtn x" data-plgo="${k}" aria-label="Speel deze">▶</button><button class="sbtn x" data-pldel="${k}" aria-label="Verwijder">✕</button></span></li>`).join('') || '<li class="note">Voeg clips toe uit de media pool</li>'}</ol>
+      <div class="row">${mediaSel('video', '', 'pladd')}<span class="sbtn file">Nieuw<input type="file" accept="video/*" multiple data-f="plfile"></span></div>
+      <div class="row"><button class="sbtn" data-act="plprev">Vorige</button><button class="sbtn" data-act="play">Afspelen</button><button class="sbtn" data-act="pause">Pauze</button><button class="sbtn" data-act="plnext">Volgende</button></div>
+      <div class="row"><button class="sbtn ${inp.loop ? 'on' : ''}" data-act="loop">Lijst herhalen</button><button class="sbtn ${inp.startOnAir ? 'on' : ''}" data-act="soa">Start bij live</button>${fitSel(inp)}</div>`;
+  } else if (inp.type === 'image') {
+    extra = `<div class="row">${mediaSel('image', inp.mediaId)}<span class="sbtn file">Nieuw<input type="file" accept="image/*" data-f="file"></span></div><div class="row"><label>Beeld</label>${fitSel(inp)}</div>`;
+  } else if (inp.type === 'vak') {
+    const srcs = S.inputs.map((x, k) => [x, k]).filter(([x, k]) => k !== i && MEDIA_TYPES.includes(x.type));
+    extra = `<div class="row"><label>Van ingang</label><select data-f="vfrom"><option value="">Kies…</option>${srcs.map(([x, k]) => `<option value="${k}" ${inp.from === k ? 'selected' : ''}>${k + 1}  ${esc(x.name)}</option>`).join('')}</select></div>
+      <div class="row"><label>Vakje</label>${VAKKEN.map((n, q) => `<button class="sbtn ${(inp.q | 0) === q ? 'on' : ''}" data-vq="${q}" title="${n}">${['◰', '◳', '◱', '◲'][q]} ${n}</button>`).join('')}</div>
+      <div class="row"><label>Rand weg</label><input type="range" min="0" max="0.1" step="0.005" value="${+inp.trim || 0}" data-f="vtrim"><span class="val">${Math.round((+inp.trim || 0) * 100)}%</span></div>
+      <p class="note">Laat een stukje van een ander beeld zien. Handig met een HDMI quad-multiviewer: 4 camera's in één beeld, via één capture-stick. Heeft de multiviewer zwarte randjes of tekst in de vakjes, schuif dan <b>Rand weg</b> op.</p>`;
+  } else if (inp.type === 'color') {
+    extra = `<div class="row"><label>Kleur</label><input type="color" data-f="color" value="${esc(inp.color)}"></div>`;
+  }
+  if (MEDIA_TYPES.includes(inp.type) && inp.type !== 'image' && inp.type !== 'vak') extra += `<div class="row"><button class="sbtn" data-act="split4" title="Voor een quad-multiviewer: maakt 4 nieuwe ingangen, één per vakje">⊞ Opsplitsen in 4 vakjes</button></div>`;
+  if (isMed(inp)) {
+    const z = live.zt[i] || zoomOf(i), saving = live.pzSave === i;
+    extra += `<div class="row"><label>Zoom</label><input type="range" min="1" max="4" step="0.05" value="${z.z}" data-z="z"><span class="val">${z.z.toFixed(1)}×</span></div>
+      ${z.z > 1.01 ? `<div class="row"><label>Positie</label><input type="range" min="0" max="1" step="0.01" value="${z.x}" data-z="x" aria-label="Links-rechts"><input type="range" min="0" max="1" step="0.01" value="${z.y}" data-z="y" aria-label="Boven-onder"></div>` : ''}
+      <div class="row"><label>Presets</label>${[0, 1, 2, 3].map((k) => `<button class="sbtn ${inp.ptz?.[k] ? 'set' : ''}" data-pz="${k}">P${k + 1}</button>`).join('')}<button class="sbtn ${saving ? 'on' : ''}" data-act="pzsave">${saving ? 'Kies vak' : 'Bewaar'}</button><button class="sbtn" data-act="pzreset">Heel</button></div>`;
+  }
+  if (inp.type === 'remote' && s?.stream) {
+    extra += `<div class="row talk">${SAY_QUICK.map((q) => `<button class="sbtn" data-say="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+      <div class="row"><input type="text" maxlength="80" data-f="saytxt" placeholder="Bericht aan cameraman" aria-label="Bericht"><button class="sbtn" data-act="say">Stuur</button></div>`;
+  }
+  const st = s?.status ? `<p class="note warn">${esc(s.status)}</p>` : '';
+  return `<div class="card" data-i="${i}"><h3><span class="num" data-i="${i}">${i + 1}</span>${esc(TYPES[inp.type])}</h3>
+    <div class="row"><label>Naam</label><input type="text" maxlength="16" data-f="name" value="${esc(inp.name)}"></div>
+    <div class="row"><label>Bron</label>${typeSel}</div>${extra}${st}</div>`;
+}
+/* ---------- kabel-camera's: alles wat via USB/HDMI-capture/iPhone-kabel aan de Mac hangt ---------- */
+const camLabel = (d, k) => (d.label || `Camera ${k + 1}`).replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '').replace(/^(FaceTime HD Camera|FaceTime HD-camera).*$/i, 'Mac-camera').slice(0, 18);
+async function addAllCams() {
+  try { const s = await navigator.mediaDevices.getUserMedia({ video: true }); s.getTracks().forEach((t) => t.stop()); } catch (e) { toast('Geen toegang tot de camera\'s: sta camera toe in de browser'); return; }
+  await listDevices();
+  const cams = live.devices.filter((d) => d.kind === 'videoinput' && !(skipBuiltin() && isBuiltinCam(d)));
+  if (!cams.length) { toast(skipBuiltin() ? 'Geen kabel-camera\'s gevonden (de Mac-camera staat uit): sluit ze aan met een kabel' : 'Geen camera\'s gevonden: sluit ze aan met een kabel'); return; }
+  S.inputs.forEach((x) => { if (x.type === 'camera' && !x.deviceId) x.deviceId = cams[0].deviceId; });
+  const used = new Set(S.inputs.filter((x) => x.type === 'camera').map((x) => x.deviceId));
+  const added = [];
+  for (const [k, d] of cams.entries()) {
+    if (used.has(d.deviceId)) continue;
+    const i = S.inputs.findIndex((x) => x.type === 'none' || (x.type === 'remote' && !live.pcs[x.i]));
+    if (i < 0) { toast('Alle 8 ingangen zijn bezet'); break; }
+    const inp = S.inputs[i];
+    inp.type = 'camera'; inp.deviceId = d.deviceId; inp.mediaId = ''; inp.name = camLabel(d, k);
+    used.add(d.deviceId); added.push(i);
+  }
+  save(); renderAll();
+  for (const i of added) { await startCamera(i).catch(() => {}); await new Promise((r) => setTimeout(r, 400)); }
+  renderAll();
+  const failed = added.filter((i) => !live.src[i]?.stream);
+  toast(added.length ? `${added.length} kabel-camera${added.length > 1 ? '\'s' : ''} toegevoegd${failed.length ? ` (${failed.length} startte niet${RBSignal.webkit ? ': Safari opent soms maar één camera tegelijk, gebruik dan Chrome' : ''})` : ''}` : 'Alle aangesloten camera\'s staan er al in');
+}
+function renderCableBar() {
+  const n = (live.devices || []).filter((d) => d.kind === 'videoinput').length;
+  $('#cableBar').innerHTML = `<div class="card"><h3>Kabel-camera's (geen wifi nodig)</h3>
+    <div class="row"><button class="sbtn on" data-cable="add">Alle aangesloten camera's toevoegen</button><span class="note">${n ? `${n} gevonden` : ''}</span></div>
+    <p class="note">USB-webcam, HDMI-naar-USB-capturestick (voor echte camera's, GoPro, spelcomputer) of iPhone met kabel. Meerdere tegelijk via een USB-hub.</p></div>`;
+}
+$('#cableBar').addEventListener('click', (e) => { if (e.target.closest('[data-cable="add"]')) addAllCams(); });
+/* quad-multiviewer: 4 lege (of test-)ingangen worden de 4 vakjes van ingang i */
+function split4(i) {
+  const have = S.inputs.map((x, k) => [x, k]).filter(([x]) => x.type === 'vak' && x.from === i).map(([, k]) => k);
+  const free = S.inputs.map((x, k) => [x, k]).filter(([x, k]) => k !== i && !have.includes(k) && ['none', 'bars', 'demo'].includes(x.type)).sort((a, b) => (a[0].type === 'none' ? 0 : 1) - (b[0].type === 'none' ? 0 : 1)).map(([, k]) => k);
+  const need = [0, 1, 2, 3].filter((q) => !have.some((k) => (S.inputs[k].q | 0) === q));
+  if (!need.length) { toast('Deze ingang is al opgesplitst'); return; }
+  if (free.length < need.length) { toast(`Maak eerst ${need.length - free.length} ingang${need.length - free.length > 1 ? 'en' : ''} leeg (Bron: Leeg)`); return; }
+  const base = (S.inputs[i].name || 'Multi').slice(0, 10);
+  need.forEach((q, n) => { const k = free[n], x = S.inputs[k]; stopSource(k); Object.assign(x, { type: 'vak', from: i, q, trim: 0, mediaId: '', name: `${base} ${q + 1}` }); live.src[k] = {}; });
+  logEv(`Ingang ${i + 1} opgesplitst in 4 vakjes`); toast(`4 vakjes gemaakt: ingang ${need.map((q, n) => free[n] + 1).join(', ')}. Geef ze een naam, bv. PTZ 1`);
+  save(); renderAll();
+}
+function renderInputs() {
+  renderCableBar();
+  if (typing('#inputList')) { renderBuses(); return; }
+  $('#inputList').innerHTML = S.inputs.map(inputCard).join('');
+  renderBuses();
+}
+const inputList = $('#inputList');
+inputList.addEventListener('change', async (e) => {
+  const card = e.target.closest('.card'); if (!card) return;
+  const i = +card.dataset.i, f = e.target.dataset.f, inp = S.inputs[i];
+  if (f === 'type') return setType(i, e.target.value);
+  if (f === 'deviceId') { inp.deviceId = e.target.value; startCamera(i); }
+  if (f === 'fit') inp.fit = e.target.value;
+  if (f === 'vfrom') { inp.from = e.target.value === '' ? -1 : +e.target.value; renderAll(); }
+  if (f === 'vtrim') { inp.trim = +e.target.value; renderInputs(); }
+  if (f === 'color') inp.color = e.target.value;
+  if (f === 'media') { await attachMedia(i, e.target.value); renderAll(); }
+  if (f === 'pladd' && e.target.value) { inp.list = [...(inp.list || []), e.target.value]; if (!live.src[i]?.url) await playlistStart(i, inp.list.length - 1); renderInputs(); }
+  if (f === 'plfile') {
+    for (const file of e.target.files) { const m = await addMedia(file); if (m?.id) inp.list = [...(inp.list || []), m.id]; }
+    if (!live.src[i]?.url) await playlistStart(i, 0);
+    renderInputs();
+  }
+  if (f === 'file' && e.target.files[0]) {
+    const file = e.target.files[0], m = await addMedia(file);
+    if (m?.id) await attachMedia(i, m.id);
+    else { inp.type = m.kind; if (m.kind === 'video') useVideoBlob(i, file, file.name); else useImageBlob(i, file, file.name); }
+    renderAll();
+  }
+  save();
+});
+inputList.addEventListener('input', (e) => {
+  const card = e.target.closest('.card'); if (!card) return;
+  const i = +card.dataset.i;
+  if (e.target.dataset.f === 'name') { S.inputs[i].name = e.target.value; renderBuses(); save(); }
+  const zf = e.target.dataset.z;
+  if (zf) {
+    live.zt[i] = null; const z = { ...zoomOf(i) }; z[zf] = +e.target.value; live.zoom[i] = z;
+    if (zf === 'z') { e.target.nextElementSibling.textContent = `${z.z.toFixed(1)}×`; if ((z.z > 1.01) !== !!card.querySelector('[data-z="x"]')) renderInputs(); }
+  }
+  if (e.target.dataset.f === 'color') S.inputs[i].color = e.target.value;
+});
+inputList.addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const i = +b.closest('.card').dataset.i, inp = S.inputs[i], s = live.src[i], el = s?.el;
+  if (b.dataset.plgo !== undefined) { await playlistStart(i, +b.dataset.plgo); return; }
+  if (b.dataset.vq !== undefined) { inp.q = +b.dataset.vq; save(); renderAll(); return; }
+  if (b.dataset.act === 'split4') { split4(i); return; }
+  if (b.dataset.say) { say(i, b.dataset.say); return; }
+  if (b.dataset.pz !== undefined) {
+    const k = +b.dataset.pz;
+    if (live.pzSave === i) { inp.ptz[k] = { ...(live.zt[i] || zoomOf(i)) }; live.pzSave = null; toast(`Preset P${k + 1} bewaard`); save(); }
+    else act('ptz', `${i}:${k}`);
+    renderInputs(); return;
+  }
+  if (b.dataset.pldel !== undefined) {
+    const k = +b.dataset.pldel; inp.list.splice(k, 1);
+    if (s?.pl && s.idx === k) await playlistStart(i, k); else if (s?.pl && s.idx > k) s.idx--;
+    renderInputs(); save(); return;
+  }
+  const a = b.dataset.act; if (!a) return;
+  if (a === 'pzsave') { live.pzSave = live.pzSave === i ? null : i; renderInputs(); return; }
+  if (a === 'pzreset') { act('ptz', `${i}:-1`); setTimeout(renderInputs, 50); return; }
+  if (a === 'say') { const f = b.closest('.card').querySelector('[data-f="saytxt"]'); say(i, f.value); f.value = ''; return; }
+  if (a === 'pickscreen') { startScreen(i); return; }
+  if (a === 'mirror') inp.mirror = !inp.mirror;
+  if (a === 'restart') startCamera(i);
+  if (a === 'reconnect') { stopSource(i); live.src[i] = { status: 'Wacht op iPhone…' }; requestRemote(i); renderInputs(); }
+  if (a === 'copy') { try { await navigator.clipboard.writeText(camLink(i)); toast('Link gekopieerd'); } catch (err) { toast(camLink(i)); } }
+  if (a === 'play') el?.play().catch(() => {});
+  if (a === 'pause') el?.pause();
+  if (a === 'rewind' && el) el.currentTime = 0;
+  if (a === 'plprev') playlistStart(i, (s?.idx || 0) - 1);
+  if (a === 'plnext') playlistStart(i, (s?.idx || 0) + 1);
+  if (a === 'loop') { inp.loop = !inp.loop; if (el && inp.type === 'video') el.loop = inp.loop; }
+  if (a === 'soa') inp.startOnAir = !inp.startOnAir;
+  if (['mirror', 'loop', 'soa'].includes(a)) { b.classList.toggle('on'); save(); }
+});
+
+/* ================= UI: audio pane ================= */
+const dbTxt = (v) => (v <= -60 ? '−∞' : (v > 0 ? '+' : '') + v + ' dB');
+function eqBlock(c) {
+  const eq = c.eq || defEq();
+  const r = (f, n) => `<div class="row"><label>${n}</label><input type="range" min="-12" max="12" step="1" value="${eq[f]}" data-eq="${f}"><span class="val">${(eq[f] > 0 ? '+' : '') + eq[f]} dB</span></div>`;
+  return `<div class="eq"><div class="row"><button class="sbtn ${eq.hp ? 'on' : ''}" data-eqt="hp">Laag-cut</button><button class="sbtn ${eq.comp ? 'on' : ''}" data-eqt="comp">Compressor</button></div>${r('low', 'Laag')}${r('mid', 'Midden')}${r('high', 'Hoog')}
+    <div class="row"><label>Vertraging</label><input type="range" min="0" max="500" step="10" value="${c.delay || 0}" data-a="delay"><span class="val">${c.delay || 0} ms</span></div></div>`;
+}
+function chCard(id, name, c, opts = {}) {
+  return `<div class="card" data-ch="${id}"><h3>${esc(name)}</h3>
+    ${opts.top || ''}
+    <div class="row"><input type="range" min="-60" max="10" step="1" value="${c.db}" data-a="db" aria-label="Volume ${esc(name)}"><span class="val">${dbTxt(c.db)}</span></div>
+    <div class="meter"><i data-ch="${id}"></i></div>
+    <div class="row"><button class="sbtn red ${c.mute ? 'on' : ''}" data-a="mute">Dempen</button>${opts.afv ? `<button class="sbtn ${c.afv ? 'on' : ''}" data-a="afv" title="Audio volgt video">Volgt beeld</button>` : ''}<button class="sbtn ${live.eqOpen?.[id] ? 'on' : ''}" data-a="eqo">EQ / sync</button></div>
+    ${live.eqOpen?.[id] ? eqBlock(c) : ''}</div>`;
+}
+function renderAudio() {
+  live.eqOpen = live.eqOpen || {};
+  const mics = live.devices.filter((d) => d.kind === 'audioinput'), m = S.audio.mic;
+  let h = `<div class="card" data-ch="master"><h3>Master</h3>
+    <div class="row"><input type="range" min="-60" max="10" step="1" value="${S.audio.master}" data-a="db" aria-label="Mastervolume"><span class="val">${dbTxt(S.audio.master)}</span></div>
+    <div class="meter"><i data-ch="master"></i></div>
+    <div class="row"><button class="sbtn ${S.audio.monitor ? 'on' : ''}" data-a="monitor">Meeluisteren</button><button class="sbtn ${S.audio.limiter ? 'on' : ''}" data-a="limiter">Limiter</button></div></div>`;
+  h += chCard('mic', 'Microfoon (iPad)', m, { top: `<div class="row"><button class="sbtn ${m.on ? 'on' : ''}" data-a="micon">${m.on ? 'Aan' : 'Uit'}</button><select data-a="micdev"><option value="">Standaard microfoon</option>${mics.map((d, k) => `<option value="${esc(d.deviceId)}" ${m.deviceId === d.deviceId ? 'selected' : ''}>${esc(d.label || 'Microfoon ' + (k + 1))}</option>`).join('')}</select></div>` });
+  const chs = S.inputs.filter((x) => live.nodes[x.i]);
+  h += chs.map((x) => chCard(x.i, `${x.i + 1}  ${x.name}`, S.audio.ch[x.i], { afv: true })).join('');
+  if (!chs.length) h += `<p class="note">Videobestanden en iPhone-camera's krijgen hier vanzelf een kanaal.</p>`;
+  h += `<p class="note">Loopt het geluid van een iPhone voor of achter op het beeld? Stel bij "EQ / sync" de vertraging in.</p>`;
+  $('#audioList').innerHTML = h;
+}
+const audioList = $('#audioList');
+const chState = (id) => (id === 'mic' ? S.audio.mic : id === 'master' ? null : S.audio.ch[id]);
+audioList.addEventListener('input', (e) => {
+  const id = e.target.closest('.card')?.dataset.ch, v = +e.target.value;
+  if (e.target.dataset.a === 'db') {
+    if (id === 'master') S.audio.master = v; else chState(id).db = v;
+    e.target.nextElementSibling.textContent = dbTxt(v);
+  } else if (e.target.dataset.a === 'delay') {
+    chState(id).delay = v; e.target.nextElementSibling.textContent = `${v} ms`;
+  } else if (e.target.dataset.eq) {
+    chState(id).eq[e.target.dataset.eq] = v; e.target.nextElementSibling.textContent = `${v > 0 ? '+' : ''}${v} dB`;
+  } else return;
+  applyAudio(); save();
+});
+audioList.addEventListener('change', (e) => {
+  if (e.target.dataset.a === 'micdev') { S.audio.mic.deviceId = e.target.value; if (S.audio.mic.on) setMic(true); }
+  save();
+});
+audioList.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = b.closest('.card').dataset.ch, a = b.dataset.a;
+  if (b.dataset.eqt) { const c = chState(id); c.eq[b.dataset.eqt] = !c.eq[b.dataset.eqt]; b.classList.toggle('on'); applyAudio(); save(); return; }
+  if (a === 'monitor') S.audio.monitor = !S.audio.monitor;
+  else if (a === 'limiter') S.audio.limiter = !S.audio.limiter;
+  else if (a === 'micon') { setMic(!S.audio.mic.on); return; }
+  else if (a === 'eqo') { live.eqOpen[id] = !live.eqOpen[id]; renderAudio(); return; }
+  else { const c = chState(id); c[a] = !c[a]; }
+  b.classList.toggle('on'); applyAudio(); save();
+});
+
+/* ================= UI: graphics pane ================= */
+const FMT = { pct: (v) => Math.round(v * 100) + '%', int: (v) => Math.round(v * 100), px: (v) => v + ' px', raw: (v) => v };
+function rng(f, lbl, min, max, step, val, fmt) {
+  return `<div class="row"><label>${lbl}</label><input type="range" data-f="${f}" min="${min}" max="${max}" step="${step}" value="${val}" data-fmt="${fmt}"><span class="val">${FMT[fmt](val)}</span></div>`;
+}
+const txt = (f, lbl, val, max = 60) => `<div class="row"><label>${lbl}</label><input type="text" data-f="${f}" maxlength="${max}" value="${esc(val)}"></div>`;
+const onBtn = (k) => `<button class="sbtn red ${S[k].on ? 'on' : ''}" data-onair="${k}" style="margin-left:auto">${S[k].on ? 'LIVE' : 'Uit'}</button>`;
+const inSel = (f, cur, attr = 'data-f') => `<select ${attr}="${f}">${S.inputs.map((x, i) => `<option value="${i}" ${cur === i ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select>`;
+function renderKeysPane() {
+  if (typing('#keyForm') || document.querySelector('#keyForm .zpend') || document.activeElement?.matches?.('#keyForm [data-prt]')) return;
+  const k = S.key, d1 = S.dsk1, d2 = S.dsk2, tr = S.trans, ss = S.ss, tk = S.ticker, pr = S.pres, ct = S.count, bb = S.brb;
+  const nBox = SS_LAYOUTS[ss.layout].length;
+  $('#keyForm').innerHTML = `${dbCard()}
+  <div class="card" data-g="pres"><h3>Presentatie ${onBtn('pres')}</h3>
+    <div class="row"><label>Bron</label><button class="sbtn ${pr.src === 'file' ? 'on' : ''}" data-psrc="file">Bestand</button><button class="sbtn ${typeof pr.src === 'number' ? 'on' : ''}" data-psrc="live">PowerPoint live (exact)</button></div>
+    ${typeof pr.src === 'number' ? `<p class="note">${live.src[pr.src]?.stream ? '<span class="ok">● PowerPoint-venster verbonden</span> (ingang ' + (pr.src + 1) + ')' : 'Nog geen venster gekozen'}. Dit is je echte PowerPoint: lettertypes, animaties, overgangen en video's precies zoals jij ze gemaakt hebt.</p>
+    <p class="note"><b>Zo doe je het:</b> open je .pptx in PowerPoint, kies <b>Diavoorstelling › Diavoorstelling instellen › Bladeren door een persoon (venster)</b> en start de voorstelling. Klik hier op <b>Kies venster</b> en kies het PowerPoint-venster. Bladeren doe je in PowerPoint (klik erin, of gebruik je clicker).</p>
+    <div class="row"><button class="sbtn on" data-psrc="pick">${live.src[pr.src]?.stream ? 'Ander venster' : 'Kies venster'}</button></div>` : `
+    <div class="row"><span class="sbtn file on">Presentatie laden<input type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pdf,application/pdf,image/*,.ppt,.key,.odp" multiple data-f="presfile"></span><span class="note">${live.slides.length ? `${esc(pr.name || 'Presentatie')} · dia ${pr.idx + 1} van ${live.slides.length}` : 'Nog niets geladen'}</span></div>
+    ${live.presMsg === 'ppt' ? `<p class="note warn">Dit is een oud PowerPoint-bestand (.ppt) of Keynote. Bewaar hem als <b>.pptx</b> (PowerPoint: Bestand › Bewaar als › PowerPoint-presentatie; Keynote: Archief › Exporteer naar › PowerPoint) of als PDF, en laad hem opnieuw.</p>` : live.presMsg ? `<p class="note">${esc(live.presMsg)}</p>` : ''}
+    ${live.slides.length ? `<div class="row"><button class="sbtn big2" data-pgo="prev">◀ Vorige</button><button class="sbtn big2" data-pgo="next">Volgende ▶</button></div>
+    <div class="slides">${live.slides.map((sl, k) => `<button class="slide ${k === pr.idx ? 'on' : ''}" data-pgo="${k}" title="Dia ${k + 1}"><img alt="" src="${sl.url || (sl.url = URL.createObjectURL(sl.blob))}"><span>${k + 1}</span></button>`).join('')}</div>
+    <p class="note">Ziet een dia er anders uit dan in PowerPoint (lettertype, effect)? Laad dan de PDF-versie (Bestand › Exporteren › PDF) voor een exacte kopie, of zet een ingang op <b>Scherm / venster</b> voor PowerPoint live met animaties.</p>` : '<p class="note">Kies je PowerPoint (.pptx), een PDF of een reeks afbeeldingen. Bladeren kan met de knoppen, de pijltjestoetsen, [ en ], of een presentatieclicker.</p>'}
+    `}
+    <div class="row"><label>Plaats</label><button class="sbtn ${pr.mode === 'full' ? 'on' : ''}" data-pmode="full">Volledig beeld</button><button class="sbtn ${pr.mode === 'side' ? 'on' : ''}" data-pmode="side">Groot rechts</button><button class="sbtn ${pr.mode === 'pip' ? 'on' : ''}" data-pmode="pip">Klein</button></div>
+  </div>
+  <div class="card" data-g="key"><h3>Key 1 ${onBtn('key')}</h3>
+    <div class="row"><label>Bron</label>${inSel('src', k.src)}</div>
+    <div class="row"><label>Soort</label><button class="sbtn ${k.mode === 'pip' ? 'on' : ''}" data-mode="pip">Beeld-in-beeld</button><button class="sbtn ${k.mode === 'chroma' ? 'on' : ''}" data-mode="chroma">Chroma key</button></div>
+    <div class="row"><label>Plaats</label>${[['LB', -1, -1], ['RB', 1, -1], ['LO', -1, 1], ['RO', 1, 1]].map(([n, x, y]) => `<button class="sbtn" data-pos="${x},${y}">${n}</button>`).join('')}<button class="sbtn" data-pos="0,0,1">Vol</button></div>
+    ${rng('size', 'Grootte', 0.1, 1, 0.01, k.size, 'pct')}${rng('x', 'Horizontaal', -1, 1, 0.01, k.x, 'int')}${rng('y', 'Verticaal', -1, 1, 0.01, k.y, 'int')}
+    ${k.mode === 'pip' ? `${rng('border', 'Rand', 0, 20, 1, k.border, 'px')}<div class="row"><label>Randkleur</label><input type="color" data-f="bcolor" value="${esc(k.bcolor)}"></div>`
+      : `<div class="row"><label>Sleutelkleur</label><button class="sbtn" data-kc="#00ff00">Groen</button><button class="sbtn" data-kc="#0040ff">Blauw</button><input type="color" data-f="kcolor" value="${esc(k.kcolor)}"></div>
+      ${rng('sim', 'Bereik', 0, 0.6, 0.01, k.sim, 'pct')}${rng('smooth', 'Zachte rand', 0.01, 0.4, 0.01, k.smooth, 'pct')}${rng('spill', 'Groenzweem', 0, 1, 0.05, k.spill, 'pct')}`}
+  </div>
+  <div class="card" data-g="ss"><h3>SuperSource</h3>
+    <div class="row"><label>Indeling</label>${[['2', '2 naast elkaar'], ['3', '1 groot + 2'], ['4', '4 vakken']].map(([v, n]) => `<button class="sbtn ${ss.layout === v ? 'on' : ''}" data-ssl="${v}">${n}</button>`).join('')}</div>
+    ${Array.from({ length: nBox }, (_, b) => `<div class="row"><label>Vak ${b + 1}</label>${inSel(b, ss.boxes[b], 'data-box')}</div>`).join('')}
+    ${rng('border', 'Rand', 0, 12, 1, ss.border, 'px')}
+    <div class="row"><label>Kleuren</label><input type="color" data-f="bg" value="${esc(ss.bg)}" aria-label="Achtergrond"><input type="color" data-f="bcolor" value="${esc(ss.bcolor)}" aria-label="Rand"></div>
+  </div>
+  <div class="card" data-g="dsk1"><h3>Naambalk ${onBtn('dsk1')}</h3>
+    <div class="people">${(fixPeople(), d1.people).map((p, i) => `<div class="row person ${i === d1.cur ? 'cur' : ''}">
+      <button class="sbtn ${i === d1.cur ? 'on' : ''}" data-person="${i}" title="Deze presentator kiezen">${i + 1}</button>
+      <input type="text" data-pp="${i}" data-pk="name" maxlength="40" value="${esc(p.name)}" placeholder="Naam" aria-label="Naam ${i + 1}">
+      <input type="text" data-pp="${i}" data-pk="sub" maxlength="60" value="${esc(p.sub)}" placeholder="Functie" aria-label="Functie ${i + 1}">
+      <button class="sbtn ${i === d1.cur && d1.on ? 'live' : ''}" data-plive="${i}" title="Kiezen en meteen in beeld">LIVE</button>
+      <button class="sbtn ${i === d1.cur2 ? 'on' : ''}" data-p2="${i}" title="Als tweede naam erbij (rechts naast de eerste). Nog eens = weer weg" ${i === d1.cur ? 'disabled' : ''}>+2</button>
+      ${d1.people.length > 1 ? `<button class="sbtn" data-pdel="${i}" title="Verwijderen" aria-label="Presentator ${i + 1} verwijderen">×</button>` : ''}
+    </div>`).join('')}</div>
+    <div class="row"><button class="sbtn" data-padd>+ Presentator</button></div>
+    <div class="row"><label>Plaats</label>${[['left', 'Links'], ['center', 'Midden'], ['right', 'Rechts']].map(([v, n]) => `<button class="sbtn ${d1.pos === v ? 'on' : ''}" data-tpos="${v}">${n}</button>`).join('')}<input type="color" data-f="accent" value="${esc(d1.accent)}" aria-label="Accentkleur"></div>
+    <div class="row"><label>Huisstijl</label>${[['baek', 'Baek (rood, logo)'], ['klassiek', 'Klassiek (zwart)']].map(([v, n]) => `<button class="sbtn ${(d1.gs || 'baek') === v ? 'on' : ''}" data-gs="${v}">${n}</button>`).join('')}<button class="sbtn ${d1.gsnd !== '0' ? 'on' : ''}" data-gsnd="1" title="Woesj + belletje als een balk in of uit beeld gaat">🔔 Geluidje</button></div>
+    <p class="note">Huisstijl geldt voor álle balkjes: naambalk, ticker, aftelklok en pauzescherm komen op dezelfde manier in beeld (logo ploft, balk veegt open), met hetzelfde geluidje.</p>
+  </div>
+  <div class="card" data-g="dsk2"><h3>Logo ${onBtn('dsk2')}</h3>
+    <div class="row">${mediaSel('image', d2.mediaId, 'logomedia', 'Baeker Pottentaote (standaard)')}<span class="sbtn file">Nieuw<input type="file" accept="image/*" data-f="logo"></span></div>
+    <div class="row"><label>Hoek</label>${[['tl', 'LB'], ['tr', 'RB'], ['bl', 'LO'], ['br', 'RO']].map(([v, n]) => `<button class="sbtn ${d2.corner === v ? 'on' : ''}" data-corner="${v}">${n}</button>`).join('')}</div>
+    ${rng('size', 'Grootte', 0.05, 0.4, 0.01, d2.size, 'pct')}${rng('opacity', 'Dekking', 0.1, 1, 0.05, d2.opacity, 'pct')}
+  </div>
+  <div class="card" data-g="ticker"><h3>Lichtkrant ${onBtn('ticker')}</h3>
+    ${txt('text', 'Tekst', tk.text, 300)}${rng('speed', 'Snelheid', 30, 300, 10, tk.speed, 'raw')}
+    <div class="row"><label>Accent</label><input type="color" data-f="bg" value="${esc(tk.bg)}"></div>
+  </div>
+  <div class="card" data-g="count"><h3>Aftelklok ${onBtn('count')}</h3>
+    ${txt('label', 'Tekst', ct.label, 40)}${rng('mins', 'Minuten', 1, 120, 1, ct.mins, 'raw')}
+    <div class="row"><button class="sbtn ${ct.running ? 'on' : ''}" data-ct="start">Start</button><button class="sbtn" data-ct="pause">Pauze</button><button class="sbtn" data-ct="reset">Reset</button><span class="val mono" id="ctView" style="width:auto;margin-left:auto"></span></div>
+  </div>
+  ${zaalCard()}
+  <div class="card" data-g="brb"><h3>Pauzescherm ${onBtn('brb')}</h3>
+    ${txt('title', 'Titel', bb.title, 40)}${txt('sub', 'Ondertitel', bb.sub, 80)}
+    <div class="row"><label>Achtergrond</label><input type="color" data-f="bg" value="${esc(bb.bg)}"></div>
+  </div>
+  <div class="card" data-g="trans"><h3>Overgang</h3>
+    ${tr.style === 'wipe' ? `<div class="row"><label>Patroon</label>${[['h', 'Horizontaal'], ['v', 'Verticaal'], ['circle', 'Cirkel'], ['diamond', 'Ruit'], ['barn', 'Deur'], ['box', 'Kader']].map(([v, n]) => `<button class="sbtn ${tr.wipe === v ? 'on' : ''}" data-wipe="${v}">${n}</button>`).join('')}</div>
+      ${rng('soft', 'Zachte rand', 0, 300, 5, tr.soft || 0, 'px')}
+      ${rng('bw', 'Kader', 0, 60, 1, tr.bw || 0, 'px')}
+      ${(tr.bw || 0) > 0 ? `<div class="row"><label>Kaderkleur</label><input type="color" data-f="bc" value="${esc(tr.bc || '#ffffff')}"></div>` : ''}
+      ${!live.gl && (tr.soft || 0) > 0 ? '<p class="note warn">Zachte rand werkt alleen met de grafische chip aan (Instellingen).</p>' : ''}` : ''}
+    ${tr.style === 'dve' ? `<div class="row"><label>Beweging</label>${DVES.map(([v, n]) => `<button class="sbtn ${(tr.dve || 'slide') === v ? 'on' : ''}" data-dve="${v}">${n}</button>`).join('')}</div>` : ''}
+    ${tr.style === 'push' || (tr.style === 'dve' && ['slide', 'swoosh'].includes(tr.dve || 'slide')) ? `<div class="row"><label>Richting</label>${[['l', '← Links'], ['r', 'Rechts →'], ['u', '↑ Omhoog'], ['d', 'Omlaag ↓']].map(([v, n]) => `<button class="sbtn ${(tr.dir || 'l') === v ? 'on' : ''}" data-dir="${v}">${n}</button>`).join('')}</div>` : ''}
+    ${tr.style === 'dip' ? `<div class="row"><label>Dipkleur</label><input type="color" data-f="dip" value="${esc(tr.dip)}"></div>` : ''}
+    ${tr.style === 'sting' ? `<div class="row"><label>Stinger</label>${mediaSel('video', S.sting.mediaId, 'sting')}</div>
+      <div class="row"><label>Wisselpunt</label><input type="range" data-sf="cut" min="0.1" max="0.9" step="0.05" value="${S.sting.cut}"><span class="val">${Math.round(S.sting.cut * 100)}%</span></div>
+      <div class="row"><button class="sbtn ${S.sting.luma ? 'on' : ''}" data-sluma>Zwart doorzichtig</button><span class="note">${live.sting?.ready ? 'Klaar' : S.sting.mediaId ? 'Laden…' : 'Geen video gekozen'}</span></div>
+      <p class="note">Gebruik een video met een doorzichtige achtergrond, of met een zwarte achtergrond en "Zwart doorzichtig". Start met AUTO.</p>` : ''}
+    ${tr.style === 'mix' ? '<p class="note">Geen extra instellingen.</p>' : ''}
+    <div class="row"><button class="sbtn ${live.pt ? 'on pt' : ''}" data-ptk>PREV TRANS</button><span class="note">Overgang eerst op het previewscherm proberen; er gaat niets live.</span></div>
+    <p class="note">Sneltoetsen: zie het tabblad Toetsen.</p>
+  </div>`;
+}
+const keyForm = $('#keyForm');
+const zaalIn = () => S.inputs.findIndex((x) => x.type === 'zaal');
+const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'znext', 'zhide'].includes(k);
+function zPendMark(el, k) {
+  const same = el.value === String(S.zaal[k] ?? '');
+  el.classList.toggle('zpend', !same);
+  let b = el.parentNode.querySelector(`[data-zapply="${k}"]`);
+  if (!same && !b) { b = document.createElement('button'); b.className = 'sbtn zapply'; b.dataset.zapply = k; b.type = 'button'; b.title = 'Zet deze tekst op de zaal-tv (Enter). Esc = terug naar wat er nu staat'; b.textContent = zEditOff() ? '✓ Opslaan' : '✓ Zet live'; el.after(b); }
+  if (same && b) b.remove();
+}
+/* bewerk je de instellingen van een animatie die nu niet speelt? */
+const zEditOff = () => !!(live.zedit && live.zedit !== S.zaal.scene);
+/* tekst op de zaal-tv aanpassen zonder dat de animatie opnieuw begint: zacht overvloeien */
+function zaalText(k, v) {
+  if (!zTextKey(k)) return;
+  v = String(v ?? '').slice(0, zLen(k));
+  if (String(S.zaal[k] ?? '') === v) return;
+  S.zaal.tx = { old: { [k]: S.zaal[k] }, t: Date.now() };
+  S.zaal[k] = v; if (k === 'act') zActStore(); save(); sendTally(true);
+  logEv(`Zaal-tv tekst aangepast (${k})`);
+}
+/* eigen act-tekst per plaats: Valkenburg, Venlo, Sittard, Maastricht en Baek elk apart (leeg = vaste act) */
+function zActStore() { S.zaal.acts = { ...(S.zaal.acts || {}), [S.zaal.loc | 0]: S.zaal.act || '' }; }
+function zActSync() { S.zaal.act = (S.zaal.acts || {})[S.zaal.loc | 0] || ''; }
+function zApplyEl(el) {
+  const k = el.dataset.f; if (!k) return;
+  zaalText(k, el.value); el.value = String(S.zaal[k] ?? ''); zPendMark(el, k);
+  toast(zEditOff() ? 'Opgeslagen: staat klaar voor als je die animatie start' : 'Tekst staat op de zaal-tv');
+}
+keyForm.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-zapply]'); if (!b) return;
+  const el = b.parentNode.querySelector(`[data-f="${b.dataset.zapply}"]`); if (el) zApplyEl(el);
+});
+keyForm.addEventListener('keydown', (e) => {
+  const el = e.target; if (!el.dataset || !el.dataset.f || grp(e) !== 'zaal' || !zTextKey(el.dataset.f)) return;
+  if (e.key === 'Enter' && (el.tagName !== 'TEXTAREA' || e.metaKey || e.ctrlKey)) { e.preventDefault(); zApplyEl(el); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); el.value = String(S.zaal[el.dataset.f] ?? ''); zPendMark(el, el.dataset.f); }
+});
+function zaalCard() {
+  const z = S.zaal, A0 = window.ZaalAnim; if (!A0) return '';
+  const hid = zHidden(), A = { ...A0, SCENES: A0.SCENES.filter(([k]) => !hid.includes(k)) };
+  const f = (k, lbl, max = 80) => `<div class="row"><label>${lbl}</label><input type="text" data-f="${k}" maxlength="${max}" value="${esc(z[k] || '')}"></div>`;
+  const per = {
+    live: `<div class="row"><label>Locatie</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zloc="${i}">${esc(l.n)}</button>`).join('')}</div>
+      ${f('act', 'Act-tekst')}<p class="note">Leeg = ${esc(A.LOCS[z.loc]?.act || '')}. Een eigen act-tekst geldt alleen voor deze plaats.</p>${f('rep', 'Reporters')}<div class="row"><button class="sbtn" data-zkloc="${z.loc | 0}">✉ Eerst ansichtkaart</button><button class="sbtn" data-zaloc="${z.loc | 0}">▶ Naar act-animatie</button></div>`,
+    kaart: `<div class="row"><label>Plaats</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zkloc="${i}">${esc(l.n)}</button>`).join('')}</div><p class="note">Zoals de filmpjes per land op het Songfestival: een ansichtkaart vliegt binnen, krijgt een postzegel en stempel, we zoomen erin en de plaatsnaam valt letter voor letter op zijn plek, met de act eronder (${esc(A.LOCS[z.loc | 0]?.act || '')}). Na ${String(zNextOf('kaart')?.sec ?? ZNEXT_DEF.kaart).replace('.', ',')} s gaat hij vanzelf door naar <b>${esc(zName(zNextOf('kaart')?.next || '') || 'niets (blijft staan)')}</b>; dat stel je in bij ‘Daarna automatisch’. In het draaiboek start elke act met de ansichtkaart.</p>`,
+    opkomst: `<p class="note">De Baeker Pottentaote (Opgerig) galoppeert van links binnen, de Baeker Hofkapel marcheert op de maat van rechts. In het midden komen ze samen, met een flits, een gouden &amp;, confetti en applaus.</p>`,
+    act: `<div class="row"><label>Act</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zaloc="${i}">${esc(((z.acts || {})[i] || l.act).split('·').pop().trim())}</button>`).join('')}</div><p class="note">Eigen animatie per act: auw wieve (Valkenburg), boerebroelof (Venlo), appelsienen (Sittard), zaate hermenie (Maastricht), leechsjtoet (Baek). Gebruikt dezelfde act-tekst als Live vanoet.</p><div class="row"><button class="sbtn" data-zkloc="${z.loc | 0}">✉ Ansichtkaart van ${esc(A.LOCS[z.loc | 0]?.n || '')}</button></div>`,
+    brief: f('brief', 'Tekst brief', 90), nieuws: f('nieuws', 'Breakend-nuuts-balk', 120), timelapse: f('tl', 'Tekst', 40),
+    loterij: f('num', 'Nummer', 6), applaus: `${f('aword', 'Grote tekst', 24)}${f('applaus', 'Onderregel', 60)}<p class="note">Grote tekst leeg = APPLAUS!. Bv. BRAVO!, MERCI!, ALLEWIEL! of een naam. Onderregel = kleine regel eronder.</p>`, tekst: f('text', 'Tekst', 90),
+    elfelf: `${f('tgt', 'Aftrap om', 5)}<p class="note">Telt af tot deze tijd (bv. 14:11). De laatste 11 seconden groot in beeld, daarna knal + ALLEWIEL!</p>`,
+    brievenbus: f('post', 'Tekst brief', 90),
+    onthul: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}<p class="note"><b>Jeugprins</b> komt uit de <b>Pottentaot</b> (het beeld splijt open), <b>Adjudant</b> uit de <b>kluis</b> (kluisdeur zwaait open). Daarna komt de naam letter voor letter. Vul de naam pas vlak voor het moment in.</p>`,
+    meter: `${f('mtitle', 'Titel', 40)}<p class="note">${live.meter?.an ? '<span class="ok">● Microfoon meet mee</span>' : live.meter?.err ? '<span class="warn">' + esc(live.meter.err) + '</span>' : 'Microfoon start vanzelf zodra je de applausmeter kiest.'} Gemeten met de microfoon van deze Mac. Opnieuw kiezen = record wissen.</p><div class="rmic"><div class="row"><label>Microfoon</label>${[['auto', 'Automatisch'], ['laptop', 'Laptop'], ['phone', 'Telefoon in de zaal']].map(([v, l]) => `<button class="sbtn ${(z.msrc || 'auto') === v ? 'on' : ''}" data-zmsrc="${v}">${l}</button>`).join('')}</div>
+      <div class="row rmicqr"><div class="qr">${qrSvg(micLink())}</div><div><b>📱 Telefoon als microfoon</b><br><span class="note">Laat je vader deze QR-code scannen (of stuur hem de link) en op <b>Start microfoon</b> tikken. Pagina open en scherm aan laten. Hij stuurt alleen het geluidsniveau, geen geluid.</span><br><button class="sbtn" data-zmiccopy>Link kopiëren</button><div id="rmicSt" class="note"></div></div></div>
+      <div class="row"><label>Gevoeligheid</label><input type="range" min="-20" max="20" step="1" value="${+z.msens || 0}" data-zmsens><output>${(+z.msens || 0) > 0 ? '+' : ''}${+z.msens || 0} dB</output></div>
+      <p class="note"><b>Automatisch</b> = telefoon zodra die verbonden is, anders de laptop. Slaat de meter te snel helemaal uit? Gevoeligheid omlaag. Komt hij amper omhoog? Omhoog.</p></div>`,
+    videobel: `${f('caller', 'Wie belt', 50)}${f('csub', 'Onderregel', 70)}<div class="row"><label>Beeld</label><select data-zcall><option value="0">${z.callImg ? 'Foto (hieronder)' : 'Getekende minister'}</option>${S.inputs.map((x, i) => `<option value="${i + 1}" ${+z.callIn === i + 1 ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div><div class="row"><label>Foto</label><select data-zimg><option value="">Geen foto</option>${live.media.filter((m) => m.kind === 'image').map((m) => `<option value="${esc(m.id)}" ${z.callImg === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file">Nieuwe foto<input type="file" accept="image/*" data-zimgfile></span></div>${z.callImg ? `<div class="row"><label>Weergave</label><button class="sbtn ${z.callFace !== 'heel' ? 'on' : ''}" data-zcf="">Gezicht in poppetje</button><button class="sbtn ${z.callFace === 'heel' ? 'on' : ''}" data-zcf="heel">Hele foto</button></div>${z.callFace !== 'heel' ? vbSliders(z, 'c') : ''}` : ''}<div class="row"><label>Burgemeester</label><select data-zbimg><option value="">Getekend</option>${live.media.filter((m) => m.kind === 'image').map((m) => `<option value="${esc(m.id)}" ${z.bmImg === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file">Nieuwe foto<input type="file" accept="image/*" data-zbimgfile></span></div>${z.bmImg ? vbSliders(z, 'b') : ''}<div class="row"><label>Wie praat</label>${[['', 'Om de beurt'], ['min', 'Minister'], ['bm', 'Burgemeester'], ['stil', 'Stil']].map(([v, n]) => `<button class="sbtn ${(z.talkw || '') === v ? 'on' : ''}" data-ztw="${v}">${n}</button>`).join('')}</div><div class="row"><canvas id="vbPrev" width="480" height="270" style="width:100%;border-radius:6px;background:#111"></canvas></div><p class="note">Schuif tot elk gezicht mooi in het hoofd past. <b>Mond</b> = de lijn tussen de lippen: daar gaat de mond open bij praten. Bij <b>Om de beurt</b> praten de minister en de burgemeester afwisselend en bewegen hun handen mee; wie praat krijgt een groen randje.</p><p class="note">Eerst gaat de telefoon over, na 3 seconden is er verbinding. Kies een camera (bv. de iPhone bij de minister) om haar live in beeld te hebben, of zet bij <b>Foto</b> een foto van haar: die beweegt licht mee alsof ze echt belt. De foto blijft alleen op deze laptop (media pool) en gaat niet op internet.</p>`,
+    raket: `<p class="note">Aftellen 3-2-1 in Baek, de raket stijgt op tussen de rook, vliegt door de ruimte langs de aarde en landt op de maan. Een astronautje plant de vlag van Baek: BAEK OP DE MAON! ALLEWIEL!</p>`,
+    draailogo: `<p class="note">Het logo draait links-rechts om zijn eigen as, als een draaideur, wacht even en draait weer verder. Het loopt eindeloos door.</p>`,
+    ident: `<p class="note">EBU-intro: speelt het originele EBU-filmpje af (16 s, met geluid). Het geluid komt uit de regie-laptop, net als bij de intro-film. Het eindigt met BAEKER POTTENTAOTE en daaronder JEUGZITTING BAEK.</p>`,
+    welkom: `${f('wtime', 'Tijdregel', 60)}${f('wmsg', 'Berichtjes', 300)}<p class="note">Rustig wachtscherm voor de deuren open gaan. Laat de tijdregel leeg voor ‘We beginne om ${esc(z.tgt || '14:11')} oer’ (de aftraptijd). Berichtjes scheid je met | en wisselen elke 6 seconden. Het loopt eindeloos door.</p>`,
+    slot: `<p class="note">Het slotbeeld: vuurwerk boven de skyline van Baek met MERCI!, ‘en tot volgend jaor’ en ALLEWIEL!</p>`,
+    prins: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}
+      <div class="row"><label>Tempo</label><button class="sbtn ${z.pman ? '' : 'on'}" data-zpm="">Automatisch</button><button class="sbtn ${z.pman ? 'on' : ''}" data-zpm="1">Zelf klikken</button></div>
+      ${z.pman ? `<div class="row"><button class="sbtn zpunt" data-ztap="1" ${(z.ptap || []).length >= 11 ? 'disabled' : ''}>★ ${(z.ptap || []).length >= 11 ? 'Alle 11 punten' : `PUNT ${(z.ptap || []).length + 1}`} <small>(J)</small></button><button class="sbtn" data-ztap="-1" ${(z.ptap || []).length && (z.ptap || []).length < 11 ? '' : 'disabled'}>↶ Terug</button><span class="note">${(z.ptap || []).length} / 11</span></div>` : ''}
+      <p class="note">Eerst tellen de 11 punten af: bij <b>Jeugprins</b> rond de <b>Pottentaot</b>, bij <b>Adjudant</b> op de <b>kluis</b>. Daarna volgt het uitroepen. <b>Zelf klikken</b>: elke klik (toets <b>J</b>, of op de iPad) = volgend punt, in jouw tempo. Na punt 11 gaat het beeld open en volgt het uitroepen vanzelf. Vul de naam pas vlak voor het moment in.</p>`,
+  };
+  /* instellingen van elke animatie, ook als hij niet speelt */
+  const ed = live.zedit && A.SCENES.some(([q]) => q === live.zedit) ? live.zedit : z.scene, edName = (A.SCENES.find(([q]) => q === ed) || [, ed])[1];
+  const sfxM = !!window.RegieSfx?.isMuted?.(ed), film = ed === 'intro' || ed === 'ident';
+  const edBlock = `<div class="zedit${ed !== z.scene ? ' off' : ''}"><div class="row zedrow"><label>Instellingen van</label><select data-zedit>${A.SCENES.map(([q, m]) => `<option value="${q}" ${q === ed ? 'selected' : ''}>${q === z.scene ? '● ' : ''}${esc(m)}</option>`).join('')}</select>${ed === z.scene ? '<span class="zedst on">● speelt nu</span>' : `<span class="zedst">speelt nu niet – wijzigingen worden bewaard</span><button class="sbtn" data-zs="${ed}">▶ Start ${esc(edName)}</button>`}</div>
+    <div class="row"><label class="zsnd"><input type="checkbox" data-sfxmute="${ed}" ${sfxM ? '' : 'checked'}> ${sfxM ? '🔇' : '🔊'} Geluid bij ${esc(edName)}${film ? ' (filmgeluid)' : ''}</label></div>
+    ${per[ed] || ''}</div>`;
+  return `<div class="card" data-g="zaal"><h3>Zaal-tv <span class="note" style="margin-left:auto">staat altijd aan op ingang ${zaalIn() + 1 || '–'}</span></h3>
+    <div class="zgrid">${A.SCENES.map(([k, n]) => `<button class="sbtn zt ${z.scene === k ? 'on' : ''}" data-zs="${k}"><img src="thumbs/${k}.jpg" alt="" loading="lazy" decoding="async"><span>${esc(n)}</span>${ZN[k] ? `<em>📝 ${esc(ZN[k])}</em>` : ''}${window.RegieSfx?.isMuted?.(k) ? '<b class="zmute" title="Geluid uit">🔇</b>' : ''}<b class="zgear" data-zedit-k="${k}" title="Instellingen van deze animatie (zonder te starten)">⚙</b>${k === 'logo' ? '' : `<b class="zdel" data-zdel-k="${k}" title="Animatie verwijderen (met code)">🗑</b>`}${zNextOf(k) ? `<i class="znx">⏭ ${esc((A.SCENES.find(([q]) => q === zNextOf(k).next) || [, ''])[1])}</i>` : ''}</button>`).join('')}</div>
+    ${edBlock}
+    <div class="row"><button class="sbtn" data-zgo>↻ Opnieuw</button><button class="sbtn" data-zwin>Zaal-tv venster</button><button class="sbtn ${z.oefen ? 'red on' : ''}" data-zoefen>${z.oefen ? '● Oefenmodus aan' : 'Oefenmodus'}</button></div>
+    ${(() => { const sc = window.RegieSfx?.cfg || { on: true, vol: 0.8 }; return `<div class="row sfxrow"><label><input type="checkbox" data-sfxon ${sc.on ? 'checked' : ''}> 🔊 Geluid bij animaties</label><label class="sfxvol">volume <input type="range" min="0" max="100" value="${Math.round(sc.vol * 100)}" data-sfxvol><output>${Math.round(sc.vol * 100)}%</output></label><button class="sbtn" data-sfxtest>Test</button></div>`; })()}
+    <details class="ztrbox"${live.ztrOpen ? ' open' : ''}><summary>Overgangen per animatie</summary>
+      <div class="ztrlist">${A.SCENES.map(([k, n]) => `<label><span>${esc(n)}</span><select data-ztr="${k}">${A.ZTR.map(([v, l]) => `<option value="${v}" ${A.ZTR_OF(z, k) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>
+      <p class="note">Hoe elke animatie in beeld komt. <b>Overvloeien</b> = zacht (standaard), <b>Witte flits</b> = knal, <b>Confetti-veeg</b> = schuine veeg met confetti, <b>Bumper</b> = 2 tellen logo-filmpje met whoosh ertussen (handig tussen acts en intermezzo's), <b>Direct</b> = meteen.</p></details>
+    <details class="ztrbox"${live.zxOpen ? ' open' : ''} data-zx><summary>Daarna automatisch een andere animatie</summary>
+      <div class="zxlist">${A.SCENES.map(([k, n]) => { const r = zNextOf(k); return `<label><span>${esc(n)}</span><select data-zxn="${k}"><option value="">— niets, blijft staan —</option>${A.SCENES.filter(([q]) => q !== k).map(([q, m]) => `<option value="${q}" ${r?.next === q ? 'selected' : ''}>→ ${esc(m)}</option>`).join('')}</select><input type="number" min="0" max="3600" step="0.5" data-zxs="${k}" value="${r && r.sec != null ? r.sec : ''}" placeholder="${ZNEXT_DEF[k] ?? 6}" title="na hoeveel seconden (leeg = als de animatie klaar is)"><small>s</small></label>`; }).join('')}</div>
+      <p class="note">Kies per animatie welke animatie er <b>direct daarna</b> vanzelf begint. Het getal is na hoeveel seconden; leeg = zodra de animatie klaar is (grijze waarde). Bij <b>Aftellen 14.11</b> tellen de seconden vanaf 14.11 uur, bij de <b>prins in eigen tempo</b> vanaf het 11e punt. Zelf een andere animatie kiezen stopt de automatische stap. Op de tegel zie je ⏭ wat er daarna komt.</p></details>
+    ${hid.length ? `<details class="ztrbox zdelbox"${live.zdOpen ? ' open' : ''} data-zd><summary>🗑 Verwijderde animaties (${hid.length})</summary>
+      <div class="zdlist">${hid.map((k) => `<div class="zdrow"><img src="thumbs/${k}.jpg" alt="" loading="lazy"><span>${esc(zName(k))}</span><button class="sbtn" data-zundel="${k}">↩ Terugzetten</button></div>`).join('')}</div>
+      <p class="note">Verwijderde animaties staan niet meer bij de tegels, niet op de iPad en kunnen niet starten. Terugzetten kan altijd, met de code.</p></details>` : ''}
+    <details class="ztrbox"${live.znOpen ? ' open' : ''} data-zn><summary>Notities per animatie</summary>
+      <div class="znlist">${A.SCENES.map(([k, n]) => `<label><span>${esc(n)}</span><input type="text" maxlength="80" data-znote="${k}" value="${esc(ZN[k] || '')}" placeholder="bv. pas starten als Freddy zwaait"></label>`).join('')}</div>
+      <p class="note">Alleen voor jou: de notitie staat geel onder de tegel, hier en op de afstandsbediening. Op de zaal-tv zie je er niets van.</p></details>
+    <p class="note">Elke knop start de animatie direct. <b>Zaal-tv venster</b> = apart beeld voor de grote tv in de zaal (los van de uitzending). Wat je hier kiest zie je ook op <b>ingang ${zaalIn() + 1 || '3'}</b>: kies die in het programma om het in de uitzending te zetten. <b>Intro-film</b> speelt je intro (met geluid) en gaat daarna vanzelf over in het bewegende logo. De intro staat ook in de media pool als <i>Intro Vastelaovend.mp4</i>.</p>
+  </div>`;
+}
+const grp = (e) => e.target.closest('.card')?.dataset.g;
+const grpObj = (g) => (g === 'trans' ? S.trans : S[g]);
+keyForm.addEventListener('input', (e) => {
+  if (e.target.dataset.zcfr && VB_SLIDE.includes(e.target.dataset.zcfr)) { const k = e.target.dataset.zcfr; S.zaal[k] = String(e.target.value); clearTimeout(live.zcfT); live.zcfT = setTimeout(save, 400); return; }
+  if (e.target.dataset.pp !== undefined) {
+    fixPeople();
+    const i = +e.target.dataset.pp, k = e.target.dataset.pk, p = S.dsk1.people[i];
+    if (p) { p[k] = e.target.value; if (i === S.dsk1.cur) S.dsk1[k] = e.target.value; save(); }
+    return;
+  }
+  if (e.target.dataset.sf === 'cut') { S.sting.cut = +e.target.value; e.target.nextElementSibling.textContent = `${Math.round(S.sting.cut * 100)}%`; save(); return; }
+  const g = grp(e), f = e.target.dataset.f; if (!g || !f || ['logo', 'logomedia', 'sting'].includes(f)) return;
+  if (e.target.tagName === 'SELECT') return;
+  /* zaal-tv-teksten: eerst rustig typen, pas bij "Zet live" (of Enter) naar de zaal */
+  if (g === 'zaal' && zTextKey(f)) { zPendMark(e.target, f); return; }
+  const o = grpObj(g);
+  o[f] = e.target.type === 'range' ? +e.target.value : e.target.value;
+  if (e.target.type === 'range') e.target.nextElementSibling.textContent = FMT[e.target.dataset.fmt](+e.target.value);
+  if (g === 'count' && f === 'mins' && !S.count.running) S.count.remain = S.count.mins * 60;
+  if (g === 'trans' && f === 'bw' && (o.bw > 0) !== !!keyForm.querySelector('[data-f="bc"]')) setTimeout(renderKeysPane, 0);
+  save();
+});
+async function loadLogo(id) {
+  const rec = id ? await mediaBlob(id) : null;
+  if (!rec) { const img = new Image(); img.src = 'logo-pottentaote.png'; live.logo = img; return; } /* standaard: watermerk Baeker Pottentaote */
+  const img = new Image();
+  img.onerror = () => { if (live.logo === img) toast('Logo kan niet geladen worden: kies het opnieuw bij Graphics › Logo (of open de show opnieuw)'); };
+  img.src = URL.createObjectURL(rec.blob); live.logo = img;
+}
+keyForm.addEventListener('change', async (e) => {
+  if (e.target.dataset.zcall !== undefined) { S.zaal.callIn = +e.target.value | 0; save(); sendTally(true); }
+  else if (e.target.dataset.zbimg !== undefined) { S.zaal.bmImg = e.target.value; save(); renderKeysPane(); }
+  else if (e.target.dataset.zbimgfile !== undefined) {
+    const f = e.target.files?.[0]; if (!f) return;
+    const m = await addMedia(f); if (!m || !m.id) return;
+    S.zaal.bmImg = m.id; save(); renderKeysPane(); toast('Foto van de burgemeester staat klaar (alleen op deze laptop bewaard)');
+  }
+  else if (e.target.dataset.zimg !== undefined) { S.zaal.callImg = e.target.value; callPicLoad(); save(); renderKeysPane(); }
+  else if (e.target.dataset.zimgfile !== undefined) {
+    const f = e.target.files?.[0]; if (!f) return;
+    const m = await addMedia(f); if (!m || !m.id) return;
+    S.zaal.callImg = m.id; S.zaal.callIn = 0; callPicLoad(); save(); renderKeysPane(); toast('Foto staat klaar voor de videobel (alleen op deze laptop bewaard)');
+  }
+});
+keyForm.addEventListener('change', async (e) => {
+  const f = e.target.dataset.f, g = grp(e);
+  if (e.target.dataset.box !== undefined) { S.ss.boxes[+e.target.dataset.box] = +e.target.value; renderBuses(); save(); return; }
+  if (g === 'key' && f === 'src') { S.key.src = +e.target.value; save(); }
+  if (f === 'sting') { S.sting.mediaId = e.target.value; await loadSting(S.sting.mediaId); setTimeout(renderKeysPane, 600); save(); }
+  if (f === 'presfile' && e.target.files.length) { await loadPresFiles(e.target.files); return; }
+  if (f === 'logomedia') { S.dsk2.mediaId = e.target.value; await loadLogo(S.dsk2.mediaId); save(); }
+  if (f === 'logo' && e.target.files[0]) {
+    const m = await addMedia(e.target.files[0]);
+    if (m?.id) { S.dsk2.mediaId = m.id; await loadLogo(m.id); } else { const img = new Image(); img.src = URL.createObjectURL(e.target.files[0]); live.logo = img; }
+    renderKeysPane(); save();
+  }
+});
+keyForm.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const ds = b.dataset;
+  if (ds.onair) { act(S[ds.onair].on ? 'off' : 'on', ds.onair); }
+  else if (ds.mode) S.key.mode = ds.mode;
+  else if (ds.pos) { const [x, y, full] = ds.pos.split(',').map(Number); if (full) Object.assign(S.key, { size: 1, x: 0, y: 0 }); else { Object.assign(S.key, { x, y }); if (S.key.size > 0.6) S.key.size = 0.33; } }
+  else if (ds.kc) S.key.kcolor = ds.kc;
+  else if (ds.ssl) { S.ss.layout = ds.ssl; renderBuses(); }
+  else if (ds.tpos) S.dsk1.pos = ds.tpos;
+  else if (ds.gs) { S.dsk1.gs = ds.gs; logEv(`Huisstijl: ${ds.gs}`); }
+  else if (ds.gsnd) S.dsk1.gsnd = S.dsk1.gsnd === '0' ? '1' : '0';
+  else if (ds.person !== undefined) act('person', +ds.person);
+  else if (ds.p2 !== undefined) { act('person2', +ds.p2); if (S.dsk1.cur2 >= 0 && !S.dsk1.on) act('on', 'dsk1'); }
+  else if (ds.plive !== undefined) { act('person', +ds.plive); if (!S.dsk1.on) act('on', 'dsk1'); }
+  else if (ds.pdel !== undefined) {
+    fixPeople(); const d = S.dsk1, i = +ds.pdel;
+    if (d.people.length > 1) { d.people.splice(i, 1); if (d.cur2 === i) d.cur2 = -1; else if (d.cur2 > i) d.cur2--; if (d.cur > i || d.cur >= d.people.length) d.cur = Math.max(0, d.cur - 1); pickPerson(d.cur); }
+  }
+  else if (ds.padd !== undefined) {
+    fixPeople(); S.dsk1.people.push({ name: '', sub: '' });
+    renderKeysPane(); save();
+    const ins = $('#keyForm').querySelectorAll('[data-pk="name"]'); ins[ins.length - 1]?.focus();
+    return;
+  }
+  else if (e.target.closest?.('[data-zdel-k]')) { zDel(e.target.closest('[data-zdel-k]').dataset.zdelK); return; }
+  else if (ds.zundel) { zUndel(ds.zundel); return; }
+  else if (e.target.closest?.('[data-zedit-k]')) { live.zedit = e.target.closest('[data-zedit-k]').dataset.zeditK; renderKeysPane(); keyForm.querySelector('.zedit')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+  else if (ds.zmsrc) { S.zaal.msrc = ds.zmsrc === 'auto' ? '' : ds.zmsrc; save(); renderKeysPane(); return; }
+  else if (ds.zmiccopy !== undefined) { navigator.clipboard?.writeText(micLink()).then(() => toast('Link gekopieerd: stuur hem naar de telefoon in de zaal'), () => toast(micLink())); return; }
+  else if (ds.zs) { zaalGo(ds.zs); save(); return; }
+  else if (ds.zoefen !== undefined) { S.zaal.oefen = S.zaal.oefen ? '' : '1'; save(); sendTally(true); renderKeysPane(); return; }
+  else if (ds.zgo !== undefined) { zaalGo(S.zaal.scene); return; }
+  else if (ds.zwin !== undefined) { openWin('zaal'); return; }
+  else if (ds.zaloc !== undefined) { S.zaal.loc = +ds.zaloc; zActSync(); zaalGo('act'); save(); return; }
+  else if (ds.zkloc !== undefined) { S.zaal.loc = +ds.zkloc; zActSync(); zaalGo('kaart'); save(); return; }
+  else if (ds.zloc !== undefined) { S.zaal.loc = +ds.zloc; zActSync(); zaalGo('live'); save(); return; }
+  else if (ds.zpt) S.zaal.ptitle = ds.zpt;
+  else if (ds.zcf !== undefined) S.zaal.callFace = ds.zcf;
+  else if (ds.ztw !== undefined) S.zaal.talkw = ds.ztw;
+  else if (ds.zmouth) { mouthPick(ds.zmouth); return; }
+  else if (ds.zmouthx) { S.zaal[ds.zmouthx === 'c' ? 'cmouth' : 'bmouth'] = ''; save(); renderKeysPane(); return; }
+  else if (ds.zpm !== undefined) { S.zaal.pman = ds.zpm; zaalGo('prins'); save(); sendTally(true); return; }
+  else if (ds.ztap !== undefined) { pTap(+ds.ztap); return; }
+  else if (ds.corner) S.dsk2.corner = ds.corner;
+  else if (ds.wipe) S.trans.wipe = ds.wipe;
+  else if (ds.dve) S.trans.dve = ds.dve;
+  else if (ds.dir) S.trans.dir = ds.dir;
+  else if (ds.ptk !== undefined) { ptToggle(!live.pt); renderKeysPane(); return; }
+  else if (ds.sluma !== undefined) S.sting.luma = !S.sting.luma;
+  else if (ds.pmode) S.pres.mode = ds.pmode;
+  else if (ds.psrc === 'file') S.pres.src = 'file';
+  else if (ds.psrc === 'live' || ds.psrc === 'pick') {
+    let i = typeof S.pres.src === 'number' && S.inputs[S.pres.src]?.type === 'screen' ? S.pres.src : S.inputs.findIndex((x) => x.type === 'screen');
+    if (i < 0) i = S.inputs.findIndex((x) => x.type === 'none');
+    if (i < 0) { toast('Geen vrije ingang: maak er een leeg bij Ingangen'); return; }
+    const inp = S.inputs[i]; inp.type = 'screen'; inp.name = 'PowerPoint'; inp.mediaId = ''; S.pres.src = i;
+    if (ds.psrc === 'pick' || !live.src[i]?.stream) startScreen(i).then(() => { renderKeysPane(); renderAll(); });
+    renderAll();
+  }
+  else if (ds.pgo !== undefined) { presGo(ds.pgo); return; }
+  else if (ds.ct) { if (ds.ct === 'start') countStart(); else if (ds.ct === 'pause') countPause(); else countReset(); }
+  else return;
+  renderKeysPane(); save();
+});
+
+/* ================= UI: macros pane ================= */
+function valueField(a, v) {
+  const A = ACTIONS[a];
+  if (!A?.v) return '';
+  if (A.v === 'src') return `<select data-mv>${busSrcs().map((s) => `<option value="${s}" ${v === s ? 'selected' : ''}>${esc(srcName(s))}</option>`).join('')}</select>`;
+  if (A.v === 'keyer') return `<select data-mv>${KEYERS.map((k) => `<option value="${k}" ${v === k ? 'selected' : ''}>${KEYER_NAMES[k]}</option>`).join('')}</select>`;
+  if (A.v === 'style') return `<select data-mv>${STYLES.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>`;
+  if (A.v === 'ptz') return `<select data-mv>${S.inputs.map((x, i) => [0, 1, 2, 3, -1].map((k) => `<option value="${i}:${k}">${i + 1} ${esc(x.name)} · ${k < 0 ? 'reset' : 'P' + (k + 1)}</option>`).join('')).join('')}</select>`;
+  if (A.v === 'person') { fixPeople(); return `<select data-mv>${S.dsk1.people.map((p, i) => `<option value="${i}">${i + 1} ${esc(p.name || '(leeg)')}</option>`).join('')}</select>`; }
+  if (A.v === 'scene') return `<select data-mv>${scenes.length ? scenes.map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('') : '<option value="">Geen scènes</option>'}</select>`;
+  return `<input type="text" inputmode="decimal" data-mv value="1" style="flex:0 1 70px">`;
+}
+function renderMacros() {
+  if (typing('#macroForm')) return;
+  const rec = live.mrec;
+  $('#macroForm').innerHTML = S.macros.map((m, i) => `<div class="card" data-m="${i}">
+    <h3>M${i + 1}<input type="text" class="mname-in" data-mn value="${esc(m.name)}" maxlength="24" aria-label="Naam macro ${i + 1}"></h3>
+    <ol class="steps">${m.steps.map((st, k) => `<li><span>${esc(describe(st))}</span><button class="sbtn x" data-delstep="${k}" aria-label="Verwijder stap">✕</button></li>`).join('') || '<li class="note">Nog geen stappen</li>'}</ol>
+    <div class="row addstep"><select data-ma>${Object.entries(ACTIONS).map(([k, A]) => `<option value="${k}">${A.n}</option>`).join('')}</select><span class="mvslot">${valueField('pvw', 0)}</span><button class="sbtn" data-addstep>+</button></div>
+    <div class="row"><button class="sbtn ${live.macro?.i === i ? 'on' : ''}" data-run>${live.macro?.i === i ? 'Stop' : 'Afspelen'}</button><button class="sbtn red ${rec?.i === i ? 'on' : ''}" data-rec>${rec?.i === i ? 'Stop opnemen' : 'Opnemen'}</button><button class="sbtn" data-clear>Wissen</button></div>
+  </div>`).join('') + '<p class="note">Opnemen legt vast wat je op het paneel doet, met de wachttijden ertussen. M1–M4 staan op het paneel.</p>';
+}
+const macroForm = $('#macroForm');
+macroForm.addEventListener('change', (e) => {
+  if (e.target.matches('[data-ma]')) e.target.parentElement.querySelector('.mvslot').innerHTML = valueField(e.target.value, undefined);
+});
+macroForm.addEventListener('input', (e) => {
+  if (!e.target.matches('[data-mn]')) return;
+  S.macros[+e.target.closest('.card').dataset.m].name = e.target.value; renderMacroBtns(); save();
+});
+macroForm.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const card = b.closest('.card'), i = +card.dataset.m, m = S.macros[i];
+  if (b.dataset.delstep !== undefined) m.steps.splice(+b.dataset.delstep, 1);
+  else if (b.dataset.addstep !== undefined) {
+    const a = $('[data-ma]', card).value, fld = $('[data-mv]', card), A = ACTIONS[a];
+    let v = fld ? fld.value : undefined;
+    if (A.v === 'src') v = parseSrc(v); else if (A.v === 'num') { v = parseFloat(String(v).replace(',', '.')); if (!(v > 0)) { toast('Vul een getal in'); return; } }
+    m.steps.push(v === undefined ? { a } : { a, v });
+  } else if (b.dataset.run !== undefined) { if (live.macro?.i === i) live.macro.stop = true; else runMacro(i); }
+  else if (b.dataset.rec !== undefined) {
+    if (live.mrec?.i === i) { m.steps = live.mrec.steps; live.mrec = null; toast(`M${i + 1}: ${m.steps.length} stappen`); }
+    else { live.mrec = { i, steps: [], t: Date.now() }; toast(`M${i + 1} neemt op`); }
+  } else if (b.dataset.clear !== undefined) m.steps = [];
+  else return;
+  renderMacros(); renderMacroBtns(); save();
+});
+
+/* ================= UI: scenes pane ================= */
+function renderScenes() {
+  $('#sceneForm').innerHTML = `<div class="card"><h3>Nieuwe scène</h3>
+    <div class="row"><input type="text" id="sceneName" maxlength="30" placeholder="Bijv. Interview" aria-label="Naam scène"><button class="sbtn" data-sv>Bewaar</button></div>
+    <p class="note">Bewaart ingangen, overgang, keyers, graphics en audio. Bestanden uit de media pool komen mee terug.</p></div>
+    ${scenes.map((s, k) => `<div class="card scene" data-k="${k}"><h3>${esc(s.name)}<span class="note" style="margin-left:auto">${esc(new Date(s.at).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' }))}</span></h3>
+      <div class="row"><button class="sbtn" data-load>Laden</button><button class="sbtn" data-over>Overschrijven</button><button class="sbtn x" data-del>Verwijder</button></div></div>`).join('')}`;
+}
+$('#sceneForm').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.sv !== undefined) {
+    const name = $('#sceneName').value.trim() || `Scène ${scenes.length + 1}`;
+    const ex = scenes.findIndex((s) => s.name === name), scn = { name, at: Date.now(), data: snapshot() };
+    if (ex >= 0) scenes[ex] = scn; else scenes.push(scn);
+    saveScenes(); renderScenes(); toast(`Scène "${name}" bewaard`); return;
+  }
+  const k = +b.closest('.scene').dataset.k;
+  if (b.dataset.load !== undefined) act('scene', scenes[k].name);
+  else if (b.dataset.over !== undefined) { scenes[k] = { ...scenes[k], at: Date.now(), data: snapshot() }; saveScenes(); toast('Overschreven'); }
+  else if (b.dataset.del !== undefined) {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Zeker?'; return; }
+    scenes.splice(k, 1); saveScenes();
+  }
+  renderScenes();
+});
+
+/* ================= UI: regie pane (replay, auto-regie, berichten, logboek) ================= */
+function renderDir() {
+  if (!paneOn('dir') || typing('#dirForm')) return;
+  const r = S.replay, a = S.autodir;
+  const camIns = S.inputs.filter((x) => MEDIA_TYPES.includes(x.type) && x.type !== 'image');
+  $('#dirForm').innerHTML = `
+  <div class="card"><h3>Replay <button class="sbtn red ${r.on ? 'on' : ''}" data-ro="rpon" style="margin-left:auto">${r.on ? 'GEHEUGEN AAN' : 'Geheugen uit'}</button></h3>
+    ${r.on ? '' : '<p class="note">Uit = de regie is sneller. Zet aan als je herhalingen wilt laten zien.</p>'}
+    <div class="row"><label>Opnemen van</label><select data-r="src"><option value="pgm" ${r.src === 'pgm' ? 'selected' : ''}>Programma</option>${S.inputs.map((x, i) => `<option value="${i}" ${r.src === i ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div>
+    <div class="row"><label>Laatste</label>${[5, 8, 12, 20].map((v) => `<button class="sbtn ${r.len === v ? 'on' : ''}" data-rlen="${v}">${v} s</button>`).join('')}</div>
+    <div class="row"><label>Snelheid</label>${[[0.25, '25%'], [0.5, '50%'], [1, '100%']].map(([v, n]) => `<button class="sbtn ${r.speed === v ? 'on' : ''}" data-rspd="${v}">${n}</button>`).join('')}</div>
+    <div class="row"><button class="sbtn ${r.auto ? 'on' : ''}" data-ro="auto">Daarna terug</button><span class="note" id="rpBuf"></span></div>
+    <div class="row"><button class="sbtn red big2" data-ro="air">Replay op programma</button><button class="sbtn big2" data-ro="pvw">In preview</button></div>
+    <p class="note">Het geheugen bewaart steeds de laatste 30 seconden (als het aan staat). Toets P = replay.</p>
+  </div>
+  <div class="card"><h3>Auto-regie <button class="sbtn red ${a.on ? 'on' : ''}" data-ad="on" style="margin-left:auto">${a.on ? 'AAN' : 'Uit'}</button></h3>
+    <p class="note">Schakelt vanzelf naar de camera van wie er praat. Werkt met iPhone-camera's (hun microfoon) en video's.</p>
+    <div class="row"><label>Camera's</label>${S.inputs.map((x, i) => `<button class="sbtn ${a.cams.includes(i) ? 'on' : ''}" data-adcam="${i}" title="${esc(x.name)}">${i + 1}</button>`).join('')}</div>
+    <div class="row"><label>Totaalshot</label><select data-ad="wide"><option value="">Geen</option>${S.inputs.map((x, i) => `<option value="${i}" ${a.wide !== '' && +a.wide === i ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div>
+    <div class="row"><label>Minimaal</label><input type="range" min="1" max="15" step="1" value="${a.hold}" data-ad="hold"><span class="val">${a.hold} s</span></div>
+    <div class="row"><label>Gevoeligheid</label><input type="range" min="-70" max="-20" step="1" value="${a.sens}" data-ad="sens"><span class="val">${a.sens} dB</span></div>
+    <div class="row"><label>Overgang</label><button class="sbtn ${a.style === 'cut' ? 'on' : ''}" data-adst="cut">Cut</button><button class="sbtn ${a.style === 'auto' ? 'on' : ''}" data-adst="auto">Zoals AUTO</button></div>
+    <div class="row adlv" id="adLv"></div>
+    <p class="note">Praten er twee tegelijk of is het stil, dan gaat hij naar het totaalshot. Zet je zelf iets anders live (graphics, SuperSource), dan wacht de auto-regie.</p>
+    ${camIns.length ? '' : '<p class="note warn">Nog geen camera met geluid.</p>'}
+  </div>
+  <div class="card"><h3>Bericht aan alle camera's</h3>
+    <div class="row talk">${SAY_QUICK.map((q) => `<button class="sbtn" data-sayall="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <div class="row"><input type="text" id="sayAll" maxlength="80" placeholder="Bericht" aria-label="Bericht aan alle camera's"><button class="sbtn" data-ro="sayall">Stuur</button></div>
+    <p class="note">Verschijnt groot op de iPhones. Cameramensen kunnen antwoorden met OK of Probleem.</p>
+  </div>
+  <div class="card"><h3>Logboek</h3>
+    <div class="row"><button class="sbtn" data-ro="chap">Kopieer YouTube-hoofdstukken</button><button class="sbtn" data-ro="logdl">Download</button></div>
+    <ol class="steps log" id="logList"></ol>
+  </div>`;
+  renderDirLog();
+}
+function renderDirLog() {
+  const el = $('#logList'); if (!el) return;
+  const tm = (t) => new Date(t).toLocaleTimeString('nl-NL', { hour12: false });
+  el.innerHTML = live.log.slice(-40).reverse().map((e) => `<li><span class="mono">${tm(e.t)}</span><span>${esc(e.text)}</span></li>`).join('') || '<li class="note">Nog niets gebeurd</li>';
+}
+function updateDirLive() {
+  const b = $('#rpBuf'); if (b) b.textContent = `Geheugen: ${Math.round(rpSeconds())} s`;
+  const l = $('#adLv');
+  if (l) l.innerHTML = S.autodir.cams.map((i) => { const d = AD.lv[i] ?? -90, pc = clamp((d + 70) / 50, 0, 1) * 100; return `<span class="adm ${S.pgm === i ? 'on' : ''}"><b>${i + 1}</b><i style="width:${pc}%"></i></span>`; }).join('');
+}
+const dirForm = $('#dirForm');
+dirForm.addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset, a = S.autodir;
+  if (d.rlen) S.replay.len = +d.rlen;
+  else if (d.rspd) S.replay.speed = +d.rspd;
+  else if (d.ro === 'auto') S.replay.auto = !S.replay.auto;
+  else if (d.ro === 'rpon') { S.replay.on = !S.replay.on; toast(S.replay.on ? 'Replay-geheugen aan' : 'Replay-geheugen uit: regie sneller'); }
+  else if (d.ro === 'air') { act('replay'); return; }
+  else if (d.ro === 'pvw') { if (replayStart(false)) setPvw('rpl'); return; }
+  else if (d.ro === 'sayall') { say('all', $('#sayAll').value); $('#sayAll').value = ''; return; }
+  else if (d.sayall) { say('all', d.sayall); return; }
+  else if (d.ro === 'chap') { const t = chapters(); try { await navigator.clipboard.writeText(t); toast('Hoofdstukken gekopieerd'); } catch (err) { toast(t.split('\n').slice(0, 3).join(' · ')); } return; }
+  else if (d.ro === 'logdl') {
+    const txt = live.log.map((x) => `${new Date(x.t).toLocaleString('nl-NL')}\t${x.text}`).join('\n') + `\n\nHoofdstukken:\n${chapters()}\n`;
+    const url = URL.createObjectURL(new Blob([txt], { type: 'text/plain' }));
+    const el = Object.assign(document.createElement('a'), { href: url, download: `regiebank-logboek-${stamp()}.txt` });
+    document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); return;
+  }
+  else if (d.ad === 'on') { a.on = !a.on; AD.lastSwitch = 0; logEv(`Auto-regie ${a.on ? 'aan' : 'uit'}`); renderAutoSt(); }
+  else if (d.adcam !== undefined) { const i = +d.adcam; a.cams = a.cams.includes(i) ? a.cams.filter((x) => x !== i) : [...a.cams, i].sort(); }
+  else if (d.adst) a.style = d.adst;
+  else return;
+  save(); renderDir();
+});
+dirForm.addEventListener('input', (e) => {
+  const f = e.target.dataset.ad; if (!f || e.target.tagName === 'SELECT') return;
+  S.autodir[f] = +e.target.value;
+  e.target.nextElementSibling.textContent = f === 'hold' ? `${e.target.value} s` : `${e.target.value} dB`;
+  save();
+});
+dirForm.addEventListener('change', (e) => {
+  if (e.target.dataset.r === 'src') { S.replay.src = e.target.value === 'pgm' ? 'pgm' : +e.target.value; live.rp.frames = []; save(); }
+  if (e.target.dataset.ad === 'wide') { S.autodir.wide = e.target.value; save(); }
+});
+function renderAutoSt() { $('#autoSt').hidden = !S.autodir.on; }
+
+/* ================= UI: output pane ================= */
+let storageTxt = '';
+async function updateStorage() {
+  try {
+    const e = await navigator.storage?.estimate?.();
+    if (e) storageTxt = `Opslag: ${mb(e.usage || 0)} gebruikt, ${mb(Math.max(0, (e.quota || 0) - (e.usage || 0)))} vrij`;
+  } catch (err) { storageTxt = ''; }
+}
+function renderBackups() {
+  const el = document.getElementById('bkList'); if (!el) return;
+  const list = backups();
+  el.innerHTML = `<div class="row"><button class="sbtn" data-o="bknow">Nu back-up maken</button><span class="note">${list.length} back-up${list.length === 1 ? '' : 's'}</span></div>`
+    + list.map((b, i) => `<div class="row"><span class="mono" style="flex:1">${esc(new Date(b.at).toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span><button class="sbtn" data-o="bkrestore" data-i="${i}">Terugzetten</button></div>`).join('');
+}
+function renderOut() {
+  if (!paneOn('out') || typing('#outForm')) return;
+  setTimeout(renderBackups, 0);
+  const mime = pickMime();
+  $('#outForm').innerHTML = `
+  <div class="card"><h3>Tv's via netwerk</h3>
+    <p class="note">Open op een smart-tv, Fire TV, laptop of computer aan de tv dit adres. Vul de regiecode in en tik op Start. Je krijgt hier de vraag om het scherm toe te staan.</p>
+    <div class="tvcode"><span class="mono">${esc(baseUrl().replace(/^https?:\/\//, ''))}tv.html</span><b class="mono">${esc(room)}</b></div>
+    <div class="remote"><div class="qr">${qrSvg(tvLink('pgm'))}</div><div class="rinfo">
+      <div class="row"><button class="sbtn" data-o="copytv">Link programma</button><button class="sbtn" data-o="copytvmv">Link multiview</button></div>
+      <p class="note">Multiview is handig als regiemonitor naast je.</p></div></div>
+    <div class="row"><span class="note">Tv-kwaliteit</span><button class="sbtn ${tvQ() === 'snel' ? 'on' : ''}" data-tvq="snel">Vloeiend (720p)</button><button class="sbtn ${tvQ() === 'scherp' ? 'on' : ''}" data-tvq="scherp">Scherp (volle resolutie)</button></div>
+    ${Object.entries(live.tvs).map(([id, t]) => `<div class="row mrow"><span class="mk">${t.view === 'mv' ? 'MV' : 'PGM'}</span><span class="mname">${esc(t.name)}</span><span class="note" data-tvst="${esc(id)}">${esc(t.state)}</span><button class="sbtn x" data-tvstop="${esc(id)}">Stop</button></div>`).join('') || '<p class="note">Nog geen tv verbonden.</p>'}
+    ${Object.keys(live.tvs).length > 2 ? '<p class="note warn">Elke tv kost rekenkracht. Meer dan 3 tegelijk kan de iPad warm en traag maken; gebruik dan een laptop als regie.</p>' : ''}
+  </div>
+  <div class="card"><h3>Opnemen</h3>
+    <div class="row"><button class="sbtn red ${live.recorder ? 'on' : ''}" data-o="rec">${live.recorder ? 'Stop opname' : 'Start opname'}</button><span class="note">${mime ? esc(mime.split(';')[0]) + `, ${resName(S.res)}` : 'Niet ondersteund'}</span></div>
+    <div class="row"><button class="sbtn ${S.iso ? 'on' : ''}" data-o="iso">ISO per camera</button><span class="note">Neemt camera's ook los op</span></div>
+    <p class="note">Wordt elke seconde opgeslagen. Valt de iPad uit, dan blijft de opname tot dat moment bewaard. ${esc(storageTxt)}</p>
+    <div class="recs">${live.recs.map((r, k) => `<div class="row rec-row"><span class="note" style="flex:1 1 100%">${esc(r.name)} · ${r.dur ? Math.round(r.dur) + ' s' : '—'} · ${mb(r.size || r.blob?.size || 0)}${r.done ? '' : ' · <span class="warn">bezig</span>'}</span>${r.done ? `<button class="sbtn" data-share="${k}">Bewaar / deel</button><button class="sbtn" data-dl="${k}">Download</button><button class="sbtn x" data-delrec="${k}">Verwijder</button>` : ''}</div>`).join('') || '<p class="note">Nog geen opnames.</p>'}</div>
+  </div>
+  <div class="card"><h3>Beeld</h3>
+    <div class="row"><label>Resolutie</label><button class="sbtn ${S.res === '720' ? 'on' : ''}" data-res="720">720p</button><button class="sbtn ${S.res === '1080' ? 'on' : ''}" data-res="1080">1080p</button><button class="sbtn ${S.res === '2160' ? 'on' : ''}" data-res="2160">4K</button><button class="sbtn ${S.res === '4320' ? 'on' : ''}" data-res="4320">8K</button></div>
+    <div class="row"><label>Beelden/sec</label>${[25, 30, 60].map((f) => `<button class="sbtn ${S.fps === f ? 'on' : ''}" data-fps="${f}">${f}</button>`).join('')}<span class="note">${live.perfMs ? `regie gebruikt ${Math.round(live.perfMs / (10 / S.fps))}% van de tijd per beeld` : ''}</span></div>
+    <div class="row"><label>Mac-camera</label><button class="sbtn ${S.macCam ? 'on' : ''}" data-maccam="1">${S.macCam ? 'Aan' : 'Uit'}</button><span class="note">De ingebouwde camera van de laptop. Uit = sneller; gebruik een kabel- of iPhone-camera.</span></div>
+    <div class="row"><label>Lichte modus</label><button class="sbtn ${S.lite ? 'on' : ''}" data-lite="1">${S.lite ? 'Aan' : 'Uit'}</button><span class="note">Multiview en replay-geheugen op halve snelheid; programma en tv blijven vloeiend.</span></div>
+    ${H > 1080 ? `<p class="note">${resName(S.res)}: ${W}×${H}. Haal het scherpste beeld via de kabel-uitgang (HDMI) op een ${resName(S.res)}-tv. Camera's leveren meestal 1080p of 4K; dat wordt netjes opgeschaald, graphics en tekst zijn wél echt ${resName(S.res)}. Vraagt veel van de Mac: wordt hij warm of schokkerig, kies dan 4K of 1080p.</p>` : ''}
+    <div class="row"><label>Rekenen</label><button class="sbtn ${S.gpu ? 'on' : ''}" data-o="gpu">Grafische chip</button><span class="note">${live.gl ? 'Actief (GPU)' : S.gpu ? 'Niet beschikbaar, processor wordt gebruikt' : 'Processor (CPU)'}</span></div>
+  </div>
+  <div class="card"><h3>Livestream (WHIP)</h3>
+    <div class="row"><label>WHIP-adres</label><input type="text" data-st="url" value="${esc(S.stream.url)}" placeholder="https://…" autocomplete="off" spellcheck="false"></div>
+    <div class="row"><label>Token</label><input type="text" data-st="token" value="${esc(S.stream.token)}" placeholder="optioneel" autocomplete="off" spellcheck="false" class="secret"></div>
+    <div class="row"><button class="sbtn red ${live.whip ? 'on' : ''}" data-o="stream">${live.whip ? 'Stop stream' : 'Start stream'}</button><span class="note" id="streamState">${esc(streamState)}</span></div>
+    <p class="note">Werkt met diensten die WHIP ondersteunen, zoals Cloudflare Stream. Die kan het weer doorsturen naar YouTube of Twitch.</p>
+  </div>
+  <div class="card"><h3>Show bewaren / openen</h3>
+    <div class="row"><button class="sbtn on" data-o="showexp">Show exporteren</button><span class="sbtn file">Show openen<input type="file" accept=".regiebank" data-f="showimp"></span></div>
+    <p class="note"><b>Automatisch opslaan staat altijd aan:</b> elke wijziging wordt meteen op dit apparaat bewaard (zie ✓ OPGESLAGEN bovenin). Elke 5 minuten maakt de regie ook een back-up; hieronder kun je een eerdere stand terugzetten.</p>
+    <div id="bkList"></div>
+    <p class="note">Bewaart alles in één bestand: ingangen, graphics, logo, presentatie, media, scènes, macro's, toetsen en instellingen. Open het op een andere Mac, iPad of pc via regiebank.vercel.app › Uitvoer › Show openen. Opnames zitten er niet in (die download je los), wachtwoorden en tokens ook niet. Camera's kies je op het nieuwe apparaat opnieuw (knop bij Ingangen).</p>
+  </div>
+  <div class="card"><h3>Tv / beamer via kabel (geen wifi nodig)</h3>
+    <div class="row"><button class="sbtn" data-o="win">Kabel-uitgang programma</button><button class="sbtn" data-o="winmv">Kabel-uitgang multiview</button></div>
+    <div class="row"><button class="sbtn" data-o="fs">Schermvullend hier</button><button class="sbtn" data-o="still">Still</button></div>
+    <p class="note">Sluit de tv aan met HDMI of USB-C, open een kabel-uitgang, sleep het venster naar de tv en klik erin voor schermvullend. <b>Belangrijk voor vloeiend beeld:</b> zet de tv als <b>uitgebreid scherm</b>, niet als spiegel (Systeeminstellingen › Beeldschermen › Gebruik als: Uitgebreid scherm). Spiegelen laat de Mac het hele regiescherm in tv-resolutie tekenen en maakt alles schokkerig. Een iPad kan ook als tv: zet hem via Sidecar (Mac › Beeldscherm) met een kabel als tweede scherm.</p>
+    <p class="note">Camera's zonder wifi: een USB-webcam, een HDMI-naar-USB-capturestick of een iPhone met kabel (Continuity Camera) verschijnen bij Ingangen › Camera. De regie werkt na één keer openen ook zonder internet.</p>
+  </div>
+  <div class="card"><h3>Afstandsbediening</h3>
+    <div class="remote"><div class="qr">${qrSvg(ctlLink())}</div><div class="rinfo"><p class="note">Scan met een telefoon om de regie op afstand te bedienen: schakelen, graphics, presentatie en macro's.</p>
+    <div class="row"><button class="sbtn" data-o="copyctl">Kopieer link</button><button class="sbtn" data-o="panelwin">Paneel-venster (kabel)</button></div>
+    <p class="note">Met een USB-C-kabel: zet de iPad als tweede scherm (Sidecar), klik op Paneel-venster en sleep dat venster naar de iPad. Werkt zonder internet.</p></div></div>
+  </div>
+  <div class="card"><h3>Apparaten</h3>
+    <p class="note mono">Regie ${esc(room)}</p>
+    ${approved.map((a, k) => `<div class="row mrow"><span class="mk">${a.kind === 'ctl' ? 'AFST' : a.kind === 'tv' ? 'TV' : 'CAM'}</span><span class="mname">${esc(a.name)}</span><button class="sbtn x" data-revoke="${k}">Intrekken</button></div>`).join('') || '<p class="note">Nog geen toegestane apparaten.</p>'}
+    <div class="row"><button class="sbtn" data-o="newroom">Nieuwe regiecode</button></div>
+  </div>
+  <div class="card" data-g="turn"><h3>Camera via 4G / ander netwerk (TURN)</h3>
+    <div class="row"><label>TURN-adres</label><input type="text" data-turn="url" value="${esc(S.turn.url)}" placeholder="turns:turn.voorbeeld.nl:443" autocomplete="off" spellcheck="false"></div>
+    <div class="row"><label>Gebruiker</label><input type="text" data-turn="user" value="${esc(S.turn.user)}" autocomplete="off" spellcheck="false"></div>
+    <div class="row"><label>Wachtwoord</label><input type="text" data-turn="cred" value="${esc(S.turn.cred)}" autocomplete="off" spellcheck="false" class="secret"></div>
+    <p class="note">Nodig als iPhone en iPad niet op hetzelfde wifi zitten. Gegevens krijg je bij een TURN-dienst (bijv. Cloudflare of Metered). Ze worden alleen op dit apparaat bewaard en naar toegestane iPhones gestuurd.</p>
+  </div>
+  <div class="card"><h3>Overig</h3>
+    <div class="row"><button class="sbtn ${SAFE.on ? 'on' : ''}" data-o="safe">Lege ingang blokkeren</button><span class="note">${SAFE.on ? 'Aan: een ingang zonder beeld gaat pas live als je nog een keer drukt; preview zonder beeld knippert rood' : 'Uit: alles gaat meteen live'}</span></div>
+    <div class="row"><button class="sbtn ${FE.on ? 'on' : ''}" data-o="fe">Vier-ogen</button><span class="note">${FE.on ? 'Aan: herstellen, back-up terugzetten, andere show openen, showklok wissen, nieuwe koppelcode, code wijzigen en sneltoetsen terugzetten moeten ook op de iPad bevestigd worden (geen iPad = code typen)' : 'Uit: zware acties alleen op de regie bevestigen'}</span></div>
+    <div class="row"><button class="sbtn" data-o="reset">Instellingen herstellen</button></div>
+  </div>`;
+}
+$('#outForm').addEventListener('change', (e) => { if (e.target.dataset.f === 'showimp' && e.target.files[0]) { importShow(e.target.files[0]); e.target.value = ''; } });
+$('#outForm').addEventListener('input', (e) => {
+  const k = e.target.dataset.st, t = e.target.dataset.turn;
+  if (k) { S.stream[k] = e.target.value; save(); }
+  if (t) { S.turn[t] = e.target.value; save(); }
+});
+$('#outForm').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.share) return shareRec(live.recs[+b.dataset.share]);
+  if (b.dataset.dl) return downloadRec(live.recs[+b.dataset.dl]);
+  if (b.dataset.delrec) { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Zeker?'; return; } return deleteRec(live.recs[+b.dataset.delrec]); }
+  if (b.dataset.tvq) { try { localStorage.setItem('regiebank-tvq2', b.dataset.tvq); } catch (err) { /* */ } Object.keys(live.tvs).forEach((id) => { const t = live.tvs[id]; startTv({ from: id, view: t.view, name: t.name }); }); renderOut(); return; }
+  if (b.dataset.revoke) { const a = approved.splice(+b.dataset.revoke, 1)[0]; if (a && live.tvs[a.id]) stopTv(a.id); saveApproved(); renderOut(); return; }
+  if (b.dataset.tvstop) { live.sig?.send({ type: 'deny', to: b.dataset.tvstop }); stopTv(b.dataset.tvstop); return; }
+  if (b.dataset.fps) { if (live.recorder || live.whip) { toast('Stop eerst opname/stream'); return; } S.fps = +b.dataset.fps; perfWarned = false; save(); renderOut(); return; }
+  if (b.dataset.maccam) {
+    S.macCam = !S.macCam; save(); renderOut();
+    S.inputs.forEach((x, i) => {
+      if (x.type !== 'camera') return;
+      const d = (live.devices || []).find((z) => z.deviceId === live.src[i]?.stream?.getVideoTracks()[0]?.getSettings().deviceId || z.deviceId === x.deviceId);
+      if (!S.macCam ? isBuiltinCam(d) || !live.src[i]?.stream : !live.src[i]?.stream) startCamera(i);
+    });
+    toast(S.macCam ? 'Mac-camera mag weer gebruikt worden' : 'Mac-camera staat uit');
+    return;
+  }
+  if (b.dataset.lite) { S.lite = !S.lite; perfWarned = true; save(); renderOut(); return; }
+  if (b.dataset.res) {
+    if (live.recorder || live.whip) { toast('Stop eerst opname/stream'); return; }
+    setRes(b.dataset.res); save(); renderOut(); return;
+  }
+  const o = b.dataset.o;
+  if (o === 'rec') { act('rec'); setTimeout(renderOut, 50); }
+  if (o === 'iso') { S.iso = !S.iso; save(); renderOut(); }
+  if (o === 'gpu') { S.gpu = !S.gpu; initGL(); save(); renderOut(); }
+  if (o === 'stream') { if (live.whip) stopStream(); else startStream(); }
+  if (o === 'fs') openFs();
+  if (o === 'win') openWin();
+  if (o === 'winmv') openWin('mv');
+  if (o === 'showexp') exportShow();
+  if (o === 'bkrestore') restoreBackup(+b.dataset.i);
+  if (o === 'bknow') { makeBackup(true); renderBackups(); toast('Back-up gemaakt'); }
+  if (o === 'still') still();
+  if (o === 'copytv' || o === 'copytvmv') { const l = tvLink(o === 'copytvmv' ? 'mv' : 'pgm'); try { await navigator.clipboard.writeText(l); toast('Link gekopieerd'); } catch (err) { toast(l); } }
+  if (o === 'panelwin') { openPanel(); return; }
+  if (o === 'copyctl') { try { await navigator.clipboard.writeText(ctlLink()); toast('Link gekopieerd'); } catch (err) { toast(ctlLink()); } }
+  if (o === 'newroom') {
+    fourEyes('Nieuwe koppelcode (alle iPads en camera\'s raken los)', () => {
+      room = RBSignal.rid(8); try { localStorage.setItem('regiebank-room', room); } catch (err) { /* */ }
+      live.sig?.close(); initSignal(); renderInputs(); renderOut(); toast(`Nieuwe code ${room}; scan de QR-codes opnieuw`);
+    });
+  }
+  if (o === 'reset') {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Zeker weten?'; return; }
+    b.dataset.sure = ''; b.textContent = 'Instellingen herstellen';
+    fourEyes('Alle instellingen herstellen', () => {
+      for (let i = 0; i < N; i++) stopSource(i);
+      try { localStorage.removeItem('regiebank'); localStorage.removeItem('regiebank-macros'); } catch (err) { /* */ }
+      S.inputs = defInputs(); S.macros = defMacros(); S.pgm = 6; S.pvw = 0;
+      S.inputs.forEach((x, i) => startInput(i));
+      renderAll(); toast('Instellingen hersteld');
+    });
+  }
+  if (o === 'fe') feSet(!FE.on);
+  if (o === 'safe') { SAFE.on = !SAFE.on; try { localStorage.setItem('regiebank-safe', SAFE.on ? '1' : '0'); } catch (err) { /* */ } toast(SAFE.on ? 'Lege ingang blokkeren aan' : 'Lege ingang blokkeren uit'); logEv(`Lege ingang blokkeren ${SAFE.on ? 'aan' : 'uit'}`); renderOut(); sendTally(true); }
+});
+
+/* ================= toetsenbord (instelbaar) ================= */
+const KB_ACTIONS = (() => {
+  const L = [];
+  for (let i = 0; i < N; i++) L.push([`pvw:${i}`, `Preview ${i + 1}`, 'Preview']);
+  [['ss', 'SSRC'], ['rpl', 'RPL'], ['black', 'BLK'], ['bars', 'BARS']].forEach(([v, n]) => L.push([`pvw:${v}`, `Preview ${n}`, 'Preview']));
+  for (let i = 0; i < N; i++) L.push([`pgm:${i}`, `Program ${i + 1}`, 'Program']);
+  [['ss', 'SSRC'], ['rpl', 'RPL'], ['black', 'BLK'], ['bars', 'BARS']].forEach(([v, n]) => L.push([`pgm:${v}`, `Program ${n}`, 'Program']));
+  L.push(['db:next', 'Draaiboek volgende', 'Draaiboek'], ['db:prev', 'Draaiboek vorige', 'Draaiboek'], ['panic', 'NOODKNOP (logo op alles)', 'Overgang'], ['cut', 'CUT', 'Overgang'], ['auto', 'AUTO', 'Overgang'], ['ftb', 'FTB', 'Overgang'], ['tbar:+', 'T-bar omlaag', 'Overgang'], ['tbar:-', 'T-bar omhoog', 'Overgang']);
+  STYLES.forEach(([v, n]) => L.push([`style:${v}`, n, 'Overgang']));
+  L.push(['pt', 'PREV TRANS aan/uit', 'Overgang']);
+  L.push(['pauze', 'Pauzestand aan/uit', 'Overgang']);
+  L.push(['ptap:1', '11 punten: volgend punt', 'Zaal-tv'], ['ptap:-1', '11 punten: punt terug', 'Zaal-tv']);
+  L.push(['zkaart', 'Ansichtkaart (huidige plaats)', 'Zaal-tv']);
+  [0.5, 1, 2].forEach((r) => L.push([`rate:${r}`, `Duur ${String(r).replace('.', ',')} s`, 'Overgang']));
+  [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']].forEach(([v, n]) => L.push([`tog:${v}`, n, 'Keys']));
+  for (let i = 0; i < 8; i++) L.push([`macro:${i}`, `Macro ${i + 1}`, "Macro's"]);
+  L.push(['replay', 'REPLAY', 'Overig'], ['rec', 'Opname start/stop', 'Overig'], ['still', 'Still maken', 'Overig'], ['fs', 'Schermvullend', 'Overig'], ['pres:prev', 'Vorige dia', 'Presentatie'], ['pres:next', 'Volgende dia', 'Presentatie'], ['pres:first', 'Eerste dia', 'Presentatie']);
+  return L;
+})();
+const KB_DEFAULT = (() => {
+  const m = {};
+  for (let i = 0; i < N; i++) { m[`Digit${i + 1}`] = `pvw:${i}`; m[`Shift+Digit${i + 1}`] = `pgm:${i}`; m[`Numpad${i + 1}`] = `pvw:${i}`; }
+  Object.assign(m, {
+    Digit9: 'pvw:ss', 'Shift+Digit9': 'pgm:ss', Digit0: 'pvw:black', 'Shift+Digit0': 'pgm:black', Minus: 'pvw:rpl', 'Shift+Minus': 'pgm:rpl',
+    Space: 'cut', Enter: 'auto', NumpadEnter: 'auto', Numpad0: 'cut', KeyF: 'ftb', ArrowDown: 'tbar:+', ArrowUp: 'tbar:-',
+    KeyQ: 'style:mix', KeyW: 'style:dip', KeyE: 'style:wipe', KeyA: 'style:push', KeyD: 'style:sting', KeyY: 'style:dve', KeyU: 'pt', KeyJ: 'ptap:1', 'Shift+KeyJ': 'ptap:-1',
+    KeyZ: 'rate:0.5', KeyX: 'rate:1', KeyV: 'rate:2',
+    KeyK: 'tog:key', KeyN: 'tog:dsk1', KeyL: 'tog:dsk2', KeyT: 'tog:ticker', KeyS: 'tog:pres', KeyC: 'tog:count', KeyB: 'tog:brb',
+    'Alt+Digit1': 'macro:0', 'Alt+Digit2': 'macro:1', 'Alt+Digit3': 'macro:2', 'Alt+Digit4': 'macro:3', 'Alt+Digit5': 'macro:4', 'Alt+Digit6': 'macro:5', 'Alt+Digit7': 'macro:6', 'Alt+Digit8': 'macro:7',
+    Escape: 'panic', KeyP: 'replay', KeyR: 'rec', KeyG: 'still', KeyO: 'fs', BracketLeft: 'pres:prev', BracketRight: 'pres:next', PageUp: 'pres:prev', PageDown: 'pres:next', ArrowLeft: 'pres:prev', ArrowRight: 'pres:next', Home: 'pres:first',
+  });
+  return m;
+})();
+let kbMap = { ...KB_DEFAULT }, kbShow = true, kbLearn = null;
+try { const k = JSON.parse(localStorage.getItem('regiebank-keys') || 'null'); if (k && k.map) { kbMap = k.map; kbShow = k.show !== false; for (const [c, v] of Object.entries(kbMap)) { if (v === 'tog:score') kbMap[c] = 'tog:pres'; else if (v === 'score:p0') kbMap[c] = 'pres:prev'; else if (v === 'score:p1') kbMap[c] = 'pres:next'; else if (/^score:/.test(v)) delete kbMap[c]; } for (const c of ['PageUp', 'PageDown', 'ArrowLeft', 'ArrowRight', 'Home', 'Escape', 'KeyJ', 'Shift+KeyJ']) if (!kbMap[c] && !Object.values(kbMap).includes(KB_DEFAULT[c])) kbMap[c] = KB_DEFAULT[c]; } } catch (e) { /* */ }
+const kbSave = () => { try { localStorage.setItem('regiebank-keys', JSON.stringify({ map: kbMap, show: kbShow })); } catch (e) { /* */ } };
+const kbCombo = (e) => `${e.ctrlKey ? 'Ctrl+' : ''}${e.metaKey ? 'Cmd+' : ''}${e.altKey ? 'Alt+' : ''}${e.shiftKey ? 'Shift+' : ''}${e.code}`;
+const KB_NAMES = { Space: 'Spatie', Enter: '↵', NumpadEnter: 'Num↵', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backspace: '⌫', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`', Escape: 'Esc', Tab: 'Tab' };
+function kbPretty(c) {
+  const parts = c.split('+'), code = parts.pop();
+  const mod = parts.map((x) => ({ Ctrl: '⌃', Cmd: '⌘', Alt: '⌥', Shift: '⇧' }[x] || x)).join('');
+  const k = KB_NAMES[code] || code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num').replace(/^F(\d+)$/, 'F$1');
+  return mod + k;
+}
+const kbFor = (id) => Object.keys(kbMap).filter((c) => kbMap[c] === id);
+function kbEl(id) {
+  const [a, v] = id.split(':');
+  if (a === 'pvw' || a === 'pgm') return $(`#${a}Bus .bk[data-s="${v}"] .cap`);
+  if (a === 'tog') return $(`.key[data-k="${v}"]`);
+  if (a === 'style') return $(`#styles [data-st="${v}"]`);
+  if (a === 'rate') return $(`#rates [data-r="${v}"]`);
+  if (a === 'macro') return $(`#macroBtns [data-m="${v}"]`);
+  if (a === 'tbar') return $('#tbar .thandle');
+  return { cut: $('#cutBtn'), auto: $('#autoBtn'), ftb: $('#ftbBtn'), replay: $('#rplBtn'), rec: $('#recBtn'), fs: $('#fullBtn') }[a] || null;
+}
+function keyHints() {
+  $$('[data-kb]').forEach((el) => el.removeAttribute('data-kb'));
+  if (!kbShow) return;
+  for (const [id] of KB_ACTIONS) {
+    const el = kbEl(id), c = kbFor(id).find((x) => !x.startsWith('Numpad')) || kbFor(id)[0];
+    if (el && c && el.tagName !== 'DIV') el.dataset.kb = kbPretty(c);
+  }
+}
+function kbRun(id) {
+  const [a, v] = id.split(':');
+  if (live.pauze && a !== 'pauze') { pauzeWarn(); return; }
+  if (a === 'pvw' || a === 'pgm') act(a, parseSrc(v));
+  else if (['cut', 'auto', 'ftb', 'rec', 'replay', 'panic'].includes(a)) { if ((a === 'ftb' || a === 'rec') && !kbTwice(a)) return; act(a); }
+  else if (a === 'tog') act(S[v].on ? 'off' : 'on', v);
+  else if (a === 'style') act('style', v);
+  else if (a === 'rate') act('rate', +v);
+  else if (a === 'macro') runMacro(+v);
+  else if (a === 'db') dbGo(DB_.idx + (v === 'next' ? 1 : -1));
+  else if (a === 'tbar') {
+    if (S.stingRun) return;
+    const dpos = v === '+' ? 0.1 : -0.1, dp = S.tFromTop ? dpos : -dpos;
+    tbarSet(clamp(curP() + dp, 0, 1));
+  }
+  else if (a === 'pt') ptToggle(!live.pt);
+  else if (a === 'zkaart') { zaalGo('kaart'); save(); sendTally(true); }
+  else if (a === 'ptap') pTap(+v < 0 ? -1 : 1);
+  else if (a === 'pauze') pauzeSet(!live.pauze);
+  else if (a === 'pr') prCtl(String(v));
+  else if (a === 'still') still();
+  else if (a === 'fs') { if ($('#fs').hidden) openFs(); else closeFs(); }
+  else if (a === 'pres') presGo(v);
+  const el = kbEl(id);
+  if (el) { el.classList.add('kpress'); setTimeout(() => el.classList.remove('kpress'), 140); }
+}
+document.addEventListener('keydown', (e) => {
+  if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) return;
+  if (kbLearn) {
+    e.preventDefault(); e.stopPropagation();
+    const id = kbLearn; kbLearn = null;
+    if (e.code === 'Escape') { renderKbPane(); return; }
+    if (e.code === 'Backspace' && !e.shiftKey) { kbFor(id).forEach((c) => delete kbMap[c]); }
+    else { const c = kbCombo(e); kbFor(id).forEach((x) => delete kbMap[x]); kbMap[c] = id; toast(`${KB_ACTIONS.find((x) => x[0] === id)?.[1]}: ${kbPretty(c)}`); }
+    kbSave(); keyHints(); renderKbPane(); return;
+  }
+  if (e.target.matches('input, select, textarea')) return;
+  if (e.key === 'Escape' && !$('#fs').hidden) { closeFs(); return; }
+  const id = kbMap[kbCombo(e)];
+  if (!id) return;
+  e.preventDefault();
+  if (e.repeat && !id.startsWith('tbar')) return;
+  kbRun(id);
+}, true);
+function renderKbPane() {
+  if (!paneOn('kb')) return;
+  const groups = [...new Set(KB_ACTIONS.map((x) => x[2]))];
+  $('#kbForm').innerHTML = `<div class="card"><h3>Toetsenbord</h3>
+    <p class="note">Werkt met elk toetsenbord: van een laptop, een Bluetooth-toetsenbord bij de iPad, een losse numpad of een knoppenpaneel dat toetsen verstuurt (zoals een Stream Deck). Tik op een toets hieronder en druk daarna op de knop die je wilt gebruiken.</p>
+    <div class="row"><button class="sbtn ${kbShow ? 'on' : ''}" data-kbo="show">Toetsen op knoppen tonen</button><button class="sbtn" data-kbo="reset">Standaard herstellen</button></div></div>
+    ${groups.map((g) => `<div class="card"><h3>${esc(g)}</h3>${KB_ACTIONS.filter((x) => x[2] === g).map(([id, n]) => {
+      const cs = kbFor(id), learning = kbLearn === id;
+      return `<div class="row kbrow"><span class="mname">${esc(n)}</span>${cs.map((c) => `<span class="kcap">${esc(kbPretty(c))}</span>`).join('')}<button class="sbtn ${learning ? 'on' : ''}" data-kbl="${esc(id)}">${learning ? 'Druk op een toets…' : cs.length ? 'Wijzig' : 'Kies'}</button></div>`;
+    }).join('')}</div>`).join('')}
+    <p class="note">Tijdens het kiezen: Esc = annuleren, ⌫ = toets wissen.</p>`;
+}
+$('#kbForm').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.kbl) { kbLearn = kbLearn === b.dataset.kbl ? null : b.dataset.kbl; b.blur(); renderKbPane(); return; }
+  if (b.dataset.kbo === 'show') { kbShow = !kbShow; kbSave(); keyHints(); renderKbPane(); }
+  if (b.dataset.kbo === 'reset') {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Zeker weten?'; return; }
+    b.dataset.sure = ''; b.textContent = 'Standaard herstellen';
+    fourEyes('Alle sneltoetsen terugzetten', () => { kbMap = { ...KB_DEFAULT }; kbSave(); keyHints(); renderKbPane(); toast('Standaard toetsen hersteld'); });
+  }
+});
+
+/* ================= misc ================= */
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200); }
+function renderAll() {
+  renderBuses(); renderTransSel(); renderKeys(); renderMacroBtns(); renderInputs(); renderMediaPool();
+  if (paneOn('keys')) renderKeysPane();
+  if (paneOn('audio')) renderAudio();
+  if (paneOn('macros')) renderMacros();
+  if (paneOn('dir')) renderDir();
+}
+
+/* ================= main loop ================= */
+let last = performance.now();
+const clockEl = $('#clock');
+function approach(o, dt, rate) { const tgt = o.on ? 1 : 0, st = dt / rate; o.a = o.a < tgt ? Math.min(tgt, o.a + st) : Math.max(tgt, o.a - st); }
+/* vaste beeldsnelheid (25/30/60): een Mac-scherm draait op 60 of zelfs 120 Hz, maar televisie is 25/30 beelden per seconde.
+   Zo doet de regie niet twee tot vier keer zoveel werk als nodig. */
+let nextAt = 0, perfAcc = 0, perfN = 0, perfWarned = false, mvTick = 0;
+const uiState = {};
+function setCls(id, cls, on) { const k = id + cls; if (uiState[k] === on) return; uiState[k] = on; $(id).classList.toggle(cls, on); }
+/* zelflerend: meet op dít apparaat of de multiview sneller is via de grafische chip of via de gewone tekenlaag,
+   en kies de snelste. Elke 2 minuten opnieuw (bv. als er camera's bij komen). */
+const tune = { n: 0, gpu: 0, cpu: 0 };
+function tuneMv(avg) {
+  if (!live.gl) return;
+  tune.n++;
+  if (tune.n === 2) live.mvMode = 'gpu';
+  else if (tune.n === 3) { tune.gpu = avg; live.mvMode = '2d'; }
+  else if (tune.n === 4) { tune.cpu = avg; live.mvMode = tune.gpu <= tune.cpu * 1.05 ? 'gpu' : '2d'; live.mvTune = { gpu: +tune.gpu.toFixed(1), cpu: +tune.cpu.toFixed(1), mode: live.mvMode }; }
+  else if (tune.n >= 34) tune.n = 1;
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const step = 1000 / S.fps;
+  if (now < nextAt - 2) return;
+  nextAt = Math.max(nextAt + step, now - step);
+  const t0 = performance.now();
+  frame2(now);
+  /* meet hoe zwaar het is; te zwaar? dan automatisch de lichte modus */
+  perfAcc += performance.now() - t0; perfN++;
+  if (perfN >= S.fps * 4) {
+    const avg = perfAcc / perfN; perfAcc = 0; perfN = 0;
+    live.perfMs = avg;
+    showPerf();
+    if (S.lite && avg > step * 0.9 && RES[S.res] > 1920 && !live.recorder && !live.whip) { setRes('1080'); save(); toast('Regie bleef te zwaar: resolutie naar 1080p gezet (Uitvoer › Beeld)'); if (paneOn('out')) renderOut(); }
+    if (!S.lite && avg > step * 0.75 && !perfWarned) { perfWarned = true; S.lite = true; save(); toast('Regie liep zwaar: lichte modus staat aan (Uitvoer › Beeld)'); if (paneOn('out')) renderOut(); }
+  }
+}
+function frame2(now) {
+  fpsCnt++; if (now - fpsT >= 1000) { fpsReal = Math.round(fpsCnt * 1000 / (now - fpsT)); fpsCnt = 0; fpsT = now; showPerf(); if (frameNo % 3 === 0) sendTally(); }
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  curT = now / 1000; frameNo++;
+  if (S.stingRun) {
+    const v = live.sting?.el, d = v?.duration;
+    if (!v || v.ended || (isFinite(d) && v.currentTime >= d - 0.04)) finishTrans();
+    else { S.prog = isFinite(d) && d > 0 ? clamp(v.currentTime / d, 0, 0.999) : 0; updateTbar(); }
+  } else if (S.auto) { S.prog += dt / S.trans.rate; if (S.prog >= 1) finishTrans(); else updateTbar(); }
+  if (live.ptAuto) { live.ptP = (live.ptP || 0) + dt / S.trans.rate; if (live.ptP >= 1) ptDone(); else updateTbar(); }
+  approach(S.ftb, dt, S.trans.rate);
+  for (const k of KEYERS) approach(S[k], dt, k === 'brb' ? 0.6 : 0.35);
+  setCls('#ftbBtn', 'blink', S.ftb.on);
+  setCls('#onAir', 'live', S.pgm !== 'black' && S.ftb.a < 1);
+  if (S.count.running && countRemain() <= 0) { S.count.running = false; S.count.remain = 0; }
+  live.keyFrameDone = false;
+  stepZoom(dt);
+  meterTick();
+  replayStep(dt);
+  autoDirector(now);
+  let done = false, mvGpu = false;
+  live.fromGL = false;
+  const mvNow = live.gl ? true : !S.lite || (mvTick++ & 1) === 0;
+  if (live.gl && live.gl.frame()) {
+    try {
+      sizeGLC();
+      composeGL(true);
+      mvGpu = composeMvGL();
+      /* programmabeeld alleen kopiëren als iets het als los beeld nodig heeft (opname, stream, tv via netwerk, still) */
+      if (pgmNeeded()) pgmX.drawImage(glC, 0, 0, W, H, 0, 0, W, H);
+      done = true; live.fromGL = true;
+    } catch (e) { console.warn('GPU-weergave faalt, terug naar CPU', e); live.gl = null; }
+  }
+  if (!done) { compose(pgmX, W, H, curT, true); compose(pvwX, PW, PH, curT, false); }
+  if (mvNow) drawMv(curT, mvGpu);
+  rpCapture(now);
+  if (paneOn('dir') && frameNo % 6 === 0) updateDirLive();
+  if (live.gl && frameNo % 20 === 0) placeGLC();
+  if (!$('#fs').hidden) {
+    const fw = Math.min(W, Math.round(screen.width * (window.devicePixelRatio || 1))) || W, fh = Math.round(fw * 9 / 16);
+    if (fsC.width !== fw) { fsC.width = fw; fsC.height = fh; }
+    drawPgmTo(fsX, fw, fh);
+  }
+  pushOuts();
+  sendThumbs(now);
+  applyAudio();
+  if (paneOn('audio')) updateMeters();
+  const cv = $('#ctView'); if (cv) cv.textContent = mmss(countRemain());
+  const d = new Date(), tc = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+  if (clockEl.textContent !== tc) { clockEl.textContent = tc; showTick(); }
+  if (live.recorder) { const s = Math.floor((Date.now() - live.recStart) / 1000); $('#recTime').textContent = `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`; }
+}
+
+/* ================= applausmeter: microfoon van de Mac meet het geklap ================= */
+async function startMeter() {
+  const m = live.meter = { last: Date.now() };
+  try {
+    const dev = S.audio?.mic?.deviceId;
+    const st = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: dev ? { ideal: dev } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    if (live.meter !== m) { st.getTracks().forEach((tr) => tr.stop()); return; }
+    const ac = ensureAudio(); const src = ac.createMediaStreamSource(st), an = ac.createAnalyser(); an.fftSize = 1024; src.connect(an);
+    Object.assign(m, { st, src, an, buf: new Float32Array(an.fftSize), lvl: 0 });
+  } catch (e) { m.err = 'Microfoon niet toegestaan: sta hem toe in Safari'; S.zaal.lvl = undefined; }
+  if (paneOn('keys')) renderKeysPane();
+}
+function stopMeter() { const m = live.meter; if (!m) return; m.st?.getTracks().forEach((tr) => tr.stop()); try { m.src?.disconnect(); } catch (e) { /* */ } live.meter = null; delete S.zaal.lvl; delete S.zaal.peak; }
+/* telefoon in de zaal als microfoon voor de klappemeter (mic.html stuurt 10× per seconde het geluidsniveau) */
+const micLink = () => `${baseUrl()}mic.html#${room}`;
+/* het geluid zelf komt via een directe verbinding (WebRTC): die loopt bij veel telefoons door als het scherm op slot gaat */
+const rmicRtcOn = () => live.rmicRtc?.pc.connectionState === 'connected' && !!live.rmicRtc.an;
+async function rmicRtcStart(m) {
+  try { live.rmicRtc?.pc.close(); live.rmicRtc?.src?.disconnect(); } catch (e) { /* */ }
+  const pc = new RTCPeerConnection({ iceServers: iceServers() }), r = live.rmicRtc = { pc, from: m.from, t: Date.now() };
+  pc.ontrack = (e) => {
+    if (live.rmicRtc !== r) return;
+    const st = e.streams[0] || new MediaStream([e.track]);
+    r.el = new Audio(); r.el.muted = true; r.el.srcObject = st; r.el.play().catch(() => {}); // Chrome geeft het geluid pas door als het aan een element hangt
+    const ac = ensureAudio(); r.src = ac.createMediaStreamSource(st); r.an = ac.createAnalyser(); r.an.fftSize = 1024; r.buf = new Float32Array(r.an.fftSize); r.src.connect(r.an);
+  };
+  pc.onconnectionstatechange = () => { if (live.rmicRtc === r && pc.connectionState === 'connected') logEv('Klappemeter-telefoon: directe geluidsverbinding'); };
+  try {
+    await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+    await pc.setLocalDescription(await pc.createAnswer());
+    await gather(pc, 2000);
+    if (live.rmicRtc !== r) return;
+    live.sig?.send({ type: 'micanswer', to: m.from, sdp: pc.localDescription.sdp });
+  } catch (e) { /* telefoon probeert het opnieuw */ }
+}
+function rmicRtcDb() {
+  const r = live.rmicRtc; r.an.getFloatTimeDomainData(r.buf); let sum = 0; for (let i = 0; i < r.buf.length; i++) sum += r.buf[i] * r.buf[i];
+  return 20 * Math.log10(Math.sqrt(sum / r.buf.length) + 1e-9);
+}
+const rmicOn = () => rmicRtcOn() || !!(live.rmic && Date.now() - live.rmic.t < 1500);
+const meterPhone = () => { const src = S.zaal.msrc || 'auto'; return src === 'phone' || (src === 'auto' && rmicOn()); };
+function rmicStatus() {
+  const el = $('#rmicSt'); if (!el) return;
+  const ph = rmicOn(), use = meterPhone(), l = live.meter?.lvl || 0;
+  const pdb = rmicRtcOn() ? rmicRtcDb() : live.rmic?.db ?? -100;
+  el.innerHTML = ph ? `<span class="ok">● Telefoon verbonden${rmicRtcOn() ? ' (direct geluid)' : ''}</span> ${use ? '– wordt gebruikt' : '– niet gebruikt (laptop gekozen)'} <span class="rmbar"><i style="width:${Math.round(clamp(((pdb + 52 + (+S.zaal.msens || 0)) / 42), 0, 1) * 100)}%"></i></span>${!rmicRtcOn() ? '<br><span class="warn">alleen niveau (geen directe verbinding): stopt als de telefoon op slot gaat</span>' : ''}`
+    : `<span class="${use || live.rmic ? 'warn' : ''}">${live.rmic ? `○ Telefoon weg sinds ${Math.round((Date.now() - live.rmic.t) / 1000)} s (zijknop ingedrukt of pagina dicht?)` : use ? '○ Telefoon gekozen maar niet verbonden' : '○ Geen telefoon verbonden'}</span>${use ? '' : ` – meter gebruikt de laptop-microfoon${live.meter?.an && !live.meter.phone ? ` <span class="rmbar"><i style="width:${Math.round(l * 100)}%"></i></span>` : ''}`}`;
+}
+function meterTick() {
+  const z = S.zaal, want = z.scene === 'meter' || live.zmeter, now = Date.now(), usePh = meterPhone();
+  if (now - (live.rmicStT || 0) > 250) { live.rmicStT = now; rmicStatus(); }
+  let db;
+  if (usePh) {
+    if (live.meter && !live.meter.phone) stopMeter();
+    if (!want) { if (live.meter) stopMeter(); return; }
+    if (!live.meter) live.meter = { phone: true, an: true, lvl: 0, last: now };
+    const m = live.meter; m.last = now; m.err = rmicOn() ? '' : 'Telefoon niet verbonden';
+    db = rmicRtcOn() ? (live.rmicDb = rmicRtcDb()) : rmicOn() ? live.rmic.db : -100;
+  } else {
+    if (live.meter?.phone) stopMeter();
+    if (want) { if (!live.meter) startMeter(); else live.meter.last = now; }
+    else if (live.meter && now - live.meter.last > 5000) stopMeter();
+    const m = live.meter; if (!m?.an) return;
+    m.an.getFloatTimeDomainData(m.buf); let sum = 0; for (let i = 0; i < m.buf.length; i++) sum += m.buf[i] * m.buf[i];
+    db = 20 * Math.log10(Math.sqrt(sum / m.buf.length) + 1e-9);
+  }
+  const m = live.meter, target = clamp((db + 52 + (+z.msens || 0)) / 42, 0, 1);
+  m.lvl = target > m.lvl ? m.lvl + (target - m.lvl) * 0.5 : m.lvl + (target - m.lvl) * 0.06;
+  if (m.t0 !== z.t0) { m.t0 = z.t0; z.peak = 0; }
+  z.lvl = m.lvl; z.peak = Math.max(z.peak || 0, m.lvl);
+  zlvlShow(m);
+}
+/* WhatsApp-groep meelezen: haalt berichten op bij de WhatsApp-lezer op deze Mac (127.0.0.1).
+   Alleen lezen, niets wordt opgeslagen: de berichten staan alleen in het geheugen van deze pagina. */
+const WA = { url: 'http://127.0.0.1:8777', on: (() => { try { return localStorage.getItem('regiebank-wa') === '1'; } catch (e) { return false; } })(), msgs: [], last: 0, st: '', groep: '', unread: 0, open: false, busy: false, t: 0 };
+function waRender() {
+  const b = $('#waBtn'); if (!b) return;
+  b.className = `wabtn${WA.on ? (WA.st === 'ok' ? ' on' : WA.st === 'err' ? ' err' : '') : ''}`;
+  const n = $('#waN'); n.hidden = !WA.unread; n.textContent = WA.unread > 99 ? '99+' : WA.unread;
+  b.title = !WA.on ? 'WhatsApp-groep meelezen: uit' : WA.st === 'ok' ? `WhatsApp: leest mee met ${WA.groep}` : 'WhatsApp: geen verbinding met de lezer op deze Mac';
+  if (!WA.open) return;
+  $('#waTitle').textContent = WA.on && WA.st === 'ok' ? WA.groep : 'WhatsApp-groep';
+  $('#waDot').className = `wadot ${WA.on ? WA.st : ''}`;
+  const L = $('#waList'), atEnd = L.scrollHeight - L.scrollTop - L.clientHeight < 40;
+  let day = '', h = '';
+  for (const m of WA.msgs) {
+    const d = new Date(m.t), dk = d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' });
+    if (dk !== day) { day = dk; h += `<div class="waday">${esc(dk)}</div>`; }
+    h += `<div class="wam${m.van === 'Ik' ? ' ik' : ''}${m.nw ? ' new' : ''}">${m.van === 'Ik' ? '' : `<i>${esc(m.van)}</i>`}${m.soort ? `<em>${esc(m.soort)}</em>${m.tekst ? '\n' : ''}` : ''}${esc(m.tekst)}<small>${d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</small></div>`;
+  }
+  if (!WA.msgs.length) h = `<p class="note" style="margin:auto;text-align:center">${WA.on ? (WA.st === 'ok' ? 'Nog geen berichten.' : 'Wacht op de WhatsApp-lezer…') : 'Meelezen staat uit.'}</p>`;
+  L.innerHTML = h; if (atEnd || WA.jump) { L.scrollTop = L.scrollHeight; WA.jump = false; }
+  $('#waFoot').innerHTML = (WA.on && WA.st !== 'ok' ? `<div><b>Geen verbinding met de lezer.</b><ol><li>Start op deze Mac <b>“Start WhatsApp-lezer”</b> (eenmalig downloaden en instellen, zie LEESMIJ).</li><li>Laat dat venster open. Dit paneel verbindt vanzelf.</li></ol></div>` : '')
+    + `<div class="row2"><button data-wa="toggle">${WA.on ? 'Meelezen uit' : 'Meelezen aan'}</button>${WA.msgs.length ? '<button data-wa="clear">Lijst wissen</button>' : ''}<a class="wbtn" href="whatsapp-lezer.zip" download>Lezer downloaden</a></div>`
+    + '<div>Alleen lezen. Er wordt niets verstuurd of opgeslagen; alleen deze Mac kan erbij.</div>';
+}
+async function waPoll() {
+  if (!WA.on || WA.busy) return; WA.busy = true;
+  try {
+    const r = await fetch(`${WA.url}/berichten?na=${WA.last}&max=${WA.last ? 100 : 40}`, { cache: 'no-store' });
+    const j = await r.json(); if (!j.ok) throw new Error(j.fout || 'fout');
+    if (WA.st !== 'ok' || WA.groep !== j.groep) { WA.st = 'ok'; WA.groep = j.groep; }
+    const nw = j.berichten || [], first = !WA.last;
+    if (nw.length) {
+      WA.msgs.forEach((m) => { m.nw = false; });
+      for (const m of nw) { m.nw = !first; WA.msgs.push(m); WA.last = Math.max(WA.last, m.id); }
+      if (WA.msgs.length > 300) WA.msgs.splice(0, WA.msgs.length - 300);
+      const cnt = nw.filter((m) => m.van !== 'Ik').length;
+      if (!first && !WA.open && cnt) { WA.unread += cnt; const b = $('#waBtn'); b.classList.remove('ping'); void b.offsetWidth; b.classList.add('ping'); }
+      if (!first && cnt) { const m = nw[nw.length - 1]; if (!WA.open) toast(`💬 ${m.van}: ${(m.tekst || m.soort).slice(0, 80)}`); }
+    }
+  } catch (e) { WA.st = 'err'; }
+  WA.busy = false; waRender();
+}
+setInterval(waPoll, 2000);
+$('#waBtn')?.addEventListener('click', () => { WA.open = !WA.open; $('#waPan').hidden = !WA.open; if (WA.open) { WA.unread = 0; WA.jump = true; } waRender(); if (WA.open && WA.on) waPoll(); });
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#waClose')) { WA.open = false; $('#waPan').hidden = true; waRender(); return; }
+  const k = e.target.closest('#waPan [data-wa]')?.dataset.wa; if (!k) return;
+  if (k === 'toggle') { WA.on = !WA.on; try { localStorage.setItem('regiebank-wa', WA.on ? '1' : '0'); } catch (er) { /* */ } if (!WA.on) { WA.st = ''; } else waPoll(); }
+  else if (k === 'clear') { WA.msgs = []; }
+  waRender();
+});
+waRender();
+/* notities per animatie: alleen voor de regie (en de afstandsbediening), niet op de tv */
+const ZN = (() => { try { return JSON.parse(localStorage.getItem('regiebank-znote') || '{}') || {}; } catch (e) { return {}; } })();
+const znSave = () => { try { localStorage.setItem('regiebank-znote', JSON.stringify(ZN)); } catch (e) { /* */ } };
+/* zaalgeluid in de bovenbalk: hoe hard klinkt de zaal, en ebt het applaus weg? */
+live.zmeter = (() => { try { return localStorage.getItem('regiebank-zmeter') === '1'; } catch (e) { return false; } })();
+function zlvlShow(m) {
+  const b = $('#zlvl'); if (!b) return; const now = Date.now();
+  if (!live.zmeter) { if (b.classList.contains('on')) { b.className = 'zlvl'; b.querySelector('i').style.width = '0'; b.querySelector('span').textContent = '🔊 ZAAL'; } return; }
+  if (m && m.err) { b.className = 'zlvl on quiet'; b.querySelector('span').textContent = '🔊 GEEN MICROFOON'; return; }
+  if (!m || !m.an || now - (live.zlT || 0) < 100) return; live.zlT = now;
+  const h = live.zlH || (live.zlH = []); h.push([now, m.lvl]); while (h.length && now - h[0][0] > 4000) h.shift();
+  const pk = Math.max(...h.map((v) => v[1])), l = m.lvl;
+  const st = l > 0.55 ? ['loud', 'APPLAUS'] : pk > 0.5 && l < pk * 0.65 ? ['ebb', 'EBT WEG ↓'] : l < 0.22 ? ['quiet', 'STIL'] : ['loud', 'ROEZIG'];
+  b.className = `zlvl on ${st[0]}`; b.querySelector('i').style.width = `${Math.round(l * 100)}%`; b.querySelector('span').textContent = `🔊 ${st[1]}`;
+}
+$('#zlvl')?.addEventListener('click', () => { live.zmeter = !live.zmeter; try { localStorage.setItem('regiebank-zmeter', live.zmeter ? '1' : '0'); } catch (e) { /* */ } live.zlH = []; zlvlShow(live.meter); toast(live.zmeter ? 'Zaalgeluid meten aan (microfoon van de regie)' : 'Zaalgeluid meten uit'); });
+/* videobel-foto uit de media pool (blijft op deze laptop) */
+const callPic = { id: '', img: null, url: '' }, bmPic = { id: '', img: null, url: '' };
+async function picLoad(P, id) {
+  if (id === P.id) return;
+  P.id = id; if (P.url) URL.revokeObjectURL(P.url); P.img = null; P.url = '';
+  if (!id) return;
+  const rec = await mediaBlob(id); if (!rec || P.id !== id) return;
+  const url = URL.createObjectURL(rec.blob), img = new Image(); img.onload = () => { if (P.id === id) { P.img = img; P.url = url; } else URL.revokeObjectURL(url); }; img.src = url;
+}
+function callPicLoad() { picLoad(callPic, S.zaal.callImg || ''); picLoad(bmPic, S.zaal.bmImg || ''); }
+setInterval(callPicLoad, 1000);
+const VB_SLIDE = ['cfx', 'cfy', 'cfz', 'cmy', 'bfx', 'bfy', 'bfz', 'bmy'];
+function vbSliders(z, p) {
+  const m = p === 'c' ? 'cmy' : 'bmy', mk = p === 'c' ? 'cmouth' : 'bmouth', id = p === 'c' ? z.callImg : z.bmImg, set = String(z[mk] || '').split('|')[0] === id;
+  return `<div class="row"><label>Mond</label><button class="sbtn ${set ? 'on' : ''}" data-zmouth="${p}">👄 ${set ? 'Mond opnieuw aanwijzen' : 'Mond precies aanwijzen'}</button>${set ? `<button class="sbtn" data-zmouthx="${p}">Wissen</button>` : ''}</div>` + [[p + 'fz', 'Grootte', 0.2, 1.2], [p + 'fx', 'Links/rechts', 0.1, 0.9], [p + 'fy', 'Op/neer', 0.1, 0.9], ...(set ? [] : [[m, 'Mondlijn', 0.2, 0.9]])].map(([k, n, a, b]) => `<div class="row"><label>${n}</label><input type="range" min="${a}" max="${b}" step="0.005" value="${esc(z[k])}" data-zcfr="${k}" style="flex:1"></div>`).join('');
+}
+/* mond precies aanwijzen: eerst op de mond tikken (inzoomen), dan mondhoeken, midden tussen de lippen en kin */
+function mouthPick(p) {
+  const P = p === 'c' ? callPic : bmPic, id = p === 'c' ? S.zaal.callImg : S.zaal.bmImg, img = P.img;
+  if (!img || P.id !== id) { toast('De foto is nog niet geladen, probeer het zo nog eens'); return; }
+  const STEPS = ['Tik op de mond om in te zoomen', 'Tik op de LINKER mondhoek', 'Tik op de RECHTER mondhoek', 'Tik precies in het MIDDEN tussen de lippen', 'Tik op de punt van de KIN'];
+  const ov = document.createElement('div'); ov.className = 'mpick';
+  ov.innerHTML = `<style>.mpick{position:fixed;inset:0;z-index:9999;background:#0b0b0d;display:flex;flex-direction:column;color:#eee;font:600 16px -apple-system,system-ui}.mpick .bar{display:flex;gap:8px;align-items:center;padding:10px 12px;background:#18181b}.mpick .bar b{flex:1;font-size:18px;color:#f2b632}.mpick canvas{flex:1;width:100%;min-height:0;touch-action:none;cursor:crosshair}.mpick button{height:44px;padding:0 16px;border-radius:8px;border:1px solid #000;background:#333;color:#eee;font:600 15px -apple-system,system-ui}.mpick button.ok{background:#2fbf62;color:#012}.mpick button[disabled]{opacity:.35}</style><div class="bar"><b></b><button data-a="undo">↶ Terug</button><button data-a="cancel">Annuleren</button><button data-a="ok" class="ok" disabled>Opslaan</button></div><canvas></canvas>`;
+  document.body.appendChild(ov);
+  const cv = ov.querySelector('canvas'), x = cv.getContext('2d'), lab = ov.querySelector('b'), okB = ov.querySelector('[data-a="ok"]');
+  const pts = []; let zoom = null; // zoom = {cx, cy} in fotopixels
+  const iw = img.naturalWidth, ih = img.naturalHeight;
+  const view = () => { const W = cv.width, H = cv.height, fit = Math.min(W / iw, H / ih); const sc = zoom ? fit * 3.2 : fit; const cx = zoom ? zoom.cx : iw / 2, cy = zoom ? zoom.cy : ih / 2; return { sc, ox: W / 2 - cx * sc, oy: H / 2 - cy * sc }; };
+  const draw = () => {
+    const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect(); if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+    const v = view(); x.fillStyle = '#0b0b0d'; x.fillRect(0, 0, cv.width, cv.height); x.imageSmoothingQuality = 'high'; x.drawImage(img, v.ox, v.oy, iw * v.sc, ih * v.sc);
+    const S2 = (q) => [v.ox + q[0] * iw * v.sc, v.oy + q[1] * ih * v.sc], cols = ['#ff4040', '#40a0ff', '#f2b632', '#3fd17a'], d = dpr;
+    if (pts.length >= 3) { const [a, b, c] = [S2(pts[0]), S2(pts[2]), S2(pts[1])]; x.strokeStyle = 'rgba(242,182,50,.9)'; x.lineWidth = 2 * d; x.beginPath(); x.moveTo(a[0], a[1]); x.quadraticCurveTo(2 * b[0] - (a[0] + c[0]) / 2, 2 * b[1] - (a[1] + c[1]) / 2, c[0], c[1]); x.stroke(); }
+    pts.forEach((q, i) => { const [px, py] = S2(q); x.strokeStyle = '#000'; x.lineWidth = 4 * d; x.beginPath(); x.arc(px, py, 9 * d, 0, 7); x.stroke(); x.strokeStyle = cols[i]; x.lineWidth = 2.5 * d; x.beginPath(); x.arc(px, py, 9 * d, 0, 7); x.moveTo(px - 14 * d, py); x.lineTo(px + 14 * d, py); x.moveTo(px, py - 14 * d); x.lineTo(px, py + 14 * d); x.stroke(); });
+    lab.textContent = !zoom ? STEPS[0] : pts.length < 4 ? `${pts.length + 1}/4 · ${STEPS[pts.length + 1]}` : 'Klaar! Tik op Opslaan (of Terug om een punt te verbeteren)';
+    okB.disabled = pts.length < 4;
+  };
+  const order = [0, 2, 1, 3]; // volgorde in de opslag: links, rechts, midden, kin
+  cv.addEventListener('pointerdown', (e) => {
+    const r = cv.getBoundingClientRect(), dpr = cv.width / r.width, v = view(), ux = ((e.clientX - r.left) * dpr - v.ox) / v.sc, uy = ((e.clientY - r.top) * dpr - v.oy) / v.sc;
+    if (ux < 0 || uy < 0 || ux > iw || uy > ih) return;
+    if (!zoom) { zoom = { cx: ux, cy: uy + ih * 0.03 }; draw(); return; }
+    if (pts.length < 4) { pts.push([ux / iw, uy / ih]); draw(); }
+  });
+  const close = () => { window.removeEventListener('resize', draw); ov.remove(); };
+  ov.querySelector('[data-a="undo"]').onclick = () => { if (pts.length) pts.pop(); else zoom = null; draw(); };
+  ov.querySelector('[data-a="cancel"]').onclick = close;
+  okB.onclick = () => {
+    const [L, Rr, M, K] = pts; void order;
+    if (!(L[0] < M[0] && M[0] < Rr[0])) { toast('Tik eerst de LINKER mondhoek, dan de RECHTER, dan het midden'); return; }
+    if (!(K[1] > M[1])) { toast('De kin moet onder de mond liggen'); return; }
+    S.zaal[p === 'c' ? 'cmouth' : 'bmouth'] = `${id}|${[...L, ...Rr, ...M, ...K].map((n) => n.toFixed(4)).join(',')}`;
+    save(); sendTally(true); close(); renderKeysPane(); toast('Mond opgeslagen: hij gaat nu precies langs de lippen open');
+  };
+  window.addEventListener('resize', draw); requestAnimationFrame(draw);
+}
+/* voorbeeld in de videobel-kaart, zodat je het gezicht goed kunt zetten */
+(function vbPrevLoop() {
+  const c = document.getElementById('vbPrev');
+  if (c && window.ZaalAnim) { try { ZaalAnim.draw(c.getContext('2d'), c.width, c.height, Date.now(), { ...S.zaal, scene: 'videobel', prev: '', t0: Date.now() - 6000 }); } catch (e) { /* */ } }
+  setTimeout(() => requestAnimationFrame(vbPrevLoop), c ? 40 : 500);
+})();
+if (window.ZaalAnim) ZaalAnim.feed = () => { const i = (S.zaal.callIn | 0) - 1; if (i >= 0 && S.inputs[i] && MEDIA_TYPES.includes(S.inputs[i].type)) return srcReady(i); return S.zaal.callImg && callPic.id === S.zaal.callImg ? callPic.img : null; };
+if (window.ZaalAnim) ZaalAnim.feed2 = () => (S.zaal.bmImg && bmPic.id === S.zaal.bmImg ? bmPic.img : null);
+
+/* ================= draaiboek (loopt mee met de show, kan meeluisteren) ================= */
+/* elk onderdeel: titel, korte notitie, zaal-tv-animatie (+ plaats), en woorden waarop hij vanzelf doorspringt */
+const DRAAIBOEK = [
+  { id: 'welkom', t: 'Binnenkomst', n: 'Deuren open · rustig wachtscherm · 14.00 u alle vrijwilligers in de schminkruimte', z: 'welkom', w: [] },
+  { id: 'elf', t: 'Aftellen naar 14.11', n: 'Klok telt af; om 14.11 u knal + ALLEWIEL! · Elmar&Co, HK, JR en grote prins klaar achter', z: 'elfelf', w: [] },
+  { id: 'aftrap', t: 'Aftrap Jeugzitting', n: '14.11 u · BG + CLD in hun kamertje (muur met brievenbus ertussen), FF + SS interviewen in de zaal', z: 'intro', w: ['welkom', 'jeugzitting', 'aftrap'] },
+  { id: 'brief', t: 'Brief uit Den Haag', n: 'CLD schrijft en verzegelt de brief, die valt bij BG door de brievenbus · BG piekert en stelt zich voor', z: 'brief', w: ['brief', 'den haag', 'brievenbus', 'minister'] },
+  { id: 'loos', t: 'Wat is loos in Baek', n: 'Elmar&Co + FF/SS komen de bühne op: Vastelaovend afgeschaft! · ‘Kijk maar, daar komen ze al!’', z: 'nieuws', w: ['afgeschaft', 'elmar', 'wat is er loos'] },
+  { id: 'jr', t: 'Jeugraad als paparazzi', n: 'Jeugraad voorstellen (camera’s, flitsers, verrekijkers); Bink en Senn blijven bij de burgemeester · BG nodigt CLD uit in Baek', z: 'allewiel', w: ['jeugdraad', 'jeugraad', 'paparazzi', 'bink', 'senn'] },
+  { id: 'tl', t: 'Timelapse', n: 'Reporters FF + SS op pad door Limburg', z: 'timelapse', w: ['timelapse', 'even later', 'op pad'] },
+  { id: 'a1', t: 'Act 1 · Valkenburg · Auw wieverbal', n: 'Transformatie: schminken en pakjes maken', z: 'kaart', loc: 0, w: ['valkenburg', 'wieverbal', 'wijverbal'] },
+  { id: 'im1', t: 'Intermezzo', n: 'Burgemeester + CLD (+ Bink/Senn): raar om je als oude man of vrouw te verkleden? · nog lang niet klaar · minister belt', z: 'videobel', w: [] },
+  { id: 'a2', t: 'Act 2 · Venlo · Boerebroelof', n: 'ca. 5 min · op ‘Boeren broelof’ (Piet Peetjens) · Emma trekt de kar met het bruidspaar · hooibalen, bloemenboog · ‘Joa!’ · daarna oapeningsdans van Spik en Span', z: 'kaart', loc: 1, w: ['venlo', 'boerenbruiloft', 'boerebroelof', 'bruiloft'] },
+  { id: 'lot2', t: 'Loterijnummer', n: 'Kort stukje met de cameraploeg + het nummer uit de loterij', z: 'loterij', w: ['loterijnummer', 'lotnummer', 'het nummer'] },
+  { id: 'bv', t: 'Brief: best verklede', n: 'Intermezzo: een oude traditie, respect voor tradities · dan valt er een nieuwe brief: best verklede jongen/meisje', z: 'brievenbus', w: ['verklede', 'verkleed', 'best verklede', 'verkleid'] },
+  { id: 'a3', t: 'Act 3 · Sittard · Appelsienesjmiete', n: 'CLD heeft genoeg gezien, maar BG: ‘We zijn nog niet klaar!’', z: 'kaart', loc: 2, w: ['sittard', 'appelsien', 'sinaasappel'] },
+  { id: 'im2', t: 'Intermezzo', n: 'Niet Carnaval maar Vastelaovend! · muziek en eigen tradities, zelfs de hoofdstad Maastricht · minister belt', z: 'videobel', w: ['vastelaovend', 'hoofdstad'] },
+  { id: 'a4', t: 'Act 4 · Maastricht · Zaate hermenie', n: 'Mooswief · de harmonie loopt door de zaal op zoek naar het Vrijthof en speelt daar', z: 'kaart', loc: 3, w: ['maastricht', 'vrijthof', 'hermenie', 'harmonie', 'mooswief'] },
+  { id: 'im3', t: 'Intermezzo', n: 'Donkere straten, prachtige wagens en verlichting…', z: 'logo', w: ['wagens', 'donkere straten'] },
+  { id: 'a5', t: 'Act 5 · Baek · Leechsjtoet', n: 'De oudste lichtstoet van Nederland', z: 'kaart', loc: 4, w: ['leechstoet', 'lichtstoet', 'optocht'] },
+  { id: 'lot', t: 'Brief: lootjes en prijzen', n: 'Brief door de brievenbus · Bink en Senn · ‘je kunt ook prijzen winnen!’', z: 'brievenbus', w: ['lootjes', 'loterij', 'prijzen', 'prijs'] },
+  { id: 'flash', t: 'Flashmob', n: 'Carnavalsliedjeswedstrijd · iedereen dansen!', z: 'allewiel', w: ['flashmob', 'flash mob', 'liedjeswedstrijd'] },
+  { id: 'im4', t: 'Intermezzo + Elmar&Co', n: 'CLD heeft andere inzichten maar mist een ultiem voorbeeld · Elmar mist één belangrijk item: het uitroepen van de Jeugprins', z: 'logo', w: ['belangrijk item', 'inzichten'] },
+  { id: 'aftr', t: 'Aftreden Bink en Senn', n: 'Afscheid jeugprins en adjudant · gaan ze met CLD mee naar Den Haag?', z: 'applaus', w: ['aftreden', 'afscheid'] },
+  { id: 'kluis', t: 'Kluis: 11 punten', n: 'Moment suprême: de 11 punten worden draaiend benoemd', z: 'prins', w: ['kluis', 'elf punten', '11 punten', 'moment suprême'] },
+  { id: 'uitr', t: 'Uitroepen Jeugprins + Adjudant', n: 'Jeugprins uit de Pottentaot, adjudant uit de kluis · ouders/verzorgers naar voren', z: 'onthul', w: ['jeugdprins', 'jeugprins', 'adjudant', 'nieuwe prins'] },
+  { id: 'bedank', t: 'Bedankjes en medailles', n: 'Bedankjes uitdelen · medailles, eerst aan de vrijwilligers van de Jeugzitting!', z: 'tekst', w: ['medaille', 'medailles', 'bedankt', 'vrijwilligers'] },
+  { id: 'slot', t: 'Slotbeeld', n: 'Vuurwerk boven Baek: merci en tot volgend jaor', z: 'slot', w: ['tot volgend jaar', 'slotbeeld', 'tot ziens', 'einde'] },
+];
+/* oude volgorde (versie 1): om opgeslagen woorden, autocue-teksten en camera's per punt mee te verhuizen */
+const DB_OLD1 = ['elf', 'aftrap', 'brief', 'loos', 'jr', 'tl', 'a1', 'im1', 'a2', 'bv', 'a3', 'im2', 'a4', 'im3', 'a5', 'lot', 'flash', 'im4', 'aftr', 'kluis', 'uitr', 'bedank', 'slot'];
+const DB_VER = '2';
+/* Limburgse (en verhaspelde) varianten: de spraakherkenning is Nederlands, dus Limburgs komt er soms anders uit */
+const DB_LIMB = {
+  'Aftrap Jeugzitting': ['wilkom', 'zitting', 'aaftrap', 'jeugdzitting'],
+  'Brief uit Den Haag': ['breef', 'brif', 'de haag', 'haag'],
+  'Wat is loos in Baek': ['wat is los', 'aafgesjaf', 'afgesjaf', 'afgesjaft', 'loos in baek'],
+  'Jeugraad als paparazzi': ['jeugraod', 'jeugdraod', 'paparazi'],
+  'Timelapse': ['efkes later', 'efkes', 'op paad', 'onderweg'],
+  'Act 1 · Valkenburg · Auw wieverbal': ['valkeberg', 'valkebörg', 'valkeburg', 'wiever'],
+  'Act 2 · Venlo · Boerebroelof': ['broelof', 'boerebrulof', 'boerebroelf', 'venloo'],
+  'Brief: best verklede': ['bès verkleid', 'bes verkleid', 'verkleide', 'kostuum'],
+  'Act 3 · Sittard · Appelsienesjmiete': ['zittert', 'sitterd', 'zitterd', 'appelsiene', 'sjmiete'],
+  'Act 4 · Maastricht · Zaate hermenie': ['mestreech', 'mestreeg', 'maastreech', 'vriethof', 'zaate', 'zate hermenie'],
+  'Intermezzo': [],
+  'Act 5 · Baek · Leechsjtoet': ['lichstoet', 'leegstoet', 'leechsjtoet', 'stoet', 'optoch'],
+  'Brief: lootjes en prijzen': ['leutjes', 'loetjes', 'lötjes', 'prieze', 'priezen', 'tombola'],
+  'Flashmob': ['flesjmob', 'flashmop', 'danse', 'dansen'],
+  'Intermezzo + Elmar&Co': ['inzichte', 'belangriek'],
+  'Aftreden Bink en Senn': ['aaftreje', 'aftreje', 'aafsjeid', 'afsjeid', 'aafscheid'],
+  'Kluis: 11 punten': ['kluus', 'kloes', 'ellef punte', 'elf punte', 'ellef punten'],
+  'Uitroepen Jeugprins + Adjudant': ['nuuje prins', 'nieje prins', 'nieuwe prins', 'prinske'],
+  'Bedankjes en medailles': ['merci', 'medalje', 'medaljes', 'vriewilligers'],
+  'Loterijnummer': ['loterienummer', 'lotnummer', 'lötje'],
+  'Binnenkomst': [],
+  'Slotbeeld': ['tot volgend jaor', 'houdoe', 'adjuu', 'slot'],
+};
+/* eigen woorden per onderdeel (in te vullen in het draaiboek) */
+let DB_OWN = {};
+try { DB_OWN = JSON.parse(localStorage.getItem('regiebank-dbwords') || '{}') || {}; } catch (e) { /* */ }
+function dbWords(j) {
+  const it = DRAAIBOEK[j]; if (!it) return [];
+  const own = String(DB_OWN[j] || '').split(',').map((x) => x.trim().toLowerCase()).filter((x) => x.length > 1);
+  return [...it.w, ...(DB_LIMB[it.t] || []), ...own];
+}
+/* klanken gelijk trekken: Limburgs, Nederlands en wat de herkenning ervan maakt komen zo dichter bij elkaar */
+function dbNorm(t) {
+  return ' ' + String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/ij|ei|y/g, 'i').replace(/sch|sj/g, 's').replace(/ch/g, 'g').replace(/oe/g, 'u').replace(/ao|oa|ae/g, 'a').replace(/ie/g, 'i').replace(/eu|ui|ö|ü/g, 'u')
+    .replace(/dt\b|d\b/g, 't').replace(/[^a-z0-9 ]+/g, ' ').replace(/([a-z])\1+/g, '$1').replace(/ +/g, ' ').trim() + ' ';
+}
+function dbLev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; }
+  return p[b.length];
+}
+function dbMatch(txt, words) {
+  const T = dbNorm(txt), toks = T.trim().split(' ');
+  return words.some((w) => {
+    if (txt.includes(w)) return true;
+    const W = dbNorm(w).trim(); if (!W) return false;
+    if (T.includes(' ' + W + ' ') || (W.length >= 6 && T.includes(W))) return true;
+    const Wj = W.replace(/ /g, ''), n = W.split(' ').length;
+    if (Wj.length < 5) return false;
+    const max = Wj.length >= 8 ? 2 : 1;
+    /* losse woorden, en woorden die de herkenning in stukken hakt (flash mob, valken burg) */
+    for (let i = 0; i < toks.length; i++) for (const m of new Set([n, n + 1])) {
+      if (i + m > toks.length) continue;
+      const k = toks.slice(i, i + m).join('');
+      if (k.length >= 4 && dbLev(k, Wj) <= max) return true;
+    }
+    return false;
+  });
+}
+const DB_ = { idx: 0, follow: true, listen: false };
+try { Object.assign(DB_, JSON.parse(localStorage.getItem('regiebank-draaiboek') || '{}')); } catch (e) { /* */ }
+DB_.idx = clamp(DB_.idx | 0, 0, DRAAIBOEK.length - 1);
+const dbSave = () => { try { localStorage.setItem('regiebank-draaiboek', JSON.stringify({ idx: DB_.idx, follow: DB_.follow, listen: DB_.listen })); } catch (e) { /* */ } };
+live.heard = ''; live.heardT = 0;
+/* ================= showklok ================= */
+const SHOW = { start: 0, marks: {}, end: '' };
+try { Object.assign(SHOW, JSON.parse(localStorage.getItem('regiebank-show') || '{}')); } catch (e) { /* */ }
+const showSave = () => { try { localStorage.setItem('regiebank-show', JSON.stringify(SHOW)); } catch (e) { /* */ } };
+function showMark(i) {
+  if (live.probe) return; /* probeermodus loopt het draaiboek door: telt niet mee */
+  const now = Date.now();
+  if (i === 0) { SHOW.start = 0; SHOW.marks = {}; } else if (!SHOW.start) SHOW.start = now;
+  SHOW.marks[i] = now; showSave();
+}
+const shms = (ms) => { const t = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(t / 3600)}:${pad2(Math.floor(t / 60) % 60)}:${pad2(t % 60)}`; };
+const mss = (ms) => { const t = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(t / 60)}:${pad2(t % 60)}`; };
+const hhmm = (t) => { const d = new Date(t); return `${d.getHours()}.${pad2(d.getMinutes())}`; };
+function showInfo() {
+  if (!SHOW.start) return null;
+  const now = Date.now(), N = DRAAIBOEK.length, i = DB_.idx, cur = Math.min(now, SHOW.marks[i] || now);
+  const done = Math.max(0, i - 1), avg = done > 0 ? (cur - SHOW.start) / done : 8 * 60000;
+  const est = Math.max(now, cur + avg * (N - i));
+  let late = null;
+  const m = /^(\d{1,2})[:.](\d{2})$/.exec(String(SHOW.end || '').trim());
+  if (m) { const d = new Date(SHOW.start); d.setHours(+m[1], +m[2], 0, 0); if (d.getTime() < SHOW.start - 3 * 3600e3) d.setDate(d.getDate() + 1); late = Math.round((est - d.getTime()) / 60000); }
+  return { el: now - SHOW.start, item: now - cur, est, late };
+}
+function showText(plain) {
+  const I = showInfo();
+  if (!I) return plain ? '' : null;
+  const lt = I.late == null ? '' : I.late > 1 ? ` (+${I.late} min)` : I.late < -1 ? ` (${I.late} min)` : ' (op schema)';
+  return plain ? `Show ${shms(I.el)} · dit onderdeel ${mss(I.item)} · einde ±${hhmm(I.est)}${lt}` : { I, lt };
+}
+let showLastHtml = '';
+function showTick() {
+  const el = $('#showClk'); if (!el) return;
+  const r = showText();
+  let h, cls = 'showclk';
+  const cd = !r && typeof cdInfo === 'function' ? cdInfo() : null;
+  if (!r && cd) {
+    cls += ' cd' + (cd.left < 5 * 60e3 ? ' soon' : '');
+    const dt = cd.doors > 5 && cd.dLeft > 0 ? ` · deuren ${cdFmt(cd.dLeft)}` : '';
+    h = cd.left > 0 ? `<b>START</b> ${hhmm(cd.T)} · nog ${cdFmt(cd.left)}${dt}` : `<b>SHOWTIJD</b> ${hhmm(cd.T)} · +${cdFmt(-cd.left)}`;
+    el.title = `Aftellen naar de aftrap om ${hhmm(cd.T)}${cd.doors ? ` (deuren open ${cd.doors} min vooraf)` : ''}. Instellen in de startcontrole. Klik voor de startcontrole.`;
+  }
+  else if (!r) h = 'SHOW –';
+  else {
+    const { I, lt } = r; cls += ' run' + (I.late > 5 ? ' late' : '');
+    const lm = I.late == null || Math.abs(I.late) <= 1 ? '' : I.late > 0 ? ` +${I.late}m` : ` ${I.late}m`;
+    h = `<b>SHOW</b> ${shms(I.el).replace(/:\d\d$/, '')} ▸${mss(I.item)} →${hhmm(I.est)}${lm ? `<span class="${I.late > 1 ? 'late' : 'ok'}">${lm}</span>` : ''}`;
+    el.title = `Showklok · ${showText(true)}. Klik voor de startcontrole.`;
+  }
+  if (h !== showLastHtml) { el.innerHTML = h; el.className = cls; showLastHtml = h; }
+  if (!$('#chk').hidden) renderChk();
+}
+
+/* naar een onderdeel springen: zaal-tv volgt (als meelopen aan staat) */
+function dbGo(i, why) {
+  i = clamp(i | 0, 0, DRAAIBOEK.length - 1);
+  if (i === DB_.idx && why !== 'force') return;
+  DB_.idx = i; dbSave(); showMark(i); cueFrom(i);
+  if (PR.follow && !live.probe) prSwitch(i);
+  const it = DRAAIBOEK[i];
+  if (DB_.follow && it.z) { if (it.loc != null) { S.zaal.loc = it.loc; zActSync(); } zaalGo(it.z); }
+  logEv(`Draaiboek: ${it.t}${why === 'gehoord' ? ' (gehoord)' : ''}`);
+  if (why === 'gehoord') toast(`Draaiboek → ${it.t} (gehoord: "${live.heard}")`);
+  renderDb(); if (paneOn('keys')) renderKeysPane(); sendTally(true); save();
+}
+/* meeluisteren met de microfoon van de Mac (spraakherkenning van de browser, Nederlands) */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function dbListen(on) {
+  DB_.listen = !!on; dbSave();
+  if (!SR && on) { toast('Meeluisteren werkt niet in deze browser (gebruik Safari of Chrome)'); DB_.listen = false; renderDb(); return; }
+  srEnsure(on ? 'Draaiboek luistert mee' : '');
+}
+/* één spraakherkenning voor draaiboek én autocue: loopt zolang één van beide hem nodig heeft */
+const srWant = () => !!(DB_.listen || live.prVoice);
+function srEnsure(msg) {
+  if (!SR) { renderDb(); return; }
+  if (!srWant()) { if (live.sr) { live.sr.onend = null; try { live.sr.stop(); } catch (e) { /* */ } live.sr = null; } renderDb(); sendTally(true); return; }
+  if (live.sr) { if (msg) toast(msg); renderDb(); sendTally(true); return; }
+  const r = new SR(); live.sr = r;
+  r.lang = 'nl-NL'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 3;
+  r.onresult = (e) => {
+    let txt = '';
+    for (let k = e.resultIndex; k < e.results.length; k++) txt += ' ' + e.results[k][0].transcript;
+    /* ook de andere gissingen van de spraakherkenning meenemen: Limburgs wordt vaak net anders verstaan */
+    let alt = txt;
+    for (let k = e.resultIndex; k < e.results.length; k++) for (let a = 1; a < e.results[k].length; a++) alt += ' | ' + e.results[k][a].transcript;
+    txt = txt.toLowerCase().trim(); if (!txt) return;
+    live.heard = txt.slice(-60); live.heardT = Date.now(); renderDbHeard();
+    if (live.prVoice) prHear(txt, alt);
+    if (!DB_.listen) return;
+    /* alleen vooruit kijken (de volgende 3 onderdelen), zodat een woord van eerder hem niet terugzet */
+    for (let j = DB_.idx + 1; j <= Math.min(DRAAIBOEK.length - 1, DB_.idx + 3); j++) {
+      if (dbMatch(alt.toLowerCase(), dbWords(j))) { if (Date.now() - (live.dbHeardGo || 0) > 8000) { live.dbHeardGo = Date.now(); dbGo(j, 'gehoord'); } break; }
+    }
+  };
+  r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Microfoon niet toegestaan: sta hem toe om mee te luisteren'); live.sr = null; DB_.listen = false; live.prVoice = false; dbSave(); renderDb(); } };
+  r.onend = () => { if (live.sr === r && srWant()) setTimeout(() => { try { r.start(); } catch (e) { /* */ } }, 300); };
+  try { r.start(); if (msg) toast(msg); } catch (e) { /* */ }
+  renderDb(); sendTally(true);
+}
+/* wat er na de animatie van dit punt vanzelf komt (ingesteld bij 'Daarna automatisch'), bv. 'Aftellen 14.11 → Intro-film na 4 s' */
+function dbAuto(it) {
+  if (!it || !it.z) return '';
+  const r = zNextOf(it.z); if (!r || zIsHidden(r.next)) return '';
+  const sec = r.sec ?? ZNEXT_DEF[it.z] ?? 6, from = it.z === 'elfelf' ? ' na 14.11' : it.z === 'prins' && S.zaal.pman ? ' na punt 11' : '';
+  const ss = String(sec).replace('.', ',');
+  return `${zName(it.z)} → ${zName(r.next)} ${from ? `${ss} s${from}` : `na ${ss} s`}${r.sec == null ? ' (als hij klaar is)' : ''}`;
+}
+function dbTally() { const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1]; return { probe: live.probe ? `${live.probe.inf ? '∞ ' + cdFmt(Date.now() - live.probe.t0) : Math.round((Date.now() - live.probe.t0) / 1000) + ' s'} · ${live.probe.step}` : '', probeInf: !!live.probe?.inf, probeBad: live.probeRep && !live.probe ? live.probeRep.rep.filter((r) => !r[0]).map((r) => r[1]) : null, idx: DB_.idx, n: DRAAIBOEK.length, t: it.t, note: it.n, auto: dbAuto(it), next: nx ? nx.t : '', sk: showText(true), follow: DB_.follow, listen: !!(DB_.listen && live.sr), can: !!SR, heard: Date.now() - live.heardT < 8000 ? live.heard : '', list: DRAAIBOEK.map((x) => x.t), cue: (() => { const c = cueNext(); return c ? `${c.i + 1} ${c.name}${c.later ? ` (${c.item})` : ''}` : ''; })(), cueOn: !!(CUE && CUE.on) }; }
+/* klein balkje bovenin de regie */
+function renderDb() {
+  const el = $('#dbBar'); if (!el) return;
+  const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1];
+  if (live.probe) { el.innerHTML = `<span class="dbnow probe"><b>${live.probe.inf ? '∞ PROBEER ' + cdFmt(Date.now() - live.probe.t0) : 'PROBEER ' + Math.round((Date.now() - live.probe.t0) / 1000) + ' s'}</b> ${esc(live.probe.step)}</span><button data-db="probe" title="Stop de probeermodus">■</button>`; return; }
+  el.innerHTML = `<button data-db="prev" title="Vorige onderdeel">‹</button><span class="dbnow" title="${esc(it.n)}${dbAuto(it) ? ' · ⏭ ' + esc(dbAuto(it)) : ''}${nx ? ' · Hierna: ' + esc(nx.t) : ''}"><b>${DB_.idx + 1}/${DRAAIBOEK.length}</b> ${esc(it.t)}${dbAuto(it) ? `<em class="dbauto"> ⏭ ${esc(dbAuto(it).split(' → ')[1])}</em>` : ''}${nx ? `<i> → ${esc(nx.t)}</i>` : ''}</span><button data-db="next" title="Volgende onderdeel">›</button>${(() => { const c = cueNext(); return c ? `<span class="dbcue" title="Staat vanzelf klaar in preview${c.later ? ` (voor ${esc(c.item)})` : ''}">PVW ▸ ${esc(`${c.i + 1} ${c.name}`)}</span>` : ''; })()}<button data-db="mic" class="dbmic ${DB_.listen && live.sr ? 'on' : ''}" title="Meeluisteren: springt vanzelf door als hij een woord uit het draaiboek hoort">🎤</button><span class="dbheard" id="dbHeard"></span>`;
+  renderDbHeard();
+}
+function renderDbHeard() { const h = $('#dbHeard'); if (h) h.textContent = DB_.listen && live.sr && Date.now() - live.heardT < 6000 ? `“${live.heard.slice(-28)}”` : ''; }
+setInterval(() => { if (live.probe) renderDb(); else renderDbHeard(); }, 1000);
+$('#dbBar')?.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.db === 'prev') dbGo(DB_.idx - 1); else if (b.dataset.db === 'next') dbGo(DB_.idx + 1); else if (b.dataset.db === 'mic') dbListen(!(DB_.listen && live.sr)); else if (b.dataset.db === 'probe') probeer();
+});
+function dbCard() {
+  return `<div class="card" data-g="db"><h3>Draaiboek <span class="note" style="margin-left:auto">${DB_.idx + 1} van ${DRAAIBOEK.length}</span></h3>
+    <div class="row"><button class="sbtn big2" data-dbk="prev">◀ Vorige</button><button class="sbtn big2" data-dbk="next">Volgende ▶</button></div>
+    <div class="row"><button class="sbtn red ${live.probe ? 'on' : ''}" data-dbk="probe">${live.probe ? '■ Stop probeermodus' : '▶ Probeermodus (1 minuut)'}</button>${live.probe ? '' : '<button class="sbtn" data-dbk="probeinf" title="Blijft rondes draaien tot je stopt: om te zien of alles het urenlang volhoudt">∞ Oneindig</button>'}</div>
+    ${live.probeRep ? `<ul class="probe">${live.probeRep.rep.map(([g, t]) => `<li class="${g ? 'ok' : 'bad'}">${g ? '✓' : '✗'} ${esc(t)}</li>`).join('')}</ul><p class="note">${live.probeRep.inf ? `Oneindig: ${live.probeRep.rounds} ronde(s) · ${cdFmt(live.probeRep.secs * 1000)}` : `Probeer van ${new Date(live.probeRep.t).toLocaleTimeString('nl-NL', { hour12: false })}${live.probeRep.stopped ? ' (halverwege gestopt)' : ''} · ${live.probeRep.secs} s`}</p>` : '<p class="note">Probeermodus = alle ingangen, overgangen, graphics, het hele draaiboek met de zaal-tv en de noodknop één keer achter elkaar, in ongeveer een minuut. Gaat ook naar de tv\'s: doe het vóór de show. Daarna staat alles weer terug en zie je hier wat werkt.</p>'}
+    <div class="row"><button class="sbtn ${DB_.follow ? 'on' : ''}" data-dbk="follow">Zaal-tv loopt mee</button><button class="sbtn ${DB_.listen && live.sr ? 'on' : ''}" data-dbk="mic">🎤 Meeluisteren</button><button class="sbtn ${CUE.on ? 'on' : ''}" data-dbk="cue">Volgende beeld klaarzetten</button></div>
+    <ol class="steps dblist">${DRAAIBOEK.map((x, i) => `<li class="${i === DB_.idx ? 'on' : i < DB_.idx ? 'done' : ''}" data-dbi="${i}"><b>${esc(x.t)}</b><span>${esc(x.n)}</span>${cueHtml(i)}${i ? `<input class="dbw" data-dbw="${i}" type="text" maxlength="200" value="${esc(DB_OWN[i] || '')}" placeholder="Eigen woorden (komma ertussen) · hoort al: ${esc([...x.w, ...(DB_LIMB[x.t] || [])].slice(0, 5).join(', '))}…">` : ''}</li>`).join('')}</ol>
+    <p class="note">Tik een onderdeel om erheen te springen. <b>Zaal-tv loopt mee</b> = bij elk onderdeel start de bijpassende animatie (bij een act met de juiste plaats). <b>Meeluisteren</b> = de Mac luistert via de microfoon en springt vanzelf naar het volgende onderdeel als hij een woord hoort zoals de plaatsnaam (Valkenburg, Venlo, …), "flashmob" of "kluis". Hij kijkt alleen vooruit en verstaat ook Limburgs (Mestreech, Zittert, Valkeberg, kluus, aafsjeid, …). Hoort hij een woord niet goed? Kijk wat er bij 🎤 staat en zet dat bij <b>Eigen woorden</b>. <b>Volgende beeld klaarzetten</b> = kies per onderdeel met <b>+ beeld</b> welke beelden je na elkaar gebruikt (bv. 1 CAM › 2 CAM › 3 ZAAL-TV). Na elke CUT of AUTO staat het volgende beeld vanzelf in preview; na het laatste beeld van een onderdeel het eerste van het volgende.</p>
+  </div>`;
+}
+$('#keyForm').addEventListener('click', (e) => {
+  if (e.target.closest('select,input.dbw')) return;
+  const rm = e.target.closest('[data-cuerm]');
+  if (rm) { const [i, k] = rm.dataset.cuerm.split(':').map(Number); (CUE.list[i] || []).splice(k, 1); if (!(CUE.list[i] || []).length) delete CUE.list[i]; cueSave(); cueFrom(DB_.idx); renderKeysPane(); renderDb(); sendTally(true); return; }
+  const t = e.target.closest('[data-dbk],[data-dbi]'); if (!t) return;
+  const k = t.dataset.dbk;
+  if (t.dataset.dbi !== undefined) dbGo(+t.dataset.dbi, 'force');
+  else if (k === 'prev') dbGo(DB_.idx - 1); else if (k === 'next') dbGo(DB_.idx + 1);
+  else if (k === 'follow') { DB_.follow = !DB_.follow; dbSave(); renderKeysPane(); sendTally(true); }
+  else if (k === 'probe') { probeer(); setTimeout(renderKeysPane, 50); }
+  else if (k === 'probeinf') { probeer(true); setTimeout(renderKeysPane, 50); }
+  else if (k === 'mic') { dbListen(!(DB_.listen && live.sr)); renderKeysPane(); }
+  else if (k === 'cue') { ctlExtra('cue'); sendTally(true); }
+});
+$('#keyForm').addEventListener('change', (e) => {
+  const dw = e.target.closest('[data-dbw]');
+  if (dw) { const i = +dw.dataset.dbw, v = dw.value.trim().slice(0, 200); if (v) DB_OWN[i] = v; else delete DB_OWN[i]; try { localStorage.setItem('regiebank-dbwords', JSON.stringify(DB_OWN)); } catch (er) { /* */ } toast(`Woorden bewaard voor: ${DRAAIBOEK[i].t}`); return; }
+  const sel = e.target.closest('[data-cueadd]'); if (!sel || sel.value === '') return;
+  const i = +sel.dataset.cueadd, v = +sel.value;
+  if (!(i >= 0 && i < DRAAIBOEK.length) || !S.inputs[v]) return;
+  (CUE.list[i] = CUE.list[i] || []).push(v); if (CUE.list[i].length > 12) CUE.list[i].length = 12;
+  cueSave(); cueFrom(DB_.idx); renderKeysPane(); renderDb(); sendTally(true);
+});
+
+/* ================= probeermodus: in 1 minuut alles één keer laten zien en controleren ================= */
+async function probeer(inf) {
+  if (live.probe) { live.probe.stop = true; return; }
+  inf = inf === true || inf === 'inf';
+  if (live.recorder || live.whip) { toast('Stop eerst de opname/stream: de probeermodus gaat ook naar programma'); return; }
+  if (live.panic) panic();
+  const P = live.probe = { stop: false, t0: Date.now(), step: 'Start', fps: [], rep: [], inf, round: 0, agg: {}, errs: 0, mem0: performance.memory?.usedJSHeapSize || 0, slow: 0 };
+  const onErr = () => { P.errs++; };
+  window.addEventListener('error', onErr); window.addEventListener('unhandledrejection', onErr);
+  if (inf) { try { if (navigator.wakeLock && (!live.wake || live.wake.released)) live.wake = await navigator.wakeLock.request('screen'); } catch (e) { /* */ } }
+  const snap = { pgm: S.pgm, pvw: S.pvw, style: S.trans.style, rate: S.trans.rate, keys: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])), zscene: S.zaal.scene, zloc: S.zaal.loc, db: DB_.idx, follow: DB_.follow };
+  const wait = async (ms) => { const end = Date.now() + ms; while (Date.now() < end) { if (P.stop) throw new Error('stop'); P.fps.push(fpsReal); if (P.fps.length > 6000) P.fps.splice(0, 3000); await sleep(100); } };
+  const step = (s) => { P.step = (inf ? `Ronde ${P.round} · ` : '') + s; renderDb(); sendTally(true); };
+  const ok = (good, txt) => P.rep.push([good, txt]);
+  /* per ronde de resultaten optellen: welk punt ging hoe vaak mis */
+  const merge = () => { P.rep.forEach(([g, t]) => { const k = t.split(':')[0], a = P.agg[k] = P.agg[k] || { ok: 0, bad: 0, txt: t, badTxt: '' }; if (g) { a.ok++; if (!a.bad) a.txt = t; } else { a.bad++; a.badTxt = t; } }); P.rep = []; };
+  toast(inf ? 'Oneindige probeermodus: blijft rondes draaien tot je op ■ drukt' : 'Probeermodus: 1 minuut lang alles proberen (nog een keer drukken = stoppen)');
+  logEv(inf ? 'Oneindige probeermodus gestart' : 'Probeermodus gestart');
+  try {
+   do {
+    P.round++;
+    if (inf && P.round > 1) { const f = P.fps.slice(-300).filter((x) => x > 0), a = f.length ? f.reduce((s, x) => s + x, 0) / f.length : 0; if (P.round === 2) P.base = a; else if (a && P.base && a < P.base * 0.75) P.slow++; }
+    /* 1. alle ingangen met verschillende overgangen (± 18 s) */
+    const styles = ['mix', 'dip', 'wipe', 'push'];
+    S.trans.rate = 0.5;
+    for (let i = 0; i < N; i++) {
+      step(`Ingang ${i + 1} · ${S.inputs[i].name}`);
+      S.trans.style = styles[i % styles.length];
+      setPvw(i); auto(); await wait(2200);
+      const t = S.inputs[i].type, has = t === 'none' ? null : isMed(S.inputs[i]) ? !!srcReady(i) : true;
+      if (has !== null) ok(has, `Ingang ${i + 1} (${S.inputs[i].name}): ${has ? 'beeld' : 'geen beeld – ' + (live.src[i]?.status || 'controleer de bron')}`);
+    }
+    /* 2. graphics één voor één (± 11 s) */
+    for (const k of ['dsk1', 'dsk2', 'ticker', 'count', 'brb']) {
+      step(`Graphics · ${KEYER_NAMES[k]}`);
+      setKeyer(k, true); await wait(1500); setKeyer(k, false); await wait(600);
+    }
+    ok(!!live.logo?.naturalWidth || !S.dsk2.mediaId, S.dsk2.mediaId ? 'Logo: geladen' : 'Logo: watermerk Baeker Pottentaote (standaard)');
+    /* 3. zaal-tv op programma en het hele draaiboek door (± 25 s) */
+    const zi = zaalIn();
+    if (zi >= 0) { S.trans.style = 'mix'; setPvw(zi); auto(); }
+    DB_.follow = true;
+    for (let i = 0; i < DRAAIBOEK.length; i++) { step(`Draaiboek ${i + 1}/${DRAAIBOEK.length} · ${DRAAIBOEK[i].t}`); DB_.idx = -1; dbGo(i, 'force'); await wait(1150); }
+    ok(zi >= 0, zi >= 0 ? `Zaal-tv: op ingang ${zi + 1}` : 'Zaal-tv: geen ingang met Zaal-tv');
+    /* 4. noodknop (± 3 s) */
+    step('Noodknop'); panic(); await wait(1800); panic(); await wait(800);
+    merge();
+    if (inf) { step('Pauze tussen rondes'); await wait(1500); }
+   } while (inf && !P.stop);
+  } catch (e) { if (e.message !== 'stop') { console.warn(e); P.errs++; } }
+  window.removeEventListener('error', onErr); window.removeEventListener('unhandledrejection', onErr);
+  merge();
+  /* alles terug zoals het was */
+  if (live.panic) panic();
+  stopSting(); S.prog = 0; S.auto = false;
+  KEYERS.forEach((k) => { if (S[k].on !== snap.keys[k]) setKeyer(k, snap.keys[k]); });
+  Object.assign(S.trans, { style: snap.style, rate: snap.rate });
+  DB_.idx = snap.db; DB_.follow = snap.follow; dbSave();
+  S.zaal.loc = snap.zloc; zActSync(); if (S.zaal.scene !== snap.zscene) zaalGo(snap.zscene);
+  S.pvw = snap.pvw; setPgm(snap.pgm);
+  const outs = (live.outs || []).filter((o) => !o.win.closed);
+  const f = P.fps.filter((x) => x > 0), avg = f.length ? Math.round(f.reduce((s, x) => s + x, 0) / f.length) : 0, min = f.length ? Math.min(...f) : 0;
+  ok(avg >= S.fps * 0.8, `Snelheid: gemiddeld ${avg} van ${S.fps} beelden/s (laagste ${min})${avg < S.fps * 0.8 ? ' – zet de tv op 1080p of de lichte modus aan' : ''}`);
+  ok(outs.some((o) => !o.mv && !o.zaal), outs.some((o) => !o.mv && !o.zaal) ? 'Tv-venster (programma): open' : 'Tv-venster (programma): niet open (knop Tv-venster)');
+  ok(outs.some((o) => o.zaal), outs.some((o) => o.zaal) ? 'Zaal-tv-venster: open' : 'Zaal-tv-venster: niet open (Graphics › Zaal-tv › Zaal-tv venster)');
+  ok(!!SR, SR ? 'Meeluisteren: kan in deze browser' : 'Meeluisteren: niet in deze browser');
+  merge();
+  const rounds = P.round, done = P.stop ? Math.max(0, rounds - 1) : rounds;
+  const rep = Object.entries(P.agg).map(([k, a]) => a.bad ? [false, inf && a.ok + a.bad > 1 ? `${a.badTxt} (${a.bad}× mis van ${a.ok + a.bad})` : a.badTxt] : [true, a.txt]);
+  if (inf) {
+    rep.push([!P.errs, P.errs ? `Fouten in het programma: ${P.errs}× (open de console)` : 'Geen fouten in het programma']);
+    const mem = performance.memory?.usedJSHeapSize || 0, grow = P.mem0 && mem ? Math.round((mem - P.mem0) / 1048576) : null;
+    if (grow !== null) rep.push([grow < 300, `Geheugen: ${grow >= 0 ? '+' : ''}${grow} MB na ${cdFmt(Date.now() - P.t0)}${grow >= 300 ? ' – herstart de regie voor de show' : ''}`]);
+    rep.push([!P.slow, P.slow ? `Werd trager dan in het begin (${P.slow} ronde(s))` : 'Bleef de hele tijd even snel als in het begin']);
+  }
+  const secs = Math.round((Date.now() - P.t0) / 1000);
+  live.probeRep = { t: Date.now(), stopped: P.stop && !inf, secs, rep, inf, rounds: done };
+  live.probe = null;
+  const bad = P.rep.filter((r) => !r[0]).length;
+  if (inf) toast(bad ? `Oneindige probeermodus gestopt na ${done} ronde(s): ${bad} punt(en) om na te kijken` : `Oneindige probeermodus gestopt na ${done} ronde(s): alles bleef werken ✓`);
+  else toast(P.stop ? 'Probeermodus gestopt: alles staat weer terug' : bad ? `Probeermodus klaar: ${bad} punt(en) om na te kijken (Graphics › Draaiboek)` : 'Probeermodus klaar: alles werkt ✓');
+  logEv(inf ? `Oneindige probeermodus gestopt (${done} rondes, ${secs} s, ${bad} aandachtspunten)` : `Probeermodus ${P.stop ? 'gestopt' : 'klaar'} (${secs} s, ${bad} aandachtspunten)`);
+  renderDb(); renderAll(); updateTbar(); sendTally(true); save();
+}
+
+/* ================= start ================= */
+load();
+/* nieuwe indeling (eenmalig, ook voor bewaarde regies): 3 = intro-film, 7 = testbeeld, 8 = klok */
+(function layout2() {
+  try {
+    if (localStorage.getItem('regiebank-layout2')) return;
+    const I = S.inputs, blank = (i) => I[i].type === 'none';
+    if (I[2].type === 'bars' && blank(6)) { Object.assign(I[6], { type: 'bars', name: 'Bars' }); Object.assign(I[2], { type: 'none', name: 'In 3' }); if (S.pgm === 2) S.pgm = 6; if (S.pvw === 2) S.pvw = 6; }
+    if (I[3].type === 'demo' && blank(7)) { Object.assign(I[7], { type: 'demo', name: 'Klok' }); Object.assign(I[3], { type: 'none', name: 'In 4' }); if (S.pgm === 3) S.pgm = 7; if (S.pvw === 3) S.pvw = 7; }
+    if (blank(2)) Object.assign(I[2], { type: 'video', name: 'INTRO', loop: true, startOnAir: false, mediaId: '' });
+    localStorage.setItem('regiebank-layout2', '1'); save();
+  } catch (e) { /* */ }
+})();
+/* intro gewoon laten doorspelen (op verzoek): niet wachten tot live, wel herhalen (eenmalig) */
+(function introPlay() {
+  try { if (localStorage.getItem('regiebank-introplay')) return; const I = S.inputs[2]; if (I.name === 'INTRO') { I.startOnAir = false; I.loop = true; } localStorage.setItem('regiebank-introplay', '1'); save(); } catch (e) { /* */ }
+})();
+/* intro (vierkant) passend tonen in plaats van afsnijden (eenmalig) */
+(function introFit() {
+  try { if (localStorage.getItem('regiebank-introfit')) return; const I = S.inputs[2]; if (I.name === 'INTRO' && I.fit === 'cover') I.fit = 'contain'; localStorage.setItem('regiebank-introfit', '1'); save(); } catch (e) { /* */ }
+})();
+/* zaal-tv als vaste ingang 3 (eenmalig): de animaties staan daar altijd aan, de losse ZAAL-knop bij graphics is weg */
+(function zaalIn3() {
+  try {
+    if (localStorage.getItem('regiebank-zaal3')) return;
+    const I = S.inputs[2];
+    if (!S.inputs.some((x) => x.type === 'zaal')) Object.assign(I, { type: 'zaal', name: 'ZAAL-TV', mediaId: '', list: [] });
+    S.zaal.on = false; S.zaal.a = 0;
+    localStorage.setItem('regiebank-zaal3', '1'); save();
+  } catch (e) { /* */ }
+})();
+/* snel én scherp (eenmalig): replay-geheugen uit, 1080p, lichte modus uit (de zware delen zijn nu weg; wordt het toch te zwaar, dan springt de lichte modus vanzelf weer aan) */
+(function perf3() {
+  try { if (localStorage.getItem('regiebank-perf3')) return; S.replay.on = false; if (S.res === '720') S.res = '1080'; S.lite = false; perfWarned = false; localStorage.setItem('regiebank-perf3', '1'); save(); } catch (e) { /* */ }
+})();
+/* zaal-tv in het Limburgs (eenmalig): oude standaardteksten omzetten */
+(function limb1() {
+  try {
+    if (localStorage.getItem('regiebank-limb1')) return; const z = S.zaal;
+    const M = { tl: ['Even later…', 'Efkes later…'], text: ['Bedankt vrijwilligers!', 'Merci vriewilligers!'], post: ['En de best verklede jongen of meisje is…', 'En ’t bès verkleide kindj is…'], mtitle: ['Applausmeter', 'Klappemeter'] };
+    for (const k in M) if (z[k] === M[k][0]) z[k] = M[k][1];
+    localStorage.setItem('regiebank-limb1', '1'); save();
+  } catch (e) { /* */ }
+})();
+/* spelling volgens de redactie (Jorg): oude standaardteksten bijwerken, eigen teksten blijven staan */
+(function limb2() {
+  try {
+    if (localStorage.getItem('regiebank-limb2')) return; const z = S.zaal;
+    const M = { brief: ['Vastelaovend wordt afgeschaft!', 'Vastelaovend wurd aafgesjaf!'], text: ['Merci vriewilligers!', 'Bedank alle vriewilligers van de jeugzitting'], csub: ['Ministerie van Vastelaovend-zaken · Den Haag', 'Ministerie Vastelaoves Zaake · Den Haag'] };
+    for (const k in M) if (z[k] === M[k][0]) z[k] = M[k][1];
+    localStorage.setItem('regiebank-limb2', '1'); save();
+  } catch (e) { /* */ }
+})();
+(function limb3() {
+  try { if (localStorage.getItem('regiebank-limb3')) return; if (S.zaal.nieuws === 'Brief uit Den Haag: Vastelaovend in gevaar!') S.zaal.nieuws = 'Breef oet Den Haag: Vastelaovend in gevaar!'; localStorage.setItem('regiebank-limb3', '1'); save(); } catch (e) { /* */ }
+})();
+/* ================= startcontrole ================= */
+try { navigator.getBattery?.().then((b) => { live.batt = b; }).catch(() => {}); } catch (e) { /* */ }
+function storeCheck() { try { navigator.storage?.estimate?.().then((e) => { live.store = Math.max(0, (e.quota || 0) - (e.usage || 0)); }).catch(() => {}); } catch (e) { /* */ } }
+storeCheck();
+function checks() {
+  const C = [], add = (st, t, d, a) => C.push({ st, t, d, a });
+  const inName = (i) => `${i + 1} ${S.inputs[i].name || ''}`.trim();
+  add(live.pin ? 'ok' : 'warn', 'Code op regie en iPad', live.pin ? 'Aan: openen, ontgrendelen en iPad koppelen gaan met je code' : 'Nog geen code ingesteld', [live.pin ? 'Wijzigen' : 'Instellen', 'pin']);
+  add(saveOk ? 'ok' : 'bad', 'Instellingen opgeslagen', saveOk ? 'Alles staat veilig in deze browser' : 'Opslaan lukt niet (browseropslag vol of geblokkeerd)');
+  if (live.batt) { const pc = Math.round(live.batt.level * 100); add(live.batt.charging ? 'ok' : pc < 50 ? 'bad' : 'warn', 'Mac aan de lader', live.batt.charging || pc >= 100 ? `Aan de lader (${pc}%)` : `Op de accu: ${pc}%. Steek de lader erin`); }
+  const awake = !!(live.wake && !live.wake.released);
+  add(awake ? 'ok' : 'warn', 'Mac blijft wakker', awake ? 'Scherm en Mac gaan niet in slaap' : 'Nog niet actief', awake ? null : ['Aanzetten', 'wake']);
+  const outs = (live.outs || []).filter((o) => !o.win.closed && !o.mv && !o.zaal), tvs = Object.keys(live.tvs || {}).length, ext = window.screen.isExtended;
+  const os = outs[0] ? outStatus(outs[0]) : null, osBad = os && (!os.fs || os.other === false);
+  add(outs.length || tvs ? (osBad ? 'warn' : 'ok') : 'bad', 'Tv-uitgang', outs.length ? `Tv-venster ${os.other === false ? 'staat nog op dit scherm' : os.other ? 'staat op de tv' : 'open'}${os.fs ? ', schermvullend' : ', nog niet schermvullend (klik erin)'}${tvs ? ` + ${tvs} draadloze tv` : ''}` : tvs ? `${tvs} draadloze tv verbonden` : ext === false ? 'Geen tv-venster en geen tweede scherm gevonden' : 'Nog geen tv-venster open', outs.length || tvs ? null : ['Tv-venster openen', 'win']);
+  const list = (types) => S.inputs.map((x, i) => i).filter((i) => types.includes(S.inputs[i].type));
+  const cams = list(['camera', 'remote', 'screen']), coff = cams.filter((i) => !srcReady(i));
+  add(!cams.length ? 'warn' : coff.length ? (coff.length === cams.length ? 'bad' : 'warn') : 'ok', "Camera's", !cams.length ? 'Geen camera-ingangen ingesteld' : coff.length ? `Geen beeld: ${coff.map(inName).join(', ')}` : `${cams.length} ${cams.length === 1 ? 'camera geeft' : "camera's geven"} beeld`, coff.length || !cams.length ? ['Ingangen', 'inputs'] : null);
+  const med = list(['video', 'image', 'playlist']), moff = med.filter((i) => !srcReady(i));
+  if (med.length) add(moff.length ? 'warn' : 'ok', "Video's en beelden", moff.length ? `Niet geladen: ${moff.map(inName).join(', ')}` : `${med.length} klaar`, moff.length ? ['Ingangen', 'inputs'] : null);
+  const zi = S.inputs.findIndex((x) => x.type === 'zaal');
+  add(zi >= 0 ? 'ok' : 'bad', 'Zaal-tv', zi >= 0 ? `Op ingang ${zi + 1} (${S.zaal.scene})` : 'Geen zaal-tv-ingang', zi >= 0 ? null : ['Ingangen', 'inputs']);
+  const mic = S.audio.mic;
+  add(mic.on && !mic.mute ? 'ok' : 'warn', 'Microfoon', mic.on ? (mic.mute ? 'Staat aan maar is gedempt' : 'Aan') : 'Staat uit', mic.on && !mic.mute ? null : ['Audio', 'audio']);
+  add(live.recorder ? 'ok' : window.MediaRecorder ? 'ok' : 'bad', 'Opnemen', live.recorder ? 'Opname loopt' : window.MediaRecorder ? 'Klaar: druk op REC (of R) bij de start' : 'Opnemen kan niet in deze browser');
+  if (live.store != null) { const gb = live.store / 1e9; add(gb > 10 ? 'ok' : gb > 3 ? 'warn' : 'bad', 'Opslagruimte', `± ${gb >= 10 ? Math.round(gb) : gb.toFixed(1)} GB vrij voor opnames`); }
+  const pad = Date.now() - (live.ctlLast || 0) < 15000;
+  add(pad ? 'ok' : 'warn', 'iPad', pad ? (lnOpenCount() ? 'Verbonden · rechtstreeks over de wifi (werkt ook zonder internet)' : 'Verbonden via internet') : 'Niet verbonden (of nog niet herladen)', pad ? null : ['iPad koppelen', 'pad']);
+  const net = netLast === 'online' && navigator.onLine;
+  add(net ? 'ok' : 'warn', 'Netwerk', net ? 'Online (nodig voor iPhones en iPad)' : "Geen netwerk: kabels en opnemen werken wel, iPhones en iPad niet");
+  const pe = $('#perfSt'), pc = pe?.className || '';
+  add(pc.includes('bad') ? 'bad' : pc.includes('warn') ? 'warn' : 'ok', 'Snelheid', pe?.textContent || '');
+  add(live.test ? 'warn' : 'ok', 'Testbeeld en toon', live.test ? 'Staat nu op programma, met piep. Zet uit voor de show' : 'Kleurenbalk met piep: stel vooraf tv/beamer (randen, scherpte, kleur) en het geluid af', live.test ? ['Testbeeld uit', 'test'] : ['Testbeeld + toon', 'test']);
+  add(live.panic || S.ftb.on ? 'bad' : 'ok', 'Noodknop en zwart', live.panic ? 'De noodknop staat aan' : S.ftb.on ? 'Het beeld staat op zwart (FTB)' : 'Allebei uit', live.panic ? ['Terug naar de show', 'panic'] : S.ftb.on ? ['Zwart uit', 'ftb'] : null);
+  add(DB_.idx === 0 ? 'ok' : 'warn', 'Draaiboek', DB_.idx === 0 ? 'Staat op het begin' : `Staat op stap ${DB_.idx + 1}: ${DRAAIBOEK[DB_.idx].t}`, DB_.idx === 0 ? null : ['Naar het begin', 'db0']);
+  const pr = live.probeRep, prBad = pr ? pr.rep.filter((r) => !r[0]).length : 0;
+  add(pr && !prBad && !pr.stopped ? 'ok' : 'warn', 'Proefdraai', !pr ? 'Nog niet gedaan (1 minuut)' : prBad ? `${prBad} punt(en) mislukt` : pr.stopped ? 'Afgebroken' : `Gelukt om ${hhmm(pr.t)}`, pr && !prBad && !pr.stopped ? null : ['Probeermodus', 'probe']);
+  return C;
+}
+function chkSummary(C) {
+  const bad = C.filter((c) => c.st === 'bad').length, warn = C.filter((c) => c.st === 'warn').length;
+  return { st: bad ? 'bad' : warn ? 'warn' : 'ok', bad, warn, txt: bad ? `${bad} ${bad > 1 ? 'PROBLEMEN' : 'PROBLEEM'}${warn ? ` · ${warn} LET OP` : ''}` : warn ? `${warn} LET OP` : 'ALLES KLAAR' };
+}
+let chkLast = '';
+function renderChk() {
+  const C = checks(), sm = chkSummary(C);
+  const h = C.map((c, k) => `<li class="${c.st}"><i>${c.st === 'ok' ? '✓' : '!'}</i><b>${esc(c.t)}</b><span>${esc(c.d)}</span>${c.a ? `<button data-chk="${c.a[1]}">${esc(c.a[0])}</button>` : '<em></em>'}</li>`).join('');
+  if (h !== chkLast) { $('#chkList').innerHTML = h; chkLast = h; }
+  const s2 = $('#chkSum'); s2.textContent = sm.txt; s2.className = `chksum ${sm.st}`;
+  const r = showText(); $('#chkShowTxt').textContent = r ? showText(true) : 'Nog niet begonnen';
+}
+function chkBadge() {
+  const sm = chkSummary(checks()), b = $('#chkBtn');
+  b.className = `tbtn chk ${sm.st}`; b.textContent = sm.st === 'ok' ? '✓ KLAAR' : sm.bad ? `CHECK · ${sm.bad}` : `CHECK · ${sm.warn}`;
+  b.title = `Startcontrole: ${sm.txt.toLowerCase()}. Klik voor details.`;
+}
+function openChk(on) {
+  $('#chk').hidden = !on;
+  if (on) { storeCheck(); chkLast = ''; $('#chkEnd').value = SHOW.end || ''; $('#chkTgt').value = S.zaal.tgt || ''; $('#chkDoors').value = SHOW.doors ?? 30; renderChk(); renderStest(); }
+}
+$('#chkBtn').addEventListener('click', () => openChk(true));
+$('#showClk').addEventListener('click', () => openChk(true));
+$('#chkClose').addEventListener('click', () => openChk(false));
+$('#chk').addEventListener('click', (e) => {
+  if (e.target.id === 'chk') { openChk(false); return; }
+  const k = e.target.closest('[data-chk]')?.dataset.chk; if (!k) return;
+  const tab = (t) => { $(`.tab[data-tab="${t}"]`)?.click(); openChk(false); };
+  if (k === 'wake') keepAwake().then(() => renderChk());
+  else if (k === 'win') openWin();
+  else if (k === 'inputs') tab('inputs');
+  else if (k === 'audio') tab('audio');
+  else if (k === 'pad') { openChk(false); showPadHint(true); }
+  else if (k === 'db0') dbGo(0, 'force');
+  else if (k === 'panic') panic();
+  else if (k === 'ftb') { if (S.ftb.on) act('ftb'); }
+  else if (k === 'probe') { openChk(false); probeer(); }
+  else if (k === 'test') testCard(!live.test);
+  else if (k === 'pin') { openChk(false); fourEyes('Code van de regie wijzigen', () => pinAsk('Huidige code', 'Eerst je huidige code, daarna kies je een nieuwe.', () => pinSet(null))); }
+  setTimeout(renderChk, 300);
+});
+$('#chkEnd').addEventListener('change', (e) => { const v = e.target.value.trim().replace(':', '.'); SHOW.end = /^\d{1,2}\.\d{2}$/.test(v) ? v : ''; e.target.value = SHOW.end; showSave(); showTick(); });
+$('#chkTgt').addEventListener('change', (e) => { const v = e.target.value.trim().replace('.', ':'); if (/^\d{1,2}:\d{2}$/.test(v)) { S.zaal.tgt = v; save(); if (paneOn('keys')) renderKeysPane(); } e.target.value = S.zaal.tgt || ''; showLastHtml = ''; showTick(); sendTally(true); });
+$('#chkDoors').addEventListener('change', (e) => { ctlExtra('doors', e.target.value); e.target.value = SHOW.doors; sendTally(true); });
+$('#chkStart').addEventListener('click', () => { SHOW.start = Date.now(); SHOW.marks = { [DB_.idx]: SHOW.start }; showSave(); showTick(); renderChk(); });
+/* Esc sluit eerst dit venster (en zet dan niet per ongeluk de noodknop aan) */
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#chk').hidden) { e.preventDefault(); e.stopImmediatePropagation(); openChk(false); } }, true);
+setInterval(chkBadge, 2000);
+
+
+/* ================= wat staat er op de tv: mini-monitor van de echte uitgangen ================= */
+function outStatus(o) {
+  const w = o.win; let fs = false, other = null;
+  try { fs = !!(w.document.fullscreenElement || w.document.webkitFullscreenElement); } catch (e) { /* */ }
+  try { const sx = w.screenX + w.outerWidth / 2, L = window.screen.availLeft ?? 0; other = sx < L || sx > L + window.screen.width; } catch (e) { /* */ }
+  return { fs, other, label: o.zaal ? 'ZAAL-TV' : o.mv ? 'MULTIVIEW' : 'TV-BEELD' };
+}
+function renderOutMon() {
+  const box = $('#outMon'); if (!box) return;
+  const outs = (live.outs || []).filter((o) => !o.win.closed);
+  if (!outs.length) { if (!box.hidden) { box.hidden = true; box.innerHTML = ''; } return; }
+  box.hidden = false;
+  if (box.childElementCount !== outs.length) {
+    box.innerHTML = outs.map((o, k) => `<div class="om" data-om="${k}" title="Dit staat nu echt in het uitgangsvenster. Klik om dat venster naar voren te halen."><canvas width="192" height="108"></canvas><span></span></div>`).join('');
+  }
+  outs.forEach((o, k) => {
+    const d = box.children[k]; if (!d) return;
+    const cv = d.querySelector('canvas'), g = cv.getContext('2d');
+    try { const c = o.win.document.getElementById('c'); if (c && c.width) g.drawImage(c, 0, 0, cv.width, cv.height); } catch (e) { g.fillStyle = '#300'; g.fillRect(0, 0, cv.width, cv.height); }
+    const st = outStatus(o), sp = d.querySelector('span');
+    const bad = !st.fs || st.other === false;
+    const t = `${st.label} · ${st.other === false ? 'OP DIT SCHERM' : st.other ? 'OP DE TV' : ''}${st.fs ? ' · VOL' : ' · NIET VOL'}`;
+    if (sp.textContent !== t) sp.textContent = t;
+    d.classList.toggle('warn', bad);
+  });
+}
+setInterval(renderOutMon, 500);
+document.addEventListener('click', (e) => {
+  const om = e.target.closest?.('[data-om]'); if (!om) return;
+  const o = (live.outs || []).filter((x) => !x.win.closed)[+om.dataset.om]; try { o?.win.focus(); } catch (er) { /* */ }
+});
+
+/* ================= vergrendelen tegen per ongeluk klikken ================= */
+function setLock(on) {
+  live.locked = on; document.body.classList.toggle('locked', on);
+  const b = $('#lockBtn'); b.textContent = on ? '🔒 OP SLOT' : '🔓'; b.classList.toggle('on', on);
+  b.title = on ? (live.pin ? 'Regie staat op slot. Klik hier en tik de code om te ontgrendelen. De noodknop en de iPad werken gewoon.' : 'Regie staat op slot. Houd deze knop 1 seconde ingedrukt om te ontgrendelen. De noodknop en de iPad werken gewoon.') : 'Regie op slot zetten (tegen per ongeluk klikken)';
+  $('#lockOv').hidden = !on;
+}
+{
+  const b = $('#lockBtn'); let holdT = 0;
+  const cancel = () => { clearTimeout(holdT); b.classList.remove('hold'); };
+  b.addEventListener('pointerdown', (e) => {
+    if (!live.locked || live.pin) return;
+    e.preventDefault(); b.classList.add('hold');
+    holdT = setTimeout(() => { b.classList.remove('hold'); setLock(false); b.dataset.just = '1'; setTimeout(() => { delete b.dataset.just; }, 600); toast('Regie ontgrendeld'); }, 1000);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, cancel));
+  b.addEventListener('click', () => { if (live.locked && live.pin) { pinAsk('Regie ontgrendelen', 'Tik de code om de regie van het slot te halen.', () => { setLock(false); toast('Regie ontgrendeld'); }); return; } if (!live.locked && !b.dataset.just) { setLock(true); toast(live.pin ? 'Regie op slot. Ontgrendelen: klik op 🔒 en tik de code' : 'Regie op slot. Ontgrendelen: houd 🔒 1 seconde ingedrukt'); } });
+  let lastWarn = 0;
+  const warn = () => { if (Date.now() - lastWarn > 2500) { lastWarn = Date.now(); toast(live.pin ? 'Regie staat op slot: klik op 🔒 en tik de code' : 'Regie staat op slot: houd 🔒 1 seconde ingedrukt om te ontgrendelen'); } };
+  $('#lockOv').addEventListener('pointerdown', (e) => { e.preventDefault(); warn(); });
+  window.addEventListener('keydown', (e) => {
+    if (!live.locked || e.key === 'Escape' || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+    if (!$('#chk').hidden || !$('#ask').hidden || window.RBPin?.open()) return;
+    e.preventDefault(); e.stopImmediatePropagation(); warn();
+  }, true);
+}
+
+/* ================= werkt het zonder internet? ================= */
+async function offlineReport() {
+  const R = [], add = (st, t, d) => R.push({ st, t, d });
+  let core = [], have = 0, fonts = 0;
+  try {
+    const txt = await (await fetch('sw.js', { cache: 'no-store' })).text(), m = /const CORE = \[([\s\S]*?)\];/.exec(txt);
+    core = m ? [...m[1].matchAll(/'([^']+)'/g)].map((x) => new URL(x[1], location.href).href) : [];
+    const cn = (/const CACHE = '([^']+)'/.exec(txt) || [])[1], c = cn && await caches.open(cn);
+    if (c) { for (const u of core) if (await c.match(u, { ignoreVary: true })) have++; fonts = (await c.keys()).filter((r) => /fonts\.gstatic\.com/.test(r.url)).length; }
+  } catch (e) { /* */ }
+  const sw = !!navigator.serviceWorker?.controller;
+  add(sw && core.length && have === core.length ? 'ok' : sw && have >= core.length - 2 ? 'warn' : 'bad', 'Regie start zonder internet', !sw ? 'Offline-opslag nog niet actief: herlaad de regie één keer' : `${have} van ${core.length} bestanden staan op deze Mac`);
+  add(fonts ? 'ok' : 'warn', 'Lettertypes', fonts ? 'Opgeslagen op deze Mac' : 'Nog niet opgeslagen: herlaad de regie één keer met internet');
+  add('ok', 'Werkt altijd zonder internet', 'Kabel-camera\'s, tv-uitgang (HDMI), zaal-tv, animaties, opnemen, draaiboek, noodknop, video\'s en de intro');
+  add('warn', 'iPhone-camera\'s en iPad', 'Hebben internet nodig om te verbinden. Al verbonden? Dan blijven ze meestal werken zolang de wifi in de zaal aan blijft. Koppel ze dus vóór de show');
+  add('warn', 'Draaiboek-meeluisteren', 'De spraakherkenning van Chrome heeft internet nodig; zonder internet gewoon met › of de iPad verder');
+  if (S.stream?.url) add('bad', 'Livestream', 'Stopt zonder internet; de opname op de Mac loopt gewoon door');
+  return R;
+}
+$('#chkOffBtn').addEventListener('click', async () => {
+  const b = $('#chkOffBtn'); b.disabled = true; b.textContent = 'Bezig met testen…';
+  const R = await offlineReport();
+  $('#chkOff').innerHTML = R.map((c) => `<li class="${c.st}"><i>${c.st === 'ok' ? '✓' : '!'}</i><b>${esc(c.t)}</b><span>${esc(c.d)}</span><em></em></li>`).join('');
+  b.disabled = false; b.textContent = 'Opnieuw testen';
+});
+
+/* ================= donkere regiestand ================= */
+function setDark(on) { document.body.classList.toggle('dark', on); $('#darkBtn').classList.toggle('on', on); try { localStorage.setItem('regiebank-dark', on ? '1' : ''); } catch (e) { /* */ } }
+$('#darkBtn').addEventListener('click', () => { const on = !document.body.classList.contains('dark'); setDark(on); toast(on ? 'Donkere regiestand aan' : 'Donkere regiestand uit'); });
+try { setDark(!!localStorage.getItem('regiebank-dark')); } catch (e) { /* */ }
+
+/* ================= gevaarlijke knoppen: even vasthouden ================= */
+function dangerNeed(a) { return a === 'ftb' ? !S.ftb.on : a === 'rec' ? !!live.recorder : a === 'showreset' ? !!SHOW.start : false; }
+const DANGER_TXT = { ftb: 'ALLES ZWART', rec: 'OPNAME STOPPEN', showreset: 'SHOWKLOK WISSEN' };
+function holdify(el, a, run, ms = 700) {
+  if (!el) return;
+  let t = 0, done = false;
+  const stop = () => { clearTimeout(t); el.classList.remove('holding'); };
+  el.addEventListener('pointerdown', () => {
+    done = false; if (!dangerNeed(a)) return;
+    el.style.setProperty('--hold', ms + 'ms'); el.classList.add('holding');
+    t = setTimeout(() => { done = true; stop(); run(); }, ms);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => el.addEventListener(ev, stop));
+  el.addEventListener('click', (e) => {
+    if (done) { done = false; return; }
+    if (!dangerNeed(a)) { run(); return; }
+    toast(`${DANGER_TXT[a]}: houd de knop even ingedrukt (veiligheid)`);
+  });
+}
+holdify($('#ftbBtn'), 'ftb', () => act('ftb'));
+holdify($('#recBtn'), 'rec', () => act('rec'));
+holdify($('#chkReset'), 'showreset', () => fourEyes('Showklok wissen', () => { SHOW.start = 0; SHOW.marks = {}; showSave(); showLastHtml = ''; showTick(); renderChk(); toast('Showklok gewist'); }));
+/* via het toetsenbord: twee keer drukken */
+function kbTwice(a) {
+  if (!dangerNeed(a)) return true;
+  if (live.kb2 === a && Date.now() - live.kb2t < 1500) { live.kb2 = ''; return true; }
+  live.kb2 = a; live.kb2t = Date.now(); toast(`${DANGER_TXT[a]}? Druk nog een keer om te bevestigen`); return false;
+}
+
+/* ================= zoeken (⌘K of /) ================= */
+const SR_ = { open: false, sel: 0, list: [] };
+function srcItems() {
+  const L = [], add = (g, t, run, hint = '') => L.push({ g, t, run, hint });
+  S.inputs.forEach((x, i) => add('Ingang', `${i + 1} ${x.name}`, (sh) => act(sh ? 'pgm' : 'pvw', i), '↵ preview · ⇧↵ programma'));
+  [['bars', 'Testbeeld (BARS)'], ['black', 'Zwart (BLK)'], ['ss', 'SuperSource'], ['rpl', 'Replay']].forEach(([v, n]) => add('Ingang', n, (sh) => act(sh ? 'pgm' : 'pvw', v), '↵ preview · ⇧↵ programma'));
+  DRAAIBOEK.forEach((d, k) => add('Draaiboek', `${k + 1}. ${d.t}`, () => dbGo(k, 'force'), d.n || ''));
+  (window.ZaalAnim?.SCENES || []).forEach(([k, n]) => add('Zaal-tv', n, () => zaalGo(k), 'start op de zaal-tv'));
+  [['key', 'Key 1'], ['dsk1', 'Naambalk'], ['dsk2', 'Logo'], ['ticker', 'Lichtkrant / tekst'], ['pres', 'Dia / presentatie'], ['count', 'Aftelklok'], ['brb', 'Pauzescherm']].forEach(([k, n]) => add('Graphics', n, () => act(S[k].on ? 'off' : 'on', k), S[k].on ? 'staat AAN · ↵ uit' : '↵ aan'));
+  (S.dsk1.people || []).forEach((p, i) => add('Presentator', `${p.name || '(leeg)'}${p.sub ? ' · ' + p.sub : ''}`, (sh) => { act('person', i); if (sh && !S.dsk1.on) act('on', 'dsk1'); }, '↵ kiezen · ⇧↵ meteen live'));
+  S.macros.forEach((m, i) => { if (m.steps.length) add('Macro', `M${i + 1} ${m.name}`, () => runMacro(i)); });
+  scenes.forEach((s) => add('Scène', s.name, () => act('scene', s.name)));
+  [['inputs', 'Ingangen'], ['audio', 'Audio'], ['keys', 'Graphics'], ['macros', "Macro's"], ['scenes', 'Scènes'], ['dir', 'Regie'], ['out', 'Uitvoer'], ['kb', 'Toetsen']].forEach(([t, n]) => add('Tabblad', n, () => $(`.tab[data-tab="${t}"]`)?.click()));
+  add('Regie', 'Startcontrole (CHECK)', () => openChk(true));
+  add('Regie', 'Tv-venster openen', () => openWin());
+  add('Regie', 'Testbeeld + piep', () => testCard(!live.test));
+  add('Regie', 'Donkere regiestand', () => setDark(!document.body.classList.contains('dark')));
+  add('Regie', 'Regie op slot', () => setLock(true));
+  add('Regie', 'NOODKNOP: logo op alles', () => act('panic'));
+  add('Regie', 'Aftelklok start', () => { countStart(); sendTally(true); });
+  add('Regie', 'Aftelklok pauze', () => { countPause(); sendTally(true); });
+  return L;
+}
+const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function srFilter() {
+  const q = norm($('#srIn').value).split(/\s+/).filter(Boolean), all = srcItems();
+  SR_.list = (q.length ? all.filter((it) => { const h = norm(it.g + ' ' + it.t); return q.every((w) => h.includes(w)); }) : all).slice(0, 40);
+  SR_.sel = Math.min(SR_.sel, Math.max(0, SR_.list.length - 1));
+  $('#srList').innerHTML = SR_.list.length ? SR_.list.map((it, k) => `<li data-k="${k}" class="${k === SR_.sel ? 'sel' : ''}"><i>${esc(it.g)}</i><b>${esc(it.t)}</b><span>${esc(it.hint)}</span></li>`).join('') : '<li class="none">Niets gevonden</li>';
+  $('#srList .sel')?.scrollIntoView({ block: 'nearest' });
+}
+function srOpen(on) {
+  SR_.open = on; $('#sr').hidden = !on;
+  if (on) { $('#srIn').value = ''; SR_.sel = 0; srFilter(); setTimeout(() => $('#srIn').focus(), 0); } else $('#srIn').blur();
+}
+function srRun(k, sh) { const it = SR_.list[k]; if (!it) return; srOpen(false); it.run(sh); toast(`${it.g}: ${it.t}`); sendTally(true); }
+$('#srBtn').addEventListener('click', () => srOpen(true));
+$('#srIn').addEventListener('input', () => { SR_.sel = 0; srFilter(); });
+$('#srList').addEventListener('click', (e) => { const li = e.target.closest('li[data-k]'); if (li) srRun(+li.dataset.k, e.shiftKey); });
+$('#sr').addEventListener('pointerdown', (e) => { if (e.target.id === 'sr') srOpen(false); });
+window.addEventListener('keydown', (e) => {
+  if (!SR_.open) {
+    if (live.locked || e.target.matches?.('input, select, textarea') || !$('#chk').hidden || !$('#ask').hidden) return;
+    if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey) || e.key === '/' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); e.stopImmediatePropagation(); srOpen(true); }
+    return;
+  }
+  /* zolang het zoekvenster open is: geen sneltoetsen (Esc sluit alleen het venster, geen noodknop) */
+  e.stopImmediatePropagation();
+  if (e.key === 'Escape') { e.preventDefault(); srOpen(false); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = SR_.list.length; if (n) { SR_.sel = (SR_.sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; srFilter(); } }
+  else if (e.key === 'Enter') { e.preventDefault(); srRun(SR_.sel, e.shiftKey); }
+}, true);
+
+/* ================= verder waar je was (na herladen of een crash) ================= */
+const SESS_KEY = 'regiebank-sess';
+function sessSave() {
+  if (!$('#splash').hidden || window.__rbNoSave) return;
+  const d = {
+    t: Date.now(), keys: KEYERS.filter((k) => k !== 'zaal' && S[k].on), ftb: !!S.ftb.on, mic: !!S.audio.mic.on, rec: !!live.recorder, lock: !!live.locked,
+    outs: (live.outs || []).filter((o) => !o.win.closed).map((o) => (o.mv ? 'mv' : o.zaal ? 'zaal' : 'pgm')),
+    count: { running: S.count.running, end: S.count.end, remain: S.count.remain }, listen: !!DB_.listen,
+  };
+  try { localStorage.setItem(SESS_KEY, JSON.stringify(d)); } catch (e) { /* */ }
+}
+setInterval(sessSave, 2000);
+window.addEventListener('pagehide', sessSave);
+const SESS = (() => { try { const d = JSON.parse(localStorage.getItem(SESS_KEY) || 'null'); return d && Date.now() - d.t < 3 * 3600e3 ? d : null; } catch (e) { return null; } })();
+if (SESS) {
+  const bits = [];
+  if (SESS.outs.length) bits.push(SESS.outs.length > 1 ? `${SESS.outs.length} tv-vensters` : 'tv-venster');
+  if (SESS.keys.length) bits.push(`${SESS.keys.length} graphic${SESS.keys.length > 1 ? 's' : ''} aan`);
+  if (SESS.rec) bits.push('opname');
+  if (SESS.mic) bits.push('microfoon');
+  if (SESS.count.running) bits.push('aftelklok');
+  if (SESS.ftb) bits.push('zwart (FTB)');
+  bits.push(`draaiboek ${DB_.idx + 1}. ${DRAAIBOEK[DB_.idx]?.t || ''}`);
+  $('#startBtn').textContent = 'Verder waar je was';
+  $('#resumeTxt').textContent = `Laatst bezig om ${new Date(SESS.t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}: ${bits.join(' · ')}`;
+  $('#resumeBox').hidden = false;
+}
+$('#freshBtn')?.addEventListener('click', () => { try { localStorage.removeItem(SESS_KEY); } catch (e) { /* */ } live.sessSkip = true; $('#startBtn').click(); });
+/* uitgevoerd bij de Start-klik (een klik is nodig voor vensters, geluid en camera's) */
+function sessOpenWins() { if (!SESS || live.sessSkip) return; [...new Set(SESS.outs)].forEach((k) => openWin(k === 'pgm' ? undefined : k)); }
+function sessRestore() {
+  if (!SESS || live.sessSkip) return;
+  const d = SESS;
+  d.keys.forEach((k) => { if (KEYERS.includes(k) && !S[k].on) act('on', k); });
+  if (d.count.running && d.count.end > Date.now()) Object.assign(S.count, { running: true, end: d.count.end });
+  else if (!d.count.running && d.count.remain >= 0) S.count.remain = d.count.remain;
+  if (d.mic && !S.audio.mic.on) setMic(true);
+  if (d.ftb && !S.ftb.on) act('ftb');
+  if (d.lock) setLock(true);
+  if (d.rec && !live.recorder) setTimeout(() => { if (!live.recorder) { act('rec'); toast('Opname loopt weer (nieuw bestand; het vorige is bewaard)'); } }, 2500);
+  toast('Verder waar je was ✓');
+  sendTally(true);
+}
+
+/* ================= live beeld voor de iPad ================= */
+/* 1) echte live video (WebRTC, rechtstreeks over de wifi, ±25 beelden/s): programma en preview naast elkaar in één klein beeld
+   2) reserve als video niet lukt: losse foto's via internet (±4 per seconde) */
+const TW = 384, TH = 216;
+const thC = mk(TW, TH), thX = thC.getContext('2d'), thC2 = mk(TW, TH), thX2 = thC2.getContext('2d');
+const thV = mk(TW * 2, TH), thVX = thV.getContext('2d');
+live.thPcs = {};
+let thLast = 0;
+function drawThumbs(xp, xv, ox) {
+  drawPgmTo(xp, TW, TH);
+  const pc = live.fromGL && mv.width && mvLayout.find((c) => c.id === 'pvw');
+  if (ox) xv.save(), xv.translate(ox, 0);
+  if (pc) xv.drawImage(glC, pc.x, H + pc.y, pc.w, pc.h, 0, 0, TW, TH);
+  else if (!live.fromGL) xv.drawImage(pvwC, 0, 0, TW, TH);
+  else compose(xv, TW, TH, curT, false);
+  if (ox) xv.restore();
+}
+function sendThumbs(now) {
+  const want = live.thumbWant && Date.now() - live.thumbWant < 12000;
+  const ids = Object.keys(live.thPcs);
+  if (ids.length) {
+    /* video-beeld elke frame bijwerken (programma links, preview rechts) */
+    try { drawThumbs(thVX, thVX, TW); } catch (e) { /* */ }
+    ids.forEach((id) => { const t = live.thPcs[id]; if (Date.now() - t.seen > 15000 || ['failed', 'closed'].includes(t.pc.connectionState)) thStop(id); });
+  }
+  if (!want || live.thumbVid || now - thLast < 250 || (!live.sig && !live.bc)) return;
+  thLast = now;
+  try {
+    drawThumbs(thX, thX2, 0);
+    const msg = { type: 'thumb', p: thC.toDataURL('image/jpeg', 0.45), v: thC2.toDataURL('image/jpeg', 0.45) };
+    live.sig?.send(msg); try { live.bc?.postMessage(msg); } catch (e) { /* */ } lnBroadcast(JSON.stringify(msg));
+  } catch (e) { /* */ }
+}
+function thSend(t, msg) { if (t.bc) { try { live.bc?.postMessage(msg); } catch (e) { /* */ } } else if (!lnSend(msg.to, msg)) live.sig?.send(msg); }
+function thStop(id) { const t = live.thPcs[id]; if (!t) return; delete live.thPcs[id]; try { t.pc.close(); } catch (e) { /* */ } }
+async function thStart(id, bc) {
+  thStop(id);
+  if (!window.RTCPeerConnection || !thV.captureStream) return;
+  if (!bc) await RBSignal.unlockIce();
+  const pc = new RTCPeerConnection({ iceServers: bc ? [] : iceServers() });
+  const stream = thV.captureStream(25);
+  stream.getVideoTracks().forEach((tr) => { try { tr.contentHint = 'motion'; } catch (e) { /* */ } pc.addTrack(tr, stream); });
+  RBSignal.preferH264(pc);
+  try { const s = pc.getSenders()[0], p = s.getParameters(); p.encodings = p.encodings?.length ? p.encodings : [{}]; Object.assign(p.encodings[0], { maxBitrate: 1500e3, maxFramerate: 25 }); p.degradationPreference = 'maintain-framerate'; await s.setParameters(p).catch(() => {}); } catch (e) { /* */ }
+  const t = { pc, bc, oid: RBSignal.rid(6), t: Date.now(), seen: Date.now(), ready: false, pending: [] };
+  live.thPcs[id] = t;
+  pc.onicecandidate = (e) => { if (e.candidate && live.thPcs[id] === t) thSend(t, { type: 'thice', to: id, oid: t.oid, cand: e.candidate.toJSON() }); };
+  await pc.setLocalDescription(await pc.createOffer());
+  await gather(pc, bc ? 300 : 1500);
+  if (live.thPcs[id] !== t) return;
+  thSend(t, { type: 'thoff', to: id, oid: t.oid, sdp: pc.localDescription.sdp, ice: bc ? [] : iceServers() });
+}
+/* berichten van de iPad hierover (komen via handleCtl, dus alleen van een toegestane iPad met de juiste code) */
+function thCtl(m) {
+  const id = m.from, t = live.thPcs[id];
+  if (m.a === 'ping' && m.thumbs) {
+    live.thumbVid = !!m.vid;
+    if (t) t.seen = Date.now();
+    const stale = t && !m.vid && Date.now() - t.t > 9000;
+    if ((!t || stale) && m.rtc) thStart(id, !!m._bc);
+    return false;
+  }
+  if (m.a === 'thans' && t && m.v && m.v.oid === t.oid && !t.ready) {
+    t.ready = true;
+    t.pc.setRemoteDescription({ type: 'answer', sdp: String(m.v.sdp || '') }).then(async () => { for (const c of t.pending) { try { await t.pc.addIceCandidate(c); } catch (e) { /* */ } } }).catch(() => thStop(id));
+    return true;
+  }
+  if (m.a === 'thice' && t && m.v && m.v.oid === t.oid) { if (t.ready) t.pc.addIceCandidate(m.v.cand).catch(() => {}); else t.pending.push(m.v.cand); return true; }
+  return m.a === 'thans' || m.a === 'thice';
+}
+
+/* ================= autocue: tekst voor de presentator, per act uit het draaiboek ================= */
+const PR = Object.assign({ texts: {}, wpm: 140, size: 0.09, mirror: false, follow: true }, (() => { try { return JSON.parse(localStorage.getItem('regiebank-prompt') || '{}'); } catch (e) { return {}; } })());
+live.pr = { i: DB_.idx, run: false, base: 0, t: 0 };
+const prSave = () => { try { localStorage.setItem('regiebank-prompt', JSON.stringify(PR)); } catch (e) { toast('Autocue-tekst kon niet bewaard worden (opslag vol)'); } };
+const prText = (i = live.pr.i) => String(PR.texts[i] || '');
+function prPos() {
+  const P = live.pr, n = prText().length;
+  return Math.max(0, Math.min(n, P.base + (P.run ? RBPrompt.cps(PR.wpm) * (Date.now() - P.t) / 1000 : 0)));
+}
+function prSet(pos, run) { const P = live.pr; P.base = Math.max(0, Math.min(prText().length, pos)); P.t = Date.now(); P.run = !!run; prPush(); }
+function prSwitch(i) { live.pr.i = clamp(i | 0, 0, DRAAIBOEK.length - 1); prSet(0, false); }
+function prState() {
+  const i = live.pr.i;
+  return { i, title: DRAAIBOEK[i]?.t || '', txt: prText(i).slice(0, 12000), pos: Math.round(prPos() * 10) / 10, run: live.pr.run, wpm: PR.wpm, size: PR.size, mirror: PR.mirror, voice: !!live.prVoice, at: Date.now() };
+}
+let prBc = null; try { prBc = new BroadcastChannel('regiebank-prompt'); prBc.onmessage = (e) => { if (e.data?.type === 'ctl') prCtl(String(e.data.v)); else if (e.data?.type === 'hello') prPush(); }; } catch (e) { /* */ }
+function prPush() { try { prBc?.postMessage({ type: 'state', ...prState() }); } catch (e) { /* */ } sendTally(true); if (paneOn('keys')) prCardSync(); }
+setInterval(() => { try { prBc?.postMessage({ type: 'state', ...prState() }); } catch (e) { /* */ } }, 1000);
+function prCtl(v) {
+  const P = live.pr, cps = RBPrompt.cps(PR.wpm);
+  if (v === 'play') { const p = prPos(); prSet(p >= prText().length - 1 ? 0 : p, !P.run); }
+  else if (v === 'top') prSet(0, false);
+  else if (v === 'back') prSet(prPos() - cps * 10, P.run);
+  else if (v === 'fwd') prSet(prPos() + cps * 10, P.run);
+  else if (v.startsWith('seek:')) prSet(+v.slice(5) || 0, P.run);
+  else if (v === 'faster' || v === 'slower') { const p = prPos(); PR.wpm = clamp(PR.wpm + (v === 'faster' ? 10 : -10), 40, 300); prSave(); prSet(p, P.run); }
+  else if (v === 'bigger' || v === 'smaller') { PR.size = clamp(Math.round((PR.size + (v === 'bigger' ? 0.01 : -0.01)) * 100) / 100, 0.04, 0.2); prSave(); prPush(); }
+  else if (v === 'mirror') { PR.mirror = !PR.mirror; prSave(); prPush(); }
+  else if (v === 'follow') { PR.follow = !PR.follow; prSave(); if (PR.follow) prSwitch(DB_.idx); else prPush(); }
+  else if (v === 'next' || v === 'prev') prSwitch(live.pr.i + (v === 'next' ? 1 : -1));
+  else if (v === 'win') prWin();
+  else if (v === 'voice') {
+    if (!SR) { toast('Stem volgen werkt niet in deze browser (gebruik Chrome of Safari op de regie-laptop)'); return; }
+    PR.voice = live.prVoice = !live.prVoice; prSave(); if (live.prVoice) prSet(prPos(), false);
+    srEnsure(live.prVoice ? 'Autocue volgt de stem van de presentator (microfoon van de regie-laptop)' : ''); prPush();
+    if (paneOn('keys')) renderKeysPane();
+  }
+  if (paneOn('keys') && ['follow', 'mirror', 'next', 'prev'].includes(v)) renderKeysPane();
+}
+/* autocue volgt de stem: de laatst gehoorde woorden zoeken in de tekst vlak rond de leesregel */
+live.prVoice = false; /* autocue is uitgezet */
+let prWc = { txt: null, w: [] };
+function prWordList() {
+  const t = prText(); if (prWc.txt === t) return prWc.w;
+  const w = []; const re = /\S+/g; let m;
+  while ((m = re.exec(t))) { const n = dbNorm(m[0]).trim().replace(/ /g, ''); w.push({ n, c: m.index, e: m.index + m[0].length }); }
+  prWc = { txt: t, w }; return w;
+}
+const prEq = (a, b) => !!a && !!b && (a === b || (a.length >= 4 && b.length >= 4 && dbLev(a, b) <= 1) || (a.length >= 7 && dbLev(a, b) <= 2));
+function prHear(txt, alt) {
+  const W = prWordList(); if (!W.length) return;
+  const H0 = dbNorm(txt).trim().split(' ').filter(Boolean).slice(-7); if (!H0.length) return;
+  const pos = prPos(); let ci = W.findIndex((w) => w.e > pos); if (ci < 0) ci = W.length - 1;
+  /* varianten: zoals gehoord, laatste twee woorden aan elkaar ("dans groep" = "dansgroep"), of het laatste (half verstane) woord weglaten */
+  const vars = [H0];
+  if (H0.length >= 2) vars.push([...H0.slice(0, -2), H0[H0.length - 2] + H0[H0.length - 1]]);
+  if (H0.length >= 3) vars.push(H0.slice(0, -1));
+  if (H0.length >= 4) vars.push(H0.slice(0, -2));
+  for (const H of vars) { const r = prFind(W, H, ci); if (r) { const np = W[r].e + 1; if (Math.abs(np - pos) >= 1) { live.prHeardT = Date.now(); prSet(np, false); } return; } }
+}
+function prFind(W, H, ci) {
+  let best = -1, bs = 0;
+  for (let j = Math.max(0, ci - 4); j <= Math.min(W.length - 1, ci + 30); j++) {
+    if (!prEq(H[H.length - 1], W[j].n)) continue;
+    /* hoeveel van de woorden daarvoor kloppen ook (in volgorde, een woord overslaan mag) */
+    let sc = 1, wk = j - 1;
+    for (let h = H.length - 2; h >= 0 && wk >= 0; h--) { for (let d = 0; d < 3 && wk - d >= 0; d++) if (prEq(H[h], W[wk - d].n)) { sc++; wk = wk - d - 1; break; } }
+    if (sc > bs || (sc === bs && Math.abs(j - ci) < Math.abs(best - ci))) { bs = sc; best = j; }
+  }
+  if (best < 0) return null;
+  const ok = bs >= 2 || (W[best].n.length >= 6 && best - ci <= 6 && best >= ci - 1);
+  return ok ? best : null;
+}
+
+if (live.prVoice) setTimeout(() => srEnsure(''), 1500);
+/* einde van de tekst: stoppen */
+setInterval(() => { if (live.pr.run && prPos() >= prText().length) prSet(prText().length, false); }, 250);
+async function prWin() {
+  const sc = await extScreen(), ext = sc.ext;
+  const feat = ext ? `popup,left=${ext.availLeft},top=${ext.availTop},width=${ext.availWidth},height=${ext.availHeight}` : 'popup,width=1100,height=700';
+  const w = window.open('prompter.html', 'regiebank-autocue', feat);
+  if (!w) { toast('Venster geblokkeerd: sta pop-ups toe voor deze site'); return; }
+  toast(ext ? `Autocue staat op ${ext.label || 'het tweede scherm'}: klik erin voor schermvullend` : 'Autocue-venster open: sleep het naar het scherm bij de presentator en klik erin voor schermvullend');
+}
+function promptCard() {
+  const i = live.pr.i, P = live.pr;
+  return `<div class="card" data-g="prompt"><h3>Autocue</h3>
+    <div class="row"><label>Act</label><select data-pri>${DRAAIBOEK.map((x, k) => `<option value="${k}" ${k === i ? 'selected' : ''}>${k + 1}. ${esc(x.t)}${PR.texts[k] ? ' ✎' : ''}</option>`).join('')}</select></div>
+    <textarea data-prt rows="7" maxlength="12000" placeholder="Tekst voor de presentator bij deze act. Typ of plak hier; wordt meteen bewaard.">${esc(prText(i))}</textarea>
+    <div id="prPrev" class="prprev"></div>
+    <div class="row"><button class="sbtn ${P.run ? 'on' : ''}" data-pr="play" id="prPlay">${P.run ? '❚❚ Pauze' : '▶ Start'}</button><button class="sbtn" data-pr="top">⏮ Begin</button><button class="sbtn" data-pr="back">−10 s</button><button class="sbtn" data-pr="fwd">+10 s</button></div>
+    <div class="row"><label>Snelheid</label><button class="sbtn" data-pr="slower">−</button><span class="val" id="prWpm" style="min-width:80px">${PR.wpm} w/min</span><button class="sbtn" data-pr="faster">+</button></div>
+    <div class="row"><label>Letters</label><button class="sbtn" data-pr="smaller">A−</button><button class="sbtn" data-pr="bigger">A+</button><button class="sbtn ${PR.mirror ? 'on' : ''}" data-pr="mirror">Spiegelen</button><button class="sbtn ${PR.follow ? 'on' : ''}" data-pr="follow">Volgt draaiboek</button></div>
+    <div class="row"><button class="sbtn ${live.prVoice ? 'on' : ''}" data-pr="voice">🎤 Volgt stem</button><span class="note">${live.prVoice ? (live.sr ? 'Luistert mee: de tekst schuift met de presentator mee' : 'Microfoon start…') : 'De tekst schuift mee met wat de presentator zegt (microfoon van deze laptop)'}</span></div>
+    <div class="row"><button class="sbtn" data-pr="win">Autocue-scherm openen</button></div>
+    <p class="note">Meerdere presentatoren: begin een regel met de naam in HOOFDLETTERS en een dubbele punt, bv. <b>FREDDY:</b> of <b>SOFIE:</b>. Elke naam krijgt een eigen kleur. Eigen scherm voor de presentator: <b>Autocue-scherm openen</b> (tweede scherm of tv) of op een iPad <b>MEER › AUTOCUE</b>. Spiegelen = voor een autocue-glas. "Volgt draaiboek" = bij een nieuwe act komt meteen de tekst van die act klaar. Sneltoetsen: tabblad Toetsen.</p>
+  </div>`;
+}
+/* kleine updates zonder het hele paneel opnieuw te tekenen */
+function prCardSync() {
+  const b = $('#prPlay'); if (b) { b.classList.toggle('on', live.pr.run); b.textContent = live.pr.run ? '❚❚ Pauze' : '▶ Start'; }
+  const w = $('#prWpm'); if (w) w.textContent = `${PR.wpm} w/min`;
+}
+live.prView = null;
+(function prLoop() {
+  const el = $('#prPrev');
+  if (el) {
+    if (!live.prView || live.prView.el !== el) live.prView = { el, v: RBPrompt(el) };
+    live.prView.v.setText(prText(), 'Nog geen tekst voor deze act');
+    live.prView.v.render(prPos(), PR.size * 1.6, false);
+  }
+  requestAnimationFrame(prLoop);
+})();
+keyForm.addEventListener('click', (e) => { const b = e.target.closest('[data-pr]'); if (b) prCtl(b.dataset.pr); });
+keyForm.addEventListener('change', (e) => {
+  const k = e.target.dataset?.ztr; if (!k) return;
+  const m = new Map(String(S.zaal.ztr || '').split(';').filter(Boolean).map((p) => p.split(':')));
+  if (e.target.value === 'fade') m.delete(k); else m.set(k, e.target.value);
+  S.zaal.ztr = [...m].map((p) => p.join(':')).join(';'); save();
+});
+keyForm.addEventListener('toggle', (e) => { if (e.target.classList?.contains('ztrbox')) { if (e.target.hasAttribute('data-zn')) live.znOpen = e.target.open; else if (e.target.hasAttribute('data-zx')) live.zxOpen = e.target.open; else if (e.target.hasAttribute('data-zd')) live.zdOpen = e.target.open; else live.ztrOpen = e.target.open; } }, true);
+keyForm.addEventListener('input', (e) => { if (e.target.matches?.('[data-zmsens]')) { S.zaal.msens = String(+e.target.value || 0); const o = e.target.nextElementSibling; if (o) o.textContent = `${+e.target.value > 0 ? '+' : ''}${+e.target.value} dB`; clearTimeout(live.msT); live.msT = setTimeout(save, 400); } });
+keyForm.addEventListener('change', (e) => { if (e.target.matches?.('[data-zedit]')) { live.zedit = e.target.value; renderKeysPane(); } });
+window.addEventListener('regiebank-sfxmute', () => { if (paneOn('keys')) renderKeysPane(); });
+/* daarna automatisch: S.zaal.znext = 'scene:volgende:seconden;…' (seconden leeg = standaardduur van die animatie) */
+keyForm.addEventListener('change', (e) => {
+  const k = e.target.dataset?.zxn || e.target.dataset?.zxs; if (!k) return;
+  const lab = e.target.closest('label'), next = lab.querySelector('[data-zxn]').value, sv = lab.querySelector('[data-zxs]').value.trim();
+  const m = new Map(String(S.zaal.znext || '').split(';').filter(Boolean).map((p) => { const [a, ...r] = p.split(':'); return [a, r.join(':')]; }));
+  if (next && window.ZaalAnim?.SCENES.some(([q]) => q === next)) m.set(k, `${next}:${sv === '' ? '' : Math.max(0, Math.min(3600, +sv || 0))}`); else if (k === 'kaart') m.set(k, ''); else m.delete(k);
+  S.zaal.znext = [...m].map(([a, b]) => `${a}:${b}`).join(';'); save(); sendTally(true); renderKeysPane();
+});
+keyForm.addEventListener('change', (e) => { const k = e.target.dataset?.znote; if (!k) return; const v = e.target.value.trim().slice(0, 80); if (v) ZN[k] = v; else delete ZN[k]; znSave(); sendTally(true); renderKeysPane(); });
+keyForm.addEventListener('change', (e) => { if (e.target.matches('[data-pri]')) { live.pr.i = +e.target.value; prSet(0, false); renderKeysPane(); } });
+let prTxtT = 0;
+keyForm.addEventListener('input', (e) => {
+  if (!e.target.matches('[data-prt]')) return;
+  const i = live.pr.i, v = e.target.value.slice(0, 12000);
+  if (v.trim()) PR.texts[i] = v; else delete PR.texts[i];
+  clearTimeout(prTxtT); prTxtT = setTimeout(() => { prSave(); prPush(); }, 400);
+});
+
+/* ================= vier-ogen: zware acties pas na bevestiging op een tweede apparaat ================= */
+const FE = { on: (() => { try { return localStorage.getItem('regiebank-4ogen') !== '0'; } catch (e) { return true; } })() };
+const FE_MS = 45000;
+live.fe = null;
+const padOn = () => Date.now() - (live.ctlLast || 0) < 12000;
+/* run = uitvoeren na akkoord; no = (optioneel) bij weigeren/verlopen */
+function fourEyes(label, run, no) {
+  if (!FE.on) { run(); return; }
+  if (live.fe) { toast('Er wacht al een verzoek op bevestiging'); no && no(); return; }
+  if (!padOn()) {
+    /* geen iPad verbonden: dan is de code het tweede slot */
+    if (live.pin) pinAsk('Vier-ogen', `${label}: er is geen iPad verbonden om mee te bevestigen. Typ je code.`, run);
+    else if (confirm(`${label}?\n\nEr is geen iPad verbonden om mee te bevestigen (vier-ogen).`)) run(); else no && no();
+    return;
+  }
+  live.fe = { id: Math.random().toString(36).slice(2, 10), label, run, no, t: Date.now(), from: 'regie' };
+  logEv(`Vier-ogen gevraagd: ${label}`); feRender(); sendTally(true);
+}
+const feWait = (label) => new Promise((res) => fourEyes(label, () => res(true), () => res(false)));
+function feAnswer(ok, who) {
+  const f = live.fe; if (!f) return;
+  live.fe = null; feRender(); sendTally(true);
+  if (ok) { logEv(`Vier-ogen bevestigd (${who}): ${f.label}`); toast(`Bevestigd door ${who}: ${f.label}`); f.run(); }
+  else { logEv(`Vier-ogen ${who === 'tijd' ? 'verlopen' : 'geweigerd (' + who + ')'}: ${f.label}`); toast(who === 'tijd' ? `Niet bevestigd binnen ${FE_MS / 1000} s: ${f.label} gaat niet door` : `${f.label}: niet bevestigd, gaat niet door`); f.no && f.no(); }
+}
+function feRender() {
+  let el = $('#feBar');
+  if (!live.fe) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'feBar'; el.className = 'febar'; el.setAttribute('role', 'alertdialog'); document.body.appendChild(el); }
+  const f = live.fe, left = Math.max(0, Math.ceil((FE_MS - (Date.now() - f.t)) / 1000));
+  el.innerHTML = f.from === 'regie'
+    ? `<b>VIER-OGEN</b><span>${esc(f.label)}</span><em>Wacht op bevestiging op de iPad… nog ${left} s</em><div><button class="sbtn" data-fe="0">Annuleren</button></div>`
+    : `<b>DE IPAD VRAAGT</b><span>${esc(f.label)}</span><em>Bevestig hier op de regie (vier-ogen) · nog ${left} s</em><div><button class="sbtn red" data-fe="1">Bevestigen</button><button class="sbtn" data-fe="0">Weigeren</button></div>`;
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('#feBar [data-fe]'); if (b) feAnswer(b.dataset.fe === '1', 'regie'); });
+setInterval(() => { if (!live.fe) return; if (Date.now() - live.fe.t > FE_MS) feAnswer(false, 'tijd'); else feRender(); }, 1000);
+function feSet(on) {
+  if (on) { FE.on = true; try { localStorage.setItem('regiebank-4ogen', '1'); } catch (e) { /* */ } toast('Vier-ogen aan'); logEv('Vier-ogen aan'); renderOut(); return; }
+  fourEyes('Vier-ogen uitzetten', () => { FE.on = false; try { localStorage.setItem('regiebank-4ogen', '0'); } catch (e) { /* */ } toast('Vier-ogen uit'); logEv('Vier-ogen uit'); renderOut(); });
+}
+
+/* ================= extra bediening vanaf de iPad ================= */
+function ctlExtra(a, v) {
+  if (a === 'aud' && Array.isArray(v)) {
+    const [id, k, val] = v, c = id === 'master' ? null : id === 'mic' ? S.audio.mic : S.audio.ch[id];
+    if (id === 'master' && k === 'db') S.audio.master = clamp(Math.round(+val || 0), -60, 10);
+    else if (c && k === 'db') c.db = clamp(Math.round(+val || 0), -60, 10);
+    else if (c && (k === 'mute' || k === 'afv')) c[k] = !c[k];
+    else if (id === 'mic' && k === 'on') { setMic(!S.audio.mic.on); return true; }
+    applyAudio(); save(); if (paneOn('audio')) renderAudio(); return true;
+  }
+  if (a === 'dark') { setDark(!document.body.classList.contains('dark')); return true; }
+  if (a === 'lock') { setLock(!live.locked); return true; }
+  if (a === 'fe' && v && live.fe && v.id === live.fe.id) { if (live.fe.from === 'regie') feAnswer(!!v.ok, 'iPad'); else if (!v.ok) feAnswer(false, 'iPad'); return true; }
+  if (a === 'show' && v === 'reset' && FE.on && SHOW.start) {
+    if (live.fe) return true;
+    live.fe = { id: Math.random().toString(36).slice(2, 10), label: 'Showklok wissen', run: () => { SHOW.start = 0; SHOW.marks = {}; showLastHtml = ''; showSave(); showTick(); renderChk(); }, t: Date.now(), from: 'ipad' };
+    logEv('Vier-ogen gevraagd door iPad: Showklok wissen'); feRender(); return true;
+  }
+  if (a === 'show') { if (v === 'start') { SHOW.start = Date.now(); SHOW.marks = { [DB_.idx]: SHOW.start }; } else if (v === 'reset') { SHOW.start = 0; SHOW.marks = {}; showLastHtml = ''; } showSave(); showTick(); return true; }
+  if (a === 'win') { openWin(v || undefined); return true; }
+  if (a === 'stest') { startTest(); return true; }
+  if (a === 'stpong') { if (live.stPong == null && +v > 0) live.stPong = Math.max(0, performance.now() - +v); return true; }
+  if (a === 'doors') { SHOW.doors = clamp(+v | 0, 0, 180); showSave(); showLastHtml = ''; showTick(); return true; }
+  if (a === 'pr') { prCtl(String(v)); return true; }
+  if (a === 'cue') { CUE.on = !CUE.on; cueSave(); if (CUE.on) cueFrom(DB_.idx); renderDb(); if (paneOn('keys')) renderKeysPane(); return true; }
+  return false;
+}
+function ctlTally() {
+  const C = checks(), sm = chkSummary(C);
+  const aud = [['master', 'Master', S.audio.master, false, false], ['mic', 'Microfoon', S.audio.mic.db, !!S.audio.mic.mute, false, !!S.audio.mic.on]];
+  S.inputs.forEach((x, i) => { const c = S.audio.ch[i]; if (live.nodes[i] && c) aud.push([i, `${i + 1} ${x.name}`, c.db, !!c.mute, !!c.afv]); });
+  return { pr: prState(), fe: live.fe ? { id: live.fe.id, label: live.fe.label, from: live.fe.from, left: Math.max(0, Math.ceil((FE_MS - (Date.now() - live.fe.t)) / 1000)) } : null, chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
+}
+
+/* ================= code op de regie en de iPad ================= */
+live.pin = (() => { try { const d = JSON.parse(localStorage.getItem('regiebank-pin') || 'null'); return d && d.h ? d : null; } catch (e) { return null; } })();
+live.pinOk = {}; live.pinBad = {};
+let pinFails = 0, pinWait = 0;
+function pinSave(d) { live.pin = d; try { if (d) localStorage.setItem('regiebank-pin', JSON.stringify(d)); else localStorage.removeItem('regiebank-pin'); } catch (e) { /* */ } live.pinOk = {}; Object.keys(live.lnPcs || {}).forEach((id) => lnStop(id)); try { live.sig?.send({ type: 'pinask', to: '*' }); } catch (e) { /* */ } }
+/* nieuwe code kiezen (2× intikken), daarna een herstelcode laten opschrijven */
+function pinSet(done, first) {
+  RBPin.pad({
+    title: first ? 'Kies een code voor de Regiebank' : 'Kies een nieuwe code', min: 4, max: 6,
+    sub: 'Kies 4 tot 6 cijfers. Je hebt deze code nodig om de regie te openen, te ontgrendelen en om de iPad te koppelen.',
+    submit: async (c1) => {
+      RBPin.pad({
+        title: 'Tik de code nog een keer', n: c1.length, sub: 'Ter controle.',
+        extra: [['Opnieuw kiezen', () => pinSet(done, first)]],
+        submit: async (c2) => {
+          if (c2 !== c1) return 'Niet hetzelfde. Probeer opnieuw';
+          let rc = ''; const b = new Uint8Array(8); crypto.getRandomValues(b); rc = [...b].map((x) => x % 10).join('');
+          pinSave({ h: await RBPin.hash(c1), n: c1.length, r: await RBPin.hash('herstel:' + rc) });
+          RBPin.note('Code ingesteld ✓', `<p class="sub">Schrijf deze <b>herstelcode</b> op en bewaar hem goed (niet bij de laptop). Ben je je code vergeten? Dan kom je hiermee weer binnen.</p><div class="rbpin-code">${rc.slice(0, 4)} ${rc.slice(4)}</div>`, 'Ik heb hem opgeschreven', () => { toast('Code staat aan op de regie en de iPad'); done && done(); });
+          return true;
+        },
+      });
+      return true;
+    },
+  });
+}
+/* code vragen; fn() als hij klopt */
+function pinAsk(title, sub, fn) {
+  if (!live.pin) { fn(); return; }
+  RBPin.pad({
+    title, sub, n: live.pin.n,
+    extra: [['Code vergeten?', () => pinForgot(fn)]],
+    submit: async (c) => {
+      if (Date.now() < pinWait) return `Even wachten: nog ${Math.ceil((pinWait - Date.now()) / 1000)} s`;
+      if (await RBPin.hash(c) === live.pin.h) { pinFails = 0; RBPin.close(); fn(); return true; }
+      if (++pinFails >= 5) { pinFails = 0; pinWait = Date.now() + 30000; return 'Te vaak fout: 30 seconden wachten'; }
+      return 'Verkeerde code';
+    },
+  });
+}
+function pinForgot(fn) {
+  RBPin.pad({
+    title: 'Herstelcode', n: 8, sub: 'Tik de herstelcode van 8 cijfers die je bij het instellen hebt opgeschreven. Daarna kies je een nieuwe code.',
+    extra: [['Terug', () => pinAsk('Code van de regie', '', fn)]],
+    submit: async (c) => {
+      if (Date.now() < pinWait) return `Even wachten: nog ${Math.ceil((pinWait - Date.now()) / 1000)} s`;
+      if (await RBPin.hash('herstel:' + c) === live.pin.r) { pinSet(fn); return true; }
+      if (++pinFails >= 5) { pinFails = 0; pinWait = Date.now() + 60000; return 'Te vaak fout: 1 minuut wachten'; }
+      return 'Verkeerde herstelcode';
+    },
+  });
+}
+/* bij openen: code vragen (of de eerste keer: kiezen) */
+if (window.RBPin && window.crypto?.subtle) {
+  if (live.pin) pinAsk('Code van de regie', 'Tik de code om de Regiebank te openen.', () => {});
+  else pinSet(null, true);
+}
+/* iPad (bedieningspaneel via internet): code meesturen */
+function pinCheckHello(m) {
+  if (!live.pin || m.kind !== 'ctl') return true;
+  const b = live.pinBad[m.from] || { n: 0, t: 0 };
+  if (b.n >= 5 && Date.now() - b.t < 30000) { live.sig.send({ type: 'pinbad', to: m.from, wait: Math.ceil((30000 - (Date.now() - b.t)) / 1000) }); return false; }
+  if (m.pin === live.pin.h) { live.pinOk[m.from] = 1; delete live.pinBad[m.from]; return true; }
+  if (m.pin) { b.n = b.t && Date.now() - b.t > 30000 ? 1 : b.n + 1; b.t = Date.now(); live.pinBad[m.from] = b; }
+  live.sig.send({ type: 'pinbad', to: m.from, wrong: !!m.pin, n: live.pin.n });
+  return false;
+}
+
+/* ================= rechtstreekse lijn met de iPad (blijft werken als het internet wegvalt) ================= */
+/* Na het koppelen (via internet) bouwt de regie een eigen WebRTC-datakanaal naar de iPad, rechtstreeks over de wifi.
+   Bediening, tally, beeldjes en de video-onderhandeling gaan daarna daarover; internet is dan niet meer nodig. */
+live.lnPcs = {};
+function lnOpen(id) { const l = live.lnPcs[id]; return l && l.dc && l.dc.readyState === 'open' ? l : null; }
+function lnOpenCount() { return Object.keys(live.lnPcs).filter((id) => lnOpen(id)).length; }
+function lnSend(id, s) { const l = lnOpen(id); if (!l) return false; try { l.dc.send(typeof s === 'string' ? s : JSON.stringify(s)); return true; } catch (e) { return false; } }
+function lnBroadcast(s) { for (const id in live.lnPcs) lnSend(id, s); }
+function lnStop(id) { const l = live.lnPcs[id]; if (!l) return; delete live.lnPcs[id]; try { l.dc.close(); } catch (e) { /* */ } try { l.pc.close(); } catch (e) { /* */ } }
+async function lnStart(id) {
+  lnStop(id);
+  if (!window.RTCPeerConnection || !live.sig) return;
+  const l = { pc: null, dc: null, oid: RBSignal.rid(6), t: Date.now(), seen: Date.now(), ready: false, pending: [] };
+  live.lnPcs[id] = l;
+  await RBSignal.unlockIce();
+  if (live.lnPcs[id] !== l) return;
+  const pc = l.pc = new RTCPeerConnection({ iceServers: iceServers() });
+  const dc = l.dc = pc.createDataChannel('regiebank', { ordered: true });
+  dc.onopen = () => { if (live.lnPcs[id] !== l) return; logEv('iPad: rechtstreekse verbinding over de wifi (werkt ook zonder internet)'); sendTally(true); };
+  dc.onclose = () => { if (live.lnPcs[id] === l) sendTally(true); };
+  dc.onmessage = (e) => {
+    if (live.lnPcs[id] !== l) return;
+    let m; try { m = JSON.parse(e.data); } catch (err) { return; }
+    if (!m || m.type !== 'ctl') return;
+    l.seen = Date.now();
+    if (live.pin && !live.pinOk[id]) return;
+    m.from = id; m._bc = false; m._dc = true;
+    handleCtl(m);
+  };
+  pc.onicecandidate = (e) => { if (e.candidate && live.lnPcs[id] === l) live.sig?.send({ type: 'lnice', to: id, oid: l.oid, cand: e.candidate.toJSON() }); };
+  await pc.setLocalDescription(await pc.createOffer());
+  await gather(pc, 1500);
+  if (live.lnPcs[id] !== l) return;
+  live.sig?.send({ type: 'lnoff', to: id, oid: l.oid, sdp: pc.localDescription.sdp, ice: iceServers() });
+}
+/* komt via handleCtl: alleen van een toegestane iPad met de juiste code */
+function lnCtl(m) {
+  if (m._bc) return false;
+  const id = m.from, l = live.lnPcs[id];
+  if (m.a === 'ping') {
+    if (l) l.seen = Date.now();
+    if (m.dc === undefined) return false; /* oude iPad-pagina */
+    const up = !!lnOpen(id), dead = l && l.pc && ['failed', 'closed'].includes(l.pc.connectionState);
+    if (!l || dead || (!up && !m.dc && Date.now() - l.t > 12000)) lnStart(id);
+    return false;
+  }
+  if (m.a === 'lnans' && l && l.pc && m.v && m.v.oid === l.oid && !l.ready) {
+    l.ready = true;
+    l.pc.setRemoteDescription({ type: 'answer', sdp: String(m.v.sdp || '') }).then(async () => { for (const c of l.pending) { try { await l.pc.addIceCandidate(c); } catch (e) { /* */ } } }).catch(() => lnStop(id));
+    return true;
+  }
+  if (m.a === 'lnice' && l && l.pc && m.v && m.v.oid === l.oid) { if (l.ready) l.pc.addIceCandidate(m.v.cand).catch(() => {}); else l.pending.push(m.v.cand); return true; }
+  return m.a === 'lnans' || m.a === 'lnice';
+}
+setInterval(() => { for (const id in live.lnPcs) if (Date.now() - live.lnPcs[id].seen > 30000) lnStop(id); }, 5000);
+
+/* ================= volgende beeld vanzelf klaar in preview (beeldenlijst per draaiboekpunt) ================= */
+var CUE = { on: true, list: {}, p: 0 };
+try { const d = JSON.parse(localStorage.getItem('regiebank-cue') || '{}'); if (typeof d.on === 'boolean') CUE.on = d.on; if (d.list && typeof d.list === 'object') CUE.list = d.list; } catch (e) { /* */ }
+function cueSave() { try { localStorage.setItem('regiebank-cue', JSON.stringify({ on: CUE.on, list: CUE.list })); } catch (e) { /* */ } }
+/* draaiboek kreeg nieuwe punten: alles wat per punt bewaard is schuift mee */
+(function dbMigrate() {
+  let v = ''; try { v = localStorage.getItem('regiebank-dbver') || ''; } catch (e) { /* */ }
+  if (v === DB_VER) return;
+  const map = (o) => { const n = {}; for (const k in o) { const id = DB_OLD1[+k], j = DRAAIBOEK.findIndex((x) => x.id === id); if (j >= 0) n[j] = o[k]; } return n; };
+  try {
+    DB_OWN = map(DB_OWN); localStorage.setItem('regiebank-dbwords', JSON.stringify(DB_OWN));
+    PR.texts = map(PR.texts || {}); localStorage.setItem('regiebank-prompt', JSON.stringify(PR));
+    CUE.list = map(CUE.list || {}); cueSave();
+    const raw = JSON.parse(localStorage.getItem('regiebank-draaiboek') || '{}'), id = DB_OLD1[raw.idx | 0], j = DRAAIBOEK.findIndex((x) => x.id === id);
+    DB_.idx = j >= 0 && raw.idx ? j : 0; dbSave();
+    localStorage.setItem('regiebank-dbver', DB_VER);
+  } catch (e) { /* */ }
+})();
+/* alle beelden achter elkaar: [draaiboekpunt, ingang] */
+function cueFlat() { const f = []; DRAAIBOEK.forEach((x, i) => (CUE.list[i] || []).forEach((s) => { if (S.inputs[s] && S.inputs[s].type !== 'none') f.push([i, s]); })); return f; }
+function cueArm(f) {
+  if (!CUE || !CUE.on || live.probe) return;
+  f = f || cueFlat();
+  const c = f[CUE.p];
+  if (!c || c[1] === S.pgm || S.prog > 0 || S.auto || S.stingRun) return;
+  if (S.pvw !== c[1]) { S.pvw = c[1]; renderBuses(); }
+}
+/* bij een ander draaiboekpunt: eerste beeld van dat punt (staat het al live, dan het volgende) */
+function cueFrom(i) {
+  if (!CUE) return;
+  const f = cueFlat();
+  let p = f.findIndex((c) => c[0] >= i); if (p < 0) p = f.length;
+  if (f[p] && f[p][0] === i && f[p][1] === S.pgm) p++;
+  CUE.p = p; cueArm(f);
+}
+/* na elke overgang: was het klaargezette beeld net live gegaan, dan door naar het volgende */
+function cueAfterCut() {
+  try {
+    if (!CUE || !CUE.on || live.probe) return;
+    const f = cueFlat();
+    if (f[CUE.p] && f[CUE.p][1] === S.pgm) CUE.p++;
+    cueArm(f); renderDb();
+  } catch (e) { /* */ }
+}
+function cueNext() { if (!CUE || !CUE.on) return null; const c = cueFlat()[CUE.p]; return c ? { i: c[1], name: S.inputs[c[1]].name, item: DRAAIBOEK[c[0]].t, later: c[0] > DB_.idx } : null; }
+function cueHtml(i) {
+  const L = CUE.list[i] || [];
+  return `<span class="cues">${L.map((s, k) => `<em data-cuerm="${i}:${k}" title="Weghalen">${esc(S.inputs[s] ? `${s + 1} ${S.inputs[s].name}` : `In ${s + 1}`)} ×</em>`).join('<i>›</i>')}<select data-cueadd="${i}" aria-label="Beeld toevoegen"><option value="">+ beeld</option>${S.inputs.map((x, k) => x.type === 'none' ? '' : `<option value="${k}">${k + 1} ${esc(x.name)}</option>`).join('')}</select></span>`;
+}
+
+/* ================= aftellen naar de showstart ================= */
+if (SHOW.doors == null) SHOW.doors = 30;
+function cdTarget() {
+  const m = /^(\d{1,2})[:.](\d{2})$/.exec(String(S.zaal.tgt || '').trim()); if (!m) return 0;
+  const d = new Date(); d.setHours(+m[1], +m[2], 0, 0);
+  let t = d.getTime(); if (t < Date.now() - 6 * 3600e3) t += 86400e3;
+  return t;
+}
+const cdFmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 3600 ? `${Math.floor(s / 3600)}:${pad2(Math.floor(s / 60) % 60)}:${pad2(s % 60)}` : `${Math.floor(s / 60)}:${pad2(s % 60)}`; };
+/* null = niet tonen (show loopt al, of de aftrap is ver weg of lang geleden) */
+function cdInfo() {
+  if (SHOW.start) return null;
+  const T = cdTarget(), left = T - Date.now();
+  if (!T || left > 12 * 3600e3 || left < -30 * 60e3) return null;
+  return { T, left, doors: +SHOW.doors || 0, dLeft: left - (+SHOW.doors || 0) * 60e3 };
+}
+let cdFired = {};
+try { cdFired = JSON.parse(localStorage.getItem('regiebank-cdfired') || '{}') || {}; } catch (e) { /* */ }
+function cdAlert(title, sub) {
+  live.cdAlert = { id: RBSignal.rid(6), title, sub, t: Date.now() };
+  const el = $('#cdAl');
+  if (el) { el.innerHTML = `<b>${esc(title)}</b><span>${esc(sub)}</span>`; el.hidden = false; clearTimeout(cdAlert.t); cdAlert.t = setTimeout(() => { el.hidden = true; }, 12000); }
+  logEv(`Aftellen: ${title}`); sendTally(true);
+}
+function cdTick() {
+  const I = cdInfo(); if (!I) return;
+  const now = Date.now(), A = [];
+  if (I.doors > 5) A.push(['deur', I.T - I.doors * 60e3, 'DEUREN OPEN', `Nog ${I.doors} minuten tot de aftrap om ${hhmm(I.T)}`]);
+  A.push(['m5', I.T - 5 * 60e3, 'NOG 5 MINUTEN', 'Iedereen op zijn plek · camera\'s en zaal-tv klaar']);
+  A.push(['m1', I.T - 60e3, 'NOG 1 MINUUT', 'Stand-by…']);
+  A.push(['go', I.T, 'SHOWTIJD!', 'Allewiel! Veel plezier 🎉']);
+  for (const [k, at, title, sub] of A) {
+    const key = `${I.T}-${k}`;
+    if (now >= at && now - at < 90e3 && !cdFired[key]) {
+      cdFired[key] = now;
+      for (const x in cdFired) if (now - cdFired[x] > 86400e3) delete cdFired[x];
+      try { localStorage.setItem('regiebank-cdfired', JSON.stringify(cdFired)); } catch (e) { /* */ }
+      cdAlert(title, sub);
+    }
+  }
+}
+setInterval(cdTick, 1000);
+$('#cdAl')?.addEventListener('click', () => { $('#cdAl').hidden = true; });
+
+/* ================= starttest: alles één voor één nameten (er gaat niets naar de tv's) ================= */
+live.stest = null; live.stRep = null;
+const stC = document.createElement('canvas'); stC.width = 32; stC.height = 18;
+const stX = stC.getContext('2d', { willReadFrequently: true });
+function stLuma(el) {
+  stX.drawImage(el, 0, 0, 32, 18);
+  const d = stX.getImageData(0, 0, 32, 18).data, a = [];
+  let mx = 0;
+  for (let k = 0; k < d.length; k += 4) { const y = d[k] * 0.3 + d[k + 1] * 0.59 + d[k + 2] * 0.11; a.push(y); if (y > mx) mx = y; }
+  return { a, mx };
+}
+const stFrames = (el) => { try { return el.getVideoPlaybackQuality ? el.getVideoPlaybackQuality().totalVideoFrames : null; } catch (e) { return null; } };
+async function startTest() {
+  if (live.stest || live.probe) return;
+  const R = [], P = live.stest = { step: 'Start', t0: Date.now() };
+  const add = (st, t, d) => R.push([st, t, d]);
+  const step = async (s, ms) => { P.step = s; renderStest(); sendTally(true); await sleep(ms || 150); };
+  logEv('Starttest gestart');
+  try {
+    /* 1. elke ingang: is er beeld, is het niet zwart, beweegt het nog? */
+    for (let i = 0; i < N; i++) {
+      const inp = S.inputs[i]; if (!inp || inp.type === 'none') continue;
+      const nm = `Ingang ${i + 1} · ${inp.name}`;
+      await step(nm);
+      const cam = ['camera', 'remote', 'screen'].includes(inp.type), med = ['video', 'image', 'playlist'].includes(inp.type);
+      if (!cam && !med) { add('ok', nm, inp.type === 'zaal' ? 'Zaal-tv-animaties: altijd klaar' : 'Gemaakt beeld: altijd klaar'); continue; }
+      const el = srcReady(i);
+      if (!el) { add(cam ? 'bad' : 'warn', nm, live.src[i]?.status || (cam ? 'Geen beeld' : 'Niet geladen')); continue; }
+      if (!cam) { add('ok', nm, el.tagName === 'IMG' ? 'Beeld geladen' : `Video geladen${isFinite(el.duration) ? ` (${mss(el.duration * 1000)})` : ''}`); continue; }
+      let a, b, f0, f1;
+      try { f0 = stFrames(el); a = stLuma(el); await sleep(1000); f1 = stFrames(el); b = stLuma(el); } catch (e) { add('warn', nm, 'Kon het beeld niet meten'); continue; }
+      const diff = a.a.reduce((s, v, k) => s + Math.abs(v - b.a[k]), 0) / a.a.length;
+      const frozen = f0 != null && f1 != null && f0 > 0 ? f1 === f0 : diff === 0;
+      if (b.mx < 28) add('bad', nm, 'Beeld is zwart: lensdop erop, camera afgedekt of geen licht?');
+      else if (frozen && inp.type !== 'screen') add('bad', nm, 'Beeld staat stil (bevroren): camera opnieuw verbinden');
+      else add('ok', nm, `Beeld komt binnen${el.videoHeight ? ` · ${el.videoHeight}p` : ''}`);
+    }
+    /* 2. uitgangen */
+    await step('Tv-uitgang');
+    const outs = (live.outs || []).filter((o) => !o.win.closed), pg = outs.filter((o) => !o.mv && !o.zaal), zw = outs.filter((o) => o.zaal);
+    const tvs = Object.values(live.tvs || {}), tvOk = tvs.filter((t) => t.pc.connectionState === 'connected');
+    if (pg.length) { const os = outStatus(pg[0]); add(os.fs && os.other !== false ? 'ok' : 'warn', 'Tv-venster (programma)', `Open${os.other === false ? ', maar staat nog op dit scherm' : os.other ? ', staat op de tv' : ''}${os.fs ? ', schermvullend' : ', nog niet schermvullend (klik erin)'}`); }
+    else if (!tvs.length) add('bad', 'Tv-uitgang', 'Geen tv-venster open en geen draadloze tv');
+    if (tvs.length) add(tvOk.length === tvs.length ? 'ok' : 'warn', 'Draadloze tv\'s', `${tvOk.length} van ${tvs.length} verbonden`);
+    add(zw.length ? 'ok' : 'warn', 'Zaal-tv-venster', zw.length ? 'Open' : 'Niet open (Graphics › Zaal-tv › Zaal-tv venster)');
+    /* 3. iPad: reageert hij, en werkt hij ook zonder internet? */
+    await step('iPad');
+    if (Date.now() - (live.ctlLast || 0) > 10000) add('warn', 'iPad', 'Niet verbonden');
+    else {
+      live.stPong = null;
+      const msg = { type: 'stping', t: performance.now() };
+      live.sig?.send(msg); lnBroadcast(JSON.stringify(msg)); try { live.bc?.postMessage(msg); } catch (e) { /* */ }
+      for (let k = 0; k < 25 && live.stPong == null; k++) await sleep(100);
+      add(live.stPong == null ? 'bad' : live.stPong > 500 ? 'warn' : 'ok', 'iPad reageert', live.stPong == null ? 'Geen antwoord binnen 2,5 s (iPad op slot of slechte wifi?)' : `In ${Math.round(live.stPong)} ms${live.stPong > 500 ? ' (traag: slechte wifi?)' : ''}`);
+      const d = lnOpenCount() > 0;
+      add(d ? 'ok' : 'warn', 'iPad zonder internet', d ? 'Rechtstreeks verbonden: blijft werken als het internet wegvalt' : 'Nog alleen via internet (herlaad de iPad, of wacht even)');
+    }
+    /* 4. internet */
+    await step('Internet');
+    const net = netLast === 'online' && navigator.onLine;
+    add(net ? 'ok' : 'warn', 'Internet', net ? 'Online' : 'Geen internet: kabels, zaal-tv en opnemen werken wel; nieuwe iPhones/iPad koppelen niet');
+    /* 5. snelheid: 2 seconden meten */
+    await step('Snelheid meten', 50);
+    const fs = []; for (let k = 0; k < 20; k++) { fs.push(fpsReal); await sleep(100); }
+    const f = fs.filter((x) => x > 0), avg = f.length ? Math.round(f.reduce((s, x) => s + x, 0) / f.length) : 0, min = f.length ? Math.min(...f) : 0;
+    add(avg >= S.fps * 0.8 ? 'ok' : avg >= S.fps * 0.55 ? 'warn' : 'bad', 'Snelheid', `${avg} van ${S.fps} beelden/s (laagste ${min})${avg < S.fps * 0.8 ? ': zet de lichte modus aan of de resolutie lager' : ''}`);
+    /* 6. de rest uit de startcontrole */
+    await step('Opslag en stroom');
+    storeCheck(); await sleep(300);
+    const keep = ['Code op regie en iPad', 'Instellingen opgeslagen', 'Mac aan de lader', 'Mac blijft wakker', 'Opslagruimte', 'Noodknop en zwart'];
+    checks().filter((c) => keep.includes(c.t)).forEach((c) => add(c.st, c.t, c.d));
+  } catch (e) { console.warn(e); }
+  live.stRep = { t: Date.now(), secs: Math.round((Date.now() - P.t0) / 1000), items: R };
+  live.stest = null;
+  const bad = R.filter((r) => r[0] === 'bad').length, warn = R.filter((r) => r[0] === 'warn').length;
+  toast(bad ? `Starttest: ${bad} ${bad > 1 ? 'problemen' : 'probleem'}${warn ? ` en ${warn} let op` : ''}` : warn ? `Starttest: alles werkt, ${warn} let op` : 'Starttest: alles werkt ✓');
+  logEv(`Starttest klaar: ${bad} problemen, ${warn} let op`);
+  renderStest(); sendTally(true);
+}
+function renderStest() {
+  const el = $('#stList'), tx = $('#stTxt'), b = $('#stBtn'); if (!el) return;
+  const P = live.stest, Rp = live.stRep;
+  if (b) { b.disabled = !!P; b.textContent = P ? 'Bezig…' : Rp ? '▶ Opnieuw testen' : '▶ Starttest (± 15 s)'; }
+  if (P) { tx.textContent = `Bezig: ${P.step}`; return; }
+  if (!Rp) { tx.textContent = 'Nog niet gedaan'; el.innerHTML = ''; return; }
+  const bad = Rp.items.filter((r) => r[0] === 'bad').length, warn = Rp.items.filter((r) => r[0] === 'warn').length;
+  tx.textContent = `${bad ? `${bad} ${bad > 1 ? 'PROBLEMEN' : 'PROBLEEM'}` : 'ALLES WERKT'}${warn ? ` · ${warn} LET OP` : ''} · getest om ${new Date(Rp.t).toLocaleTimeString('nl-NL', { hour12: false })}`;
+  el.innerHTML = Rp.items.map(([st, t, d]) => `<li class="${st}"><i>${st === 'ok' ? '✓' : '!'}</i><b>${esc(t)}</b><span>${esc(d)}</span><em></em></li>`).join('');
+}
+$('#stBtn')?.addEventListener('click', () => startTest());
+
+fixPeople();
+initGL();
+setRes(S.res);
+restorePres().then(() => { if (paneOn('keys')) renderKeysPane(); });
+S.count.remain = S.count.mins * 60;
+renderAll();
+renderDb();
+renderAutoSt();
+refreshMedia().then(addIntroMedia);
+recoverRecs();
+updateStorage();
+requestAnimationFrame(frame);
+/* meteen online, ook als nog niemand op Start heeft geklikt: dan kan de iPad al verbinden */
+initSignal();
+lastSaved = (() => { try { return (localStorage.getItem('regiebank') || '') + (localStorage.getItem('regiebank-macros') || '') + (localStorage.getItem('regiebank-misc') || ''); } catch (e) { return ''; } })();
+setInterval(() => autoSave(), 3000);
+setInterval(() => { makeBackup(); if (paneOn('out')) renderBackups(); }, 5 * 60 * 1000);
+setTimeout(() => makeBackup(), 20000);
+setInterval(showSaved, 1500);
+const flushSave = () => { autoSave(true); saveScenes(); };
+window.addEventListener('pagehide', flushSave);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+showSaved();
+$('#startBtn').addEventListener('click', async () => {
+  if (!$('#splash').hidden) sessOpenWins();
+  $('#splash').hidden = true;
+  ensureAudio();
+  keepAwake();
+  if (DB_.listen) { DB_.listen = false; dbListen(true); }
+  navigator.storage?.persist?.().catch(() => {});
+  await listDevices();
+  if (!live.sig) initSignal();
+  S.inputs.forEach((x, i) => startInput(i));
+  loadLogo(S.dsk2.mediaId);
+  if (S.sting.mediaId) loadSting(S.sting.mediaId);
+  if (S.audio.mic.on) setMic(true);
+  renderAll();
+  sessRestore();
+});
+document.addEventListener('pointerdown', () => { if (live.ac && live.ac.state === 'suspended') live.ac.resume(); }, { passive: true });
+navigator.mediaDevices?.addEventListener?.('devicechange', async () => { await listDevices(); renderInputs(); });
+window.addEventListener('beforeunload', (e) => { if (live.recorder || live.whip) { e.preventDefault(); e.returnValue = ''; } });
+if (!navigator.mediaDevices?.getUserMedia) toast('Camera vereist https');
+if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').then((r) => setInterval(() => r.update().catch(() => {}), 300000)).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || document.getElementById('rbUpd')) return; const b = document.createElement('button'); b.id = 'rbUpd'; b.textContent = 'Nieuwe versie van de Regiebank – tik om te vernieuwen'; b.style.cssText = 'position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;padding:14px 20px;border-radius:12px;border:0;background:#f2b632;color:#1a1000;font:700 15px -apple-system,system-ui;box-shadow:0 6px 24px rgba(0,0,0,.5)'; b.onclick = () => location.reload(); document.body.appendChild(b); }); }
+window.__rb = { S, live, act, exec, DB, openWin, PR };
+Object.defineProperty(window, 'regiebankZaal', { get: () => S.zaal });
+/* voor het zaalvenster: alleen de stand overnemen als de regie echt draait (niet tijdens opstarten na herladen) */
+Object.defineProperty(window, 'regiebankZaalLive', { get: () => !!$('#splash')?.hidden });
+}

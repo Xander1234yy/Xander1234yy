@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#000000" />
+<title>Regiebank – camera</title>
+<link rel="icon" href="icon.svg" />
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#ddd;font:15px/1.4 -apple-system,system-ui,sans-serif;overflow:hidden}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.tally{position:fixed;inset:0;border:0 solid transparent;pointer-events:none;transition:border-color .1s}
+.tally.pgm{border-width:10px;border-color:#e0201b}.tally.pvw{border-width:10px;border-color:#14a84b}
+.bar{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:linear-gradient(#000c,#0000)}
+.tag{font:600 13px -apple-system,system-ui;letter-spacing:.06em;padding:4px 8px;border-radius:2px;background:#2c2c2c}
+.tag.pgm{background:#e0201b;color:#fff}.tag.pvw{background:#14a84b;color:#fff}
+.st{flex:1;font-size:13px;color:#999;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:10px;padding:12px 12px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#0000,#000c)}
+button{height:44px;min-width:64px;padding:0 14px;border:1px solid #000;border-radius:3px;background:#2c2c2c;color:#ddd;font:500 15px -apple-system,system-ui}
+button.on{background:#f08c00;color:#1a1000}
+.start{position:fixed;inset:0;display:grid;place-items:center;background:#0c0c0c;z-index:5;text-align:center;padding:24px}
+.start b{display:block;letter-spacing:.12em;color:#9a9a9a;margin-bottom:18px}
+.start button{height:52px;min-width:180px;background:#cfcfcf;color:#111;font-weight:600}
+.start[hidden]{display:none}
+.start button.alt2{display:block;margin:12px auto 0;background:#3a3a3d;color:#ddd}
+.start button.alt2[hidden]{display:none}
+.screen #flip,.screen #hq{display:none}
+.start p{color:#777;font-size:13px;max-width:320px;margin:18px auto 0}
+.hide-ui .bar,.hide-ui .ctl{opacity:0}
+.msg{position:fixed;left:12px;right:12px;top:30%;z-index:6;background:#f08c00;color:#1a1000;border-radius:4px;padding:18px 16px 14px;text-align:center;box-shadow:0 8px 40px #000a}
+.msg[hidden]{display:none}
+.msg b{display:block;font-size:30px;line-height:1.15;margin-bottom:14px;word-break:break-word}
+.msg button{background:#1a1000;color:#fff;border:0;min-width:110px}
+.msg small{display:block;font-size:12px;letter-spacing:.1em;margin-bottom:6px;opacity:.7}
+</style>
+</head>
+<body>
+<video id="v" playsinline autoplay muted></video>
+<div id="tally" class="tally"></div>
+<div class="bar"><span id="tag" class="tag">CAM</span><span id="st" class="st">Verbinden…</span></div>
+<div class="ctl">
+  <button id="flip">Draai</button>
+  <button id="mic" class="on">Mic</button>
+  <button id="hq" class="on">1080p</button>
+  <button id="ui">Verberg</button>
+</div>
+<div id="msg" class="msg" hidden><small>REGIE</small><b id="msgText"></b><button data-rep="OK">OK</button> <button data-rep="Probleem">Probleem</button></div>
+<div id="start" class="start"><div>
+  <b>REGIEBANK · CAMERA</b>
+  <button id="go">Start camera</button>
+  <button id="share" class="alt2" hidden>Deel scherm</button>
+  <p id="info"></p>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="sig.js"></script>
+<script>if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').then((r) => setInterval(() => r.update().catch(() => {}), 300000)).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || document.getElementById('rbUpd')) return; const b = document.createElement('button'); b.id = 'rbUpd'; b.textContent = 'Nieuwe versie van de Regiebank – tik om te vernieuwen'; b.style.cssText = 'position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;padding:14px 20px;border-radius:12px;border:0;background:#f2b632;color:#1a1000;font:700 15px -apple-system,system-ui;box-shadow:0 6px 24px rgba(0,0,0,.5)'; b.onclick = () => location.reload(); document.body.appendChild(b); }); }</script>
+<script>
+{
+  const $ = (s) => document.querySelector(s);
+  const [room, slotStr] = decodeURIComponent(location.hash.slice(1)).split('-');
+  const slot = parseInt(slotStr, 10) - 1;
+  let cid = '';
+  try { cid = localStorage.getItem('regiebank-cid') || ''; } catch (e) {}
+  if (!cid) { cid = RBSignal.rid(10); try { localStorage.setItem('regiebank-cid', cid); } catch (e) {} }
+  const mobile = /iPhone|iPad|Android/.test(navigator.userAgent);
+  let devName = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android-telefoon' : 'Laptop';
+  let screenMode = false;
+  if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && !mobile) $('#share').hidden = false;
+  let stream = null, pc = null, sig = null, facing = 'environment', hq = true, wake = null, ice = RBSignal.ICE, allowed = false;
+  const st = (t) => { $('#st').textContent = t; };
+  $('#tag').textContent = `CAM ${slot + 1}`;
+  if (!room || !(slot >= 0 && slot < 8)) $('#info').textContent = 'Ongeldige link. Scan de QR-code in de regie opnieuw.';
+  else $('#info').textContent = `Regie ${room}, ingang ${slot + 1}. Bij voorkeur op hetzelfde wifi-netwerk als de iPad.`;
+
+  async function getScreen() {
+    let s;
+    try { s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: true }); }
+    catch (e) { s = await navigator.mediaDevices.getDisplayMedia({ video: true }); }
+    const vt = s.getVideoTracks()[0];
+    if (vt) { try { vt.contentHint = 'motion'; } catch (e) {} vt.addEventListener('ended', () => { st('Scherm delen gestopt'); if (pc) pc.close(); pc = null; $('#start').hidden = false; }); }
+    return s;
+  }
+  async function getMedia() {
+    if (screenMode) return getScreen();
+    const v = { facingMode: facing, width: { ideal: hq ? 1920 : 1280 }, height: { ideal: hq ? 1080 : 720 }, frameRate: { ideal: 30 } };
+    const s = await navigator.mediaDevices.getUserMedia({ video: v, audio: { echoCancellation: false, noiseSuppression: true } });
+    const micOn = $('#mic').classList.contains('on');
+    s.getAudioTracks().forEach((t) => { t.enabled = micOn; });
+    return s;
+  }
+  async function offer() {
+    if (!stream || !sig) return;
+    if (pc) { try { pc.close(); } catch (e) {} }
+    pc = new RTCPeerConnection({ iceServers: ice });
+    stream.getVideoTracks().forEach((t) => { try { if (!screenMode) t.contentHint = 'motion'; } catch (e) {} });
+    stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+    RBSignal.preferH264(pc);
+    try {
+      const vs = pc.getSenders().find((s) => s.track && s.track.kind === 'video');
+      const p = vs.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
+      p.encodings[0].maxBitrate = hq ? 10e6 : 5e6; p.encodings[0].maxFramerate = 30; p.degradationPreference = 'maintain-resolution';
+      vs.setParameters(p).catch(() => {});
+    } catch (e) {}
+    const me = pc;
+    pc.onicecandidate = (e) => { if (e.candidate && me === pc) sig.send({ type: 'ice', to: 'mixer', from: cid, slot, cand: e.candidate.toJSON() }); };
+    pc.onconnectionstatechange = () => {
+      if (me !== pc) return;
+      const s = pc.connectionState;
+      st(s === 'connected' ? 'Verbonden met de regie' : s === 'failed' ? 'Verbinding mislukt, opnieuw…' : s === 'disconnected' ? 'Verbinding weg…' : 'Verbinden…');
+      if (s === 'failed') setTimeout(hello, 1500);
+    };
+    const o = await pc.createOffer();
+    await pc.setLocalDescription(o);
+    await new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 2000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
+    if (me !== pc) return;
+    sig.send({ type: 'offer', from: cid, slot, sdp: pc.localDescription.sdp });
+  }
+  async function onMsg(m) {
+    if (m.type === 'request' && (m.slot === slot || m.slot === 'all')) hello();
+    else if (m.type === 'go' && m.to === cid) { allowed = true; if (m.ice && m.ice.length) ice = m.ice; st('Toegestaan, verbinden…'); offer(); }
+    else if (m.type === 'deny' && m.to === cid) { allowed = false; st('Geweigerd door de regie'); if (pc) pc.close(); pc = null; }
+    else if (m.type === 'answer' && m.to === cid && pc) await pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
+    else if (m.type === 'ice' && m.to === cid && pc) { try { await pc.addIceCandidate(m.cand); } catch (e) {} }
+    else if (m.type === 'tally') {
+      const s = (m.pgm || []).includes(slot) ? 'pgm' : (m.pvw || []).includes(slot) ? 'pvw' : '';
+      $('#tally').className = `tally ${s}`; $('#tag').className = `tag ${s}`;
+      const nm = m.names && m.names[slot];
+      $('#tag').textContent = `${slot + 1} ${nm || 'CAM'}${s === 'pgm' ? ' · LIVE' : s === 'pvw' ? ' · PREVIEW' : ''}`;
+    } else if (m.type === 'say' && allowed && (m.slot === slot || m.slot === 'all')) {
+      $('#msgText').textContent = m.text; $('#msg').hidden = false;
+      try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) {}
+      clearTimeout(msgT); msgT = setTimeout(() => { $('#msg').hidden = true; }, 8000);
+    } else if (m.type === 'kick' && m.slot === slot && m.keep !== cid) { st('Andere camera nam deze ingang over'); if (pc) pc.close(); pc = null; }
+  }
+  let msgT;
+  $('#msg').addEventListener('click', (e) => {
+    const r = e.target.dataset.rep; if (!r) return;
+    sig && sig.send({ type: 'reply', from: cid, slot, text: r }); $('#msg').hidden = true;
+  });
+  function hello() {
+    if (!sig || !stream) return;
+    if (!allowed) st('Wacht op toestemming van de regie…');
+    sig.send({ type: 'hello', from: cid, slot, kind: 'cam', name: `${devName} (ingang ${slot + 1})` });
+  }
+  async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {} }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); if (!pc || pc.connectionState !== 'connected') hello(); } });
+
+  $('#share').addEventListener('click', () => { screenMode = true; devName = 'Laptop-scherm'; document.body.classList.add('screen'); $('#v').style.transform = ''; begin(); });
+  $('#go').addEventListener('click', () => { screenMode = false; document.body.classList.remove('screen'); begin(); });
+  async function begin() {
+    if (!room) return;
+    try { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = await getMedia(); } catch (e) { $('#info').textContent = screenMode ? 'Scherm delen geweigerd of niet mogelijk in deze browser.' : 'Geen toegang tot camera of microfoon. Sta het toe in de instellingen van je browser.'; return; }
+    $('#v').srcObject = stream; $('#start').hidden = true; keepAwake();
+    if (sig) { if (allowed) offer(); else hello(); return; }
+    sig = RBSignal.connect(room, onMsg, (s) => { if (s === 'online') hello(); else if (s === 'error') st('Geen verbinding met internet'); });
+    if (!sig) st('Signaalserver niet bereikbaar');
+  }
+  async function swapTracks() {
+    const old = stream; stream = await getMedia(); $('#v').srcObject = stream;
+    if (pc) for (const s of pc.getSenders()) { const t = stream.getTracks().find((x) => x.kind === s.track?.kind); if (t) await s.replaceTrack(t); }
+    old.getTracks().forEach((t) => t.stop());
+  }
+  $('#flip').addEventListener('click', async () => { facing = facing === 'environment' ? 'user' : 'environment'; $('#v').style.transform = facing === 'user' ? 'scaleX(-1)' : ''; await swapTracks().catch(() => {}); });
+  $('#hq').addEventListener('click', async (e) => { hq = !hq; e.target.textContent = hq ? '1080p' : '720p'; e.target.classList.toggle('on', hq); await swapTracks().catch(() => {}); });
+  $('#mic').addEventListener('click', (e) => { const on = e.target.classList.toggle('on'); stream?.getAudioTracks().forEach((t) => { t.enabled = on; }); });
+  $('#ui').addEventListener('click', () => document.body.classList.add('hide-ui'));
+  document.addEventListener('click', (e) => { if (document.body.classList.contains('hide-ui') && e.target.id !== 'ui') document.body.classList.remove('hide-ui'); });
+}
+</script>
+</body>
+</html>
