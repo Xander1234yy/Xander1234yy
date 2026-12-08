@@ -3967,13 +3967,21 @@ function srEnsure(msg) {
   try { r.start(); if (msg) toast(msg); } catch (e) { /* */ }
   renderDb(); sendTally(true);
 }
-function dbTally() { const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1]; return { probe: live.probe ? `${live.probe.inf ? '∞ ' + cdFmt(Date.now() - live.probe.t0) : Math.round((Date.now() - live.probe.t0) / 1000) + ' s'} · ${live.probe.step}` : '', probeInf: !!live.probe?.inf, probeBad: live.probeRep && !live.probe ? live.probeRep.rep.filter((r) => !r[0]).map((r) => r[1]) : null, idx: DB_.idx, n: DRAAIBOEK.length, t: it.t, note: it.n, next: nx ? nx.t : '', sk: showText(true), follow: DB_.follow, listen: !!(DB_.listen && live.sr), can: !!SR, heard: Date.now() - live.heardT < 8000 ? live.heard : '', list: DRAAIBOEK.map((x) => x.t), cue: (() => { const c = cueNext(); return c ? `${c.i + 1} ${c.name}${c.later ? ` (${c.item})` : ''}` : ''; })(), cueOn: !!(CUE && CUE.on) }; }
+/* wat er na de animatie van dit punt vanzelf komt (ingesteld bij 'Daarna automatisch'), bv. 'Aftellen 14.11 → Intro-film na 4 s' */
+function dbAuto(it) {
+  if (!it || !it.z) return '';
+  const r = zNextOf(it.z); if (!r || zIsHidden(r.next)) return '';
+  const sec = r.sec ?? ZNEXT_DEF[it.z] ?? 6, from = it.z === 'elfelf' ? ' na 14.11' : it.z === 'prins' && S.zaal.pman ? ' na punt 11' : '';
+  const ss = String(sec).replace('.', ',');
+  return `${zName(it.z)} → ${zName(r.next)} ${from ? `${ss} s${from}` : `na ${ss} s`}${r.sec == null ? ' (als hij klaar is)' : ''}`;
+}
+function dbTally() { const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1]; return { probe: live.probe ? `${live.probe.inf ? '∞ ' + cdFmt(Date.now() - live.probe.t0) : Math.round((Date.now() - live.probe.t0) / 1000) + ' s'} · ${live.probe.step}` : '', probeInf: !!live.probe?.inf, probeBad: live.probeRep && !live.probe ? live.probeRep.rep.filter((r) => !r[0]).map((r) => r[1]) : null, idx: DB_.idx, n: DRAAIBOEK.length, t: it.t, note: it.n, auto: dbAuto(it), next: nx ? nx.t : '', sk: showText(true), follow: DB_.follow, listen: !!(DB_.listen && live.sr), can: !!SR, heard: Date.now() - live.heardT < 8000 ? live.heard : '', list: DRAAIBOEK.map((x) => x.t), cue: (() => { const c = cueNext(); return c ? `${c.i + 1} ${c.name}${c.later ? ` (${c.item})` : ''}` : ''; })(), cueOn: !!(CUE && CUE.on) }; }
 /* klein balkje bovenin de regie */
 function renderDb() {
   const el = $('#dbBar'); if (!el) return;
   const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1];
   if (live.probe) { el.innerHTML = `<span class="dbnow probe"><b>${live.probe.inf ? '∞ PROBEER ' + cdFmt(Date.now() - live.probe.t0) : 'PROBEER ' + Math.round((Date.now() - live.probe.t0) / 1000) + ' s'}</b> ${esc(live.probe.step)}</span><button data-db="probe" title="Stop de probeermodus">■</button>`; return; }
-  el.innerHTML = `<button data-db="prev" title="Vorige onderdeel">‹</button><span class="dbnow" title="${esc(it.n)}${nx ? ' · Hierna: ' + esc(nx.t) : ''}"><b>${DB_.idx + 1}/${DRAAIBOEK.length}</b> ${esc(it.t)}${nx ? `<i> → ${esc(nx.t)}</i>` : ''}</span><button data-db="next" title="Volgende onderdeel">›</button>${(() => { const c = cueNext(); return c ? `<span class="dbcue" title="Staat vanzelf klaar in preview${c.later ? ` (voor ${esc(c.item)})` : ''}">PVW ▸ ${esc(`${c.i + 1} ${c.name}`)}</span>` : ''; })()}<button data-db="mic" class="dbmic ${DB_.listen && live.sr ? 'on' : ''}" title="Meeluisteren: springt vanzelf door als hij een woord uit het draaiboek hoort">🎤</button><span class="dbheard" id="dbHeard"></span>`;
+  el.innerHTML = `<button data-db="prev" title="Vorige onderdeel">‹</button><span class="dbnow" title="${esc(it.n)}${dbAuto(it) ? ' · ⏭ ' + esc(dbAuto(it)) : ''}${nx ? ' · Hierna: ' + esc(nx.t) : ''}"><b>${DB_.idx + 1}/${DRAAIBOEK.length}</b> ${esc(it.t)}${dbAuto(it) ? `<em class="dbauto"> ⏭ ${esc(dbAuto(it).split(' → ')[1])}</em>` : ''}${nx ? `<i> → ${esc(nx.t)}</i>` : ''}</span><button data-db="next" title="Volgende onderdeel">›</button>${(() => { const c = cueNext(); return c ? `<span class="dbcue" title="Staat vanzelf klaar in preview${c.later ? ` (voor ${esc(c.item)})` : ''}">PVW ▸ ${esc(`${c.i + 1} ${c.name}`)}</span>` : ''; })()}<button data-db="mic" class="dbmic ${DB_.listen && live.sr ? 'on' : ''}" title="Meeluisteren: springt vanzelf door als hij een woord uit het draaiboek hoort">🎤</button><span class="dbheard" id="dbHeard"></span>`;
   renderDbHeard();
 }
 function renderDbHeard() { const h = $('#dbHeard'); if (h) h.textContent = DB_.listen && live.sr && Date.now() - live.heardT < 6000 ? `“${live.heard.slice(-28)}”` : ''; }
