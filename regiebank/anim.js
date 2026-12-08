@@ -2032,7 +2032,7 @@
   };
   /* ===== 9. slotbeeld: vuurwerk boven Baek, merci en tot volgend jaor ===== */
   /* ===== draaiend logo: draait links-rechts om zijn eigen as (als een draaideur), wacht even, en weer verder – eindeloos ===== */
-  /* ===== ident (EBU-intro): speelt het aangeleverde filmpje ebu-ident.mp4 af (beeld én geluid, 16 s) en eindigt met POTTENTAOTE / JEUGZITTING BAEK ===== */
+  /* ===== ident (EBU-intro): speelt het aangeleverde filmpje ebu-ident.mp4 af (beeld én geluid, 16 s) en eindigt met BAEKER POTTENTAOTE / JEUGZITTING BAEK ===== */
   let identVid = null;
   function identVideo(t0) {
     if (!identVid) {
@@ -2058,7 +2058,7 @@
     /* daarna: skyline van Baek komt omhoog en het logo verschijnt boven het woord (het woord zakt iets) */
     const q = eInOut(seg(E, 15.3, 16.3)), sk = eOut(seg(E, 15.2, 16.6));
     if (sk > 0) sil2(x, w, h, 4, '#e6fbff', 0.16 * sk, h * 0.08 + (1 - sk) * h * 0.3);
-    const F = lerp(200, 140, q) * s, cy = lerp(h * 0.455, h * 0.73, q);
+    let F = lerp(200, 140, q) * s; const cy = lerp(h * 0.455, h * 0.73, q);
     if (q > 0) {
       const LL = h * 0.40, W2 = LL / 0.62, H2 = LL / 0.97, ka = Math.max(0, eBack(seg(E, 15.7, 16.45))), lcy = h * 0.30 + (E > 16.3 ? Math.sin((E - 16.3) * 1.1) * 5 * s : 0), rr2 = LL * 0.66;
       x.save(); x.globalAlpha *= clamp(ka, 0, 1); x.translate(w / 2, lcy); x.scale(ka, ka);
@@ -2068,8 +2068,10 @@
       x.translate(-W2 / 2, -H2 / 2 + LL * 0.02); SC.logo(x, W2, H2, E * 1000); x.restore();
     }
     x.save(); x.font = `700 ${F}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${4 * s}px`; x.textBaseline = 'alphabetic';
+    const LT = 'BAEKER P';
+    { const t0 = x.measureText(LT).width + x.measureText('TTENTAOTE').width + F * 0.8, mx = w * 0.9; if (t0 > mx) { F *= mx / t0; x.font = `700 ${F}px "IBM Plex Sans Condensed", sans-serif`; } }
     const capH = F * 0.70, R = capH / 2 + 2 * s, gap = 10 * s;
-    const wL = x.measureText('P').width, wR = x.measureText('TTENTAOTE').width, tot = wL + gap + 2 * R + gap + wR;
+    const wL = x.measureText(LT).width, wR = x.measureText('TTENTAOTE').width, tot = wL + gap + 2 * R + gap + wR;
     const ox = (w - tot) / 2 + wL + gap + R, oy = cy - capH / 2;
     /* ring: van de plek in het filmpje naar de O */
     const m = eInOut(seg(E, 13.5, 14.15));
@@ -2081,7 +2083,7 @@
     const a = eOut(seg(E, 14.0, 14.75));
     if (a > 0) {
       x.fillStyle = '#fff'; const base = cy;
-      x.save(); x.beginPath(); x.rect(0, 0, ox - R - gap * 0.3, h); x.clip(); x.textAlign = 'left'; x.fillText('P', ox - R - gap - wL + (1 - a) * (wL + gap), base); x.restore();
+      x.save(); x.beginPath(); x.rect(0, 0, ox - R - gap * 0.3, h); x.clip(); x.textAlign = 'left'; x.fillText(LT, ox - R - gap - wL + (1 - a) * (wL + gap), base); x.restore();
       x.save(); x.beginPath(); x.rect(ox + R + gap * 0.3, 0, w, h); x.clip(); x.textAlign = 'left'; x.fillText('TTENTAOTE', ox + R + gap - (1 - a) * (wR + gap), base); x.restore();
       /* glinstering: om de 3,5 s glijdt er een lichtstreep over het woord, met een sterretje */
       const gp = E > 15.0 && a >= 1 ? ((E - 15.0) % 3.5) / 1.1 : 2;
@@ -2090,7 +2092,7 @@
         const lg = x.createLinearGradient(sx - 110 * s, base - capH, sx + 110 * s, base);
         lg.addColorStop(0, 'rgba(120,235,255,0)'); lg.addColorStop(0.5, 'rgba(120,235,255,.95)'); lg.addColorStop(1, 'rgba(120,235,255,0)');
         x.save(); x.fillStyle = lg; x.shadowColor = 'rgba(140,240,255,.8)'; x.shadowBlur = 18 * s;
-        x.fillText('P', L0, base); x.fillText('TTENTAOTE', ox + R + gap, base);
+        x.fillText(LT, L0, base); x.fillText('TTENTAOTE', ox + R + gap, base);
         x.beginPath(); x.moveTo(ox + R, oy); x.arc(ox, oy, R, 0, Math.PI * 2); x.moveTo(ox + R * 0.67, oy); x.arc(ox, oy, R * 0.67, 0, Math.PI * 2, true); x.fill('evenodd'); x.restore();
         const sp = Math.sin(clamp((gp - 0.25) / 0.6, 0, 1) * Math.PI);
         if (sp > 0) { const zx = sx, zy = base - capH - 6 * s, zr = 34 * s * sp; x.save(); x.fillStyle = '#fff'; x.shadowColor = 'rgba(160,245,255,1)'; x.shadowBlur = 20 * s; x.translate(zx, zy); x.rotate(gp * 2);
