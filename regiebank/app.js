@@ -3547,7 +3547,7 @@ function rmicStatus() {
   const el = $('#rmicSt'); if (!el) return;
   const ph = rmicOn(), use = meterPhone(), l = live.meter?.lvl || 0;
   el.innerHTML = ph ? `<span class="ok">● Telefoon verbonden</span> ${use ? '– wordt gebruikt' : '– niet gebruikt (laptop gekozen)'} <span class="rmbar"><i style="width:${Math.round(clamp(((live.rmic.db + 52 + (+S.zaal.msens || 0)) / 42), 0, 1) * 100)}%"></i></span>`
-    : `<span class="${use ? 'warn' : ''}">${use ? '○ Telefoon gekozen maar niet verbonden' : '○ Geen telefoon verbonden'}</span>${use ? '' : ` – meter gebruikt de laptop-microfoon${live.meter?.an && !live.meter.phone ? ` <span class="rmbar"><i style="width:${Math.round(l * 100)}%"></i></span>` : ''}`}`;
+    : `<span class="${use || live.rmic ? 'warn' : ''}">${live.rmic ? `○ Telefoon weg sinds ${Math.round((Date.now() - live.rmic.t) / 1000)} s (zijknop ingedrukt of pagina dicht?)` : use ? '○ Telefoon gekozen maar niet verbonden' : '○ Geen telefoon verbonden'}</span>${use ? '' : ` – meter gebruikt de laptop-microfoon${live.meter?.an && !live.meter.phone ? ` <span class="rmbar"><i style="width:${Math.round(l * 100)}%"></i></span>` : ''}`}`;
 }
 function meterTick() {
   const z = S.zaal, want = z.scene === 'meter' || live.zmeter, now = Date.now(), usePh = meterPhone();

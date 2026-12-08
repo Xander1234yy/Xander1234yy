@@ -22,6 +22,9 @@ button{height:64px;min-width:240px;padding:0 24px;border:0;border-radius:14px;ba
 .big{font-size:22px;font-weight:700;color:#f2b632;min-height:1.4em}
 .tip{font-size:14px;color:#8a8a8a;max-width:420px}
 [hidden]{display:none!important}
+.dark{height:52px;min-width:240px;background:#2a2a2a;color:#ddd;font-size:17px;border:1px solid #444}
+#blk{position:fixed;inset:0;background:#000;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(30px + env(safe-area-inset-bottom));color:#333;font-size:14px;cursor:none;touch-action:manipulation}
+#blk span{transition:opacity 2s}#blk i{position:absolute;top:calc(14px + env(safe-area-inset-top));right:16px;width:6px;height:6px;border-radius:50%;background:#1d3a24}
 </style>
 </head>
 <body>
@@ -35,9 +38,11 @@ button{height:64px;min-width:240px;padding:0 24px;border:0;border-radius:14px;ba
     <div class="big" id="big"></div>
     <div class="meter"><i id="bar"></i></div>
     <div class="st" id="st">Verbinden met de regie…</div>
-    <p class="tip">Houd deze pagina open en het scherm aan (niet vergrendelen). Houd de telefoon vast of leg hem neer met de onderkant (microfoon) richting de zaal.</p>
+    <button class="dark" id="dark">🌑 Scherm zwart maken</button>
+    <p class="tip"><b>Niet op de zijknop drukken:</b> dan zet de telefoon de microfoon stil. Tik liever op <b>Scherm zwart maken</b>: het scherm wordt helemaal zwart (geeft geen licht, spaart de batterij) en de telefoon blijft luisteren. Twee keer tikken = terug. Leg hem neer met de onderkant (microfoon) richting de zaal.</p>
   </div>
 </main>
+<div id="blk" hidden><i></i><span>Tik 2× om terug te gaan</span></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="sig.js"></script>
 <script>
@@ -46,7 +51,7 @@ button{height:64px;min-width:240px;padding:0 24px;border:0;border-radius:14px;ba
   const id = 'mic-' + RBSignal.rid(8), $ = (s) => document.querySelector(s);
   let sig = null, ac = null, an = null, buf = null, stream = null, wake = null, lastAck = 0, ack = {}, online = false;
   if (!room) { $('#pre').innerHTML = '<p class="st"><span class="warn">Geen regie-code in de link. Scan de QR-code in de regie opnieuw.</span></p>'; return; }
-  const keepAwake = async () => { try { wake = await navigator.wakeLock?.request('screen'); } catch (e) { /* */ } };
+  const keepAwake = async () => { try { if (wake && !wake.released) return; wake = await navigator.wakeLock?.request('screen'); wake?.addEventListener?.('release', () => { if (document.visibilityState === 'visible') setTimeout(keepAwake, 500); }); } catch (e) { /* */ } };
   async function startMic() {
     stream?.getTracks().forEach((t) => t.stop());
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
@@ -74,6 +79,11 @@ button{height:64px;min-width:240px;padding:0 24px;border:0;border-radius:14px;ba
       $('#big').textContent = ok && ack.on && ack.use ? 'Klappemeter staat aan – klappen maar!' : '';
     }, 100);
   });
+  /* zwart scherm: telefoon blijft aan en luistert, maar geeft geen licht. Twee keer tikken = terug */
+  let tapT = 0;
+  $('#dark').addEventListener('click', () => { const b = $('#blk'), sp = b.querySelector('span'); b.hidden = false; sp.style.opacity = 1; setTimeout(() => { sp.style.opacity = 0; }, 2500); keepAwake(); });
+  $('#blk').addEventListener('click', () => { const n = Date.now(); if (n - tapT < 450) { $('#blk').hidden = true; tapT = 0; } else { tapT = n; const sp = $('#blk span'); sp.style.opacity = 1; setTimeout(() => { sp.style.opacity = 0; }, 1500); } });
+  setInterval(() => { const d = $('#blk i'); if (d && !$('#blk').hidden) d.style.opacity = an && online && Date.now() - lastAck < 3000 ? (Date.now() % 2000 < 150 ? 1 : 0.25) : 0; }, 100);
   $('#st').addEventListener('click', async () => { if (!an) { try { await startMic(); } catch (e) { /* */ } } });
   document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible') { keepAwake(); if (ac && ac.state !== 'running') ac.resume().catch(() => {}); if (sig && (!stream || stream.getAudioTracks()[0]?.readyState === 'ended')) { try { await startMic(); } catch (e) { /* */ } } } });
 })();
