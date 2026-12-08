@@ -684,6 +684,11 @@ async function onSig(m) {
     const e = live.pcs[m.slot];
     if (!e || e.cid !== m.from) return;
     if (e.ready) { try { await e.pc.addIceCandidate(m.cand); } catch (err) { /* */ } } else e.pending.push(m.cand);
+  } else if (m.type === 'michello' && typeof m.from === 'string' && m.from.startsWith('mic-')) {
+    const r = live.rmicRtc; if (r && r.from === m.from && (r.pc.connectionState === 'connected' || (['new', 'connecting'].includes(r.pc.connectionState) && Date.now() - r.t < 8000))) return;
+    live.sig?.send({ type: 'micgo', to: m.from, ice: iceServers() });
+  } else if (m.type === 'micoffer' && typeof m.from === 'string' && m.from.startsWith('mic-') && m.sdp) {
+    rmicRtcStart(m);
   } else if (m.type === 'mic' && typeof m.from === 'string' && m.from.startsWith('mic-') && Number.isFinite(+m.db)) {
     live.rmic = { db: clamp(+m.db, -100, 0), t: Date.now(), from: m.from };
     if (Date.now() - (live.rmicAck || 0) > 800) { live.rmicAck = Date.now(); live.sig?.send({ type: 'micack', to: m.from, on: S.zaal.scene === 'meter' || !!live.zmeter, use: meterPhone() }); }
@@ -3541,12 +3546,37 @@ async function startMeter() {
 function stopMeter() { const m = live.meter; if (!m) return; m.st?.getTracks().forEach((tr) => tr.stop()); try { m.src?.disconnect(); } catch (e) { /* */ } live.meter = null; delete S.zaal.lvl; delete S.zaal.peak; }
 /* telefoon in de zaal als microfoon voor de klappemeter (mic.html stuurt 10× per seconde het geluidsniveau) */
 const micLink = () => `${baseUrl()}mic.html#${room}`;
-const rmicOn = () => !!(live.rmic && Date.now() - live.rmic.t < 1500);
+/* het geluid zelf komt via een directe verbinding (WebRTC): die loopt bij veel telefoons door als het scherm op slot gaat */
+const rmicRtcOn = () => live.rmicRtc?.pc.connectionState === 'connected' && !!live.rmicRtc.an;
+async function rmicRtcStart(m) {
+  try { live.rmicRtc?.pc.close(); live.rmicRtc?.src?.disconnect(); } catch (e) { /* */ }
+  const pc = new RTCPeerConnection({ iceServers: iceServers() }), r = live.rmicRtc = { pc, from: m.from, t: Date.now() };
+  pc.ontrack = (e) => {
+    if (live.rmicRtc !== r) return;
+    const st = e.streams[0] || new MediaStream([e.track]);
+    r.el = new Audio(); r.el.muted = true; r.el.srcObject = st; r.el.play().catch(() => {}); // Chrome geeft het geluid pas door als het aan een element hangt
+    const ac = ensureAudio(); r.src = ac.createMediaStreamSource(st); r.an = ac.createAnalyser(); r.an.fftSize = 1024; r.buf = new Float32Array(r.an.fftSize); r.src.connect(r.an);
+  };
+  pc.onconnectionstatechange = () => { if (live.rmicRtc === r && pc.connectionState === 'connected') logEv('Klappemeter-telefoon: directe geluidsverbinding'); };
+  try {
+    await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+    await pc.setLocalDescription(await pc.createAnswer());
+    await gather(pc, 2000);
+    if (live.rmicRtc !== r) return;
+    live.sig?.send({ type: 'micanswer', to: m.from, sdp: pc.localDescription.sdp });
+  } catch (e) { /* telefoon probeert het opnieuw */ }
+}
+function rmicRtcDb() {
+  const r = live.rmicRtc; r.an.getFloatTimeDomainData(r.buf); let sum = 0; for (let i = 0; i < r.buf.length; i++) sum += r.buf[i] * r.buf[i];
+  return 20 * Math.log10(Math.sqrt(sum / r.buf.length) + 1e-9);
+}
+const rmicOn = () => rmicRtcOn() || !!(live.rmic && Date.now() - live.rmic.t < 1500);
 const meterPhone = () => { const src = S.zaal.msrc || 'auto'; return src === 'phone' || (src === 'auto' && rmicOn()); };
 function rmicStatus() {
   const el = $('#rmicSt'); if (!el) return;
   const ph = rmicOn(), use = meterPhone(), l = live.meter?.lvl || 0;
-  el.innerHTML = ph ? `<span class="ok">● Telefoon verbonden</span> ${use ? '– wordt gebruikt' : '– niet gebruikt (laptop gekozen)'} <span class="rmbar"><i style="width:${Math.round(clamp(((live.rmic.db + 52 + (+S.zaal.msens || 0)) / 42), 0, 1) * 100)}%"></i></span>`
+  const pdb = rmicRtcOn() ? rmicRtcDb() : live.rmic?.db ?? -100;
+  el.innerHTML = ph ? `<span class="ok">● Telefoon verbonden${rmicRtcOn() ? ' (direct geluid)' : ''}</span> ${use ? '– wordt gebruikt' : '– niet gebruikt (laptop gekozen)'} <span class="rmbar"><i style="width:${Math.round(clamp(((pdb + 52 + (+S.zaal.msens || 0)) / 42), 0, 1) * 100)}%"></i></span>${!rmicRtcOn() ? '<br><span class="warn">alleen niveau (geen directe verbinding): stopt als de telefoon op slot gaat</span>' : ''}`
     : `<span class="${use || live.rmic ? 'warn' : ''}">${live.rmic ? `○ Telefoon weg sinds ${Math.round((Date.now() - live.rmic.t) / 1000)} s (zijknop ingedrukt of pagina dicht?)` : use ? '○ Telefoon gekozen maar niet verbonden' : '○ Geen telefoon verbonden'}</span>${use ? '' : ` – meter gebruikt de laptop-microfoon${live.meter?.an && !live.meter.phone ? ` <span class="rmbar"><i style="width:${Math.round(l * 100)}%"></i></span>` : ''}`}`;
 }
 function meterTick() {
@@ -3558,7 +3588,7 @@ function meterTick() {
     if (!want) { if (live.meter) stopMeter(); return; }
     if (!live.meter) live.meter = { phone: true, an: true, lvl: 0, last: now };
     const m = live.meter; m.last = now; m.err = rmicOn() ? '' : 'Telefoon niet verbonden';
-    db = rmicOn() ? live.rmic.db : -100;
+    db = rmicRtcOn() ? (live.rmicDb = rmicRtcDb()) : rmicOn() ? live.rmic.db : -100;
   } else {
     if (live.meter?.phone) stopMeter();
     if (want) { if (!live.meter) startMeter(); else live.meter.last = now; }

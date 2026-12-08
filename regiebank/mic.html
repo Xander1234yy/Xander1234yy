@@ -39,7 +39,7 @@ button{height:64px;min-width:240px;padding:0 24px;border:0;border-radius:14px;ba
     <div class="meter"><i id="bar"></i></div>
     <div class="st" id="st">Verbinden met de regie…</div>
     <button class="dark" id="dark">🌑 Scherm zwart maken</button>
-    <p class="tip"><b>Niet op de zijknop drukken:</b> dan zet de telefoon de microfoon stil. Tik liever op <b>Scherm zwart maken</b>: het scherm wordt helemaal zwart (geeft geen licht, spaart de batterij) en de telefoon blijft luisteren. Twee keer tikken = terug. Leg hem neer met de onderkant (microfoon) richting de zaal.</p>
+    <p class="tip">Staat er <b>direct geluid</b>? Dan mag je het scherm uitzetten met de zijknop: het geluid gaat door, net als bij een internetgesprek (test het even). Werkt het op deze telefoon niet, tik dan op <b>Scherm zwart maken</b>: het scherm wordt helemaal zwart (geeft geen licht) en hij blijft luisteren. Twee keer tikken = terug. Leg hem neer met de onderkant (microfoon) richting de zaal.</p>
   </div>
 </main>
 <div id="blk" hidden><i></i><span>Tik 2× om terug te gaan</span></div>
@@ -49,7 +49,27 @@ button{height:64px;min-width:240px;padding:0 24px;border:0;border-radius:14px;ba
 (() => {
   const room = decodeURIComponent(location.hash.slice(1)).split('-')[0].toUpperCase().replace(/[^A-Z0-9]/g, '');
   const id = 'mic-' + RBSignal.rid(8), $ = (s) => document.querySelector(s);
-  let sig = null, ac = null, an = null, buf = null, stream = null, wake = null, lastAck = 0, ack = {}, online = false;
+  let sig = null, ac = null, an = null, buf = null, stream = null, wake = null, lastAck = 0, ack = {}, online = false, pc = null, pcT = 0, silent = null;
+  /* directe geluidsverbinding met de regie (zoals een internetgesprek): die mag op veel telefoons doorlopen als het scherm op slot gaat */
+  const rtcOk = () => pc && pc.connectionState === 'connected';
+  async function rtcStart(ice) {
+    if (!stream || pc && (rtcOk() || Date.now() - pcT < 8000)) return;
+    try { pc?.close(); } catch (e) { /* */ }
+    pcT = Date.now(); const me = pc = new RTCPeerConnection({ iceServers: Array.isArray(ice) && ice.length ? ice : RBSignal.ICE });
+    stream.getAudioTracks().forEach((t) => me.addTrack(t, stream));
+    await me.setLocalDescription(await me.createOffer());
+    await new Promise((res) => { if (me.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 2500); me.addEventListener('icegatheringstatechange', () => { if (me.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
+    if (pc !== me) return;
+    sig.send({ type: 'micoffer', from: id, sdp: me.localDescription.sdp });
+  }
+  /* stil geluidje in een lus: houdt de geluidssessie van de telefoon actief */
+  function silentLoop() {
+    if (silent) return; const sr = 8000, n = sr, b = new ArrayBuffer(44 + n * 2), d = new DataView(b), w = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
+    w(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, sr, true); d.setUint32(28, sr * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, 'data'); d.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) d.setInt16(44 + i * 2, (i % 2 ? 1 : -1), true);
+    silent = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); silent.loop = true; silent.setAttribute('playsinline', ''); silent.play().catch(() => {});
+    try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Klappemeter', artist: 'Regiebank – luistert naar de zaal' }); } catch (e) { /* */ }
+  }
   if (!room) { $('#pre').innerHTML = '<p class="st"><span class="warn">Geen regie-code in de link. Scan de QR-code in de regie opnieuw.</span></p>'; return; }
   const keepAwake = async () => { try { if (wake && !wake.released) return; wake = await navigator.wakeLock?.request('screen'); wake?.addEventListener?.('release', () => { if (document.visibilityState === 'visible') setTimeout(keepAwake, 500); }); } catch (e) { /* */ } };
   async function startMic() {
@@ -59,11 +79,19 @@ button{height:64px;min-width:240px;padding:0 24px;border:0;border-radius:14px;ba
     if (ac.state === 'suspended') await ac.resume();
     const src = ac.createMediaStreamSource(stream); an = ac.createAnalyser(); an.fftSize = 2048; src.connect(an); buf = new Float32Array(an.fftSize);
     stream.getAudioTracks()[0].addEventListener('ended', () => { an = null; });
+    if (pc) { const snd = pc.getSenders().find((x) => x.track?.kind === 'audio' || !x.track); if (snd) snd.replaceTrack(stream.getAudioTracks()[0]).catch(() => {}); }
   }
   $('#go').addEventListener('click', async () => {
     try { await startMic(); } catch (e) { $('#pre').insertAdjacentHTML('beforeend', '<p class="st"><span class="warn">De microfoon mag niet. Sta de microfoon toe (Instellingen › Safari › Microfoon) en probeer opnieuw.</span></p>'); return; }
     $('#pre').hidden = true; $('#run').hidden = false; keepAwake();
-    sig = RBSignal.connect(room, (m) => { if (m.type === 'micack' && m.to === id) { ack = m; lastAck = Date.now(); } }, (s) => { online = s === 'online'; });
+    silentLoop();
+    sig = RBSignal.connect(room, (m) => {
+      if (m.to !== id) return;
+      if (m.type === 'micack') { ack = m; lastAck = Date.now(); }
+      else if (m.type === 'micgo') rtcStart(m.ice).catch(() => {});
+      else if (m.type === 'micanswer' && pc && pc.signalingState === 'have-local-offer') pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }).catch(() => {});
+    }, (s) => { online = s === 'online'; });
+    setInterval(() => { if (sig && online && stream && !rtcOk()) sig.send({ type: 'michello', from: id }); }, 2000);
     /* 10 keer per seconde: het hardste moment van de laatste 100 ms naar de regie */
     let peak = -100;
     setInterval(() => {
@@ -75,7 +103,7 @@ button{height:64px;min-width:240px;padding:0 24px;border:0;border-radius:14px;ba
       const lvl = Math.max(0, Math.min(1, (db + 52) / 42)); $('#bar').style.width = Math.round(lvl * 100) + '%';
       if (sig && online && an) sig.send({ type: 'mic', from: id, db: Math.round(db * 10) / 10, t: Date.now() });
       const ok = Date.now() - lastAck < 3000;
-      $('#st').innerHTML = !an ? '<span class="warn">Microfoon gestopt: tik hier om opnieuw te starten</span>' : !online ? 'Verbinden met internet…' : !ok ? 'Wacht op de regie… (staat de regie aan met dezelfde code?)' : `<b>✓ Verbonden met de regie</b><br>${ack.use ? 'De regie gebruikt deze telefoon voor de klappemeter' : 'De regie gebruikt nu de laptop-microfoon'}`;
+      $('#st').innerHTML = !an ? '<span class="warn">Microfoon gestopt: tik hier om opnieuw te starten</span>' : !online ? 'Verbinden met internet…' : !ok ? 'Wacht op de regie… (staat de regie aan met dezelfde code?)' : `<b>✓ Verbonden met de regie${rtcOk() ? ' – direct geluid' : ''}</b><br>${ack.use ? 'De regie gebruikt deze telefoon voor de klappemeter' : 'De regie gebruikt nu de laptop-microfoon'}`;
       $('#big').textContent = ok && ack.on && ack.use ? 'Klappemeter staat aan – klappen maar!' : '';
     }, 100);
   });
