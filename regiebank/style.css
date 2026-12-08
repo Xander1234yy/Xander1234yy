@@ -519,3 +519,5 @@ body.pauze::after{content:"⏸ PAUZESTAND · logo op alles · alle knoppen op sl
 .wapan footer ol{margin:0;padding-left:18px;line-height:1.45}
 .wapan[hidden]{display:none}
 .sfxrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0}.sfxrow label{display:flex;align-items:center;gap:6px;font-size:13px}.sfxvol input{width:110px}.sfxvol output{min-width:36px;font-variant-numeric:tabular-nums}
+.zxlist{display:grid;gap:4px}.zxlist label{display:flex;align-items:center;gap:6px;font-size:12px}.zxlist label span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.zxlist select{flex:0 0 118px;width:118px;min-width:0}.zxlist input{flex:0 0 48px;width:48px}.zxlist small{opacity:.6}
+.zt i.znx{display:block;font-style:normal;font-size:10px;line-height:1.15;padding:3px 4px;background:#10303a;color:#8fe3ff;text-align:left;white-space:normal}
