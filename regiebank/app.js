@@ -1495,9 +1495,11 @@ function zaalGo(scene) {
 }
 /* ---- daarna automatisch een andere animatie ---- */
 /* standaardduur: het moment dat de animatie 'klaar' is (seconden na de start) */
-const ZNEXT_DEF = { welkom: 10, intro: 7, logo: 6, draailogo: 8, ident: 17, allewiel: 5, brief: 6, nieuws: 4.5, live: 4.5, act: 7, opkomst: 6, timelapse: 4.5, loterij: 7, prins: 9, applaus: 5, tekst: 5, elfelf: 4, brievenbus: 4.5, onthul: 9, meter: 15, videobel: 20, raket: 16, slot: 10 };
+const ZNEXT_DEF = { kaart: 7.5, welkom: 10, intro: 7, logo: 6, draailogo: 8, ident: 17, allewiel: 5, brief: 6, nieuws: 4.5, live: 4.5, act: 7, opkomst: 6, timelapse: 4.5, loterij: 7, prins: 9, applaus: 5, tekst: 5, elfelf: 4, brievenbus: 4.5, onthul: 9, meter: 15, videobel: 20, raket: 16, slot: 10 };
 function zNextOf(k) {
-  const p = String(S.zaal.znext || '').split(';').find((q) => q.split(':')[0] === k); if (!p) return null;
+  const p = String(S.zaal.znext || '').split(';').find((q) => q.split(':')[0] === k);
+  /* ansichtkaart gaat standaard vanzelf door naar Live vanoet (zelfde plaats), tenzij je iets anders kiest */
+  if (!p) return k === 'kaart' ? { next: 'live', sec: null } : null;
   const [, next, sec] = p.split(':'); if (!next) return null;
   return { next, sec: sec === '' || sec == null ? null : +sec };
 }
@@ -2860,6 +2862,7 @@ function zaalCard() {
   const per = {
     live: `<div class="row"><label>Locatie</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zloc="${i}">${esc(l.n)}</button>`).join('')}</div>
       ${f('act', 'Act-tekst')}<p class="note">Leeg = ${esc(A.LOCS[z.loc]?.act || '')}. Een eigen act-tekst geldt alleen voor deze plaats.</p>${f('rep', 'Reporters')}<div class="row"><button class="sbtn" data-zaloc="${z.loc | 0}">▶ Naar act-animatie</button></div>`,
+    kaart: `<div class="row"><label>Plaats</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zkloc="${i}">${esc(l.n)}</button>`).join('')}</div><p class="note">Zoals de filmpjes per land op het Songfestival: een ansichtkaart vliegt binnen, krijgt een postzegel en stempel, we zoomen erin en de plaatsnaam valt letter voor letter op zijn plek, met de act eronder (${esc(A.LOCS[z.loc | 0]?.act || '')}). Na ${String(zNextOf('kaart')?.sec ?? ZNEXT_DEF.kaart).replace('.', ',')} s gaat hij vanzelf door naar <b>${esc(zName(zNextOf('kaart')?.next || '') || 'niets (blijft staan)')}</b>; dat stel je in bij ‘Daarna automatisch’. In het draaiboek start elke act met de ansichtkaart.</p>`,
     opkomst: `<p class="note">De Baeker Pottentaote (Opgerig) galoppeert van links binnen, de Baeker Hofkapel marcheert op de maat van rechts. In het midden komen ze samen, met een flits, een gouden &amp;, confetti en applaus.</p>`,
     act: `<div class="row"><label>Act</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zaloc="${i}">${esc(((z.acts || {})[i] || l.act).split('·').pop().trim())}</button>`).join('')}</div><p class="note">Eigen animatie per act: auw wieve (Valkenburg), boerebroelof (Venlo), appelsienen (Sittard), zaate hermenie (Maastricht), leechsjtoet (Baek). Gebruikt dezelfde act-tekst als Live vanoet.</p>`,
     brief: f('brief', 'Tekst brief', 90), nieuws: f('nieuws', 'Breakend-nuuts-balk', 120), timelapse: f('tl', 'Tekst', 40),
@@ -2997,6 +3000,7 @@ keyForm.addEventListener('click', (e) => {
   else if (ds.zgo !== undefined) { zaalGo(S.zaal.scene); return; }
   else if (ds.zwin !== undefined) { openWin('zaal'); return; }
   else if (ds.zaloc !== undefined) { S.zaal.loc = +ds.zaloc; zActSync(); zaalGo('act'); save(); return; }
+  else if (ds.zkloc !== undefined) { S.zaal.loc = +ds.zkloc; zActSync(); zaalGo('kaart'); save(); return; }
   else if (ds.zloc !== undefined) { S.zaal.loc = +ds.zloc; zActSync(); zaalGo('live'); save(); return; }
   else if (ds.zpt) S.zaal.ptitle = ds.zpt;
   else if (ds.zcf !== undefined) S.zaal.callFace = ds.zcf;
@@ -3778,16 +3782,16 @@ const DRAAIBOEK = [
   { id: 'loos', t: 'Wat is loos in Baek', n: 'Elmar&Co + FF/SS komen de bühne op: Vastelaovend afgeschaft! · ‘Kijk maar, daar komen ze al!’', z: 'nieuws', w: ['afgeschaft', 'elmar', 'wat is er loos'] },
   { id: 'jr', t: 'Jeugraad als paparazzi', n: 'Jeugraad voorstellen (camera’s, flitsers, verrekijkers); Bink en Senn blijven bij de burgemeester · BG nodigt CLD uit in Baek', z: 'allewiel', w: ['jeugdraad', 'jeugraad', 'paparazzi', 'bink', 'senn'] },
   { id: 'tl', t: 'Timelapse', n: 'Reporters FF + SS op pad door Limburg', z: 'timelapse', w: ['timelapse', 'even later', 'op pad'] },
-  { id: 'a1', t: 'Act 1 · Valkenburg · Auw wieverbal', n: 'Transformatie: schminken en pakjes maken', z: 'live', loc: 0, w: ['valkenburg', 'wieverbal', 'wijverbal'] },
+  { id: 'a1', t: 'Act 1 · Valkenburg · Auw wieverbal', n: 'Transformatie: schminken en pakjes maken', z: 'kaart', loc: 0, w: ['valkenburg', 'wieverbal', 'wijverbal'] },
   { id: 'im1', t: 'Intermezzo', n: 'Burgemeester + CLD (+ Bink/Senn): raar om je als oude man of vrouw te verkleden? · nog lang niet klaar · minister belt', z: 'videobel', w: [] },
-  { id: 'a2', t: 'Act 2 · Venlo · Boerebroelof', n: 'ca. 5 min · op ‘Boeren broelof’ (Piet Peetjens) · Emma trekt de kar met het bruidspaar · hooibalen, bloemenboog · ‘Joa!’ · daarna oapeningsdans van Spik en Span', z: 'live', loc: 1, w: ['venlo', 'boerenbruiloft', 'boerebroelof', 'bruiloft'] },
+  { id: 'a2', t: 'Act 2 · Venlo · Boerebroelof', n: 'ca. 5 min · op ‘Boeren broelof’ (Piet Peetjens) · Emma trekt de kar met het bruidspaar · hooibalen, bloemenboog · ‘Joa!’ · daarna oapeningsdans van Spik en Span', z: 'kaart', loc: 1, w: ['venlo', 'boerenbruiloft', 'boerebroelof', 'bruiloft'] },
   { id: 'lot2', t: 'Loterijnummer', n: 'Kort stukje met de cameraploeg + het nummer uit de loterij', z: 'loterij', w: ['loterijnummer', 'lotnummer', 'het nummer'] },
   { id: 'bv', t: 'Brief: best verklede', n: 'Intermezzo: een oude traditie, respect voor tradities · dan valt er een nieuwe brief: best verklede jongen/meisje', z: 'brievenbus', w: ['verklede', 'verkleed', 'best verklede', 'verkleid'] },
-  { id: 'a3', t: 'Act 3 · Sittard · Appelsienesjmiete', n: 'CLD heeft genoeg gezien, maar BG: ‘We zijn nog niet klaar!’', z: 'live', loc: 2, w: ['sittard', 'appelsien', 'sinaasappel'] },
+  { id: 'a3', t: 'Act 3 · Sittard · Appelsienesjmiete', n: 'CLD heeft genoeg gezien, maar BG: ‘We zijn nog niet klaar!’', z: 'kaart', loc: 2, w: ['sittard', 'appelsien', 'sinaasappel'] },
   { id: 'im2', t: 'Intermezzo', n: 'Niet Carnaval maar Vastelaovend! · muziek en eigen tradities, zelfs de hoofdstad Maastricht · minister belt', z: 'videobel', w: ['vastelaovend', 'hoofdstad'] },
-  { id: 'a4', t: 'Act 4 · Maastricht · Zaate hermenie', n: 'Mooswief · de harmonie loopt door de zaal op zoek naar het Vrijthof en speelt daar', z: 'live', loc: 3, w: ['maastricht', 'vrijthof', 'hermenie', 'harmonie', 'mooswief'] },
+  { id: 'a4', t: 'Act 4 · Maastricht · Zaate hermenie', n: 'Mooswief · de harmonie loopt door de zaal op zoek naar het Vrijthof en speelt daar', z: 'kaart', loc: 3, w: ['maastricht', 'vrijthof', 'hermenie', 'harmonie', 'mooswief'] },
   { id: 'im3', t: 'Intermezzo', n: 'Donkere straten, prachtige wagens en verlichting…', z: 'logo', w: ['wagens', 'donkere straten'] },
-  { id: 'a5', t: 'Act 5 · Baek · Leechsjtoet', n: 'De oudste lichtstoet van Nederland', z: 'live', loc: 4, w: ['leechstoet', 'lichtstoet', 'optocht'] },
+  { id: 'a5', t: 'Act 5 · Baek · Leechsjtoet', n: 'De oudste lichtstoet van Nederland', z: 'kaart', loc: 4, w: ['leechstoet', 'lichtstoet', 'optocht'] },
   { id: 'lot', t: 'Brief: lootjes en prijzen', n: 'Brief door de brievenbus · Bink en Senn · ‘je kunt ook prijzen winnen!’', z: 'brievenbus', w: ['lootjes', 'loterij', 'prijzen', 'prijs'] },
   { id: 'flash', t: 'Flashmob', n: 'Carnavalsliedjeswedstrijd · iedereen dansen!', z: 'allewiel', w: ['flashmob', 'flash mob', 'liedjeswedstrijd'] },
   { id: 'im4', t: 'Intermezzo + Elmar&Co', n: 'CLD heeft andere inzichten maar mist een ultiem voorbeeld · Elmar mist één belangrijk item: het uitroepen van de Jeugprins', z: 'logo', w: ['belangrijk item', 'inzichten'] },
@@ -4670,7 +4674,7 @@ keyForm.addEventListener('change', (e) => {
   const k = e.target.dataset?.zxn || e.target.dataset?.zxs; if (!k) return;
   const lab = e.target.closest('label'), next = lab.querySelector('[data-zxn]').value, sv = lab.querySelector('[data-zxs]').value.trim();
   const m = new Map(String(S.zaal.znext || '').split(';').filter(Boolean).map((p) => { const [a, ...r] = p.split(':'); return [a, r.join(':')]; }));
-  if (next && window.ZaalAnim?.SCENES.some(([q]) => q === next)) m.set(k, `${next}:${sv === '' ? '' : Math.max(0, Math.min(3600, +sv || 0))}`); else m.delete(k);
+  if (next && window.ZaalAnim?.SCENES.some(([q]) => q === next)) m.set(k, `${next}:${sv === '' ? '' : Math.max(0, Math.min(3600, +sv || 0))}`); else if (k === 'kaart') m.set(k, ''); else m.delete(k);
   S.zaal.znext = [...m].map(([a, b]) => `${a}:${b}`).join(';'); save(); sendTally(true); renderKeysPane();
 });
 keyForm.addEventListener('change', (e) => { const k = e.target.dataset?.znote; if (!k) return; const v = e.target.value.trim().slice(0, 80); if (v) ZN[k] = v; else delete ZN[k]; znSave(); sendTally(true); renderKeysPane(); });

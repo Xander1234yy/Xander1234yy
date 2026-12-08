@@ -366,7 +366,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
   /* breed scherm (iPad liggend): de eerste 15 tegels rechts, de rest links onder de overgang */
   const ZWIDE = matchMedia('(min-width:900px)'), ZSPLIT = 15; ZWIDE.addEventListener?.('change', () => { try { render(); } catch (e) {} });
   const setH = (el, h) => { if (el && el.__h !== h) { el.innerHTML = h; el.__h = h; } }; /* alleen opnieuw tekenen als er echt iets veranderd is: geen knipperen, geen gemiste tikken */
-  const ZS = [['welkom', 'WACHTSCHERM'], ['intro', 'INTRO-FILM'], ['logo', 'LOGO'], ['draailogo', 'DRAAIEND LOGO'], ['ident', 'EBU-INTRO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['live', 'LIVE VANOET'], ['act', 'ACT-ANIMATIE'], ['opkomst', 'OPKOMST'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'POTTENTAOT/KLUIS'], ['applaus', 'APPLAUS'], ['tekst', 'TEKST'], ['elfelf', 'AFTELLEN 14.11'], ['brievenbus', 'BRIEVENBUS'], ['onthul', 'ONTHULLING'], ['meter', 'APPLAUSMETER'], ['videobel', 'VIDEOBEL'], ['raket', 'RAKET'], ['slot', 'SLOTBEELD']];
+  const ZS = [['welkom', 'WACHTSCHERM'], ['intro', 'INTRO-FILM'], ['logo', 'LOGO'], ['draailogo', 'DRAAIEND LOGO'], ['ident', 'EBU-INTRO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['live', 'LIVE VANOET'], ['kaart', 'ANSICHTKAART'], ['act', 'ACT-ANIMATIE'], ['opkomst', 'OPKOMST'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'POTTENTAOT/KLUIS'], ['applaus', 'APPLAUS'], ['tekst', 'TEKST'], ['elfelf', 'AFTELLEN 14.11'], ['brievenbus', 'BRIEVENBUS'], ['onthul', 'ONTHULLING'], ['meter', 'APPLAUSMETER'], ['videobel', 'VIDEOBEL'], ['raket', 'RAKET'], ['slot', 'SLOTBEELD']];
   const ZL = ['Valkenburg', 'Venlo', 'Sittard', 'Maastricht', 'Baek'];
   $('#info').textContent = room ? `Regie ${room}. De regie krijgt de vraag om deze telefoon toe te staan.` : 'Ongeldige link. Scan de QR-code in de regie (Uitvoer) opnieuw.';
 
@@ -624,7 +624,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     { const zt = ([k, n]) => `<button data-zs="${k}" class="zt ${zEdit ? (zPick === k ? 'pick' : '') : z.scene === k ? 'on' : ''}"><img src="thumbs/${k}.jpg" alt="" decoding="async"><span>${n}</span>${T && T.zn && T.zn[k] ? `<em>📝 ${esc(T.zn[k])}</em>` : ''}</button>`, all = zOrder(), cut = ZWIDE.matches ? Math.min(ZSPLIT, all.length) : all.length;
       setH($('#zaal'), all.slice(0, cut).map(zt).join('')); setH($('#zaal2'), all.slice(cut).map(zt).join('')); $('#zaal2w').hidden = cut >= all.length; }
     { const ob = $('#zOef'); ob.classList.toggle('pgm', !!z.oefen); ob.textContent = z.oefen ? '● OEFENMODUS AAN' : 'OEFENMODUS'; } $('#zaal').classList.toggle('edit', zEdit); $('#zaal2').classList.toggle('edit', zEdit); $('#zordBar').hidden = zEdit; $('#zordEdit').hidden = !zEdit;
-    setH($('#zloc'), z.scene === 'live' ? ZL.map((n, i) => `<button data-zl="${i}" class="${z.loc === i ? 'on' : ''}">${n}</button>`).join('') : '');
+    setH($('#zloc'), z.scene === 'live' || z.scene === 'kaart' ? ZL.map((n, i) => `<button data-zl="${i}" class="${z.loc === i ? 'on' : ''}">${n}</button>`).join('') : '');
     $('#zprins').hidden = z.scene !== 'prins';
     document.body.classList.toggle('paired', $('#wait').hidden);
     { const pb = $('#pbTap'), on = z.scene === 'prins' && !!z.pman && (z.ptap || 0) < 11; pb.hidden = !on; pb.textContent = `★ PUNT ${(z.ptap || 0) + 1}`; $('#phoneBar').classList.toggle('p3', on); }
@@ -709,7 +709,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     else if (d.zs) send('zaal', d.zs);
     else if (d.ztap !== undefined) { send('ptap', +d.ztap); haptic(15); }
     else if (d.zpm !== undefined) { send('zaalset', ['pman', d.zpm]); send('zaal', 'prins'); }
-    else if (d.zl !== undefined) { send('zaalset', ['loc', +d.zl]); send('zaal', 'live'); }
+    else if (d.zl !== undefined) { send('zaalset', ['loc', +d.zl]); send('zaal', T && T.zaal && T.zaal.scene === 'kaart' ? 'kaart' : 'live'); }
     else if (d.x) send(d.x);
     else if (d.ac) send('pr', d.ac);
   });

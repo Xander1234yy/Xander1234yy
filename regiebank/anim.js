@@ -21,7 +21,7 @@
     { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet' },
   ];
   const SCENES = [
-    ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['ident', 'EBU-intro'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanoet…'], ['act', 'Act-animatie'], ['opkomst', 'Opkomst'],
+    ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['ident', 'EBU-intro'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['live', 'Live vanoet…'], ['kaart', 'Ansichtkaart'], ['act', 'Act-animatie'], ['opkomst', 'Opkomst'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Pottentaot/kluis + uitroepen'], ['applaus', 'Applaus'], ['tekst', 'Eigen tekst'],
     ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['raket', 'Raket naar de maan'], ['slot', 'Slotbeeld'],
   ];
@@ -2106,6 +2106,96 @@
       x.font = `500 ${lerp(64, 50, q) * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText('JEUGZITTING BAEK', w / 2 + 7 * s, cy + lerp(120, 92, q) * s + (1 - b) * 24 * s); x.restore();
     }
   }
+  /* ===== ansichtkaart vóór elke act (zoals de filmpjes per land op het Songfestival) =====
+     een oude ansichtkaart vliegt binnen, krijgt een postzegel en stempel, we zoomen erin:
+     de plaatsnaam valt letter voor letter op zijn plek en daaronder de act */
+  function kaartInhoud(x, cw, ch, t, u, li, zoom) {
+    const S = ch / 1080, th = THEME[li], loc = LOCS[li], sec = t / 1000;
+    { const g = x.createLinearGradient(0, 0, 0, ch); g.addColorStop(0, th.sky); g.addColorStop(0.75, '#fffaf0'); g.addColorStop(1, '#fff'); x.fillStyle = g; x.fillRect(0, 0, cw, ch); }
+    rays(x, cw / 2, ch * 0.98, Math.hypot(cw, ch), t, 18, 'rgba(255,255,255,.55)', 0.5);
+    sil2(x, cw, ch, li, th.sil, 0.92, ch * 0.1 + (1 - eOut(seg(u, 0.4, 2.2))) * ch * 0.45);
+    /* 'Groete vanoet' */
+    const ga = eOut(seg(u, 0.8, 1.4));
+    if (ga > 0) { x.save(); x.globalAlpha *= ga; x.fillStyle = th.c; x.font = `italic 600 ${64 * S}px Georgia, serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText('Groete vanoet', cw / 2, ch * 0.2 + (1 - ga) * 20 * S); x.restore(); }
+    /* plaatsnaam: letter voor letter */
+    const N = loc.n.toUpperCase(), base = ch * 0.4;
+    let F = 250 * S; x.save(); x.font = font(F); x.textBaseline = 'alphabetic'; x.lineJoin = 'round';
+    { const w0 = x.measureText(N).width + (N.length - 1) * 6 * S + F * 0.14; if (w0 > cw * 0.86) { F *= cw * 0.86 / w0; x.font = font(F); } }
+    const ws = [...N].map((c) => x.measureText(c).width), tot = ws.reduce((a, b) => a + b, 0) + (N.length - 1) * 6 * S;
+    let px = (cw - tot) / 2;
+    [...N].forEach((c, i) => {
+      const k = eBack(seg(u, 1.0 + i * 0.08, 1.55 + i * 0.08)), wob = u > 4 ? Math.sin(sec * 2.2 + i * 0.7) * 4 * S : 0;
+      if (k > 0) { x.save(); x.translate(px + ws[i] / 2, base - (1 - k) * ch * 0.5 + wob); x.rotate((1 - k) * (i % 2 ? 0.5 : -0.5));
+        x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 12 * S; x.shadowOffsetY = 8 * S;
+        x.lineWidth = F * 0.14; x.strokeStyle = '#fff'; x.textAlign = 'center'; x.strokeText(c, 0, 0); x.shadowColor = 'transparent';
+        x.fillStyle = th.c; x.fillText(c, 0, 0); x.restore(); }
+      px += ws[i] + 6 * S;
+    });
+    /* glinstering over de naam */
+    const gp = u > 4.3 ? ((u - 4.3) % 3) / 0.9 : 2;
+    if (gp < 1) { const sx = lerp((cw - tot) / 2 - 200 * S, (cw + tot) / 2 + 200 * S, eInOut(gp)), lg = x.createLinearGradient(sx - 90 * S, 0, sx + 90 * S, 0);
+      lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, 'rgba(255,255,255,.85)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+      x.globalCompositeOperation = 'source-atop'; x.fillStyle = lg; let qx = (cw - tot) / 2; [...N].forEach((c, i) => { x.textAlign = 'center'; x.fillText(c, qx + ws[i] / 2, base); qx += ws[i] + 6 * S; }); x.globalCompositeOperation = 'source-over';
+      const sp = Math.sin(clamp((gp - 0.2) / 0.6, 0, 1) * Math.PI); if (sp > 0) sparkle(x, sx, base - F * 0.75, 40 * S * sp, '#fff', 1); }
+    x.restore();
+    /* ondertitel van de plaats */
+    const ta = eOut(seg(u, 1.9, 2.5));
+    if (ta > 0) { x.save(); x.globalAlpha *= ta; x.fillStyle = INK; x.font = `600 ${40 * S}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${4 * S}px`; x.textAlign = 'center'; x.fillText(th.tag.toUpperCase(), cw / 2, base + 66 * S); x.restore(); }
+    /* de act in een pil */
+    const pa = eBack(seg(u, 3.6, 4.2));
+    if (pa > 0) {
+      const txt = loc.act.toUpperCase(); x.save(); x.font = `700 ${58 * S}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${5 * S}px`;
+      const tw = x.measureText(txt).width, pw = tw + 90 * S, ph = 96 * S, py = base + 105 * S;
+      x.translate(cw / 2, py + ph / 2); x.scale(pa, pa);
+      x.shadowColor = 'rgba(0,0,0,.3)'; x.shadowBlur = 20 * S; x.shadowOffsetY = 8 * S; x.fillStyle = th.c; rrect(x, -pw / 2, -ph / 2, pw, ph, ph / 2); x.fill(); x.shadowColor = 'transparent';
+      x.strokeStyle = th.a; x.lineWidth = 5 * S; x.stroke();
+      x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 0, 4 * S); x.restore();
+    }
+    /* postzegel en stempel (verdwijnen als we inzoomen) */
+    const za = 1 - zoom, st = seg(u, 1.5, 1.75);
+    if (za > 0 && st > 0) {
+      x.save(); x.globalAlpha *= za; const sw = 190 * S, sh = 230 * S, sx = cw - sw - 60 * S, sy = 55 * S, sk = lerp(1.8, 1, eOut(st));
+      x.translate(sx + sw / 2, sy + sh / 2); x.rotate(0.06); x.scale(sk, sk); x.globalAlpha *= clamp(st * 2, 0, 1);
+      x.shadowColor = 'rgba(0,0,0,.2)'; x.shadowBlur = 8 * S; x.fillStyle = '#fff'; x.fillRect(-sw / 2, -sh / 2, sw, sh); x.shadowColor = 'transparent';
+      x.fillStyle = th.sky; const pr = 7 * S;
+      for (let i = 0; i <= 10; i++) { const fx = -sw / 2 + i * sw / 10; x.beginPath(); x.arc(fx, -sh / 2, pr, 0, 7); x.arc(fx, sh / 2, pr, 0, 7); x.fill(); }
+      for (let i = 0; i <= 12; i++) { const fy = -sh / 2 + i * sh / 12; x.beginPath(); x.arc(-sw / 2, fy, pr, 0, 7); x.arc(sw / 2, fy, pr, 0, 7); x.fill(); }
+      x.fillStyle = th.c; x.fillRect(-sw / 2 + 16 * S, -sh / 2 + 16 * S, sw - 32 * S, sh - 32 * S);
+      x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = font(92 * S); x.fillText('11', 0, -14 * S);
+      x.font = `700 ${26 * S}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${3 * S}px`; x.fillText('LIMBURG', 0, 62 * S);
+      x.restore();
+      /* poststempel */
+      const pk = seg(u, 1.75, 1.95);
+      if (pk > 0) { x.save(); x.globalAlpha *= za * 0.6 * pk; x.strokeStyle = INK; x.fillStyle = INK; x.lineWidth = 5 * S; const cx = cw - 300 * S, cy = 200 * S, r = 95 * S;
+        x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke(); x.beginPath(); x.arc(cx, cy, r * 0.72, 0, 7); x.stroke();
+        x.font = `700 ${30 * S}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BAEK', cx, cy - 14 * S); x.fillText('11·11', cx, cy + 20 * S);
+        for (let r2 = 0; r2 < 4; r2++) { x.beginPath(); for (let k = 0; k <= 30; k++) { const qx = cx - r * 3.2 + k * 10 * S, qy = cy - 45 * S + r2 * 30 * S + Math.sin(k * 0.7) * 7 * S; k ? x.lineTo(qx, qy) : x.moveTo(qx, qy); } x.stroke(); }
+        x.restore(); }
+    }
+    /* confetti na het inzoomen */
+    if (zoom > 0.5) { const cols = [th.c, th.a, GOLD, R, '#fff']; for (let i = 0; i < 40; i++) { const fy = ((sec * (60 + rnd(i) * 70) * S + rnd(i + 9) * ch) % (ch + 40 * S)) - 20 * S, fx = rnd(i + 3) * cw + Math.sin(sec * 1.5 + i) * 30 * S;
+      x.save(); x.globalAlpha *= 0.8 * clamp((zoom - 0.5) * 2, 0, 1); x.translate(fx, fy); x.rotate(sec * 2 + i); x.fillStyle = cols[i % cols.length]; x.fillRect(-8 * S, -4 * S, 16 * S, 8 * S); x.restore(); } }
+  }
+  SC.kaart = (x, w, h, t, st, u) => {
+    const li = clamp(st.loc | 0, 0, LOCS.length - 1), th = THEME[li], s = h / 1080, sec = t / 1000;
+    /* podium: donker met lichtbundels in de kleur van de plaats */
+    x.fillStyle = '#0b0f1c'; x.fillRect(0, 0, w, h);
+    { const g = x.createRadialGradient(w / 2, h * 0.55, 0, w / 2, h * 0.55, w * 0.7); g.addColorStop(0, th.c); g.addColorStop(1, 'rgba(11,15,28,0)'); x.save(); x.globalAlpha = 0.55; x.fillStyle = g; x.fillRect(0, 0, w, h); x.restore(); }
+    for (let i = 0; i < 6; i++) { const bx = w * (0.08 + i * 0.168), an = Math.sin(sec * 0.9 + i * 1.3) * 0.35, len = h * 1.3;
+      x.save(); x.translate(bx, -20 * s); x.rotate(an); const g = x.createLinearGradient(0, 0, 0, len); g.addColorStop(0, i % 2 ? 'rgba(255,255,255,.28)' : th.a); g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.globalAlpha = 0.35; x.fillStyle = g; x.beginPath(); x.moveTo(-14 * s, 0); x.lineTo(14 * s, 0); x.lineTo(140 * s, len); x.lineTo(-140 * s, len); x.closePath(); x.fill(); x.restore(); }
+    bokeh(x, w, h, sec, 'rgba(255,255,255,.5)', 16, s, 7);
+    /* de kaart: vliegt binnen, hangt even, dan zoomen we erin tot hij het hele beeld vult */
+    const fly = eOut(seg(u, 0, 1.1)), zoom = eInOut(seg(u, 2.7, 3.6)), cw = w * 0.6, ch = h * 0.6;
+    const sc = lerp(lerp(0.35, 1, fly), w / cw, zoom), rot = lerp(lerp(-0.6, -0.045, fly) + Math.sin(sec * 1.3) * 0.012, 0, zoom);
+    const cx = lerp(lerp(-w * 0.25, w / 2, fly), w / 2, zoom), cy = lerp(h / 2 + (1 - fly) * h * 0.25 + Math.sin(sec * 1.1) * 6 * s, h / 2, zoom);
+    x.save(); x.translate(cx, cy); x.rotate(rot); x.scale(sc, sc); x.translate(-cw / 2, -ch / 2);
+    const bd = cw * 0.028 * (1 - zoom);
+    if (zoom < 1) { x.save(); x.shadowColor = `rgba(0,0,0,${0.5 * (1 - zoom)})`; x.shadowBlur = 50 * s; x.shadowOffsetY = 20 * s; x.fillStyle = CR; x.fillRect(-bd, -bd, cw + bd * 2, ch + bd * 2); x.restore(); }
+    x.beginPath(); x.rect(0, 0, cw, ch); x.clip();
+    kaartInhoud(x, cw, ch, t, u, li, zoom);
+    x.restore();
+  };
   SC.ident = (x, w, h, t, st, u) => {
     x.fillStyle = '#1d2333'; x.fillRect(0, 0, w, h);
     if (!st.t0) return;

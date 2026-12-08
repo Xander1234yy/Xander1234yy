@@ -109,6 +109,15 @@
       P(1.3, (t) => S.crash(t, 0.2));
       for (let i = 0; i < 24; i++) { const tf = 0.3 + i * 0.27 + R(i) * 0.15; if (tf > 3 && R(i + 50) > 0.45) continue; P(tf, (t) => S.shutter(t, 0.22)); }
     },
+    kaart: (P, st) => {
+      const n = Math.max(3, Math.min(12, String((window.ZaalAnim && window.ZaalAnim.LOCS[st.loc | 0] || {}).n || 'BAEK').length));
+      P(0, (t) => S.whoosh(t, 1.0, 0.22)); P(0.9, (t) => S.thud(t, 0.25));
+      for (let i = 0; i < n; i++) P(1.12 + i * 0.08, (t) => { S.pop(t, 380 + i * 60, 0.22); S.marimba(t, 72 + [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26][i], 0.08); });
+      P(1.55, (t) => S.thud(t, 0.45)); P(1.78, (t) => { S.thud(t, 0.3); S.click(t + 0.03, 0.2); });
+      P(2.7, (t) => S.whoosh(t, 0.9, 0.25)); P(3.5, (t) => { S.kick(t, 0.7); S.crash(t, 0.22); S.popper(t, 0.3); });
+      P(3.62, (t) => S.fanfare(t, [[0, 67, 0.12], [0.13, 72, 0.12], [0.26, 76, 0.12], [0.39, 79, 0.5]], 0.14));
+      P(4.4, (t) => S.sparkle(t, 0.12)); P(7.3, (t) => S.sparkle(t, 0.1));
+    },
     live: (P) => {
       P(0, (t) => S.whoosh(t, 0.7, 0.22)); P(0.5, (t) => S.fanfare(t, [[0, 74, 0.1], [0.11, 79, 0.1], [0.22, 83, 0.35]], 0.12));
       P(0.8, (t) => S.stab(t, [55, 62, 67], 0.12, 0.5)); P(0.6, (t) => noise(t, 0.9, { vol: 0.08, f: 800, f2: 2400, q: 3, a: 0.3 }));
