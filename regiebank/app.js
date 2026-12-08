@@ -2273,18 +2273,29 @@ function setStreamState(s) { streamState = s; const el = $('#streamState'); if (
 window.regiebankOutput = pgmC;
 window.regiebankMV = mv;
 /* kabel-uitgang: venster voor een tv/beamer via HDMI/USB-C of een iPad via Sidecar. Werkt zonder wifi of internet. */
-async function extScreen() {
+async function extScreen(kind) {
   /* Chrome/Edge: het tweede scherm (tv) opzoeken; alleen zonder vraag als er al toestemming is */
   if (!window.getScreenDetails) return { can: false };
   let st = 'prompt';
   try { st = (await navigator.permissions.query({ name: 'window-management' })).state; } catch (e) { /* oudere Chrome */ }
   if (st !== 'granted') return { can: true, st };
-  try { const d = await window.getScreenDetails(); return { can: true, st, ext: d.screens.find((x) => x !== d.currentScreen && !x.isPrimary) || d.screens.find((x) => x !== d.currentScreen) || null }; } catch (e) { return { can: true, st: 'denied' }; }
+  try {
+    const d = await window.getScreenDetails(), others = d.screens.filter((x) => x !== d.currentScreen);
+    /* meerdere schermen (bv. zaal-tv via HDMI + Apple TV via AirPlay): zaal-tv liefst op de kabel, multiview op een ander scherm dan de zaal-tv */
+    const air = (x) => /airplay|apple ?tv/i.test(x.label || ''), key = (x) => `${x.left},${x.top},${x.width}x${x.height}`;
+    const zaalAt = (live.outScr || {}).zaal;
+    let pick = null;
+    if (kind === 'zaal') pick = others.find((x) => !air(x) && !x.isPrimary) || others.find((x) => !air(x));
+    else if (kind === 'mv') pick = others.find((x) => key(x) !== zaalAt && air(x)) || others.find((x) => key(x) !== zaalAt && !x.isPrimary) || others.find((x) => key(x) !== zaalAt);
+    pick = pick || others.find((x) => !x.isPrimary) || others[0] || null;
+    if (pick && kind) { live.outScr = live.outScr || {}; live.outScr[kind] = key(pick); }
+    return { can: true, st, ext: pick };
+  } catch (e) { return { can: true, st: 'denied' }; }
 }
 async function openWin(kind) {
   const mvw = kind === 'mv', zw = kind === 'zaal';
   const url = mvw ? 'output.html#mv' : zw ? 'output.html#zaal' : 'output.html', name = mvw ? 'regiebank-uit-mv' : zw ? 'regiebank-zaal' : 'regiebank-uit';
-  const sc = await extScreen(), ext = sc.ext;
+  const sc = await extScreen(kind), ext = sc.ext;
   const feat = ext ? `popup,left=${ext.availLeft},top=${ext.availTop},width=${ext.availWidth},height=${ext.availHeight},fullscreen` : 'popup,width=1280,height=720';
   const w = window.open(url, name, feat);
   if (!w) { toast('Venster geblokkeerd: sta pop-ups toe voor deze site'); return; }
