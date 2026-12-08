@@ -50,8 +50,8 @@ const S = {
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
-const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext'];
-const zLen = (k) => (k === 'credits' ? 3000 : k === 'ztr' || k === 'znext' ? 800 : k === 'wmsg' ? 300 : 120);
+const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide'];
+const zLen = (k) => (k === 'credits' ? 3000 : k === 'ztr' || k === 'znext' ? 800 : k === 'zhide' ? 400 : k === 'wmsg' ? 300 : 120);
 const live = { tvs: {}, zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
 let room = '';
 try { room = localStorage.getItem('regiebank-room') || ''; } catch (e) { /* */ }
@@ -737,7 +737,7 @@ function remoteSet(k, v) {
   else if (k === 'master') S.audio.master = Math.round(num(-60, 10));
   else if (k === 'backup') { makeBackup(true); toast('Back-up gemaakt (via iPad)'); }
   else if (typeof k === 'string' && k.startsWith('z.') && zTextKey(k.slice(2))) { zaalText(k.slice(2), v); if (paneOn('keys')) renderKeysPane(); return; }
-  else if (typeof k === 'string' && k.startsWith('z.') && ZAAL_KEYS.includes(k.slice(2)) && k !== 'z.scene') { const zk = k.slice(2); S.zaal[zk] = zk === 'loc' ? clamp(+v | 0, 0, 4) : zk === 'callIn' ? clamp(+v | 0, 0, N) : String(v ?? '').slice(0, zLen(zk)); if (zk === 'loc') zActSync(); else if (zk === 'act') zActStore(); }
+  else if (typeof k === 'string' && k.startsWith('z.') && ZAAL_KEYS.includes(k.slice(2)) && k !== 'z.scene' && k !== 'z.zhide') { const zk = k.slice(2); S.zaal[zk] = zk === 'loc' ? clamp(+v | 0, 0, 4) : zk === 'callIn' ? clamp(+v | 0, 0, N) : String(v ?? '').slice(0, zLen(zk)); if (zk === 'loc') zActSync(); else if (zk === 'act') zActStore(); }
   else if (k === 'res' && RES[v]) { if (live.recorder || live.whip) toast('Stop eerst opname/stream'); else setRes(v); }
   else if (k === 'fps' && [25, 30, 60].includes(+v)) { if (!(live.recorder || live.whip)) { S.fps = +v; perfWarned = false; } }
   else if (k === 'lite') { S.lite = !!v; perfWarned = true; }
@@ -799,7 +799,7 @@ function handleCtl(m) {
   else if (a === 'ptap') pTap(+v < 0 ? -1 : 1);
   else if (a === 'db') { if (v === 'next') dbGo(DB_.idx + 1); else if (v === 'prev') dbGo(DB_.idx - 1); else if (v === 'mic') dbListen(!(DB_.listen && live.sr)); else if (v === 'probe') probeer(); else if (v === 'probeinf') probeer(true); else if (v === 'follow') { DB_.follow = !DB_.follow; dbSave(); sendTally(true); } else if (typeof v === 'number') dbGo(v, 'force'); }
   else if (a === 'zaalset' && Array.isArray(v) && zTextKey(v[0])) { zaalText(v[0], v[1]); if (paneOn('keys')) renderKeysPane(); }
-  else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : v[0] === 'callIn' ? clamp(+v[1] | 0, 0, N) : String(v[1] ?? '').slice(0, zLen(v[0])); if (v[0] === 'loc') zActSync(); else if (v[0] === 'act') zActStore(); if (paneOn('keys')) renderKeysPane(); save(); }
+  else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene' && v[0] !== 'zhide') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : v[0] === 'callIn' ? clamp(+v[1] | 0, 0, N) : String(v[1] ?? '').slice(0, zLen(v[0])); if (v[0] === 'loc') zActSync(); else if (v[0] === 'act') zActStore(); if (paneOn('keys')) renderKeysPane(); save(); }
   else if (a === 'vid' && Array.isArray(v) && S.inputs[v[0]]) {
     const i = v[0], el = live.src[i]?.el;
     if (v[1] === 'play') el?.play?.().catch(() => {}); else if (v[1] === 'pause') el?.pause?.(); else if (v[1] === 'rewind' && el) el.currentTime = 0;
@@ -1460,9 +1460,35 @@ function drawZaal(x, w, h, a) {
   if (a <= 0 || !window.ZaalAnim) return;
   x.save(); x.globalAlpha = a; try { ZaalAnim.draw(x, w, h, Date.now(), S.zaal); } catch (e) { console.warn(e); } x.restore();
 }
+/* ---- animaties verwijderen (met code) ---- */
+const zHidden = () => String(S.zaal.zhide || '').split(',').filter((k) => k && k !== 'logo');
+const zIsHidden = (k) => zHidden().includes(k);
+const zName = (k) => (window.ZaalAnim?.SCENES.find(([q]) => q === k) || [, k])[1];
+function zCode(title, sub, fn) {
+  if (live.pin) { pinAsk(title, sub, fn); return; }
+  toast('Stel eerst een code in'); pinSet(() => pinAsk(title, sub, fn), true);
+}
+function zDel(k) {
+  if (k === 'logo') { toast('Het logo kan niet weg: dat is het noodbeeld'); return; }
+  zCode(`${zName(k)} verwijderen?`, 'Tik de code van de regie. Je kunt hem later terugzetten bij ‘Verwijderde animaties’.', () => {
+    const h = zHidden(); if (!h.includes(k)) h.push(k); S.zaal.zhide = h.join(',');
+    if (live.zedit === k) live.zedit = null;
+    if (S.zaal.scene === k) zaalGo('logo');
+    logEv(`Zaal-tv: animatie ${zName(k)} verwijderd`); toast(`🗑 ${zName(k)} verwijderd`);
+    save(); sendTally(true); renderKeysPane();
+  });
+}
+function zUndel(k) {
+  zCode(`${zName(k)} terugzetten?`, 'Tik de code van de regie.', () => {
+    S.zaal.zhide = zHidden().filter((q) => q !== k).join(',');
+    logEv(`Zaal-tv: animatie ${zName(k)} teruggezet`); toast(`↩ ${zName(k)} staat er weer`);
+    save(); sendTally(true); renderKeysPane();
+  });
+}
 function zaalGo(scene) {
   if (live.pauze) { pauzeWarn(); return; }
   if (!window.ZaalAnim?.SCENES.some(([k]) => k === scene)) return;
+  if (zIsHidden(scene)) { toast('Deze animatie is verwijderd. Zet hem eerst terug (met code).'); return; }
   const z = S.zaal; z.prev = z.scene; z.prevT0 = z.t0; z.scene = scene; z.t0 = Date.now(); live.zedit = null;
   if (scene === 'prins') z.ptap = [];
   if (paneOn('keys')) renderKeysPane();
@@ -1477,7 +1503,7 @@ function zNextOf(k) {
 }
 function zNextTick() {
   const z = S.zaal, r = zNextOf(z.scene); if (!r || !z.t0 || live.pauze || live.znDone === z.t0) return;
-  if (!window.ZaalAnim?.SCENES.some(([q]) => q === r.next)) return;
+  if (!window.ZaalAnim?.SCENES.some(([q]) => q === r.next) || zIsHidden(r.next)) return;
   let sec = r.sec ?? ZNEXT_DEF[z.scene] ?? 6, el;
   const now = Date.now();
   if (z.scene === 'elfelf') { const [hh, mm] = String(z.tgt || '14:11').split(/[:.]/).map((n) => +n || 0), tg = new Date(now); tg.setHours(hh, mm, 0, 0); el = (now - tg.getTime()) / 1000; if (r.sec == null) sec = 4; }
@@ -2791,7 +2817,7 @@ function renderKeysPane() {
 }
 const keyForm = $('#keyForm');
 const zaalIn = () => S.inputs.findIndex((x) => x.type === 'zaal');
-const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'znext'].includes(k);
+const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'znext', 'zhide'].includes(k);
 function zPendMark(el, k) {
   const same = el.value === String(S.zaal[k] ?? '');
   el.classList.toggle('zpend', !same);
@@ -2828,7 +2854,8 @@ keyForm.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); el.value = String(S.zaal[el.dataset.f] ?? ''); zPendMark(el, el.dataset.f); }
 });
 function zaalCard() {
-  const z = S.zaal, A = window.ZaalAnim; if (!A) return '';
+  const z = S.zaal, A0 = window.ZaalAnim; if (!A0) return '';
+  const hid = zHidden(), A = { ...A0, SCENES: A0.SCENES.filter(([k]) => !hid.includes(k)) };
   const f = (k, lbl, max = 80) => `<div class="row"><label>${lbl}</label><input type="text" data-f="${k}" maxlength="${max}" value="${esc(z[k] || '')}"></div>`;
   const per = {
     live: `<div class="row"><label>Locatie</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zloc="${i}">${esc(l.n)}</button>`).join('')}</div>
@@ -2862,7 +2889,7 @@ function zaalCard() {
     <div class="row"><label class="zsnd"><input type="checkbox" data-sfxmute="${ed}" ${sfxM ? '' : 'checked'}> ${sfxM ? '🔇' : '🔊'} Geluid bij ${esc(edName)}${film ? ' (filmgeluid)' : ''}</label></div>
     ${per[ed] || ''}</div>`;
   return `<div class="card" data-g="zaal"><h3>Zaal-tv <span class="note" style="margin-left:auto">staat altijd aan op ingang ${zaalIn() + 1 || '–'}</span></h3>
-    <div class="zgrid">${A.SCENES.map(([k, n]) => `<button class="sbtn zt ${z.scene === k ? 'on' : ''}" data-zs="${k}"><img src="thumbs/${k}.jpg" alt="" loading="lazy" decoding="async"><span>${esc(n)}</span>${ZN[k] ? `<em>📝 ${esc(ZN[k])}</em>` : ''}${window.RegieSfx?.isMuted?.(k) ? '<b class="zmute" title="Geluid uit">🔇</b>' : ''}<b class="zgear" data-zedit-k="${k}" title="Instellingen van deze animatie (zonder te starten)">⚙</b>${zNextOf(k) ? `<i class="znx">⏭ ${esc((A.SCENES.find(([q]) => q === zNextOf(k).next) || [, ''])[1])}</i>` : ''}</button>`).join('')}</div>
+    <div class="zgrid">${A.SCENES.map(([k, n]) => `<button class="sbtn zt ${z.scene === k ? 'on' : ''}" data-zs="${k}"><img src="thumbs/${k}.jpg" alt="" loading="lazy" decoding="async"><span>${esc(n)}</span>${ZN[k] ? `<em>📝 ${esc(ZN[k])}</em>` : ''}${window.RegieSfx?.isMuted?.(k) ? '<b class="zmute" title="Geluid uit">🔇</b>' : ''}<b class="zgear" data-zedit-k="${k}" title="Instellingen van deze animatie (zonder te starten)">⚙</b>${k === 'logo' ? '' : `<b class="zdel" data-zdel-k="${k}" title="Animatie verwijderen (met code)">🗑</b>`}${zNextOf(k) ? `<i class="znx">⏭ ${esc((A.SCENES.find(([q]) => q === zNextOf(k).next) || [, ''])[1])}</i>` : ''}</button>`).join('')}</div>
     ${edBlock}
     <div class="row"><button class="sbtn" data-zgo>↻ Opnieuw</button><button class="sbtn" data-zwin>Zaal-tv venster</button><button class="sbtn ${z.oefen ? 'red on' : ''}" data-zoefen>${z.oefen ? '● Oefenmodus aan' : 'Oefenmodus'}</button></div>
     ${(() => { const sc = window.RegieSfx?.cfg || { on: true, vol: 0.8 }; return `<div class="row sfxrow"><label><input type="checkbox" data-sfxon ${sc.on ? 'checked' : ''}> 🔊 Geluid bij animaties</label><label class="sfxvol">volume <input type="range" min="0" max="100" value="${Math.round(sc.vol * 100)}" data-sfxvol><output>${Math.round(sc.vol * 100)}%</output></label><button class="sbtn" data-sfxtest>Test</button></div>`; })()}
@@ -2872,6 +2899,9 @@ function zaalCard() {
     <details class="ztrbox"${live.zxOpen ? ' open' : ''} data-zx><summary>Daarna automatisch een andere animatie</summary>
       <div class="zxlist">${A.SCENES.map(([k, n]) => { const r = zNextOf(k); return `<label><span>${esc(n)}</span><select data-zxn="${k}"><option value="">— niets, blijft staan —</option>${A.SCENES.filter(([q]) => q !== k).map(([q, m]) => `<option value="${q}" ${r?.next === q ? 'selected' : ''}>→ ${esc(m)}</option>`).join('')}</select><input type="number" min="0" max="3600" step="0.5" data-zxs="${k}" value="${r && r.sec != null ? r.sec : ''}" placeholder="${ZNEXT_DEF[k] ?? 6}" title="na hoeveel seconden (leeg = als de animatie klaar is)"><small>s</small></label>`; }).join('')}</div>
       <p class="note">Kies per animatie welke animatie er <b>direct daarna</b> vanzelf begint. Het getal is na hoeveel seconden; leeg = zodra de animatie klaar is (grijze waarde). Bij <b>Aftellen 14.11</b> tellen de seconden vanaf 14.11 uur, bij de <b>prins in eigen tempo</b> vanaf het 11e punt. Zelf een andere animatie kiezen stopt de automatische stap. Op de tegel zie je ⏭ wat er daarna komt.</p></details>
+    ${hid.length ? `<details class="ztrbox zdelbox"${live.zdOpen ? ' open' : ''} data-zd><summary>🗑 Verwijderde animaties (${hid.length})</summary>
+      <div class="zdlist">${hid.map((k) => `<div class="zdrow"><img src="thumbs/${k}.jpg" alt="" loading="lazy"><span>${esc(zName(k))}</span><button class="sbtn" data-zundel="${k}">↩ Terugzetten</button></div>`).join('')}</div>
+      <p class="note">Verwijderde animaties staan niet meer bij de tegels, niet op de iPad en kunnen niet starten. Terugzetten kan altijd, met de code.</p></details>` : ''}
     <details class="ztrbox"${live.znOpen ? ' open' : ''} data-zn><summary>Notities per animatie</summary>
       <div class="znlist">${A.SCENES.map(([k, n]) => `<label><span>${esc(n)}</span><input type="text" maxlength="80" data-znote="${k}" value="${esc(ZN[k] || '')}" placeholder="bv. pas starten als Freddy zwaait"></label>`).join('')}</div>
       <p class="note">Alleen voor jou: de notitie staat geel onder de tegel, hier en op de afstandsbediening. Op de zaal-tv zie je er niets van.</p></details>
@@ -2957,6 +2987,8 @@ keyForm.addEventListener('click', (e) => {
     const ins = $('#keyForm').querySelectorAll('[data-pk="name"]'); ins[ins.length - 1]?.focus();
     return;
   }
+  else if (e.target.closest?.('[data-zdel-k]')) { zDel(e.target.closest('[data-zdel-k]').dataset.zdelK); return; }
+  else if (ds.zundel) { zUndel(ds.zundel); return; }
   else if (e.target.closest?.('[data-zedit-k]')) { live.zedit = e.target.closest('[data-zedit-k]').dataset.zeditK; renderKeysPane(); keyForm.querySelector('.zedit')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
   else if (ds.zmsrc) { S.zaal.msrc = ds.zmsrc === 'auto' ? '' : ds.zmsrc; save(); renderKeysPane(); return; }
   else if (ds.zmiccopy !== undefined) { navigator.clipboard?.writeText(micLink()).then(() => toast('Link gekopieerd: stuur hem naar de telefoon in de zaal'), () => toast(micLink())); return; }
@@ -4614,7 +4646,7 @@ keyForm.addEventListener('change', (e) => {
   if (e.target.value === 'fade') m.delete(k); else m.set(k, e.target.value);
   S.zaal.ztr = [...m].map((p) => p.join(':')).join(';'); save();
 });
-keyForm.addEventListener('toggle', (e) => { if (e.target.classList?.contains('ztrbox')) { if (e.target.hasAttribute('data-zn')) live.znOpen = e.target.open; else if (e.target.hasAttribute('data-zx')) live.zxOpen = e.target.open; else live.ztrOpen = e.target.open; } }, true);
+keyForm.addEventListener('toggle', (e) => { if (e.target.classList?.contains('ztrbox')) { if (e.target.hasAttribute('data-zn')) live.znOpen = e.target.open; else if (e.target.hasAttribute('data-zx')) live.zxOpen = e.target.open; else if (e.target.hasAttribute('data-zd')) live.zdOpen = e.target.open; else live.ztrOpen = e.target.open; } }, true);
 keyForm.addEventListener('input', (e) => { if (e.target.matches?.('[data-zmsens]')) { S.zaal.msens = String(+e.target.value || 0); const o = e.target.nextElementSibling; if (o) o.textContent = `${+e.target.value > 0 ? '+' : ''}${+e.target.value} dB`; clearTimeout(live.msT); live.msT = setTimeout(save, 400); } });
 keyForm.addEventListener('change', (e) => { if (e.target.matches?.('[data-zedit]')) { live.zedit = e.target.value; renderKeysPane(); } });
 window.addEventListener('regiebank-sfxmute', () => { if (paneOn('keys')) renderKeysPane(); });

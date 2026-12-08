@@ -387,7 +387,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
   /* eigen volgorde van de zaal-tv-knoppen (per toestel bewaard) */
   let zEdit = false, zPick = '', zOrd = [];
   try { zOrd = JSON.parse(localStorage.getItem('regiebank-zorder') || '[]'); if (!Array.isArray(zOrd)) zOrd = []; } catch (e) { zOrd = []; }
-  function zOrder() { const m = new Map(ZS), out = zOrd.filter((k) => m.has(k)).map((k) => [k, m.get(k)]); for (const z of ZS) if (!out.some((o) => o[0] === z[0])) out.push(z); return out; }
+  function zOrder() { const hid = String((T && T.zaal && T.zaal.zhide) || '').split(','), m = new Map(ZS.filter(([k]) => !hid.includes(k))), out = zOrd.filter((k) => m.has(k)).map((k) => [k, m.get(k)]); for (const z of ZS) if (m.has(z[0]) && !out.some((o) => o[0] === z[0])) out.push(z); return out; }
   function zSave() { try { localStorage.setItem('regiebank-zorder', JSON.stringify(zOrd)); } catch (e) {} }
   let hapOn = true; try { hapOn = localStorage.getItem('regiebank-hap') !== '0'; } catch (e) {}
   let hapLb = null;
