@@ -14,7 +14,11 @@ const FONT = '"IBM Plex Sans Condensed", sans-serif';
 const sc = (w) => w / 1280;
 
 /* ================= state ================= */
-const TYPES = { none: 'Leeg', camera: 'HDMI / camera (via USB-kabel)', remote: 'iPhone / laptop', screen: 'Scherm / venster (bv. PowerPoint live)', video: 'Videobestand', playlist: 'Afspeellijst', image: 'Afbeelding', color: 'Kleur', bars: 'Testbeeld', demo: 'Klok', zaal: 'Zaal-tv (animaties)' };
+const TYPES = { none: 'Leeg', camera: 'HDMI / camera (via USB-kabel)', remote: 'iPhone / laptop', screen: 'Scherm / venster (bv. PowerPoint live)', video: 'Videobestand', playlist: 'Afspeellijst', image: 'Afbeelding', color: 'Kleur', bars: 'Testbeeld', demo: 'Klok', zaal: 'Zaal-tv (animaties)', vak: 'Vakje van een multiviewer' };
+/* vak: één kwart van een andere ingang (bv. een HDMI quad-multiviewer met 4 camera's in één beeld) */
+const VAKKEN = ['Linksboven', 'Rechtsboven', 'Linksonder', 'Rechtsonder'];
+const isVak = (inp) => inp?.type === 'vak' && S.inputs[inp.from]?.type && S.inputs[inp.from].type !== 'vak';
+const isMed = (inp) => !!inp && (MEDIA_TYPES.includes(inp.type) || inp.type === 'vak');
 const MEDIA_TYPES = ['image', 'camera', 'remote', 'video', 'playlist', 'screen'];
 const defInputs = () => [
   { name: 'CAM 1', type: 'camera' }, { name: 'CAM 2', type: 'remote' }, { name: 'ZAAL-TV', type: 'zaal' },
@@ -65,7 +69,7 @@ const saveApproved = () => { try { localStorage.setItem('regiebank-approved', JS
 const keep = (o, ks) => Object.fromEntries(ks.map((k) => [k, o[k]]));
 function snapshot() {
   return JSON.parse(JSON.stringify({
-    inputs: S.inputs.map((x) => keep(x, ['name', 'type', 'color', 'fit', 'deviceId', 'loop', 'startOnAir', 'mirror', 'mediaId', 'list', 'ptz'])),
+    inputs: S.inputs.map((x) => keep(x, ['name', 'type', 'color', 'fit', 'deviceId', 'loop', 'startOnAir', 'mirror', 'mediaId', 'list', 'ptz', 'from', 'q', 'trim'])),
     pgm: S.pgm, pvw: S.pvw, trans: S.trans, sting: S.sting,
     key: keep(S.key, ['src', 'mode', 'size', 'x', 'y', 'border', 'bcolor', 'kcolor', 'sim', 'smooth', 'spill']),
     ss: S.ss,
@@ -861,10 +865,12 @@ function qrSvg(text) {
 const Z0 = () => ({ z: 1, x: 0.5, y: 0.5 });
 const zoomOf = (i) => live.zoom[i] || Z0();
 function cropOf(i, sw, sh, mirror) {
-  const z = zoomOf(i);
-  if (z.z <= 1.001) return [0, 0, sw, sh];
-  const cw = sw / z.z, ch = sh / z.z, zx = mirror ? 1 - z.x : z.x;
-  return [clamp(zx * sw - cw / 2, 0, sw - cw), clamp(z.y * sh - ch / 2, 0, sh - ch), cw, ch];
+  const z = zoomOf(i), vi = S.inputs[i];
+  let bx = 0, by = 0, bw = sw, bh = sh;
+  if (vi?.type === 'vak') { const q = clamp(vi.q | 0, 0, 3), tr = clamp(+vi.trim || 0, 0, 0.2); bw = sw / 2; bh = sh / 2; bx = (q % 2) * bw; by = (q >> 1) * bh; bx += bw * tr; by += bh * tr; bw *= 1 - 2 * tr; bh *= 1 - 2 * tr; }
+  if (z.z <= 1.001) return [bx, by, bw, bh];
+  const cw = bw / z.z, ch = bh / z.z, zx = mirror ? 1 - z.x : z.x;
+  return [bx + clamp(zx * bw - cw / 2, 0, bw - cw), by + clamp(z.y * bh - ch / 2, 0, bh - ch), cw, ch];
 }
 function stepZoom(dt) {
   const k = 1 - Math.exp(-dt * 4);
@@ -1118,6 +1124,7 @@ function drawSS(x, w, h, t, forMv) {
   });
 }
 function srcReady(i) {
+  const vi = S.inputs[i]; if (vi?.type === 'vak') return isVak(vi) ? srcReady(vi.from) : null;
   const el = live.src[i]?.el;
   return el && (el.tagName === 'IMG' ? el.complete && el.naturalWidth : el.readyState >= 2 && el.videoWidth) ? el : null;
 }
@@ -1135,7 +1142,7 @@ function drawSrc(x, src, w, h, t, forMv) {
   if (inp.type === 'demo') { drawClock(x, w, h); return; }
   if (inp.type === 'zaal') { let ok = false; if (window.ZaalAnim) { x.save(); try { ZaalAnim.draw(x, w, h, Date.now(), S.zaal); ok = true; } catch (e) { console.warn(e); } x.restore(); } if (!ok) { x.fillStyle = '#fbf0dc'; x.fillRect(0, 0, w, h); } return; }
   x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
-  if (MEDIA_TYPES.includes(inp.type)) {
+  if (isMed(inp)) {
     const el = srcReady(src);
     if (el) {
       const sw = el.videoWidth || el.naturalWidth, sh = el.videoHeight || el.naturalHeight;
@@ -1143,7 +1150,7 @@ function drawSrc(x, src, w, h, t, forMv) {
       const [dx, dy, dw, dh] = fitRect(cw, ch, w, h, srcFit(inp));
       if (inp.mirror) { x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(el, cx, cy, cw, ch, w - dx - dw, dy, dw, dh); x.restore(); }
       else x.drawImage(el, cx, cy, cw, ch, dx, dy, dw, dh);
-    } else if (forMv) noSignal(x, w, h, s?.status || (inp.type === 'camera' ? 'Camera starten…' : inp.type === 'remote' ? 'Wacht op iPhone…' : 'Kies een bestand'));
+    } else if (forMv) noSignal(x, w, h, inp.type === 'vak' ? (isVak(inp) ? `Wacht op ingang ${(inp.from | 0) + 1}…` : 'Kies de multiviewer-ingang') : s?.status || (inp.type === 'camera' ? 'Camera starten…' : inp.type === 'remote' ? 'Wacht op iPhone…' : 'Kies een bestand'));
   } else if (forMv) noSignal(x, w, h, 'Geen signaal');
 }
 function noSignal(x, w, h, msg) {
@@ -1668,10 +1675,10 @@ function srcGL(src, x, y, w, h, alpha, extra = {}) {
   if (src === 'black') return black();
   const inp = typeof src === 'number' ? S.inputs[src] : null;
   if (inp && inp.type === 'color') { const [r, gg, b] = hexRgb(inp.color); return g.draw({ x, y, w, h, color: [r / 255, gg / 255, b / 255, 1], alpha, ...extra }); }
-  if (inp && MEDIA_TYPES.includes(inp.type)) {
+  if (isMed(inp)) {
     const el = srcReady(src);
     if (!el) return extra.chroma ? null : black();
-    const tex = g.tex('in' + src, el, frameVer(el));
+    const tex = g.tex('in' + (inp.type === 'vak' ? inp.from : src), el, frameVer(el));
     if (!tex) return black();
     const sw = el.videoWidth || el.naturalWidth, sh = el.videoHeight || el.naturalHeight, fit = srcFit(inp);
     const [cx, cy, cw, ch] = cropOf(src, sw, sh, inp.mirror);
@@ -1766,6 +1773,7 @@ function composeMvGL() {
 function noSigMsg(i) {
   const inp = S.inputs[i], s = live.src[i];
   if (!inp || ['color', 'bars', 'demo', 'zaal'].includes(inp.type)) return null;
+  if (inp.type === 'vak') return srcReady(i) ? null : isVak(inp) ? `Wacht op ingang ${(inp.from | 0) + 1}` : 'Kies de multiviewer-ingang';
   if (MEDIA_TYPES.includes(inp.type)) return srcReady(i) ? null : s?.status || (inp.type === 'camera' ? 'Camera starten…' : inp.type === 'remote' ? 'Wacht op iPhone…' : 'Kies een bestand');
   return 'Geen signaal';
 }
@@ -1903,7 +1911,7 @@ const SAFE = { on: (() => { try { return localStorage.getItem('regiebank-safe') 
 function hasSignal(src) {
   if (typeof src !== 'number') return true; /* SSRC, replay, zwart, testbeeld: bewust gekozen */
   const inp = S.inputs[src]; if (!inp || inp.type === 'none') return false;
-  if (MEDIA_TYPES.includes(inp.type)) return !!srcReady(src);
+  if (isMed(inp)) return !!srcReady(src);
   return true;
 }
 live.blk = null;
@@ -2631,10 +2639,17 @@ function inputCard(inp, i) {
       <div class="row"><button class="sbtn ${inp.loop ? 'on' : ''}" data-act="loop">Lijst herhalen</button><button class="sbtn ${inp.startOnAir ? 'on' : ''}" data-act="soa">Start bij live</button>${fitSel(inp)}</div>`;
   } else if (inp.type === 'image') {
     extra = `<div class="row">${mediaSel('image', inp.mediaId)}<span class="sbtn file">Nieuw<input type="file" accept="image/*" data-f="file"></span></div><div class="row"><label>Beeld</label>${fitSel(inp)}</div>`;
+  } else if (inp.type === 'vak') {
+    const srcs = S.inputs.map((x, k) => [x, k]).filter(([x, k]) => k !== i && MEDIA_TYPES.includes(x.type));
+    extra = `<div class="row"><label>Van ingang</label><select data-f="vfrom"><option value="">Kies…</option>${srcs.map(([x, k]) => `<option value="${k}" ${inp.from === k ? 'selected' : ''}>${k + 1}  ${esc(x.name)}</option>`).join('')}</select></div>
+      <div class="row"><label>Vakje</label>${VAKKEN.map((n, q) => `<button class="sbtn ${(inp.q | 0) === q ? 'on' : ''}" data-vq="${q}" title="${n}">${['◰', '◳', '◱', '◲'][q]} ${n}</button>`).join('')}</div>
+      <div class="row"><label>Rand weg</label><input type="range" min="0" max="0.1" step="0.005" value="${+inp.trim || 0}" data-f="vtrim"><span class="val">${Math.round((+inp.trim || 0) * 100)}%</span></div>
+      <p class="note">Laat een stukje van een ander beeld zien. Handig met een HDMI quad-multiviewer: 4 camera's in één beeld, via één capture-stick. Heeft de multiviewer zwarte randjes of tekst in de vakjes, schuif dan <b>Rand weg</b> op.</p>`;
   } else if (inp.type === 'color') {
     extra = `<div class="row"><label>Kleur</label><input type="color" data-f="color" value="${esc(inp.color)}"></div>`;
   }
-  if (MEDIA_TYPES.includes(inp.type)) {
+  if (MEDIA_TYPES.includes(inp.type) && inp.type !== 'image' && inp.type !== 'vak') extra += `<div class="row"><button class="sbtn" data-act="split4" title="Voor een quad-multiviewer: maakt 4 nieuwe ingangen, één per vakje">⊞ Opsplitsen in 4 vakjes</button></div>`;
+  if (isMed(inp)) {
     const z = live.zt[i] || zoomOf(i), saving = live.pzSave === i;
     extra += `<div class="row"><label>Zoom</label><input type="range" min="1" max="4" step="0.05" value="${z.z}" data-z="z"><span class="val">${z.z.toFixed(1)}×</span></div>
       ${z.z > 1.01 ? `<div class="row"><label>Positie</label><input type="range" min="0" max="1" step="0.01" value="${z.x}" data-z="x" aria-label="Links-rechts"><input type="range" min="0" max="1" step="0.01" value="${z.y}" data-z="y" aria-label="Boven-onder"></div>` : ''}
@@ -2680,6 +2695,18 @@ function renderCableBar() {
     <p class="note">USB-webcam, HDMI-naar-USB-capturestick (voor echte camera's, GoPro, spelcomputer) of iPhone met kabel. Meerdere tegelijk via een USB-hub.</p></div>`;
 }
 $('#cableBar').addEventListener('click', (e) => { if (e.target.closest('[data-cable="add"]')) addAllCams(); });
+/* quad-multiviewer: 4 lege (of test-)ingangen worden de 4 vakjes van ingang i */
+function split4(i) {
+  const have = S.inputs.map((x, k) => [x, k]).filter(([x]) => x.type === 'vak' && x.from === i).map(([, k]) => k);
+  const free = S.inputs.map((x, k) => [x, k]).filter(([x, k]) => k !== i && !have.includes(k) && ['none', 'bars', 'demo'].includes(x.type)).sort((a, b) => (a[0].type === 'none' ? 0 : 1) - (b[0].type === 'none' ? 0 : 1)).map(([, k]) => k);
+  const need = [0, 1, 2, 3].filter((q) => !have.some((k) => (S.inputs[k].q | 0) === q));
+  if (!need.length) { toast('Deze ingang is al opgesplitst'); return; }
+  if (free.length < need.length) { toast(`Maak eerst ${need.length - free.length} ingang${need.length - free.length > 1 ? 'en' : ''} leeg (Bron: Leeg)`); return; }
+  const base = (S.inputs[i].name || 'Multi').slice(0, 10);
+  need.forEach((q, n) => { const k = free[n], x = S.inputs[k]; stopSource(k); Object.assign(x, { type: 'vak', from: i, q, trim: 0, mediaId: '', name: `${base} ${q + 1}` }); live.src[k] = {}; });
+  logEv(`Ingang ${i + 1} opgesplitst in 4 vakjes`); toast(`4 vakjes gemaakt: ingang ${need.map((q, n) => free[n] + 1).join(', ')}. Geef ze een naam, bv. PTZ 1`);
+  save(); renderAll();
+}
 function renderInputs() {
   renderCableBar();
   if (typing('#inputList')) { renderBuses(); return; }
@@ -2693,6 +2720,8 @@ inputList.addEventListener('change', async (e) => {
   if (f === 'type') return setType(i, e.target.value);
   if (f === 'deviceId') { inp.deviceId = e.target.value; startCamera(i); }
   if (f === 'fit') inp.fit = e.target.value;
+  if (f === 'vfrom') { inp.from = e.target.value === '' ? -1 : +e.target.value; renderAll(); }
+  if (f === 'vtrim') { inp.trim = +e.target.value; renderInputs(); }
   if (f === 'color') inp.color = e.target.value;
   if (f === 'media') { await attachMedia(i, e.target.value); renderAll(); }
   if (f === 'pladd' && e.target.value) { inp.list = [...(inp.list || []), e.target.value]; if (!live.src[i]?.url) await playlistStart(i, inp.list.length - 1); renderInputs(); }
@@ -2724,6 +2753,8 @@ inputList.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const i = +b.closest('.card').dataset.i, inp = S.inputs[i], s = live.src[i], el = s?.el;
   if (b.dataset.plgo !== undefined) { await playlistStart(i, +b.dataset.plgo); return; }
+  if (b.dataset.vq !== undefined) { inp.q = +b.dataset.vq; save(); renderAll(); return; }
+  if (b.dataset.act === 'split4') { split4(i); return; }
   if (b.dataset.say) { say(i, b.dataset.say); return; }
   if (b.dataset.pz !== undefined) {
     const k = +b.dataset.pz;
@@ -4150,7 +4181,7 @@ async function probeer(inf) {
       step(`Ingang ${i + 1} · ${S.inputs[i].name}`);
       S.trans.style = styles[i % styles.length];
       setPvw(i); auto(); await wait(2200);
-      const t = S.inputs[i].type, has = t === 'none' ? null : MEDIA_TYPES.includes(t) ? !!srcReady(i) : true;
+      const t = S.inputs[i].type, has = t === 'none' ? null : isMed(S.inputs[i]) ? !!srcReady(i) : true;
       if (has !== null) ok(has, `Ingang ${i + 1} (${S.inputs[i].name}): ${has ? 'beeld' : 'geen beeld – ' + (live.src[i]?.status || 'controleer de bron')}`);
     }
     /* 2. graphics één voor één (± 11 s) */
