@@ -684,6 +684,9 @@ async function onSig(m) {
     const e = live.pcs[m.slot];
     if (!e || e.cid !== m.from) return;
     if (e.ready) { try { await e.pc.addIceCandidate(m.cand); } catch (err) { /* */ } } else e.pending.push(m.cand);
+  } else if (m.type === 'mic' && typeof m.from === 'string' && m.from.startsWith('mic-') && Number.isFinite(+m.db)) {
+    live.rmic = { db: clamp(+m.db, -100, 0), t: Date.now(), from: m.from };
+    if (Date.now() - (live.rmicAck || 0) > 800) { live.rmicAck = Date.now(); live.sig?.send({ type: 'micack', to: m.from, on: S.zaal.scene === 'meter' || !!live.zmeter, use: meterPhone() }); }
   } else if (m.type === 'ctl' && isApproved(m.from, 'ctl')) { m._bc = false; if (!live.pin || live.pinOk[m.from]) handleCtl(m); else live.sig.send({ type: 'pinask', to: m.from }); }
   else if (m.type === 'tvanswer' && live.tvs[m.from]) {
     const tv = live.tvs[m.from];
@@ -2832,7 +2835,10 @@ function zaalCard() {
     elfelf: `${f('tgt', 'Aftrap om', 5)}<p class="note">Telt af tot deze tijd (bv. 14:11). De laatste 11 seconden groot in beeld, daarna knal + ALLEWIEL!</p>`,
     brievenbus: f('post', 'Tekst brief', 90),
     onthul: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}<p class="note"><b>Jeugprins</b> komt uit de <b>Pottentaot</b> (het beeld splijt open), <b>Adjudant</b> uit de <b>kluis</b> (kluisdeur zwaait open). Daarna komt de naam letter voor letter. Vul de naam pas vlak voor het moment in.</p>`,
-    meter: `${f('mtitle', 'Titel', 40)}<p class="note">${live.meter?.an ? '<span class="ok">● Microfoon meet mee</span>' : live.meter?.err ? '<span class="warn">' + esc(live.meter.err) + '</span>' : 'Microfoon start vanzelf zodra je de applausmeter kiest.'} Gemeten met de microfoon van deze Mac. Opnieuw kiezen = record wissen.</p>`,
+    meter: `${f('mtitle', 'Titel', 40)}<p class="note">${live.meter?.an ? '<span class="ok">● Microfoon meet mee</span>' : live.meter?.err ? '<span class="warn">' + esc(live.meter.err) + '</span>' : 'Microfoon start vanzelf zodra je de applausmeter kiest.'} Gemeten met de microfoon van deze Mac. Opnieuw kiezen = record wissen.</p><div class="rmic"><div class="row"><label>Microfoon</label>${[['auto', 'Automatisch'], ['laptop', 'Laptop'], ['phone', 'Telefoon in de zaal']].map(([v, l]) => `<button class="sbtn ${(z.msrc || 'auto') === v ? 'on' : ''}" data-zmsrc="${v}">${l}</button>`).join('')}</div>
+      <div class="row rmicqr"><div class="qr">${qrSvg(micLink())}</div><div><b>📱 Telefoon als microfoon</b><br><span class="note">Laat je vader deze QR-code scannen (of stuur hem de link) en op <b>Start microfoon</b> tikken. Pagina open en scherm aan laten. Hij stuurt alleen het geluidsniveau, geen geluid.</span><br><button class="sbtn" data-zmiccopy>Link kopiëren</button><div id="rmicSt" class="note"></div></div></div>
+      <div class="row"><label>Gevoeligheid</label><input type="range" min="-20" max="20" step="1" value="${+z.msens || 0}" data-zmsens><output>${(+z.msens || 0) > 0 ? '+' : ''}${+z.msens || 0} dB</output></div>
+      <p class="note"><b>Automatisch</b> = telefoon zodra die verbonden is, anders de laptop. Slaat de meter te snel helemaal uit? Gevoeligheid omlaag. Komt hij amper omhoog? Omhoog.</p></div>`,
     videobel: `${f('caller', 'Wie belt', 50)}${f('csub', 'Onderregel', 70)}<div class="row"><label>Beeld</label><select data-zcall><option value="0">${z.callImg ? 'Foto (hieronder)' : 'Getekende minister'}</option>${S.inputs.map((x, i) => `<option value="${i + 1}" ${+z.callIn === i + 1 ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div><div class="row"><label>Foto</label><select data-zimg><option value="">Geen foto</option>${live.media.filter((m) => m.kind === 'image').map((m) => `<option value="${esc(m.id)}" ${z.callImg === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file">Nieuwe foto<input type="file" accept="image/*" data-zimgfile></span></div>${z.callImg ? `<div class="row"><label>Weergave</label><button class="sbtn ${z.callFace !== 'heel' ? 'on' : ''}" data-zcf="">Gezicht in poppetje</button><button class="sbtn ${z.callFace === 'heel' ? 'on' : ''}" data-zcf="heel">Hele foto</button></div>${z.callFace !== 'heel' ? vbSliders(z, 'c') : ''}` : ''}<div class="row"><label>Burgemeester</label><select data-zbimg><option value="">Getekend</option>${live.media.filter((m) => m.kind === 'image').map((m) => `<option value="${esc(m.id)}" ${z.bmImg === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file">Nieuwe foto<input type="file" accept="image/*" data-zbimgfile></span></div>${z.bmImg ? vbSliders(z, 'b') : ''}<div class="row"><label>Wie praat</label>${[['', 'Om de beurt'], ['min', 'Minister'], ['bm', 'Burgemeester'], ['stil', 'Stil']].map(([v, n]) => `<button class="sbtn ${(z.talkw || '') === v ? 'on' : ''}" data-ztw="${v}">${n}</button>`).join('')}</div><div class="row"><canvas id="vbPrev" width="480" height="270" style="width:100%;border-radius:6px;background:#111"></canvas></div><p class="note">Schuif tot elk gezicht mooi in het hoofd past. <b>Mond</b> = de lijn tussen de lippen: daar gaat de mond open bij praten. Bij <b>Om de beurt</b> praten de minister en de burgemeester afwisselend en bewegen hun handen mee; wie praat krijgt een groen randje.</p><p class="note">Eerst gaat de telefoon over, na 3 seconden is er verbinding. Kies een camera (bv. de iPhone bij de minister) om haar live in beeld te hebben, of zet bij <b>Foto</b> een foto van haar: die beweegt licht mee alsof ze echt belt. De foto blijft alleen op deze laptop (media pool) en gaat niet op internet.</p>`,
     raket: `<p class="note">Aftellen 3-2-1 in Baek, de raket stijgt op tussen de rook, vliegt door de ruimte langs de aarde en landt op de maan. Een astronautje plant de vlag van Baek: BAEK OP DE MAON! ALLEWIEL!</p>`,
     draailogo: `<p class="note">Het logo draait links-rechts om zijn eigen as, als een draaideur, wacht even en draait weer verder. Het loopt eindeloos door.</p>`,
@@ -2947,6 +2953,8 @@ keyForm.addEventListener('click', (e) => {
     return;
   }
   else if (e.target.closest?.('[data-zedit-k]')) { live.zedit = e.target.closest('[data-zedit-k]').dataset.zeditK; renderKeysPane(); keyForm.querySelector('.zedit')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+  else if (ds.zmsrc) { S.zaal.msrc = ds.zmsrc === 'auto' ? '' : ds.zmsrc; save(); renderKeysPane(); return; }
+  else if (ds.zmiccopy !== undefined) { navigator.clipboard?.writeText(micLink()).then(() => toast('Link gekopieerd: stuur hem naar de telefoon in de zaal'), () => toast(micLink())); return; }
   else if (ds.zs) { zaalGo(ds.zs); save(); return; }
   else if (ds.zoefen !== undefined) { S.zaal.oefen = S.zaal.oefen ? '' : '1'; save(); sendTally(true); renderKeysPane(); return; }
   else if (ds.zgo !== undefined) { zaalGo(S.zaal.scene); return; }
@@ -3531,13 +3539,35 @@ async function startMeter() {
   if (paneOn('keys')) renderKeysPane();
 }
 function stopMeter() { const m = live.meter; if (!m) return; m.st?.getTracks().forEach((tr) => tr.stop()); try { m.src?.disconnect(); } catch (e) { /* */ } live.meter = null; delete S.zaal.lvl; delete S.zaal.peak; }
+/* telefoon in de zaal als microfoon voor de klappemeter (mic.html stuurt 10× per seconde het geluidsniveau) */
+const micLink = () => `${baseUrl()}mic.html#${room}`;
+const rmicOn = () => !!(live.rmic && Date.now() - live.rmic.t < 1500);
+const meterPhone = () => { const src = S.zaal.msrc || 'auto'; return src === 'phone' || (src === 'auto' && rmicOn()); };
+function rmicStatus() {
+  const el = $('#rmicSt'); if (!el) return;
+  const ph = rmicOn(), use = meterPhone(), l = live.meter?.lvl || 0;
+  el.innerHTML = ph ? `<span class="ok">● Telefoon verbonden</span> ${use ? '– wordt gebruikt' : '– niet gebruikt (laptop gekozen)'} <span class="rmbar"><i style="width:${Math.round(clamp(((live.rmic.db + 52 + (+S.zaal.msens || 0)) / 42), 0, 1) * 100)}%"></i></span>`
+    : `<span class="${use ? 'warn' : ''}">${use ? '○ Telefoon gekozen maar niet verbonden' : '○ Geen telefoon verbonden'}</span>${use ? '' : ` – meter gebruikt de laptop-microfoon${live.meter?.an && !live.meter.phone ? ` <span class="rmbar"><i style="width:${Math.round(l * 100)}%"></i></span>` : ''}`}`;
+}
 function meterTick() {
-  const z = S.zaal, want = z.scene === 'meter' || live.zmeter;
-  if (want) { if (!live.meter) startMeter(); else live.meter.last = Date.now(); }
-  else if (live.meter && Date.now() - live.meter.last > 5000) stopMeter();
-  const m = live.meter; if (!m?.an) return;
-  m.an.getFloatTimeDomainData(m.buf); let sum = 0; for (let i = 0; i < m.buf.length; i++) sum += m.buf[i] * m.buf[i];
-  const db = 20 * Math.log10(Math.sqrt(sum / m.buf.length) + 1e-9), target = clamp((db + 52) / 42, 0, 1);
+  const z = S.zaal, want = z.scene === 'meter' || live.zmeter, now = Date.now(), usePh = meterPhone();
+  if (now - (live.rmicStT || 0) > 250) { live.rmicStT = now; rmicStatus(); }
+  let db;
+  if (usePh) {
+    if (live.meter && !live.meter.phone) stopMeter();
+    if (!want) { if (live.meter) stopMeter(); return; }
+    if (!live.meter) live.meter = { phone: true, an: true, lvl: 0, last: now };
+    const m = live.meter; m.last = now; m.err = rmicOn() ? '' : 'Telefoon niet verbonden';
+    db = rmicOn() ? live.rmic.db : -100;
+  } else {
+    if (live.meter?.phone) stopMeter();
+    if (want) { if (!live.meter) startMeter(); else live.meter.last = now; }
+    else if (live.meter && now - live.meter.last > 5000) stopMeter();
+    const m = live.meter; if (!m?.an) return;
+    m.an.getFloatTimeDomainData(m.buf); let sum = 0; for (let i = 0; i < m.buf.length; i++) sum += m.buf[i] * m.buf[i];
+    db = 20 * Math.log10(Math.sqrt(sum / m.buf.length) + 1e-9);
+  }
+  const m = live.meter, target = clamp((db + 52 + (+z.msens || 0)) / 42, 0, 1);
   m.lvl = target > m.lvl ? m.lvl + (target - m.lvl) * 0.5 : m.lvl + (target - m.lvl) * 0.06;
   if (m.t0 !== z.t0) { m.t0 = z.t0; z.peak = 0; }
   z.lvl = m.lvl; z.peak = Math.max(z.peak || 0, m.lvl);
@@ -4555,6 +4585,7 @@ keyForm.addEventListener('change', (e) => {
   S.zaal.ztr = [...m].map((p) => p.join(':')).join(';'); save();
 });
 keyForm.addEventListener('toggle', (e) => { if (e.target.classList?.contains('ztrbox')) { if (e.target.hasAttribute('data-zn')) live.znOpen = e.target.open; else if (e.target.hasAttribute('data-zx')) live.zxOpen = e.target.open; else live.ztrOpen = e.target.open; } }, true);
+keyForm.addEventListener('input', (e) => { if (e.target.matches?.('[data-zmsens]')) { S.zaal.msens = String(+e.target.value || 0); const o = e.target.nextElementSibling; if (o) o.textContent = `${+e.target.value > 0 ? '+' : ''}${+e.target.value} dB`; clearTimeout(live.msT); live.msT = setTimeout(save, 400); } });
 keyForm.addEventListener('change', (e) => { if (e.target.matches?.('[data-zedit]')) { live.zedit = e.target.value; renderKeysPane(); } });
 window.addEventListener('regiebank-sfxmute', () => { if (paneOn('keys')) renderKeysPane(); });
 /* daarna automatisch: S.zaal.znext = 'scene:volgende:seconden;…' (seconden leeg = standaardduur van die animatie) */

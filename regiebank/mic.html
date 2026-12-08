@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#111111" />
+<title>Regiebank – klappemeter-microfoon</title>
+<link rel="icon" href="icon.svg" />
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#111;color:#e8e8e8;font:17px/1.45 -apple-system,system-ui,sans-serif}
+main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:calc(20px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom));text-align:center}
+h1{margin:0;font-size:24px;letter-spacing:.04em}
+h1 small{display:block;font-size:14px;font-weight:500;color:#9a9a9a;letter-spacing:.08em;margin-top:4px}
+button{height:64px;min-width:240px;padding:0 24px;border:0;border-radius:14px;background:#f2b632;color:#1a1000;font:700 20px -apple-system,system-ui}
+.meter{width:100%;max-width:420px;height:46px;border-radius:23px;background:#262626;overflow:hidden;border:2px solid #333}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2e7d32,#f2b632 60%,#e07b2e 80%,#c8102e);transition:width .08s linear}
+.st{font-size:16px;color:#bbb;min-height:2.9em}
+.st b{color:#7ad3a0}.st .warn{color:#ff9a8a}
+.big{font-size:22px;font-weight:700;color:#f2b632;min-height:1.4em}
+.tip{font-size:14px;color:#8a8a8a;max-width:420px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>🎤 Klappemeter<small>MICROFOON IN DE ZAAL</small></h1>
+  <div id="pre">
+    <p class="tip">Deze telefoon luistert hoe hard de zaal klapt en stuurt alleen het <b>geluidsniveau</b> naar de regie. Er wordt niets opgenomen of verstuurd behalve dat getal.</p>
+    <button id="go">Start microfoon</button>
+  </div>
+  <div id="run" hidden style="width:100%;display:flex;flex-direction:column;align-items:center;gap:16px">
+    <div class="big" id="big"></div>
+    <div class="meter"><i id="bar"></i></div>
+    <div class="st" id="st">Verbinden met de regie…</div>
+    <p class="tip">Houd deze pagina open en het scherm aan (niet vergrendelen). Houd de telefoon vast of leg hem neer met de onderkant (microfoon) richting de zaal.</p>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="sig.js"></script>
+<script>
+(() => {
+  const room = decodeURIComponent(location.hash.slice(1)).split('-')[0].toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const id = 'mic-' + RBSignal.rid(8), $ = (s) => document.querySelector(s);
+  let sig = null, ac = null, an = null, buf = null, stream = null, wake = null, lastAck = 0, ack = {}, online = false;
+  if (!room) { $('#pre').innerHTML = '<p class="st"><span class="warn">Geen regie-code in de link. Scan de QR-code in de regie opnieuw.</span></p>'; return; }
+  const keepAwake = async () => { try { wake = await navigator.wakeLock?.request('screen'); } catch (e) { /* */ } };
+  async function startMic() {
+    stream?.getTracks().forEach((t) => t.stop());
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') await ac.resume();
+    const src = ac.createMediaStreamSource(stream); an = ac.createAnalyser(); an.fftSize = 2048; src.connect(an); buf = new Float32Array(an.fftSize);
+    stream.getAudioTracks()[0].addEventListener('ended', () => { an = null; });
+  }
+  $('#go').addEventListener('click', async () => {
+    try { await startMic(); } catch (e) { $('#pre').insertAdjacentHTML('beforeend', '<p class="st"><span class="warn">De microfoon mag niet. Sta de microfoon toe (Instellingen › Safari › Microfoon) en probeer opnieuw.</span></p>'); return; }
+    $('#pre').hidden = true; $('#run').hidden = false; keepAwake();
+    sig = RBSignal.connect(room, (m) => { if (m.type === 'micack' && m.to === id) { ack = m; lastAck = Date.now(); } }, (s) => { online = s === 'online'; });
+    /* 10 keer per seconde: het hardste moment van de laatste 100 ms naar de regie */
+    let peak = -100;
+    setInterval(() => {
+      if (!an) return; an.getFloatTimeDomainData(buf); let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+      peak = Math.max(peak, 20 * Math.log10(Math.sqrt(sum / buf.length) + 1e-9));
+    }, 25);
+    setInterval(() => {
+      const db = Math.max(-100, Math.min(0, peak)); peak = -100;
+      const lvl = Math.max(0, Math.min(1, (db + 52) / 42)); $('#bar').style.width = Math.round(lvl * 100) + '%';
+      if (sig && online && an) sig.send({ type: 'mic', from: id, db: Math.round(db * 10) / 10, t: Date.now() });
+      const ok = Date.now() - lastAck < 3000;
+      $('#st').innerHTML = !an ? '<span class="warn">Microfoon gestopt: tik hier om opnieuw te starten</span>' : !online ? 'Verbinden met internet…' : !ok ? 'Wacht op de regie… (staat de regie aan met dezelfde code?)' : `<b>✓ Verbonden met de regie</b><br>${ack.use ? 'De regie gebruikt deze telefoon voor de klappemeter' : 'De regie gebruikt nu de laptop-microfoon'}`;
+      $('#big').textContent = ok && ack.on && ack.use ? 'Klappemeter staat aan – klappen maar!' : '';
+    }, 100);
+  });
+  $('#st').addEventListener('click', async () => { if (!an) { try { await startMic(); } catch (e) { /* */ } } });
+  document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible') { keepAwake(); if (ac && ac.state !== 'running') ac.resume().catch(() => {}); if (sig && (!stream || stream.getAudioTracks()[0]?.readyState === 'ended')) { try { await startMic(); } catch (e) { /* */ } } } });
+})();
+</script>
+</body>
+</html>

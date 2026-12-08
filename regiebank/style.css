@@ -525,3 +525,5 @@ body.pauze::after{content:"⏸ PAUZESTAND · logo op alles · alle knoppen op sl
 .zedrow select{flex:1;min-width:0;max-width:200px}.zedst{font-size:11px;opacity:.75}.zedst.on{color:#7ad3a0;opacity:1}.zsnd{display:flex;align-items:center;gap:6px;font-size:13px}
 .zt{position:relative}.zt .zgear{position:absolute;top:3px;right:3px;width:22px;height:22px;line-height:22px;text-align:center;border-radius:6px;background:rgba(0,0,0,.6);color:#fff;font-size:13px;font-weight:400;cursor:pointer}.zt .zgear:hover{background:#2a6f9a}
 .zt .zmute{position:absolute;top:3px;left:3px;font-size:13px;background:rgba(0,0,0,.6);border-radius:6px;padding:0 3px;font-weight:400}
+.rmic{border-top:1px solid rgba(255,255,255,.08);margin-top:6px;padding-top:6px}.rmicqr{align-items:flex-start;gap:10px}.rmicqr .qr{flex:0 0 96px;width:96px;background:#fff;border-radius:6px;padding:3px}.rmicqr .qr svg{display:block;width:100%;height:auto}
+.rmbar{display:inline-block;vertical-align:middle;width:80px;height:8px;border-radius:4px;background:#333;overflow:hidden}.rmbar i{display:block;height:100%;background:linear-gradient(90deg,#2e7d32,#f2b632,#c8102e)}
