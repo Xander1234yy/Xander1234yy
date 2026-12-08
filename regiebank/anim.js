@@ -2240,5 +2240,7 @@
   /* overgang per animatie: st.ztr = 'scene:type;scene:type' (type: fade, flits, confetti, cut) */
   const ZTR = [['fade', 'Overvloeien'], ['flits', 'Witte flits'], ['confetti', 'Confetti-veeg'], ['cut', 'Direct']];
   function ZTR_OF(st, sc) { const m = String(st.ztr || '').split(';').map((p) => p.split(':')).find((p) => p[0] === sc); return m && ZTR.some((z) => z[0] === m[1]) ? m[1] : 'fade'; }
-  window.ZaalAnim = { draw, SCENES, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null };
+  /* voor de geluiden (sfx.js): dezelfde animatietijd als het beeld, ook bij de prins in eigen tempo */
+  const uOf = (st, t) => { const u = (t - (st.t0 || 0)) / 1000; return st.scene === 'prins' && st.pman && Array.isArray(st.ptap) ? manU(st.ptap, t, u) : u; };
+  window.ZaalAnim = { draw, SCENES, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot };
 })();

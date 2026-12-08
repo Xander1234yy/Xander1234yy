@@ -518,3 +518,4 @@ body.pauze::after{content:"⏸ PAUZESTAND · logo op alles · alle knoppen op sl
 .wapan footer .row2{display:flex;gap:8px}.wapan footer button,.wapan footer a.wbtn{flex:1;height:30px;border:1px solid #2a4a36;border-radius:3px;background:#173022;color:#e8efe9;font-size:12px;cursor:pointer;text-align:center;line-height:28px;text-decoration:none}
 .wapan footer ol{margin:0;padding-left:18px;line-height:1.45}
 .wapan[hidden]{display:none}
+.sfxrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0}.sfxrow label{display:flex;align-items:center;gap:6px;font-size:13px}.sfxvol input{width:110px}.sfxvol output{min-width:36px;font-variant-numeric:tabular-nums}
