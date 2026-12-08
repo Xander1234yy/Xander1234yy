@@ -2861,10 +2861,10 @@ function zaalCard() {
   const f = (k, lbl, max = 80) => `<div class="row"><label>${lbl}</label><input type="text" data-f="${k}" maxlength="${max}" value="${esc(z[k] || '')}"></div>`;
   const per = {
     live: `<div class="row"><label>Locatie</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zloc="${i}">${esc(l.n)}</button>`).join('')}</div>
-      ${f('act', 'Act-tekst')}<p class="note">Leeg = ${esc(A.LOCS[z.loc]?.act || '')}. Een eigen act-tekst geldt alleen voor deze plaats.</p>${f('rep', 'Reporters')}<div class="row"><button class="sbtn" data-zaloc="${z.loc | 0}">▶ Naar act-animatie</button></div>`,
+      ${f('act', 'Act-tekst')}<p class="note">Leeg = ${esc(A.LOCS[z.loc]?.act || '')}. Een eigen act-tekst geldt alleen voor deze plaats.</p>${f('rep', 'Reporters')}<div class="row"><button class="sbtn" data-zkloc="${z.loc | 0}">✉ Eerst ansichtkaart</button><button class="sbtn" data-zaloc="${z.loc | 0}">▶ Naar act-animatie</button></div>`,
     kaart: `<div class="row"><label>Plaats</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zkloc="${i}">${esc(l.n)}</button>`).join('')}</div><p class="note">Zoals de filmpjes per land op het Songfestival: een ansichtkaart vliegt binnen, krijgt een postzegel en stempel, we zoomen erin en de plaatsnaam valt letter voor letter op zijn plek, met de act eronder (${esc(A.LOCS[z.loc | 0]?.act || '')}). Na ${String(zNextOf('kaart')?.sec ?? ZNEXT_DEF.kaart).replace('.', ',')} s gaat hij vanzelf door naar <b>${esc(zName(zNextOf('kaart')?.next || '') || 'niets (blijft staan)')}</b>; dat stel je in bij ‘Daarna automatisch’. In het draaiboek start elke act met de ansichtkaart.</p>`,
     opkomst: `<p class="note">De Baeker Pottentaote (Opgerig) galoppeert van links binnen, de Baeker Hofkapel marcheert op de maat van rechts. In het midden komen ze samen, met een flits, een gouden &amp;, confetti en applaus.</p>`,
-    act: `<div class="row"><label>Act</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zaloc="${i}">${esc(((z.acts || {})[i] || l.act).split('·').pop().trim())}</button>`).join('')}</div><p class="note">Eigen animatie per act: auw wieve (Valkenburg), boerebroelof (Venlo), appelsienen (Sittard), zaate hermenie (Maastricht), leechsjtoet (Baek). Gebruikt dezelfde act-tekst als Live vanoet.</p>`,
+    act: `<div class="row"><label>Act</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zaloc="${i}">${esc(((z.acts || {})[i] || l.act).split('·').pop().trim())}</button>`).join('')}</div><p class="note">Eigen animatie per act: auw wieve (Valkenburg), boerebroelof (Venlo), appelsienen (Sittard), zaate hermenie (Maastricht), leechsjtoet (Baek). Gebruikt dezelfde act-tekst als Live vanoet.</p><div class="row"><button class="sbtn" data-zkloc="${z.loc | 0}">✉ Ansichtkaart van ${esc(A.LOCS[z.loc | 0]?.n || '')}</button></div>`,
     brief: f('brief', 'Tekst brief', 90), nieuws: f('nieuws', 'Breakend-nuuts-balk', 120), timelapse: f('tl', 'Tekst', 40),
     loterij: f('num', 'Nummer', 6), applaus: `${f('aword', 'Grote tekst', 24)}${f('applaus', 'Onderregel', 60)}<p class="note">Grote tekst leeg = APPLAUS!. Bv. BRAVO!, MERCI!, ALLEWIEL! of een naam. Onderregel = kleine regel eronder.</p>`, tekst: f('text', 'Tekst', 90),
     elfelf: `${f('tgt', 'Aftrap om', 5)}<p class="note">Telt af tot deze tijd (bv. 14:11). De laatste 11 seconden groot in beeld, daarna knal + ALLEWIEL!</p>`,
@@ -3350,6 +3350,7 @@ const KB_ACTIONS = (() => {
   L.push(['pt', 'PREV TRANS aan/uit', 'Overgang']);
   L.push(['pauze', 'Pauzestand aan/uit', 'Overgang']);
   L.push(['ptap:1', '11 punten: volgend punt', 'Zaal-tv'], ['ptap:-1', '11 punten: punt terug', 'Zaal-tv']);
+  L.push(['zkaart', 'Ansichtkaart (huidige plaats)', 'Zaal-tv']);
   [0.5, 1, 2].forEach((r) => L.push([`rate:${r}`, `Duur ${String(r).replace('.', ',')} s`, 'Overgang']));
   [['key', 'KEY 1'], ['dsk1', 'NAAM'], ['dsk2', 'LOGO'], ['ticker', 'TEKST'], ['pres', 'DIA'], ['count', 'KLOK'], ['brb', 'PAUZE']].forEach(([v, n]) => L.push([`tog:${v}`, n, 'Keys']));
   for (let i = 0; i < 8; i++) L.push([`macro:${i}`, `Macro ${i + 1}`, "Macro's"]);
@@ -3416,6 +3417,7 @@ function kbRun(id) {
     tbarSet(clamp(curP() + dp, 0, 1));
   }
   else if (a === 'pt') ptToggle(!live.pt);
+  else if (a === 'zkaart') { zaalGo('kaart'); save(); sendTally(true); }
   else if (a === 'ptap') pTap(+v < 0 ? -1 : 1);
   else if (a === 'pauze') pauzeSet(!live.pauze);
   else if (a === 'pr') prCtl(String(v));
