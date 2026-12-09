@@ -414,7 +414,8 @@ async function startCamera(i) {
     }
   }
   try {
-    const vc = { width: { ideal: Math.min(W, 3840) }, height: { ideal: Math.min(H, 2160) }, frameRate: { ideal: 30 } };
+    /* minstens Full HD vragen: goedkope HDMI-sticks geven anders een klein (wazig) beeld, en de 4 vakjes hebben de pixels nodig */
+    const vc = { width: { ideal: clamp(W, 1920, 3840) }, height: { ideal: clamp(H, 1080, 2160) }, frameRate: { ideal: 30 } };
     if (inp.deviceId) vc.deviceId = { exact: inp.deviceId }; else vc.facingMode = 'user';
     const stream = await navigator.mediaDevices.getUserMedia({ video: vc, audio: false });
     if (S.inputs[i].type !== 'camera') { stream.getTracks().forEach((t) => t.stop()); return; }
@@ -2660,6 +2661,9 @@ function inputCard(inp, i) {
       <div class="row"><input type="text" maxlength="80" data-f="saytxt" placeholder="Bericht aan cameraman" aria-label="Bericht"><button class="sbtn" data-act="say">Stuur</button></div>`;
   }
   const st = s?.status ? `<p class="note warn">${esc(s.status)}</p>` : '';
+  const rv = srcReady(i), rw = rv?.videoWidth, rh = rv?.videoHeight;
+  if (rw && (inp.type === 'camera' || inp.type === 'vak')) { const vw = inp.type === 'vak' ? rw / 2 : rw, vh = inp.type === 'vak' ? rh / 2 : rh;
+    extra += `<p class="note ${vh < 540 || (inp.type === 'camera' && rh < 1080) ? 'warn' : ''}">Ontvangt ${Math.round(vw)}×${Math.round(vh)}${inp.type === 'camera' && rh < 1080 ? ' · lager dan Full HD: zet het apparaat dat beeld stuurt op 1920×1080 en klik Herstart' : ''}</p>`; }
   return `<div class="card" data-i="${i}"><h3><span class="num" data-i="${i}">${i + 1}</span>${esc(TYPES[inp.type])}</h3>
     <div class="row"><label>Naam</label><input type="text" maxlength="16" data-f="name" value="${esc(inp.name)}"></div>
     <div class="row"><label>Bron</label>${typeSel}</div>${extra}${st}</div>`;
