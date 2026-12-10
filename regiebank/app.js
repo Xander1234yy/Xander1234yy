@@ -4164,12 +4164,42 @@ $('#dbBar')?.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.db === 'prev') dbGo(DB_.idx - 1); else if (b.dataset.db === 'next') dbGo(DB_.idx + 1); else if (b.dataset.db === 'mic') dbListen(!(DB_.listen && live.sr)); else if (b.dataset.db === 'probe') probeer(); else if (b.dataset.db === 'oefa') oefAvond(); else if (b.dataset.db === 'oefp') oefPause();
 });
+/* draaiboek op papier: nette pagina om te printen of als PDF te bewaren */
+function dbPrint() {
+  const ZLOC = ['Valkenburg', 'Venlo', 'Sittard', 'Maastricht', 'Baek'], SC = new Map(window.ZaalAnim?.SCENES || []);
+  const fs = (v) => `${String(Math.round(v * 10) / 10).replace('.', ',')} s`;
+  const durT = (k) => { const d = zDurOf(k); return d === -1 ? `tot ${String(S.zaal.tgt || '14:11').replace(':', '.')}` : d === -2 ? 'zelf tikken' : d > 0 ? fs(d) : ''; };
+  let tot = 0;
+  const rows = DRAAIBOEK.map((x, i) => {
+    const k = x.z, d = k ? zDurOf(k) : 0; if (d > 0) tot += d;
+    const r = k ? zNextOf(k) : null, an = r && SC.get(r.next) ? ` → dan ${esc(SC.get(r.next))}` : '';
+    const cues = (CUE.list[i] || []).map((q) => esc(S.inputs[q] ? `${q + 1} ${S.inputs[q].name}` : `In ${q + 1}`)).join(' › ');
+    return `<tr><td class="nr">${i + 1}</td><td class="ok"></td><td><b>${esc(x.t)}</b><div class="n">${esc(x.n || '')}</div>${cues ? `<div class="cue">Beeld: ${cues}</div>` : ''}</td>
+      <td class="z">${k ? `<img src="thumbs/${k}.jpg" alt=""><div><b>${esc(SC.get(k) || k)}</b>${x.loc >= 0 && ZLOC[x.loc] ? `<span>${ZLOC[x.loc]}</span>` : ''}<span class="d">${durT(k) ? '⏱ ' + durT(k) : ''}${an}</span></div>` : '<i>—</i>'}</td></tr>`;
+  }).join('');
+  const now = new Date(), dt = now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' ' + now.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  const html = `<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><title>Draaiboek Jeugzitting Baek</title><base href="${location.href.replace(/[^/]*$/, '')}">
+<style>@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font:11px/1.35 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#1a1610;margin:0}
+header{display:flex;align-items:flex-end;gap:12px;border-bottom:3px solid #b3261e;padding-bottom:6px;margin-bottom:8px}header h1{font-size:22px;margin:0;color:#b3261e;letter-spacing:.02em}header p{margin:0 0 2px auto;color:#555;text-align:right}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:#777;border-bottom:1px solid #999;padding:3px 4px}
+td{vertical-align:top;border-bottom:1px solid #ddd;padding:5px 4px}tr{break-inside:avoid}td.nr{font-weight:700;font-size:14px;width:26px;color:#b3261e}td.ok{width:18px}td.ok::before{content:"";display:block;width:12px;height:12px;border:1.5px solid #555;border-radius:2px;margin-top:2px}
+td .n{color:#333;margin-top:2px}td .cue{margin-top:3px;font-weight:600;color:#1b5e20}td.z{width:250px;display:flex;gap:7px}td.z img{width:96px;height:54px;object-fit:cover;border-radius:3px;border:1px solid #ccc;flex:none}
+td.z span{display:block;color:#555}td.z span.d{color:#8a5a00;font-weight:600}footer{margin-top:8px;color:#777;font-size:9px}.bar{position:sticky;top:0;background:#1a1610;color:#fff;padding:8px;text-align:center}.bar button{font-size:14px;padding:6px 14px;margin:0 4px}@media print{.bar{display:none}}</style></head><body>
+<div class="bar"><button onclick="print()">🖨 Afdrukken / bewaar als PDF</button><button onclick="close()">Sluiten</button></div>
+<header><h1>Draaiboek Jeugzitting Baek</h1><p>${DRAAIBOEK.length} onderdelen · animaties samen ± ${Math.round(tot / 60)} min<br>Gemaakt ${esc(dt)}</p></header>
+<table><thead><tr><th>#</th><th>✓</th><th>Onderdeel</th><th>Zaal-tv</th></tr></thead><tbody>${rows}</tbody></table>
+<footer>Regiebank · ⏱ = hoe lang de animatie duurt (zoals nu ingesteld) · Beeld = de camera's die je bij dit punt klaarzet</footer>
+<script>window.addEventListener('load',()=>setTimeout(()=>print(),400))<\/script></body></html>`;
+  const w = window.open('', '_blank'); if (!w) { toast('Pop-up geblokkeerd: sta pop-ups toe voor de regiebank'); return; }
+  w.document.open(); w.document.write(html); w.document.close(); logEv('Draaiboek afgedrukt');
+}
 function dbCard() {
   return `<div class="card" data-g="db"><h3>Draaiboek <span class="note" style="margin-left:auto">${DB_.idx + 1} van ${DRAAIBOEK.length}</span></h3>
     <div class="row"><button class="sbtn big2" data-dbk="prev">◀ Vorige</button><button class="sbtn big2" data-dbk="next">Volgende ▶</button></div>
     <div class="row"><button class="sbtn red ${live.probe ? 'on' : ''}" data-dbk="probe">${live.probe ? '■ Stop probeermodus' : '▶ Probeermodus (1 minuut)'}</button>${live.probe ? '' : '<button class="sbtn" data-dbk="probeinf" title="Blijft rondes draaien tot je stopt: om te zien of alles het urenlang volhoudt">∞ Oneindig</button>'}</div>
     ${live.probeRep ? `<ul class="probe">${live.probeRep.rep.map(([g, t]) => `<li class="${g ? 'ok' : 'bad'}">${g ? '✓' : '✗'} ${esc(t)}</li>`).join('')}</ul><p class="note">${live.probeRep.inf ? `Oneindig: ${live.probeRep.rounds} ronde(s) · ${cdFmt(live.probeRep.secs * 1000)}` : `Probeer van ${new Date(live.probeRep.t).toLocaleTimeString('nl-NL', { hour12: false })}${live.probeRep.stopped ? ' (halverwege gestopt)' : ''} · ${live.probeRep.secs} s`}</p>` : '<p class="note">Probeermodus = alle ingangen, overgangen, graphics, het hele draaiboek met de zaal-tv en de noodknop één keer achter elkaar, in ongeveer een minuut. Gaat ook naar de tv\'s: doe het vóór de show. Daarna staat alles weer terug en zie je hier wat werkt.</p>'}
     <div class="row">${live.oefa ? `<button class="sbtn red on" data-dbk="oefa">■ Stop oefenavond</button><button class="sbtn" data-dbk="oefp">${live.oefa.paused ? '▶ Verder' : '⏸ Pauze'}</button>` : `<button class="sbtn" data-dbk="oefa" data-t="12" title="Elk punt minstens 12 seconden">🎭 Oefenavond · snel</button><button class="sbtn" data-dbk="oefa" data-t="30" title="Elk punt minstens 30 seconden">🎭 Oefenavond · rustig</button>`}</div>
+    <div class="row"><button class="sbtn" data-dbk="print" title="Nette lijst met alle punten, animaties en tijden, om te printen of als PDF te bewaren">🖨 Draaiboek afdrukken / PDF</button></div>
     <div class="row"><button class="sbtn ${DB_.follow ? 'on' : ''}" data-dbk="follow">Zaal-tv loopt mee</button><button class="sbtn ${DB_.listen && live.sr ? 'on' : ''}" data-dbk="mic">🎤 Meeluisteren</button><button class="sbtn ${CUE.on ? 'on' : ''}" data-dbk="cue">Volgende beeld klaarzetten</button></div>
     <ol class="steps dblist">${DRAAIBOEK.map((x, i) => `<li class="${i === DB_.idx ? 'on' : i < DB_.idx ? 'done' : ''}" data-dbi="${i}"><b>${esc(x.t)}</b><span>${esc(x.n)}</span>${cueHtml(i)}${i ? `<input class="dbw" data-dbw="${i}" type="text" maxlength="200" value="${esc(DB_OWN[i] || '')}" placeholder="Eigen woorden (komma ertussen) · hoort al: ${esc([...x.w, ...(DB_LIMB[x.t] || [])].slice(0, 5).join(', '))}…">` : ''}</li>`).join('')}</ol>
     <p class="note">Tik een onderdeel om erheen te springen. <b>Zaal-tv loopt mee</b> = bij elk onderdeel start de bijpassende animatie (bij een act met de juiste plaats). <b>Meeluisteren</b> = de Mac luistert via de microfoon en springt vanzelf naar het volgende onderdeel als hij een woord hoort zoals de plaatsnaam (Valkenburg, Venlo, …), "flashmob" of "kluis". Hij kijkt alleen vooruit en verstaat ook Limburgs (Mestreech, Zittert, Valkeberg, kluus, aafsjeid, …). Hoort hij een woord niet goed? Kijk wat er bij 🎤 staat en zet dat bij <b>Eigen woorden</b>. <b>Volgende beeld klaarzetten</b> = kies per onderdeel met <b>+ beeld</b> welke beelden je na elkaar gebruikt (bv. 1 CAM › 2 CAM › 3 ZAAL-TV). Na elke CUT of AUTO staat het volgende beeld vanzelf in preview; na het laatste beeld van een onderdeel het eerste van het volgende.</p>
@@ -4185,6 +4215,7 @@ $('#keyForm').addEventListener('click', (e) => {
   else if (k === 'prev') dbGo(DB_.idx - 1); else if (k === 'next') dbGo(DB_.idx + 1);
   else if (k === 'follow') { DB_.follow = !DB_.follow; dbSave(); renderKeysPane(); sendTally(true); }
   else if (k === 'probe') { probeer(); setTimeout(renderKeysPane, 50); }
+  else if (k === 'print') dbPrint();
   else if (k === 'oefa') oefAvond(+t.dataset.t || 12);
   else if (k === 'oefp') { oefPause(); renderKeysPane(); }
   else if (k === 'probeinf') { probeer(true); setTimeout(renderKeysPane, 50); }
