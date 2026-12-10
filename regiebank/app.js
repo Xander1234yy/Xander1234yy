@@ -780,6 +780,7 @@ function ctlAck(m, ok) {
 function handleCtl(m) {
   const { a, v } = m;
   live.ctlLast = Date.now(); if (m.thumbs) live.thumbWant = Date.now();
+  if (a === 'ping') { if (m.wake !== undefined) live.padWake = m.wake; if (m.bat !== undefined) live.padBat = m.bat; }
   if (thCtl(m)) return;
   if (lnCtl(m)) return;
   if (a === 'ping') return;
@@ -4378,7 +4379,44 @@ load();
   try { if (localStorage.getItem('regiebank-limb3')) return; if (S.zaal.nieuws === 'Brief uit Den Haag: Vastelaovend in gevaar!') S.zaal.nieuws = 'Breef oet Den Haag: Vastelaovend in gevaar!'; localStorage.setItem('regiebank-limb3', '1'); save(); } catch (e) { /* */ }
 })();
 /* ================= startcontrole ================= */
-try { navigator.getBattery?.().then((b) => { live.batt = b; }).catch(() => {}); } catch (e) { /* */ }
+try {
+  navigator.getBattery?.().then((b) => {
+    live.batt = b; let lastWarn = 101;
+    /* lader eruit of accu bijna leeg: meteen een melding, ook midden in de show */
+    b.addEventListener('chargingchange', () => {
+      const pc = Math.round(b.level * 100);
+      if (!b.charging) { toast(`⚡ Lader eruit! De Mac draait nu op de accu (${pc}%)`); logEv(`Lader losgekoppeld (${pc}%)`); try { window.RegieSfx?.gfx?.(true); } catch (e) { /* */ } }
+      else { toast(`🔌 Lader zit er weer in (${pc}%)`); logEv('Lader weer aangesloten'); lastWarn = 101; }
+      chkBadge();
+    });
+    b.addEventListener('levelchange', () => {
+      const pc = Math.round(b.level * 100);
+      if (!b.charging && pc <= 30 && pc <= lastWarn - 5) { lastWarn = pc; toast(`🪫 Accu van de Mac nog ${pc}%: steek de lader erin!`); logEv(`Accu Mac ${pc}%`); }
+    });
+  }).catch(() => {});
+} catch (e) { /* */ }
+/* klok-controle: vergelijk de klok van de Mac met de tijd van de server (het aftellen naar 14.11 loopt op de Mac-klok) */
+async function clkCheck() {
+  try {
+    const t0 = Date.now(), r = await fetch(`sw.js?klok=${t0}`, { method: 'HEAD', cache: 'no-store' }), t1 = Date.now(), d = Date.parse(r.headers.get('date') || '');
+    if (!isFinite(d)) return;
+    /* de server geeft hele seconden: + 0,5 s is het midden van die seconde */
+    live.clk = { off: (t0 + t1) / 2 - (d + 500), rtt: t1 - t0, t: t1 };
+  } catch (e) { live.clk = live.clk && Date.now() - live.clk.t < 3600e3 ? live.clk : { off: null, t: Date.now() }; }
+}
+setTimeout(clkCheck, 3000); setInterval(clkCheck, 10 * 60e3);
+/* Mac wakker houden: elke 30 s nakijken (macOS laat het slot soms los na een melding of schermwissel) */
+setInterval(() => { if ($('#splash').hidden && document.visibilityState === 'visible') keepAwake(); }, 30000);
+/* 40 minuten voor de aftrap gaat de startcontrole vanzelf open (één keer per dag) */
+setInterval(() => {
+  const [hh, mm] = String(S.zaal.tgt || '14:11').split(/[:.]/).map((n) => +n || 0), tg = new Date(); tg.setHours(hh, mm, 0, 0);
+  const left = tg - Date.now(), key = 'regiebank-chkauto', day = new Date().toDateString();
+  let was = ''; try { was = localStorage.getItem(key) || ''; } catch (e) { /* */ }
+  if (left > 0 && left <= 40 * 60e3 && was !== day && $('#splash').hidden) {
+    try { localStorage.setItem(key, day); } catch (e) { /* */ }
+    openChk(true); toast('Nog 40 minuten tot de aftrap: tijd voor de startcontrole'); logEv('Startcontrole vanzelf geopend (40 min voor de aftrap)');
+  }
+}, 20000);
 function storeCheck() { try { navigator.storage?.estimate?.().then((e) => { live.store = Math.max(0, (e.quota || 0) - (e.usage || 0)); }).catch(() => {}); } catch (e) { /* */ } }
 storeCheck();
 function checks() {
@@ -4387,6 +4425,7 @@ function checks() {
   add(live.pin ? 'ok' : 'warn', 'Code op regie en iPad', live.pin ? 'Aan: openen, ontgrendelen en iPad koppelen gaan met je code' : 'Nog geen code ingesteld', [live.pin ? 'Wijzigen' : 'Instellen', 'pin']);
   add(saveOk ? 'ok' : 'bad', 'Instellingen opgeslagen', saveOk ? 'Alles staat veilig in deze browser' : 'Opslaan lukt niet (browseropslag vol of geblokkeerd)');
   if (live.batt) { const pc = Math.round(live.batt.level * 100); add(live.batt.charging ? 'ok' : pc < 50 ? 'bad' : 'warn', 'Mac aan de lader', live.batt.charging || pc >= 100 ? `Aan de lader (${pc}%)` : `Op de accu: ${pc}%. Steek de lader erin`); }
+  if (live.clk) { const o = live.clk.off; add(o == null ? 'warn' : Math.abs(o) > 3000 ? 'bad' : 'ok', 'Klok van de Mac', o == null ? 'Niet te controleren zonder internet. Kijk zelf of de klok van de Mac goed staat' : Math.abs(o) > 3000 ? `Loopt ${Math.abs(o) >= 120e3 ? (Math.abs(o) >= 7200e3 ? Math.round(Math.abs(o) / 3600e3) + ' uur' : Math.round(Math.abs(o) / 60e3) + ' min') : Math.round(Math.abs(o) / 1000) + ' s'} ${o > 0 ? 'voor' : 'achter'}: het aftellen naar ${String(S.zaal.tgt || '14:11').replace(':', '.')} klopt dan niet. Zet in Systeeminstellingen › Algemeen › Datum en tijd ‘Automatisch’ aan` : `Klopt (${Math.abs(o) < 1000 ? 'minder dan 1 s' : Math.round(Math.abs(o) / 1000) + ' s'} verschil)`, ['Opnieuw', 'clk']); }
   const awake = !!(live.wake && !live.wake.released);
   add(awake ? 'ok' : 'warn', 'Mac blijft wakker', awake ? 'Scherm en Mac gaan niet in slaap' : 'Nog niet actief', awake ? null : ['Aanzetten', 'wake']);
   const outs = (live.outs || []).filter((o) => !o.win.closed && !o.mv && !o.zaal), tvs = Object.keys(live.tvs || {}).length, ext = window.screen.isExtended;
@@ -4404,6 +4443,10 @@ function checks() {
   add(live.recorder ? 'ok' : window.MediaRecorder ? 'ok' : 'bad', 'Opnemen', live.recorder ? 'Opname loopt' : window.MediaRecorder ? 'Klaar: druk op REC (of R) bij de start' : 'Opnemen kan niet in deze browser');
   if (live.store != null) { const gb = live.store / 1e9; add(gb > 10 ? 'ok' : gb > 3 ? 'warn' : 'bad', 'Opslagruimte', `± ${gb >= 10 ? Math.round(gb) : gb.toFixed(1)} GB vrij voor opnames`); }
   const pad = Date.now() - (live.ctlLast || 0) < 15000;
+  if (pad) {
+    add(live.padWake ? 'ok' : 'warn', 'iPad blijft wakker', live.padWake ? 'De iPad gaat niet op zwart' : live.padWake === false ? 'Tik één keer op de iPad, dan blijft hij wakker. Zeker weten: Instellingen › Scherm en helderheid › Automatische vergrendeling › Nooit' : 'Deze iPad kan het niet zelf: zet Instellingen › Scherm en helderheid › Automatische vergrendeling op Nooit');
+    if (Array.isArray(live.padBat)) { const [pc, ch] = live.padBat; add(ch ? 'ok' : pc < 30 ? 'bad' : 'warn', 'iPad aan de lader', ch ? `Aan de lader (${pc}%)` : `Op de accu: ${pc}%`); }
+  }
   add(pad ? 'ok' : 'warn', 'iPad', pad ? (lnOpenCount() ? 'Verbonden · rechtstreeks over de wifi (werkt ook zonder internet)' : 'Verbonden via internet') : 'Niet verbonden (of nog niet herladen)', pad ? null : ['iPad koppelen', 'pad']);
   const net = netLast === 'online' && navigator.onLine;
   add(net ? 'ok' : 'warn', 'Netwerk', net ? 'Online (nodig voor iPhones en iPad)' : "Geen netwerk: kabels en opnemen werken wel, iPhones en iPad niet");
@@ -4445,6 +4488,7 @@ $('#chk').addEventListener('click', (e) => {
   const k = e.target.closest('[data-chk]')?.dataset.chk; if (!k) return;
   const tab = (t) => { $(`.tab[data-tab="${t}"]`)?.click(); openChk(false); };
   if (k === 'wake') keepAwake().then(() => renderChk());
+  if (k === 'clk') clkCheck().then(() => { chkLast = ''; renderChk(); });
   else if (k === 'win') openWin();
   else if (k === 'inputs') tab('inputs');
   else if (k === 'audio') tab('audio');

@@ -462,7 +462,12 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
   }
   /* hartslag: de regie ziet zo dat de iPad verbonden is (startcontrole) */
   const wantThumbs = () => document.visibilityState === 'visible' && !$('#vCtl').hidden;
-  const ping = () => { if (allowed && sig) out({ type: 'ctl', from: cid, a: 'ping', thumbs: wantThumbs(), rtc: !!window.RTCPeerConnection, vid: vidOk(), ...(LOCAL ? {} : { dc: dcOpen() }) }); };
+  /* iPad wakker houden (Safari 16.4+): opnieuw vragen na elke tik, bij terugkomen en elke 20 s */
+  let wl = null, bat = null;
+  async function wakeUp() { try { if (navigator.wakeLock && (!wl || wl.released) && document.visibilityState === 'visible') wl = await navigator.wakeLock.request('screen'); } catch (e) {} }
+  document.addEventListener('pointerdown', wakeUp, { passive: true }); document.addEventListener('visibilitychange', wakeUp); setInterval(wakeUp, 20000);
+  try { navigator.getBattery && navigator.getBattery().then((b) => { bat = b; }).catch(() => {}); } catch (e) {}
+  const ping = () => { if (allowed && sig) out({ type: 'ctl', from: cid, a: 'ping', wake: navigator.wakeLock ? !!(wl && !wl.released) : null, bat: bat ? [Math.round(bat.level * 100), bat.charging] : null, thumbs: wantThumbs(), rtc: !!window.RTCPeerConnection, vid: vidOk(), ...(LOCAL ? {} : { dc: dcOpen() }) }); };
   setInterval(ping, 4000);
   const STYLES = [['mix', 'MIX'], ['dip', 'DIP'], ['wipe', 'WIPE'], ['push', 'PUSH'], ['dve', 'DVE'], ['sting', 'STING']], RATES = [0.5, 1, 2];
   /* T-bar zoals op een echte regietafel: omhoog of omlaag schuiven, na een volledige overgang begin je aan de andere kant */
