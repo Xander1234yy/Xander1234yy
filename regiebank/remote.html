@@ -41,6 +41,8 @@ button.on{background:var(--amber);color:#1a1000}
 .zsz-s #znow.znow button.zt span,.zsz-m #znow.znow button.zt span{flex:1;font-size:13px;padding:4px 6px;text-align:left;background:none!important;color:#fff}
 .zsz-s #znow.znow button.zt.nu,.zsz-m #znow.znow button.zt.nu{background:#5a1414}.zsz-s #znow.znow button.zt.nx,.zsz-m #znow.znow button.zt.nx{background:#173d1a}
 .zsz-s #znow.znow b,.zsz-m #znow.znow b{font-size:10px;letter-spacing:1px}
+.zgr button.zt i.zdb{position:absolute;top:4px;right:4px;font-style:normal;font-size:10px;font-weight:700;background:rgba(0,0,0,.72);color:#ffe08a;padding:1px 5px;border-radius:3px;pointer-events:none}.zgr button.zt{position:relative}
+.znow button.zt small.zdur{color:#ffe08a;opacity:1}
 .znow button.zt small{display:block;font-size:11px;opacity:.85;font-weight:600;margin-top:2px}
 .zgr.edit button{outline:2px dashed #666;outline-offset:-5px}
 .zgr.edit button.pick{outline:3px solid #f2b632;transform:scale(1.05);background:#4a3a10;color:#ffd77a}
@@ -398,6 +400,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
      Groen randje = de regie heeft het ontvangen. Rood + 3× trillen = niet aangekomen (of alles staat op slot). */
   let ackSeq = 0, msgId = 0, lastBtn = null; const ackPend = new Map();
   /* eigen volgorde van de zaal-tv-knoppen (per toestel bewaard) */
+  let zAgeSc = '';
   let zSz = 'm'; try { zSz = localStorage.getItem('regiebank-zsize') || 'm'; } catch (e) {}
   let zEdit = false, zPick = '', zOrd = [], zMode = 'db', zPtr = { idx: -1, n: 0, p: -1 };
   try { zMode = localStorage.getItem('regiebank-zmode') || 'db'; } catch (e) {}
@@ -422,6 +425,18 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     ZS.forEach(([k]) => add(k));
     return { cur, next, rest };
   }
+  /* duur van de animaties: 7,5 s, 'tot 14.11' of 'zelf tikken' */
+  let zAgeAt = 0, zAge0 = 0;
+  const sFmt = (v) => { v = Math.max(0, v); return v >= 60 ? `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')} min` : `${String(Math.round(v * 10) / 10).replace('.', ',')} s`; };
+  function zDurTxt(k, pre) { const d = T && T.zaal && T.zaal.zd ? T.zaal.zd[k] : undefined; if (d === undefined) return ''; return d === -1 ? `${pre ? 'loopt ' : ''}tot ${esc(String(T.zaal.ztgt || '14:11').replace(':', '.'))}` : d === -2 ? 'zelf tikken' : d > 0 ? `${pre || ''}${sFmt(d)}` : ''; }
+  function zDurB(k) { const t = zDurTxt(k); return t ? `<i class="zdb">⏱ ${t}</i>` : ''; }
+  function zNuTxt(z) {
+    const d = z.zd ? z.zd[z.scene] : undefined; if (d === undefined) return '';
+    if (d <= 0) return zDurTxt(z.scene);
+    const left = d - (zAge0 + (performance.now() - zAgeAt) / 1000), an = z.zauto ? (ZS.find(([q]) => q === z.zauto) || [, z.zauto])[1] : '';
+    return left > 0 ? `<span data-zleft="${d}">nog ${sFmt(Math.ceil(left))}</span> · totaal ${sFmt(d)}${an ? ` · dan ${esc(an)}` : ''}` : `klaar (${sFmt(d)})${an ? '' : ' · blijft staan'}`;
+  }
+  setInterval(() => { const n = document.querySelector('#znow [data-zleft]'); if (!n || !T || !T.zaal) return; const d = +n.dataset.zleft, left = d - (zAge0 + (performance.now() - zAgeAt) / 1000); n.textContent = left > 0 ? `nog ${sFmt(Math.ceil(left))}` : 'klaar'; }, 250);
   function zSave() { try { localStorage.setItem('regiebank-zorder', JSON.stringify(zOrd)); } catch (e) {} }
   let hapOn = true; try { hapOn = localStorage.getItem('regiebank-hap') !== '0'; } catch (e) {}
   let hapLb = null;
@@ -652,12 +667,14 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     const ppl = T.people || [];
     setH($('#people'), ppl.length ? ppl.map(([n, f], i) => `<div class="person"><button data-p="${i}" class="${i === T.pcur ? 'on' : ''}">${i + 1}  ${esc(n || '(leeg)')}<small>${esc(f || '')}</small></button><button class="p2 ${i === T.pcur2 ? 'on' : ''}" data-p2="${i}" ${i === T.pcur ? 'disabled' : ''} aria-label="Als tweede naam erbij">+2</button><button class="lv ${i === T.pcur && T.keyers.dsk1 ? 'live' : ''}" data-pl="${i}">LIVE</button></div>`).join('') : '<div class="none">Voeg presentatoren toe op de regie bij Graphics › Naambalk</div>');
     const z = T.zaal || {};
-    { const zt = ([k, n]) => `<button data-zs="${k}" class="zt ${zEdit ? (zPick === k ? 'pick' : '') : z.scene === k ? 'on' : ''}"><img src="thumbs/${k}.jpg" alt="" decoding="async"><span>${n}</span>${T && T.zn && T.zn[k] ? `<em>📝 ${esc(T.zn[k])}</em>` : ''}</button>`, all0 = zOrder(), plan = zMode === 'db' && !zEdit ? zDbPlan(z) : null, nm = new Map(ZS);
+    if (z.zage !== undefined && (z.scene !== zAgeSc || Math.abs(zAge0 + (performance.now() - zAgeAt) / 1000 - z.zage) > 1.5)) { zAge0 = z.zage; zAgeAt = performance.now(); zAgeSc = z.scene; }
+    { const zt = ([k, n]) => `<button data-zs="${k}" class="zt ${zEdit ? (zPick === k ? 'pick' : '') : z.scene === k ? 'on' : ''}"><img src="thumbs/${k}.jpg" alt="" decoding="async"><span>${n}</span>${zDurB(k)}${T && T.zn && T.zn[k] ? `<em>📝 ${esc(T.zn[k])}</em>` : ''}</button>`, all0 = zOrder(), plan = zMode === 'db' && !zEdit ? zDbPlan(z) : null, nm = new Map(ZS);
       const all = plan ? plan.rest.map((k) => [k, nm.get(k)]) : all0, cut = ZWIDE.matches && zSz !== 's' ? Math.min(ZSPLIT + (zSz === 'm' ? 1 : 0) - (plan ? 3 : 0), all.length) : all.length;
       $('#znow').hidden = !plan;
-      if (plan) { const big = (k, cls, extra, attrs) => k ? `<button data-zs="${k}" ${attrs || ''} class="zt ${cls}"><img src="thumbs/${k}.jpg" alt="" decoding="async"><span>${esc(nm.get(k) || k)}${extra ? `<small>${esc(extra)}</small>` : ''}</span></button>` : '<div></div>';
+      if (plan) { const big = (k, cls, extra, attrs, dur) => k ? `<button data-zs="${k}" ${attrs || ''} class="zt ${cls}"><img src="thumbs/${k}.jpg" alt="" decoding="async"><span>${esc(nm.get(k) || k)}${extra ? `<small>${esc(extra)}</small>` : ''}${dur ? `<small class="zdur">${dur}</small>` : ''}</span></button>` : '<div></div>';
         const lo = (l) => (l >= 0 && ZL[l] ? ZL[l] : ''), nx = plan.next;
-        setH($('#znow'), `<b>NU</b>${big(plan.cur, 'nu', ['live', 'kaart', 'act'].includes(plan.cur) ? lo(z.loc) : '')}<b>STRAKS</b>${nx ? big(nx[0], 'nx', lo(nx[1]), nx[1] >= 0 ? `data-znl="${nx[1]}"` : '') : '<div class="none">Einde draaiboek</div>'}`); }
+        const nuL = ['live', 'kaart', 'act'].includes(plan.cur) ? lo(z.loc) : '';
+        setH($('#znow'), `<b>NU</b>${big(plan.cur, 'nu', nuL, '', zNuTxt(z))}<b>STRAKS</b>${nx ? big(nx[0], 'nx', lo(nx[1]), nx[1] >= 0 ? `data-znl="${nx[1]}"` : '', zDurTxt(nx[0], 'duurt ')) : '<div class="none">Einde draaiboek</div>'}`); }
       setH($('#zaal'), all.slice(0, cut).map(zt).join('')); setH($('#zaal2'), all.slice(cut).map(zt).join('')); $('#zaal2w').hidden = cut >= all.length; }
     { const ob = $('#zOef'); ob.classList.toggle('pgm', !!z.oefen); ob.textContent = z.oefen ? '● OEFENMODUS AAN' : 'OEFENMODUS'; } $('#zaal').classList.toggle('edit', zEdit); $('#zaal2').classList.toggle('edit', zEdit); $('#zordBar').hidden = zEdit; { const mb = $('#zMode'); mb.textContent = zMode === 'db' ? 'VOLGORDE: DRAAIBOEK' : 'VOLGORDE: EIGEN'; mb.classList.toggle('on', zMode === 'db'); $('#zOrd').hidden = zMode === 'db'; $('#zordBar').style.gridTemplateColumns = zMode === 'db' ? '1fr 1fr 1fr' : '1fr 1fr 1fr 1fr'; $('#zSize').textContent = 'GROOTTE: ' + zSz.toUpperCase(); document.body.classList.remove('zsz-s', 'zsz-m', 'zsz-l'); document.body.classList.add('zsz-' + zSz); } $('#zordEdit').hidden = !zEdit;
     setH($('#zloc'), z.scene === 'live' || z.scene === 'kaart' || z.scene === 'act' ? ZL.map((n, i) => `<button data-zl="${i}" class="${z.loc === i ? 'on' : ''}">${n}</button>`).join('') + (z.scene !== 'kaart' ? '<button data-zk="1">✉ ANSICHTKAART</button>' : '') : '');
