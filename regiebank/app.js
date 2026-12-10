@@ -4177,6 +4177,8 @@ function dbPrint() {
     return `<tr><td class="nr">${i + 1}</td><td class="ok"></td><td><b>${esc(x.t)}</b><div class="n">${esc(x.n || '')}</div>${cues ? `<div class="cue">Beeld: ${cues}</div>` : ''}</td>
       <td class="z">${k ? `<img src="thumbs/${k}.jpg" alt=""><div><b>${esc(SC.get(k) || k)}</b>${x.loc >= 0 && ZLOC[x.loc] ? `<span>${ZLOC[x.loc]}</span>` : ''}<span class="d">${durT(k) ? '⏱ ' + durT(k) : ''}${an}</span></div>` : '<i>—</i>'}</td></tr>`;
   }).join('');
+  const used = new Set(DRAAIBOEK.map((x) => x.z).filter(Boolean));
+  const extra = (window.ZaalAnim?.SCENES || []).filter(([k]) => !used.has(k)).map(([k, n]) => { const r = zNextOf(k), an = r && SC.get(r.next) ? ` → dan ${esc(SC.get(r.next))}` : ''; return `<div class="ex"><img src="thumbs/${k}.jpg" alt=""><div><b>${esc(n)}</b>${zIsHidden(k) ? '<span>(verborgen op de iPad)</span>' : ''}<span class="d">${durT(k) ? '⏱ ' + durT(k) : ''}${an}</span></div></div>`; }).join('');
   const now = new Date(), dt = now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' ' + now.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
   const html = `<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><title>Draaiboek Jeugzitting Baek</title><base href="${location.href.replace(/[^/]*$/, '')}">
 <style>@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font:11px/1.35 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#1a1610;margin:0}
@@ -4184,10 +4186,12 @@ header{display:flex;align-items:flex-end;gap:12px;border-bottom:3px solid #b3261
 table{width:100%;border-collapse:collapse}th{text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:#777;border-bottom:1px solid #999;padding:3px 4px}
 td{vertical-align:top;border-bottom:1px solid #ddd;padding:5px 4px}tr{break-inside:avoid}td.nr{font-weight:700;font-size:14px;width:26px;color:#b3261e}td.ok{width:18px}td.ok::before{content:"";display:block;width:12px;height:12px;border:1.5px solid #555;border-radius:2px;margin-top:2px}
 td .n{color:#333;margin-top:2px}td .cue{margin-top:3px;font-weight:600;color:#1b5e20}td.z{width:250px;display:flex;gap:7px}td.z img{width:96px;height:54px;object-fit:cover;border-radius:3px;border:1px solid #ccc;flex:none}
-td.z span{display:block;color:#555}td.z span.d{color:#8a5a00;font-weight:600}footer{margin-top:8px;color:#777;font-size:9px}.bar{position:sticky;top:0;background:#1a1610;color:#fff;padding:8px;text-align:center}.bar button{font-size:14px;padding:6px 14px;margin:0 4px}@media print{.bar{display:none}}</style></head><body>
+td.z span{display:block;color:#555}td.z span.d{color:#8a5a00;font-weight:600}footer{margin-top:8px;color:#777;font-size:9px}h2{font-size:14px;color:#b3261e;margin:12px 0 6px;break-after:avoid}h2 small{font-size:10px;color:#777;font-weight:400;margin-left:6px}.exs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.ex{display:flex;gap:6px;break-inside:avoid;border:1px solid #ddd;border-radius:4px;padding:4px}.ex img{width:80px;height:45px;object-fit:cover;border-radius:3px;flex:none}.ex span{display:block;color:#555}.ex span.d{color:#8a5a00;font-weight:600}
+.bar{position:sticky;top:0;background:#1a1610;color:#fff;padding:8px;text-align:center}.bar button{font-size:14px;padding:6px 14px;margin:0 4px}@media print{.bar{display:none}}</style></head><body>
 <div class="bar"><button onclick="print()">🖨 Afdrukken / bewaar als PDF</button><button onclick="close()">Sluiten</button></div>
 <header><h1>Draaiboek Jeugzitting Baek</h1><p>${DRAAIBOEK.length} onderdelen · animaties samen ± ${Math.round(tot / 60)} min<br>Gemaakt ${esc(dt)}</p></header>
 <table><thead><tr><th>#</th><th>✓</th><th>Onderdeel</th><th>Zaal-tv</th></tr></thead><tbody>${rows}</tbody></table>
+${extra ? `<h2>Andere animaties <small>niet in het draaiboek, wel los te starten</small></h2><div class="exs">${extra}</div>` : ''}
 <footer>Regiebank · ⏱ = hoe lang de animatie duurt (zoals nu ingesteld) · Beeld = de camera's die je bij dit punt klaarzet</footer>
 <script>window.addEventListener('load',()=>setTimeout(()=>print(),400))<\/script></body></html>`;
   const w = window.open('', '_blank'); if (!w) { toast('Pop-up geblokkeerd: sta pop-ups toe voor de regiebank'); return; }
