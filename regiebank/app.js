@@ -827,7 +827,7 @@ function sendTally(force) {
   const msg = {
     type: 'tally', pgm, pvw, names: S.inputs.map((x) => x.name),
     bus: { pgm: S.pgm, pvw: S.pvw }, pvwNo: SAFE.on && !hasSignal(S.pvw), keyers: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
-    ftb: S.ftb.on, panic: !!live.panic, pauze: !!live.pauze, test: !!live.test, ...(Date.now() - (live.ctlLast || 0) < 20000 && typeof ctlTally === 'function' ? ctlTally() : {}), db: typeof dbTally === 'function' ? dbTally() : null, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
+    ftb: S.ftb.on, panic: !!live.panic, bwa: BW.src >= 0 && !BW.done && !BW.cancel ? live.bwAlarm : null, pauze: !!live.pauze, test: !!live.test, ...(Date.now() - (live.ctlLast || 0) < 20000 && typeof ctlTally === 'function' ? ctlTally() : {}), db: typeof dbTally === 'function' ? dbTally() : null, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(curP() * 100) / 100, pt: !!live.pt, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
@@ -1951,7 +1951,15 @@ function auto() {
   if (S.prog === 0) onAirStart(S.pvw);
   S.auto = true; $('#autoBtn').classList.add('lit');
 }
-function setKeyer(k, on) { if (S[k].on !== on) { logEv(`${KEYER_NAMES[k]} ${on ? 'aan' : 'uit'}`); if (['dsk1', 'ticker', 'count', 'brb'].includes(k) && gHuis() && S.dsk1.gsnd !== '0') window.RegieSfx?.gfx?.(on); } S[k].on = on; if (k === 'count' && on && !S.count.running && S.count.remain > 0) countStart(); renderKeys(); sendTally(); }
+/* naambalk vanzelf weg na een paar seconden (zoals op tv); 0 = blijft staan */
+const dskOutSec = () => { const v = S.dsk1.out; return v === undefined || v === null || v === '' ? 6 : +v || 0; };
+function dskOutArm() {
+  clearTimeout(live.dskOutT); live.dskOutT = 0; live.dskOutEnd = 0;
+  const sec = dskOutSec(); if (!S.dsk1.on || !sec) return;
+  live.dskOutEnd = Date.now() + sec * 1000;
+  live.dskOutT = setTimeout(() => { live.dskOutT = 0; live.dskOutEnd = 0; if (S.dsk1.on) { setKeyer('dsk1', false); logEv(`Naambalk vanzelf weg na ${sec} s`); } }, sec * 1000);
+}
+function setKeyer(k, on) { if (k === 'dsk1') setTimeout(dskOutArm, 0); if (S[k].on !== on) { logEv(`${KEYER_NAMES[k]} ${on ? 'aan' : 'uit'}`); if (['dsk1', 'ticker', 'count', 'brb'].includes(k) && gHuis() && S.dsk1.gsnd !== '0') window.RegieSfx?.gfx?.(on); } S[k].on = on; if (k === 'count' && on && !S.count.running && S.count.remain > 0) countStart(); renderKeys(); sendTally(); }
 
 /* ---------- central action dispatcher (macros record from here) ---------- */
 const ACTIONS = {
@@ -2009,6 +2017,51 @@ function exec(a, v) {
   }
 }
 /* NOODKNOP: alles in één keer veilig — logo op programma én zaal-tv, graphics weg. Nog een keer = terug zoals het was. */
+/* ---------- beeldbewaker: camera op programma valt weg of bevriest → alarm, na 3 s vanzelf naar het reservebeeld ---------- */
+const BW_FB = [['zaal', 'Zaal-tv'], ['cam', 'Andere camera'], ['logo', 'Logo (noodknop)']];
+const bwFb = () => (BW_FB.some(([k]) => k === S.zaal.bwfb) ? S.zaal.bwfb : 'zaal');
+const BW = { src: -1, since: 0, fr: null, frT: 0, cancel: false, done: false };
+function bwBeep() { try { const A = live.bwAc || (live.bwAc = new (window.AudioContext || window.webkitAudioContext)()); [0, 0.22, 0.44].forEach((d) => { const o = A.createOscillator(), g = A.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(0.0001, A.currentTime + d); g.gain.exponentialRampToValueAtTime(0.25, A.currentTime + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, A.currentTime + d + 0.16); o.connect(g).connect(A.destination); o.start(A.currentTime + d); o.stop(A.currentTime + d + 0.2); }); } catch (e) { /* */ } }
+function bwTarget(lost) {
+  const fb = bwFb(), z = zaalIn();
+  const cam = S.inputs.map((x, i) => i).find((i) => i !== lost && ['camera', 'remote', 'vak'].includes(S.inputs[i].type) && srcReady(i));
+  if (fb === 'logo') return 'logo';
+  if (fb === 'cam' && cam != null) return cam;
+  if (z >= 0) return z;
+  return cam != null ? cam : 'logo';
+}
+function bwLost(i) {
+  const inp = S.inputs[i]; if (!inp || !['camera', 'remote', 'vak'].includes(inp.type)) return '';
+  const el = srcReady(i); if (!el) return 'geen beeld';
+  const ve = inp.type === 'vak' ? srcReady(inp.from) || el : el, tr = ve.srcObject?.getVideoTracks?.()[0];
+  if (tr && tr.readyState === 'ended') return 'de camera is losgekoppeld (kabel of stick los?)';
+  const f = stFrames(inp.type === 'vak' ? srcReady(inp.from) || el : el), now = Date.now();
+  if (f == null) return '';
+  if (BW.fr !== f || BW.frSrc !== i) { BW.fr = f; BW.frSrc = i; BW.frT = now; return ''; }
+  return now - BW.frT > 1200 ? 'er komt geen beeld meer binnen (kabel of stick los?)' : '';
+}
+function bwShow(h) { let el = $('#bwAlarm'); if (!el) { el = document.createElement('div'); el.id = 'bwAlarm'; document.body.appendChild(el); el.addEventListener('click', (e) => { const a = e.target.closest('[data-bw]')?.dataset.bw; if (a === 'now') bwSwitch(); else if (a === 'no') { BW.cancel = true; bwShow(''); toast('Oké: je blijft op deze camera'); } }); } el.hidden = !h; if (h && el.__h !== h) { el.innerHTML = h; el.__h = h; } }
+function bwSwitch() {
+  const lost = BW.src, t = bwTarget(lost), nm = `${lost + 1} ${S.inputs[lost]?.name || ''}`.trim();
+  BW.done = true; bwShow('');
+  if (t === 'logo') { if (!live.panic) panic(); } else { if (S.stingRun) stopSting(); setPgm(t); }
+  S.pvw = lost; renderBuses(); sendTally(true);
+  logEv(`Beeldbewaker: ${nm} viel weg, naar ${t === 'logo' ? 'logo' : `${t + 1} ${S.inputs[t].name}`}`);
+  toast(`Beeld weg op ${nm}: nu op ${t === 'logo' ? 'het logo' : S.inputs[t].name}. ${nm} staat op preview.`);
+}
+setInterval(() => {
+  if (S.zaal.bw === '0' || !$('#splash').hidden) { bwShow(''); return; }
+  const i = S.pgm; if (typeof i !== 'number' || S.prog > 0 || S.auto || live.probe || live.test || live.panic) { BW.src = -1; bwShow(''); return; }
+  const why = bwLost(i), now = Date.now();
+  if (!why) { if (BW.src === i && BW.since && !BW.done) { toast(`✓ ${S.inputs[i].name} heeft weer beeld`); logEv(`Beeldbewaker: ${S.inputs[i].name} weer goed`); } BW.src = -1; BW.since = 0; bwShow(''); if (live.bwAlarm) { live.bwAlarm = null; live.bwSent = null; sendTally(true); } return; }
+  if (BW.src !== i) { BW.src = i; BW.since = now; BW.cancel = false; BW.done = false; bwBeep(); logEv(`Beeldbewaker: ${S.inputs[i].name} ${why}`); }
+  if (BW.done || BW.cancel) { bwShow(''); return; }
+  const left = Math.max(0, 2 - (now - BW.since) / 1000), t = bwTarget(i);
+  live.bwAlarm = { n: `${i + 1} ${S.inputs[i].name}`, why, left: Math.ceil(left) };
+  bwShow(`<b>⚠ BEELD WEG</b><span>${esc(`${i + 1} ${S.inputs[i].name}`)}: ${why}${live.pauze ? ' · pauzestand: wissel zelf' : ` · over ${Math.ceil(left)} s naar ${t === 'logo' ? 'het logo' : esc(S.inputs[t].name)}`}</span><button data-bw="now">Nu wisselen</button><button data-bw="no">Blijf op deze camera</button>`);
+  if (live.bwSent !== live.bwAlarm.left) { live.bwSent = live.bwAlarm.left; sendTally(true); }
+  if (left <= 0 && !live.pauze) bwSwitch();
+}, 400);
 function panic() {
   const z = zaalIn();
   if (live.panic) {
@@ -2913,6 +2966,7 @@ function renderKeysPane() {
     <div class="row"><button class="sbtn" data-padd>+ Presentator</button></div>
     <div class="row"><label>Plaats</label>${[['left', 'Links'], ['center', 'Midden'], ['right', 'Rechts']].map(([v, n]) => `<button class="sbtn ${d1.pos === v ? 'on' : ''}" data-tpos="${v}">${n}</button>`).join('')}<input type="color" data-f="accent" value="${esc(d1.accent)}" aria-label="Accentkleur"></div>
     <div class="row"><label>Huisstijl</label>${[['baek', 'Baek (rood, logo)'], ['klassiek', 'Klassiek (zwart)']].map(([v, n]) => `<button class="sbtn ${(d1.gs || 'baek') === v ? 'on' : ''}" data-gs="${v}">${n}</button>`).join('')}<button class="sbtn ${d1.gsnd !== '0' ? 'on' : ''}" data-gsnd="1" title="Woesj + belletje als een balk in of uit beeld gaat">🔔 Geluidje</button></div>
+    <div class="row"><label>Vanzelf weg</label>${[[4, '4 s'], [6, '6 s'], [8, '8 s'], [12, '12 s'], [0, 'Blijft staan']].map(([v, n]) => `<button class="sbtn ${dskOutSec() === v ? 'on' : ''}" data-dsko="${v}" title="${v ? `De naambalk gaat na ${v} seconden vanzelf uit beeld (zoals op tv)` : 'De naambalk blijft staan tot je hem zelf weghaalt'}">${n}</button>`).join('')}</div>
     <p class="note">Huisstijl geldt voor álle balkjes: naambalk, ticker, aftelklok en pauzescherm komen op dezelfde manier in beeld (logo ploft, balk veegt open), met hetzelfde geluidje.</p>
   </div>
   <div class="card" data-g="dsk2"><h3>Logo ${onBtn('dsk2')}</h3>
@@ -3113,6 +3167,7 @@ keyForm.addEventListener('click', (e) => {
   else if (ds.tpos) S.dsk1.pos = ds.tpos;
   else if (ds.gs) { S.dsk1.gs = ds.gs; logEv(`Huisstijl: ${ds.gs}`); }
   else if (ds.gsnd) S.dsk1.gsnd = S.dsk1.gsnd === '0' ? '1' : '0';
+  else if (ds.dsko !== undefined) { S.dsk1.out = +ds.dsko; dskOutArm(); }
   else if (ds.person !== undefined) act('person', +ds.person);
   else if (ds.p2 !== undefined) { act('person2', +ds.p2); if (S.dsk1.cur2 >= 0 && !S.dsk1.on) act('on', 'dsk1'); }
   else if (ds.plive !== undefined) { act('person', +ds.plive); if (!S.dsk1.on) act('on', 'dsk1'); }
@@ -4291,9 +4346,11 @@ const WIZ = [
       return live.padWake ? ['ok', 'iPad verbonden en blijft wakker'] : ['warn', 'iPad verbonden, maar kan op zwart gaan', 'Tik één keer op de iPad. Zeker weten: Instellingen › Scherm en helderheid › Automatische vergrendeling › Nooit.']; } },
   { t: 'Geluid', do: ['Sluit de microfoon of het mengpaneel aan op de MacBook.', 'Ga naar <b>Audio</b>, zet de microfoon aan en praat even: de meter moet bewegen.'], btn: [['Naar Audio', 'audio']],
     chk() { const m = S.audio.mic; return !m.on ? ['bad', 'De microfoon staat uit'] : m.mute ? ['warn', 'De microfoon staat aan maar is gedempt'] : ['ok', 'Microfoon staat aan']; } },
-  { t: 'Stroom en wakker blijven', do: ['Steek de lader in de MacBook.', 'Klik op <b>Wakker houden</b>, zodat de MacBook niet in slaap valt.'], btn: [['Wakker houden', 'wake']],
+  { t: 'Stroom, wakker en Niet storen', do: ['Steek de lader in de MacBook.', 'Klik op <b>Wakker houden</b>, zodat de MacBook niet in slaap valt.', 'Zet <b>Niet storen</b> aan: Bedieningspaneel rechtsboven › Focus › Niet storen. Anders kunnen berichtjes op de tv verschijnen. Klik daarna op <b>Niet storen staat aan</b>.'], btn: [['Wakker houden', 'wake'], ['Niet storen staat aan ✓', 'dnd']],
     chk() { const b = live.batt, aw = !!(live.wake && !live.wake.released), lader = !b || b.charging || b.level >= 1;
-      if (!lader) return ['bad', `De MacBook draait op de accu (${Math.round(b.level * 100)}%)`, 'Steek de lader erin.']; return aw ? ['ok', `${b ? 'Aan de lader · ' : ''}MacBook blijft wakker`] : ['warn', 'Aan de lader, maar kan nog in slaap vallen', 'Klik op Wakker houden.']; } },
+      if (!lader) return ['bad', `De MacBook draait op de accu (${Math.round(b.level * 100)}%)`, 'Steek de lader erin.'];
+      let dnd = false; try { dnd = localStorage.getItem('regiebank-dnd') === new Date().toDateString(); } catch (e) { /* */ }
+      if (aw && !dnd) return ['warn', 'Nog bevestigen: staat Niet storen aan?', 'Zet Niet storen aan en klik op de knop hierboven.']; return aw ? ['ok', `${b ? 'Aan de lader · ' : ''}MacBook blijft wakker`] : ['warn', 'Aan de lader, maar kan nog in slaap vallen', 'Klik op Wakker houden.']; } },
 ];
 const WZ = { i: 0, last: {}, adv: 0 };
 const wzH = (el, h) => { if (el.__h !== h) { el.innerHTML = h; el.__h = h; } };
@@ -4326,6 +4383,7 @@ $('#wiz').addEventListener('click', (e) => {
   else if (a === 'win') openWin();
   else if (a === 'pad') { openWiz(false); showPadHint(true); }
   else if (a === 'wake') keepAwake().then(renderWiz);
+  else if (a === 'dnd') { try { localStorage.setItem('regiebank-dnd', new Date().toDateString()); } catch (er) { /* */ } renderWiz(); }
   else if (a === 'chk') { openWiz(false); openChk(true); }
 });
 function dbCard() {
@@ -4557,6 +4615,9 @@ function checks() {
   add(saveOk ? 'ok' : 'bad', 'Instellingen opgeslagen', saveOk ? 'Alles staat veilig in deze browser' : 'Opslaan lukt niet (browseropslag vol of geblokkeerd)');
   if (live.batt) { const pc = Math.round(live.batt.level * 100); add(live.batt.charging ? 'ok' : pc < 50 ? 'bad' : 'warn', 'Mac aan de lader', live.batt.charging || pc >= 100 ? `Aan de lader (${pc}%)` : `Op de accu: ${pc}%. Steek de lader erin`); }
   if (live.clk) { const o = live.clk.off; add(o == null ? 'warn' : Math.abs(o) > 3000 ? 'bad' : 'ok', 'Klok van de Mac', o == null ? 'Niet te controleren zonder internet. Kijk zelf of de klok van de Mac goed staat' : Math.abs(o) > 3000 ? `Loopt ${Math.abs(o) >= 120e3 ? (Math.abs(o) >= 7200e3 ? Math.round(Math.abs(o) / 3600e3) + ' uur' : Math.round(Math.abs(o) / 60e3) + ' min') : Math.round(Math.abs(o) / 1000) + ' s'} ${o > 0 ? 'voor' : 'achter'}: het aftellen naar ${String(S.zaal.tgt || '14:11').replace(':', '.')} klopt dan niet. Zet in Systeeminstellingen › Algemeen › Datum en tijd ‘Automatisch’ aan` : `Klopt (${Math.abs(o) < 1000 ? 'minder dan 1 s' : Math.round(Math.abs(o) / 1000) + ' s'} verschil)`, ['Opnieuw', 'clk']); }
+  add(S.zaal.bw === '0' ? 'warn' : 'ok', 'Beeldbewaker', S.zaal.bw === '0' ? 'Uit: valt een camera weg, dan blijft het beeld zwart of stil staan' : `Aan: valt de camera op programma weg, dan na 2 s naar ${BW_FB.find(([k]) => k === bwFb())[1].toLowerCase()}`, [S.zaal.bw === '0' ? 'Aanzetten' : `Reserve: ${BW_FB.find(([k]) => k === bwFb())[1]} ↻`, 'bw']);
+  { const ok = (() => { try { return localStorage.getItem('regiebank-dnd') === new Date().toDateString(); } catch (e) { return false; } })();
+    add(ok ? 'ok' : 'warn', 'Niet storen op de Mac', ok ? 'Bevestigd: geen meldingen op de tv' : 'Zet ‘Niet storen’ aan (Bedieningspaneel rechtsboven › Focus › Niet storen), anders kunnen berichtjes en meldingen op de tv verschijnen', ok ? null : ['Staat aan ✓', 'dnd']); }
   const awake = !!(live.wake && !live.wake.released);
   add(awake ? 'ok' : 'warn', 'Mac blijft wakker', awake ? 'Scherm en Mac gaan niet in slaap' : 'Nog niet actief', awake ? null : ['Aanzetten', 'wake']);
   const outs = (live.outs || []).filter((o) => !o.win.closed && !o.mv && !o.zaal), tvs = Object.keys(live.tvs || {}).length, ext = window.screen.isExtended;
@@ -4620,6 +4681,8 @@ $('#chk').addEventListener('click', (e) => {
   const k = e.target.closest('[data-chk]')?.dataset.chk; if (!k) return;
   const tab = (t) => { $(`.tab[data-tab="${t}"]`)?.click(); openChk(false); };
   if (k === 'wake') keepAwake().then(() => renderChk());
+  if (k === 'bw') { if (S.zaal.bw === '0') S.zaal.bw = '1'; else { const j = BW_FB.findIndex(([q]) => q === bwFb()); S.zaal.bwfb = BW_FB[(j + 1) % BW_FB.length][0]; } save(); }
+  if (k === 'dnd') { try { localStorage.setItem('regiebank-dnd', new Date().toDateString()); } catch (er) { /* */ } }
   if (k === 'clk') clkCheck().then(() => { chkLast = ''; renderChk(); });
   else if (k === 'win') openWin();
   else if (k === 'inputs') tab('inputs');

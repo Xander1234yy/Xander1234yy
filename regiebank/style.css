@@ -548,3 +548,7 @@ body.pauze::after{content:"⏸ PAUZESTAND · logo op alles · alle knoppen op sl
 .wiz-now .wst.ok{background:#1b3d1d;color:#9ad09d}.wiz-now .wst.bad{background:#3d1714;color:#ff8a80}.wiz-now .wst.warn{background:#3d3010;color:#ffd166}
 .wiz-now ol.do{margin:6px 0 10px;padding-left:22px;font-size:15px;line-height:1.5}.wiz-now .help{background:#161616;border-left:3px solid var(--amber);padding:8px 12px;font-size:14px;color:#ddd;margin:8px 0}
 .wiz-now .row{justify-content:flex-start!important;flex-wrap:wrap}
+#bwAlarm{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:12px;background:#b3261e;color:#fff;padding:12px 16px;border-radius:6px;box-shadow:0 0 0 4px #ff8a80,0 10px 30px #000a;animation:bwp 0.8s ease-in-out infinite alternate;font-size:16px}
+#bwAlarm[hidden]{display:none}#bwAlarm b{font-size:22px;letter-spacing:.08em}#bwAlarm span{font-weight:600}
+#bwAlarm button{background:#fff;color:#b3261e;border:0;border-radius:4px;padding:8px 12px;font-weight:700;cursor:pointer}#bwAlarm button+button{background:#7a1a14;color:#fff}
+@keyframes bwp{from{box-shadow:0 0 0 4px #ff8a80,0 10px 30px #000a}to{box-shadow:0 0 0 10px #ff8a8055,0 10px 30px #000a}}
