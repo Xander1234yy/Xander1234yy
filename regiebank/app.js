@@ -1581,6 +1581,8 @@ function zaalGo(scene) {
 /* ---- daarna automatisch een andere animatie ---- */
 /* standaardduur: het moment dat de animatie 'klaar' is (seconden na de start) */
 const ZNEXT_DEF = { kaart: 7.5, welkom: 10, intro: 7, logo: 6, draailogo: 8, ident: 17, allewiel: 5, brief: 6, nieuws: 4.5, live: 4.5, act: 7, opkomst: 6, timelapse: 4.5, loterij: 7, prins: 9, applaus: 5, tekst: 5, elfelf: 4, brievenbus: 4.5, onthul: 9, meter: 15, videobel: 20, raket: 16, slot: 10 };
+/* eigen duur (seconden) van een animatie, ook als er daarna niets vanzelf komt: 'scene:volgende:seconden' of 'scene::seconden' */
+function zSecRaw(k) { const p = String(S.zaal.znext || '').split(';').find((q) => q.split(':')[0] === k); if (!p) return null; const v = p.split(':')[2]; return v === '' || v == null || !isFinite(+v) ? null : +v; }
 function zNextOf(k) {
   const p = String(S.zaal.znext || '').split(';').find((q) => q.split(':')[0] === k);
   /* ansichtkaart gaat standaard vanzelf door naar Live vanoet en daarna naar de act-animatie (zelfde plaats, bv. Venlo › Boerebroelof), tenzij je iets anders kiest */
@@ -1589,7 +1591,7 @@ function zNextOf(k) {
   return { next, sec: sec === '' || sec == null ? null : +sec };
 }
 /* hoe lang een animatie duurt (seconden), voor de knoppen op de iPad */
-const zDurOf = (k) => { const r = zNextOf(k); return k === 'elfelf' ? -1 : k === 'prins' && S.zaal.pman ? -2 : +(r && r.sec != null ? r.sec : ZNEXT_DEF[k] ?? 0) || 0; };
+const zDurOf = (k) => { const s0 = zSecRaw(k); return k === 'elfelf' && s0 == null ? -1 : k === 'prins' && S.zaal.pman ? -2 : +(s0 != null ? s0 : ZNEXT_DEF[k] ?? 0) || 0; };
 function zDurTally() {
   const z = S.zaal, zd = {}; for (const k of Object.keys(ZNEXT_DEF)) zd[k] = zDurOf(k);
   const r = zNextOf(z.scene), bd = window.ZaalAnim?.bumpOf?.(z) ? window.ZaalAnim.BUMP_DELAY : 0;
@@ -3031,9 +3033,9 @@ function zaalCard() {
     <details class="ztrbox"${live.ztrOpen ? ' open' : ''}><summary>Overgangen per animatie</summary>
       <div class="ztrlist">${A.SCENES.map(([k, n]) => `<label><span>${esc(n)}</span><select data-ztr="${k}">${A.ZTR.map(([v, l]) => `<option value="${v}" ${A.ZTR_OF(z, k) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>
       <p class="note">Hoe elke animatie in beeld komt. <b>Overvloeien</b> = zacht (standaard), <b>Witte flits</b> = knal, <b>Confetti-veeg</b> = schuine veeg met confetti, <b>Bumper</b> = 2 tellen logo-filmpje met whoosh ertussen (handig tussen acts en intermezzo's), <b>Direct</b> = meteen.</p></details>
-    <details class="ztrbox"${live.zxOpen ? ' open' : ''} data-zx><summary>Daarna automatisch een andere animatie</summary>
-      <div class="zxlist">${A.SCENES.map(([k, n]) => { const r = zNextOf(k); return `<label><span>${esc(n)}</span><select data-zxn="${k}"><option value="">— niets, blijft staan —</option>${A.SCENES.filter(([q]) => q !== k).map(([q, m]) => `<option value="${q}" ${r?.next === q ? 'selected' : ''}>→ ${esc(m)}</option>`).join('')}</select><input type="number" min="0" max="3600" step="0.5" data-zxs="${k}" value="${r && r.sec != null ? r.sec : ''}" placeholder="${ZNEXT_DEF[k] ?? 6}" title="na hoeveel seconden (leeg = als de animatie klaar is)"><small>s</small></label>`; }).join('')}</div>
-      <p class="note">Kies per animatie welke animatie er <b>direct daarna</b> vanzelf begint. Het getal is na hoeveel seconden; leeg = zodra de animatie klaar is (grijze waarde). Bij <b>Aftellen 14.11</b> tellen de seconden vanaf 14.11 uur, bij de <b>prins in eigen tempo</b> vanaf het 11e punt. Zelf een andere animatie kiezen stopt de automatische stap. Op de tegel zie je ⏭ wat er daarna komt.</p></details>
+    <details class="ztrbox"${live.zxOpen ? ' open' : ''} data-zx><summary>⏱ Hoe lang elke animatie duurt + wat er daarna vanzelf komt</summary>
+      <div class="zxlist">${A.SCENES.map(([k, n]) => { const r = zNextOf(k); return `<label><span>${esc(n)}</span><select data-zxn="${k}"><option value="">— niets, blijft staan —</option>${A.SCENES.filter(([q]) => q !== k).map(([q, m]) => `<option value="${q}" ${r?.next === q ? 'selected' : ''}>→ ${esc(m)}</option>`).join('')}</select><input type="number" min="0" max="3600" step="0.5" data-zxs="${k}" value="${zSecRaw(k) ?? ''}" placeholder="${ZNEXT_DEF[k] ?? 6}" title="na hoeveel seconden (leeg = als de animatie klaar is)"><small>s</small></label>`; }).join('')}</div>
+      <p class="note"><b>Seconden</b> = hoe lang de animatie in beeld blijft voordat de volgende vanzelf begint (dit staat ook als ⏱ op de iPad, in de oefenavond en op het afgedrukte draaiboek). Leeg = de standaardtijd (grijs). Kies per animatie welke animatie er <b>direct daarna</b> vanzelf begint. Het getal is na hoeveel seconden; leeg = zodra de animatie klaar is (grijze waarde). Bij <b>Aftellen 14.11</b> tellen de seconden vanaf 14.11 uur, bij de <b>prins in eigen tempo</b> vanaf het 11e punt. Zelf een andere animatie kiezen stopt de automatische stap. Op de tegel zie je ⏭ wat er daarna komt.</p></details>
     ${hid.length ? `<details class="ztrbox zdelbox"${live.zdOpen ? ' open' : ''} data-zd><summary>🗑 Verwijderde animaties (${hid.length})</summary>
       <div class="zdlist">${hid.map((k) => `<div class="zdrow"><img src="thumbs/${k}.jpg" alt="" loading="lazy"><span>${esc(zName(k))}</span><button class="sbtn" data-zundel="${k}">↩ Terugzetten</button></div>`).join('')}</div>
       <p class="note">Verwijderde animaties staan niet meer bij de tegels, niet op de iPad en kunnen niet starten. Terugzetten kan altijd, met de code.</p></details>` : ''}
@@ -4088,6 +4090,7 @@ function oefDur(i) {
   /* lang genoeg om de animatie (en wat er vanzelf na komt) helemaal te zien */
   let need = 0, k = it.z, n = 0;
   while (k && n++ < 4) { const r = zNextOf(k); if (!r || !window.ZaalAnim?.SCENES.some(([q]) => q === r.next)) break; need += (r.sec ?? ZNEXT_DEF[k] ?? 6) + (window.ZaalAnim?.bumpOf?.({ ...S.zaal, scene: r.next, prev: k }) ? 1.3 : 0); k = r.next; }
+  if (!need && it.z && zDurOf(it.z) > 0) need = zDurOf(it.z);
   if (it.z === 'elfelf') need = 0; // het aftellen wacht op de echte klok
   return Math.max(O.tempo, need + 4) * 1000;
 }
@@ -5058,7 +5061,7 @@ keyForm.addEventListener('change', (e) => {
   const k = e.target.dataset?.zxn || e.target.dataset?.zxs; if (!k) return;
   const lab = e.target.closest('label'), next = lab.querySelector('[data-zxn]').value, sv = lab.querySelector('[data-zxs]').value.trim();
   const m = new Map(String(S.zaal.znext || '').split(';').filter(Boolean).map((p) => { const [a, ...r] = p.split(':'); return [a, r.join(':')]; }));
-  if (next && window.ZaalAnim?.SCENES.some(([q]) => q === next)) m.set(k, `${next}:${sv === '' ? '' : Math.max(0, Math.min(3600, +sv || 0))}`); else if (k === 'kaart' || k === 'live') m.set(k, ''); else m.delete(k);
+  if (next && window.ZaalAnim?.SCENES.some(([q]) => q === next)) m.set(k, `${next}:${sv === '' ? '' : Math.max(0, Math.min(3600, +sv || 0))}`); else if (sv !== '') m.set(k, `:${Math.max(0, Math.min(3600, +sv || 0))}`); else if (k === 'kaart' || k === 'live') m.set(k, ''); else m.delete(k);
   S.zaal.znext = [...m].map(([a, b]) => `${a}:${b}`).join(';'); save(); sendTally(true); renderKeysPane();
 });
 keyForm.addEventListener('change', (e) => { const k = e.target.dataset?.znote; if (!k) return; const v = e.target.value.trim().slice(0, 80); if (v) ZN[k] = v; else delete ZN[k]; znSave(); sendTally(true); renderKeysPane(); });
