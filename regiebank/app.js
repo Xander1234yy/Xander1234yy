@@ -803,7 +803,7 @@ function handleCtl(m) {
   else if (a === 'set') remoteSet(m.k, v);
   else if (a === 'zaal' && typeof v === 'string') { zaalGo(v); }
   else if (a === 'ptap') pTap(+v < 0 ? -1 : 1);
-  else if (a === 'db') { if (v === 'next') dbGo(DB_.idx + 1); else if (v === 'prev') dbGo(DB_.idx - 1); else if (v === 'mic') dbListen(!(DB_.listen && live.sr)); else if (v === 'probe') probeer(); else if (v === 'oefa' || v === 'oefa30') oefAvond(v === 'oefa30' ? 30 : 12); else if (v === 'oefp') oefPause(); else if (v === 'probeinf') probeer(true); else if (v === 'follow') { DB_.follow = !DB_.follow; dbSave(); sendTally(true); } else if (typeof v === 'number') dbGo(v, 'force'); }
+  else if (a === 'db') { if (v === 'go') dbVolgende(); else if (v === 'next') dbGo(DB_.idx + 1); else if (v === 'prev') dbGo(DB_.idx - 1); else if (v === 'mic') dbListen(!(DB_.listen && live.sr)); else if (v === 'probe') probeer(); else if (v === 'oefa' || v === 'oefa30') oefAvond(v === 'oefa30' ? 30 : 12); else if (v === 'oefp') oefPause(); else if (v === 'probeinf') probeer(true); else if (v === 'follow') { DB_.follow = !DB_.follow; dbSave(); sendTally(true); } else if (typeof v === 'number') dbGo(v, 'force'); }
   else if (a === 'zaalset' && Array.isArray(v) && zTextKey(v[0])) { zaalText(v[0], v[1]); if (paneOn('keys')) renderKeysPane(); }
   else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene' && v[0] !== 'zhide') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : v[0] === 'callIn' ? clamp(+v[1] | 0, 0, N) : String(v[1] ?? '').slice(0, zLen(v[0])); if (v[0] === 'loc') zActSync(); else if (v[0] === 'act') zActStore(); if (paneOn('keys')) renderKeysPane(); save(); }
   else if (a === 'vid' && Array.isArray(v) && S.inputs[v[0]]) {
@@ -4003,6 +4003,9 @@ function dbMatch(txt, words) {
     return false;
   });
 }
+/* eigen draaiboek (zelf aangepast in de regie) vervangt het standaard-draaiboek */
+const DB_STD = DRAAIBOEK.map((x) => ({ ...x, w: [...(x.w || [])] }));
+try { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.length) DRAAIBOEK.splice(0, DRAAIBOEK.length, ...e.filter((x) => x && typeof x.t === 'string').map((x) => ({ id: String(x.id || ''), t: x.t.slice(0, 80), n: String(x.n || '').slice(0, 300), z: String(x.z || ''), ...(x.loc >= 0 ? { loc: x.loc | 0 } : {}), w: Array.isArray(x.w) ? x.w.map(String).slice(0, 20) : [] }))); } catch (e) { /* */ }
 const DB_ = { idx: 0, follow: true, listen: false };
 try { Object.assign(DB_, JSON.parse(localStorage.getItem('regiebank-draaiboek') || '{}')); } catch (e) { /* */ }
 DB_.idx = clamp(DB_.idx | 0, 0, DRAAIBOEK.length - 1);
@@ -4061,6 +4064,12 @@ function showTick() {
 }
 
 /* naar een onderdeel springen: zaal-tv volgt (als meelopen aan staat) */
+/* VOLGENDE (grote knop op de iPad): volgend punt + de animatie op de zaal-tv (ook als meelopen uit staat) + eerste beeld op preview */
+function dbVolgende() {
+  if (live.probe) return;
+  if (DB_.idx >= DRAAIBOEK.length - 1) { toast('Dit was het laatste punt van het draaiboek'); return; }
+  const f = DB_.follow; DB_.follow = true; dbGo(DB_.idx + 1, 'volgende'); DB_.follow = f; dbSave();
+}
 function dbGo(i, why) {
   i = clamp(i | 0, 0, DRAAIBOEK.length - 1);
   if (i === DB_.idx && why !== 'force') return;
@@ -4149,7 +4158,7 @@ function dbAuto(it) {
   const ss = String(sec).replace('.', ',');
   return `${zName(it.z)} → ${zName(r.next)} ${from ? `${ss} s${from}` : `na ${ss} s`}${r.sec == null ? ' (als hij klaar is)' : ''}`;
 }
-function dbTally() { const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1]; return { probe: live.probe ? `${live.probe.inf ? '∞ ' + cdFmt(Date.now() - live.probe.t0) : Math.round((Date.now() - live.probe.t0) / 1000) + ' s'} · ${live.probe.step}` : '', probeInf: !!live.probe?.inf, probeBad: live.probeRep && !live.probe ? live.probeRep.rep.filter((r) => !r[0]).map((r) => r[1]) : null, idx: DB_.idx, n: DRAAIBOEK.length, t: it.t, note: it.n, auto: dbAuto(it), next: nx ? nx.t : '', sk: showText(true), follow: DB_.follow, listen: !!(DB_.listen && live.sr), can: !!SR, heard: Date.now() - live.heardT < 8000 ? live.heard : '', list: DRAAIBOEK.map((x) => x.t), zl: DRAAIBOEK.map((x) => [x.z || '', x.loc ?? -1]), cue: (() => { const c = cueNext(); return c ? `${c.i + 1} ${c.name}${c.later ? ` (${c.item})` : ''}` : ''; })(), cueOn: !!(CUE && CUE.on), oefa: live.oefa ? { left: oefLeft(), paused: live.oefa.paused } : null }; }
+function dbTally() { const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1]; return { probe: live.probe ? `${live.probe.inf ? '∞ ' + cdFmt(Date.now() - live.probe.t0) : Math.round((Date.now() - live.probe.t0) / 1000) + ' s'} · ${live.probe.step}` : '', probeInf: !!live.probe?.inf, probeBad: live.probeRep && !live.probe ? live.probeRep.rep.filter((r) => !r[0]).map((r) => r[1]) : null, idx: DB_.idx, n: DRAAIBOEK.length, t: it.t, note: it.n, nz: nx ? [nx.z || '', nx.loc ?? -1, (window.ZaalAnim?.SCENES.find(([q]) => q === nx.z) || [, ''])[1]] : null, auto: dbAuto(it), next: nx ? nx.t : '', sk: showText(true), follow: DB_.follow, listen: !!(DB_.listen && live.sr), can: !!SR, heard: Date.now() - live.heardT < 8000 ? live.heard : '', list: DRAAIBOEK.map((x) => x.t), zl: DRAAIBOEK.map((x) => [x.z || '', x.loc ?? -1]), cue: (() => { const c = cueNext(); return c ? `${c.i + 1} ${c.name}${c.later ? ` (${c.item})` : ''}` : ''; })(), cueOn: !!(CUE && CUE.on), oefa: live.oefa ? { left: oefLeft(), paused: live.oefa.paused } : null }; }
 /* klein balkje bovenin de regie */
 function renderDb() {
   const el = $('#dbBar'); if (!el) return;
@@ -4198,13 +4207,131 @@ ${extra ? `<h2>Andere animaties <small>niet in het draaiboek, wel los te starten
   const w = window.open('', '_blank'); if (!w) { toast('Pop-up geblokkeerd: sta pop-ups toe voor de regiebank'); return; }
   w.document.open(); w.document.write(html); w.document.close(); logEv('Draaiboek afgedrukt');
 }
+/* ---------- draaiboek aanpassen ---------- */
+const ZLOCS = ['Valkenburg', 'Venlo', 'Sittard', 'Maastricht', 'Baek'], ZLOC_Z = ['kaart', 'act', 'live'];
+/* alles wat per punt bewaard is (eigen woorden, autocue, camera's, showklok) schuift mee: fn(oud) = nieuw of -1 */
+function dbPerIdx(fn) {
+  const mv = (o) => { const n = {}; for (const k in o || {}) { const j = fn(+k); if (j >= 0) n[j] = o[k]; } return n; };
+  DB_OWN = mv(DB_OWN); try { localStorage.setItem('regiebank-dbwords', JSON.stringify(DB_OWN)); } catch (e) { /* */ }
+  try { PR.texts = mv(PR.texts); localStorage.setItem('regiebank-prompt', JSON.stringify(PR)); } catch (e) { /* */ }
+  try { CUE.list = mv(CUE.list); cueSave(); } catch (e) { /* */ }
+  SHOW.marks = mv(SHOW.marks); showSave();
+  const j = fn(DB_.idx); DB_.idx = clamp(j >= 0 ? j : DB_.idx, 0, DRAAIBOEK.length - 1); dbSave();
+}
+function dbEdSave(re = true) {
+  try { localStorage.setItem('regiebank-dbeigen', JSON.stringify(DRAAIBOEK)); } catch (e) { /* */ }
+  DB_.idx = clamp(DB_.idx, 0, DRAAIBOEK.length - 1);
+  renderDb(); if (paneOn('keys')) renderKeysPane(); sendTally(true); if (re) renderDbEd();
+}
+function renderDbEd() {
+  const SC = window.ZaalAnim?.SCENES || [];
+  $('#dbEdN').textContent = `${DRAAIBOEK.length} punten${localStorage.getItem('regiebank-dbeigen') ? ' · eigen versie' : ' · standaard'}`;
+  $('#dbEdList').innerHTML = DRAAIBOEK.map((x, i) => `<div class="dbed-row ${i === DB_.idx ? 'on' : ''}" data-dbr="${i}"><b>${i + 1}</b>
+    <input data-dbf="t" value="${esc(x.t)}" maxlength="80" aria-label="Titel" placeholder="Titel">
+    <textarea data-dbf="n" maxlength="300" rows="1" aria-label="Uitleg" placeholder="Uitleg voor de crew">${esc(x.n || '')}</textarea>
+    <select data-dbf="z" aria-label="Animatie"><option value="">— geen animatie —</option>${SC.map(([k, n]) => `<option value="${k}" ${x.z === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    <select data-dbf="loc" aria-label="Plaats" ${ZLOC_Z.includes(x.z) ? '' : 'disabled'}><option value="-1">${ZLOC_Z.includes(x.z) ? '— plaats —' : '(geen plaats)'}</option>${ZLOCS.map((n, k) => `<option value="${k}" ${x.loc === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <span class="btns"><button data-dbe="up" title="Omhoog" ${i ? '' : 'disabled'}>↑</button><button data-dbe="down" title="Omlaag" ${i < DRAAIBOEK.length - 1 ? '' : 'disabled'}>↓</button><button data-dbe="ins" title="Nieuw punt hieronder">＋</button><button class="x" data-dbe="del" title="Weghalen">✕</button></span></div>`).join('');
+}
+function openDbEd(on) { $('#dbEd').hidden = !on; if (on) { renderDbEd(); setTimeout(() => $('#dbEdList .dbed-row.on')?.scrollIntoView({ block: 'center' }), 50); } }
+$('#dbEd').addEventListener('change', (e) => {
+  const f = e.target.dataset.dbf, row = e.target.closest('[data-dbr]'); if (!f || !row) return;
+  const it = DRAAIBOEK[+row.dataset.dbr]; if (!it) return;
+  if (f === 't') it.t = e.target.value.trim().slice(0, 80) || 'Zonder titel';
+  else if (f === 'n') it.n = e.target.value.trim().slice(0, 300);
+  else if (f === 'z') { it.z = e.target.value; if (!ZLOC_Z.includes(it.z)) delete it.loc; }
+  else if (f === 'loc') { const v = +e.target.value; if (v >= 0) it.loc = v; else delete it.loc; }
+  dbEdSave(f === 'z');
+});
+$('#dbEd').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-dbe]'); if (!b) return;
+  const k = b.dataset.dbe, row = b.closest('[data-dbr]'), i = row ? +row.dataset.dbr : -1;
+  if (k === 'close') { openDbEd(false); return; }
+  if (k === 'up' || k === 'down') {
+    const j = k === 'up' ? i - 1 : i + 1; if (j < 0 || j >= DRAAIBOEK.length) return;
+    [DRAAIBOEK[i], DRAAIBOEK[j]] = [DRAAIBOEK[j], DRAAIBOEK[i]]; dbPerIdx((q) => (q === i ? j : q === j ? i : q));
+  } else if (k === 'del') {
+    if (DRAAIBOEK.length < 2 || !confirm(`Punt ${i + 1} "${DRAAIBOEK[i].t}" weghalen?`)) return;
+    DRAAIBOEK.splice(i, 1); dbPerIdx((q) => (q === i ? -1 : q > i ? q - 1 : q));
+  } else if (k === 'ins' || k === 'add') {
+    const at = k === 'add' ? DRAAIBOEK.length : i + 1;
+    DRAAIBOEK.splice(at, 0, { id: `e${Date.now()}`, t: 'Nieuw punt', n: '', z: '', w: [] }); dbPerIdx((q) => (q >= at ? q + 1 : q));
+    dbEdSave(); setTimeout(() => { const r = $(`#dbEdList [data-dbr="${at}"] input`); r?.focus(); r?.select(); r?.scrollIntoView({ block: 'center' }); }, 30); logEv('Draaiboek: punt toegevoegd'); return;
+  } else if (k === 'std') {
+    if (!confirm('Terug naar het standaard-draaiboek? Je eigen aanpassingen gaan weg.')) return;
+    DRAAIBOEK.splice(0, DRAAIBOEK.length, ...DB_STD.map((x) => ({ ...x, w: [...x.w] }))); try { localStorage.removeItem('regiebank-dbeigen'); } catch (er) { /* */ }
+    DB_.idx = clamp(DB_.idx, 0, DRAAIBOEK.length - 1); dbSave(); renderDb(); if (paneOn('keys')) renderKeysPane(); sendTally(true); renderDbEd(); toast('Standaard-draaiboek teruggezet'); return;
+  } else return;
+  dbEdSave(); logEv('Draaiboek aangepast');
+});
+
+/* ---------- aansluit-hulp: stap voor stap, met controle ---------- */
+const WIZ = [
+  { t: 'Capture-stick / camera', do: ['Steek de HDMI-kabel (van de ATEM of laptop) in de capture-stick.', 'Steek de stick in de MacBook.', 'Ga naar <b>Ingangen</b> en kies bij een ingang het type <b>Camera</b> met het apparaat <b>USB Video</b>.'], btn: [['Naar Ingangen', 'inputs']],
+    chk() {
+      const cams = S.inputs.map((x, i) => i).filter((i) => S.inputs[i].type === 'camera');
+      if (!cams.length) return ['bad', 'Nog geen camera-ingang ingesteld', 'Kies bij Ingangen een vak en zet het type op Camera.'];
+      const off = cams.filter((i) => !srcReady(i)); if (off.length === cams.length) return ['bad', `Geen beeld van ${off.map((i) => `${i + 1} ${S.inputs[i].name || ''}`).join(', ')}`, 'Trek de stick er even uit en steek hem terug. Kijk of het andere apparaat aan staat en echt beeld uitstuurt over HDMI.'];
+      const low = cams.filter((i) => srcReady(i) && srcReady(i).videoHeight < 1080), r = srcReady(cams.find((i) => srcReady(i)));
+      if (low.length) { const v = srcReady(low[0]); return ['warn', `Beeld komt binnen, maar onscherp (${v.videoWidth}×${v.videoHeight})`, 'Zet het apparaat dat beeld stuurt op <b>1920×1080</b>. Bij een Mac: Systeeminstellingen › Beeldschermen › kies bij de stick 1920×1080 (niet ‘standaard’). Klik daarna bij de ingang op opnieuw verbinden.']; }
+      return ['ok', `Beeld komt binnen in ${r.videoWidth}×${r.videoHeight}${off.length ? ` · nog geen beeld van ${off.map((i) => i + 1).join(', ')}` : ''}`];
+    } },
+  { t: 'Zaal-tv (grote scherm)', do: ['Sluit de grote tv in de zaal met HDMI aan op de MacBook.', 'Klik op <b>Zaal-tv-venster openen</b>.', 'Staat het venster nog op de MacBook? Sleep het naar de tv en klik erin: dan wordt het schermvullend.'], btn: [['Zaal-tv-venster openen', 'zwin']],
+    chk() { const o = (live.outs || []).find((x) => !x.win.closed && x.zaal); if (!o) return ['bad', 'Het zaal-tv-venster is nog niet open'];
+      const st = outStatus(o); if (st.other === false) return ['warn', 'Het venster staat nog op het scherm van de MacBook', 'Sleep het naar de tv (of: Systeeminstellingen › Beeldschermen › niet ‘Synchrone weergave’).'];
+      if (!st.fs) return ['warn', 'Open, maar nog niet schermvullend', 'Klik één keer in het venster op de tv.']; return ['ok', 'Zaal-tv staat schermvullend op de tv']; } },
+  { t: 'Tv-venster (beamer / uitzending)', do: ['Alleen als je een tweede tv, beamer of livestream-scherm hebt. Anders: Volgende.', 'Sluit het scherm aan en klik op <b>Tv-venster openen</b>.', 'Sleep het naar dat scherm en klik erin.'], btn: [['Tv-venster openen', 'win']],
+    chk() { const o = (live.outs || []).find((x) => !x.win.closed && !x.mv && !x.zaal); if (!o) return ['warn', 'Niet open (niet nodig zonder tweede scherm)'];
+      const st = outStatus(o); if (st.other === false) return ['warn', 'Staat nog op het scherm van de MacBook', 'Sleep het venster naar het andere scherm.']; if (!st.fs) return ['warn', 'Open, nog niet schermvullend', 'Klik één keer in het venster.']; return ['ok', 'Tv-venster staat schermvullend']; } },
+  { t: 'iPad koppelen', do: ['Zet de iPad op dezelfde wifi als de MacBook.', 'Klik op <b>iPad koppelen</b> en scan de code met de camera van de iPad.', 'Tik op de iPad één keer op het scherm, zodat hij wakker blijft.'], btn: [['iPad koppelen', 'pad']],
+    chk() { const pad = Date.now() - (live.ctlLast || 0) < 15000; if (!pad) return ['bad', 'De iPad is nog niet verbonden'];
+      return live.padWake ? ['ok', 'iPad verbonden en blijft wakker'] : ['warn', 'iPad verbonden, maar kan op zwart gaan', 'Tik één keer op de iPad. Zeker weten: Instellingen › Scherm en helderheid › Automatische vergrendeling › Nooit.']; } },
+  { t: 'Geluid', do: ['Sluit de microfoon of het mengpaneel aan op de MacBook.', 'Ga naar <b>Audio</b>, zet de microfoon aan en praat even: de meter moet bewegen.'], btn: [['Naar Audio', 'audio']],
+    chk() { const m = S.audio.mic; return !m.on ? ['bad', 'De microfoon staat uit'] : m.mute ? ['warn', 'De microfoon staat aan maar is gedempt'] : ['ok', 'Microfoon staat aan']; } },
+  { t: 'Stroom en wakker blijven', do: ['Steek de lader in de MacBook.', 'Klik op <b>Wakker houden</b>, zodat de MacBook niet in slaap valt.'], btn: [['Wakker houden', 'wake']],
+    chk() { const b = live.batt, aw = !!(live.wake && !live.wake.released), lader = !b || b.charging || b.level >= 1;
+      if (!lader) return ['bad', `De MacBook draait op de accu (${Math.round(b.level * 100)}%)`, 'Steek de lader erin.']; return aw ? ['ok', `${b ? 'Aan de lader · ' : ''}MacBook blijft wakker`] : ['warn', 'Aan de lader, maar kan nog in slaap vallen', 'Klik op Wakker houden.']; } },
+];
+const WZ = { i: 0, last: {}, adv: 0 };
+const wzH = (el, h) => { if (el.__h !== h) { el.innerHTML = h; el.__h = h; } };
+function renderWiz() {
+  const R = WIZ.map((w) => { try { return w.chk(); } catch (e) { return ['warn', 'Kan dit niet controleren']; } }), done = WZ.i >= WIZ.length;
+  wzH($('#wizSteps'), WIZ.map((w, k) => `<li class="${R[k][0]} ${k === WZ.i ? 'cur' : ''}" data-wzi="${k}"><i>${R[k][0] === 'ok' ? '✓' : k + 1}</i>${esc(w.t)}</li>`).join('') + `<li class="${R.every((r) => r[0] !== 'bad') ? 'ok' : ''} ${done ? 'cur' : ''}" data-wzi="${WIZ.length}"><i>★</i>Klaar</li>`);
+  if (done) { const bad = R.filter((r) => r[0] === 'bad').length;
+    wzH($('#wizNow'), `<h3>${bad ? 'Bijna klaar' : 'Alles is aangesloten 🎉'}</h3><div class="wst ${bad ? 'bad' : 'ok'}">${bad ? `Nog ${bad} stap(pen) rood: tik er links op om het op te lossen` : 'Klaar voor de show. Doe nog de startcontrole voor de laatste check.'}</div><div class="row"><button class="sbtn on" data-wza="chk">Startcontrole openen</button></div>`);
+    $('#wizNext').textContent = 'Sluiten'; return; }
+  const w = WIZ[WZ.i], [st, msg, help] = R[WZ.i];
+  wzH($('#wizNow'), `<h3>Stap ${WZ.i + 1} van ${WIZ.length}: ${esc(w.t)}</h3><ol class="do">${w.do.map((d) => `<li>${d}</li>`).join('')}</ol>
+    <div class="row">${w.btn.map(([n, a]) => `<button class="sbtn" data-wza="${a}">${esc(n)}</button>`).join('')}</div>
+    <div class="wst ${st}">${st === 'ok' ? '✓ ' : st === 'bad' ? '✗ ' : '! '}${esc(msg)}</div>${help && st !== 'ok' ? `<div class="help">${help}</div>` : ''}`);
+  $('#wizNext').textContent = st === 'ok' ? 'Volgende →' : 'Overslaan →';
+  /* gelukt? dan na een tel vanzelf door naar de volgende stap */
+  if (st === 'ok' && WZ.last[WZ.i] && WZ.last[WZ.i] !== 'ok' && !WZ.adv) { const at = WZ.i; WZ.adv = setTimeout(() => { WZ.adv = 0; if (!$('#wiz').hidden && WZ.i === at) { WZ.i++; renderWiz(); } }, 1500); }
+  WZ.last[WZ.i] = st;
+}
+function openWiz(on) { $('#wiz').hidden = !on; if (on) { WZ.i = 0; WZ.last = {}; renderWiz(); } }
+setInterval(() => { if (!$('#wiz').hidden) renderWiz(); }, 800);
+$('#wiz').addEventListener('click', (e) => {
+  const st = e.target.closest('[data-wzi]'); if (st) { WZ.i = +st.dataset.wzi; WZ.last = {}; renderWiz(); return; }
+  const z = e.target.closest('[data-wz]')?.dataset.wz;
+  if (z === 'close') { openWiz(false); return; }
+  if (z === 'prev') { WZ.i = Math.max(0, WZ.i - 1); renderWiz(); return; }
+  if (z === 'next') { if (WZ.i >= WIZ.length) openWiz(false); else { WZ.i++; renderWiz(); } return; }
+  const a = e.target.closest('[data-wza]')?.dataset.wza; if (!a) return;
+  if (a === 'inputs' || a === 'audio') { openWiz(false); $(`.tab[data-tab="${a}"]`)?.click(); toast('Klaar? Open de aansluit-hulp opnieuw (CHECK › Aansluit-hulp)'); }
+  else if (a === 'zwin') openWin('zaal');
+  else if (a === 'win') openWin();
+  else if (a === 'pad') { openWiz(false); showPadHint(true); }
+  else if (a === 'wake') keepAwake().then(renderWiz);
+  else if (a === 'chk') { openWiz(false); openChk(true); }
+});
 function dbCard() {
   return `<div class="card" data-g="db"><h3>Draaiboek <span class="note" style="margin-left:auto">${DB_.idx + 1} van ${DRAAIBOEK.length}</span></h3>
     <div class="row"><button class="sbtn big2" data-dbk="prev">◀ Vorige</button><button class="sbtn big2" data-dbk="next">Volgende ▶</button></div>
     <div class="row"><button class="sbtn red ${live.probe ? 'on' : ''}" data-dbk="probe">${live.probe ? '■ Stop probeermodus' : '▶ Probeermodus (1 minuut)'}</button>${live.probe ? '' : '<button class="sbtn" data-dbk="probeinf" title="Blijft rondes draaien tot je stopt: om te zien of alles het urenlang volhoudt">∞ Oneindig</button>'}</div>
     ${live.probeRep ? `<ul class="probe">${live.probeRep.rep.map(([g, t]) => `<li class="${g ? 'ok' : 'bad'}">${g ? '✓' : '✗'} ${esc(t)}</li>`).join('')}</ul><p class="note">${live.probeRep.inf ? `Oneindig: ${live.probeRep.rounds} ronde(s) · ${cdFmt(live.probeRep.secs * 1000)}` : `Probeer van ${new Date(live.probeRep.t).toLocaleTimeString('nl-NL', { hour12: false })}${live.probeRep.stopped ? ' (halverwege gestopt)' : ''} · ${live.probeRep.secs} s`}</p>` : '<p class="note">Probeermodus = alle ingangen, overgangen, graphics, het hele draaiboek met de zaal-tv en de noodknop één keer achter elkaar, in ongeveer een minuut. Gaat ook naar de tv\'s: doe het vóór de show. Daarna staat alles weer terug en zie je hier wat werkt.</p>'}
     <div class="row">${live.oefa ? `<button class="sbtn red on" data-dbk="oefa">■ Stop oefenavond</button><button class="sbtn" data-dbk="oefp">${live.oefa.paused ? '▶ Verder' : '⏸ Pauze'}</button>` : `<button class="sbtn" data-dbk="oefa" data-t="12" title="Elk punt minstens 12 seconden">🎭 Oefenavond · snel</button><button class="sbtn" data-dbk="oefa" data-t="30" title="Elk punt minstens 30 seconden">🎭 Oefenavond · rustig</button>`}</div>
-    <div class="row"><button class="sbtn" data-dbk="print" title="Nette lijst met alle punten, animaties en tijden, om te printen of als PDF te bewaren">🖨 Draaiboek afdrukken / PDF</button></div>
+    <div class="row"><button class="sbtn" data-dbk="edit" title="Punten toevoegen, weghalen, verschuiven en per punt de animatie kiezen">✎ Draaiboek aanpassen</button><button class="sbtn" data-dbk="print" title="Nette lijst met alle punten, animaties en tijden, om te printen of als PDF te bewaren">🖨 Draaiboek afdrukken / PDF</button></div>
     <div class="row"><button class="sbtn ${DB_.follow ? 'on' : ''}" data-dbk="follow">Zaal-tv loopt mee</button><button class="sbtn ${DB_.listen && live.sr ? 'on' : ''}" data-dbk="mic">🎤 Meeluisteren</button><button class="sbtn ${CUE.on ? 'on' : ''}" data-dbk="cue">Volgende beeld klaarzetten</button></div>
     <ol class="steps dblist">${DRAAIBOEK.map((x, i) => `<li class="${i === DB_.idx ? 'on' : i < DB_.idx ? 'done' : ''}" data-dbi="${i}"><b>${esc(x.t)}</b><span>${esc(x.n)}</span>${cueHtml(i)}${i ? `<input class="dbw" data-dbw="${i}" type="text" maxlength="200" value="${esc(DB_OWN[i] || '')}" placeholder="Eigen woorden (komma ertussen) · hoort al: ${esc([...x.w, ...(DB_LIMB[x.t] || [])].slice(0, 5).join(', '))}…">` : ''}</li>`).join('')}</ol>
     <p class="note">Tik een onderdeel om erheen te springen. <b>Zaal-tv loopt mee</b> = bij elk onderdeel start de bijpassende animatie (bij een act met de juiste plaats). <b>Meeluisteren</b> = de Mac luistert via de microfoon en springt vanzelf naar het volgende onderdeel als hij een woord hoort zoals de plaatsnaam (Valkenburg, Venlo, …), "flashmob" of "kluis". Hij kijkt alleen vooruit en verstaat ook Limburgs (Mestreech, Zittert, Valkeberg, kluus, aafsjeid, …). Hoort hij een woord niet goed? Kijk wat er bij 🎤 staat en zet dat bij <b>Eigen woorden</b>. <b>Volgende beeld klaarzetten</b> = kies per onderdeel met <b>+ beeld</b> welke beelden je na elkaar gebruikt (bv. 1 CAM › 2 CAM › 3 ZAAL-TV). Na elke CUT of AUTO staat het volgende beeld vanzelf in preview; na het laatste beeld van een onderdeel het eerste van het volgende.</p>
@@ -4221,6 +4348,7 @@ $('#keyForm').addEventListener('click', (e) => {
   else if (k === 'follow') { DB_.follow = !DB_.follow; dbSave(); renderKeysPane(); sendTally(true); }
   else if (k === 'probe') { probeer(); setTimeout(renderKeysPane, 50); }
   else if (k === 'print') dbPrint();
+  else if (k === 'edit') openDbEd(true);
   else if (k === 'oefa') oefAvond(+t.dataset.t || 12);
   else if (k === 'oefp') { oefPause(); renderKeysPane(); }
   else if (k === 'probeinf') { probeer(true); setTimeout(renderKeysPane, 50); }
@@ -4481,6 +4609,7 @@ function openChk(on) {
   if (on) { storeCheck(); chkLast = ''; $('#chkEnd').value = SHOW.end || ''; $('#chkTgt').value = S.zaal.tgt || ''; $('#chkDoors').value = SHOW.doors ?? 30; renderChk(); renderStest(); }
 }
 $('#chkBtn').addEventListener('click', () => openChk(true));
+$('#chkWiz').addEventListener('click', () => { openChk(false); openWiz(true); });
 $('#showClk').addEventListener('click', () => openChk(true));
 $('#chkClose').addEventListener('click', () => openChk(false));
 $('#chk').addEventListener('click', (e) => {
@@ -4506,6 +4635,7 @@ $('#chkTgt').addEventListener('change', (e) => { const v = e.target.value.trim()
 $('#chkDoors').addEventListener('change', (e) => { ctlExtra('doors', e.target.value); e.target.value = SHOW.doors; sendTally(true); });
 $('#chkStart').addEventListener('click', () => { SHOW.start = Date.now(); SHOW.marks = { [DB_.idx]: SHOW.start }; showSave(); showTick(); renderChk(); });
 /* Esc sluit eerst dit venster (en zet dan niet per ongeluk de noodknop aan) */
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (!$('#dbEd').hidden || !$('#wiz').hidden)) { e.preventDefault(); e.stopImmediatePropagation(); openDbEd(false); openWiz(false); } }, true);
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#chk').hidden) { e.preventDefault(); e.stopImmediatePropagation(); openChk(false); } }, true);
 setInterval(chkBadge, 2000);
 
@@ -4643,6 +4773,8 @@ function srcItems() {
   scenes.forEach((s) => add('Scène', s.name, () => act('scene', s.name)));
   [['inputs', 'Ingangen'], ['audio', 'Audio'], ['keys', 'Graphics'], ['macros', "Macro's"], ['scenes', 'Scènes'], ['dir', 'Regie'], ['out', 'Uitvoer'], ['kb', 'Toetsen']].forEach(([t, n]) => add('Tabblad', n, () => $(`.tab[data-tab="${t}"]`)?.click()));
   add('Regie', 'Startcontrole (CHECK)', () => openChk(true));
+  add('Regie', 'Aansluit-hulp (stap voor stap aansluiten)', () => openWiz(true));
+  add('Regie', 'Draaiboek aanpassen', () => openDbEd(true));
   add('Regie', 'Tv-venster openen', () => openWin());
   add('Regie', 'Testbeeld + piep', () => testCard(!live.test));
   add('Regie', 'Donkere regiestand', () => setDark(!document.body.classList.contains('dark')));

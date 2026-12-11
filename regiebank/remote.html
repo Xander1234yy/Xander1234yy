@@ -47,6 +47,7 @@ button.on{background:var(--amber);color:#1a1000}
 .zgr.edit button{outline:2px dashed #666;outline-offset:-5px}
 .zgr.edit button.pick{outline:3px solid #f2b632;transform:scale(1.05);background:#4a3a10;color:#ffd77a}
 button.big{height:64px;font-size:17px}
+button.big.volg{height:auto!important;min-height:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:0 0 8px;padding:10px 14px;background:#1b5e20;border:2px solid #4caf50;color:#fff;text-align:left;border-radius:6px}button.big.volg[hidden]{display:none}button.big.volg b{font-size:24px;letter-spacing:.06em}button.big.volg span{font-size:17px;font-weight:700;text-transform:uppercase}button.big.volg small{font-size:13px;color:#c8f0c9;font-weight:600}
 div.dbr{display:flex;gap:6px;align-items:stretch;margin:0 0 6px}div.dbr button{min-width:52px;height:auto;font-size:20px}div.dbr button.mic.on{background:#d32f2f;color:#fff}
 div.dbr .dbt{flex:1;min-width:0;background:#15120c;border:1px solid #3a3020;border-radius:4px;padding:6px 10px;font:700 15px 'IBM Plex Sans Condensed',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#f3ead2;display:flex;flex-direction:column;gap:2px}
 div.dbr .dbt b{color:#f2b632}div.dbr .dbt i{font-style:normal;font-size:12px;color:#8a8170}div.dbr .dbt em{font-style:normal;font-size:12px;color:#9ad09d;text-transform:none}
@@ -314,6 +315,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
 <div id="thumbs" class="thumbs off"><figure class="p"><img id="thP" alt="Programma"><canvas id="cvP" width="384" height="216"></canvas><figcaption>PROGRAMMA</figcaption></figure><figure class="v"><img id="thV" alt="Preview"><canvas id="cvV" width="384" height="216"></canvas><figcaption>PREVIEW</figcaption></figure></div>
 <video id="thVid" muted playsinline autoplay style="position:absolute;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 <div class="dbr" id="dbr"></div>
+<button class="big volg" id="volgB" data-db="go" hidden></button>
 <h2>PROGRAMMA</h2><div id="pgm" class="grid bus"></div>
 <h2>PREVIEW</h2><div id="pvwNo" class="pvwno" hidden>⚠ PREVIEW HEEFT GEEN BEELD · CUT/AUTO vraagt nog een keer drukken</div><div id="pvw" class="grid bus"></div>
 <h2>OVERGANG</h2>
@@ -708,7 +710,10 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
       if (D && D.oefa) el.innerHTML = `<div class="dbt"><span class="dbh"><b style="color:#f2b632">🎭 OEFENAVOND · ${D.oefa.paused ? 'PAUZE' : 'NOG ' + D.oefa.left + ' S'}</b> ${D.idx + 1}/${D.n} ${dbTitle(D.t)}</span>${D.next ? `<i>Hierna: ${esc(D.next.split(' · ').join(' › '))}</i>` : ''}</div><button data-db="prev">‹</button><button data-db="oefp">${D.oefa.paused ? '▶' : '⏸'}</button><button data-db="next">›</button><button data-db="oefa">■ STOP</button>`;
       else if (D && D.probe) el.innerHTML = `<div class="dbt probe"><b>${D.probeInf ? '∞ PROBEERMODUS' : 'PROBEERMODUS'}</b> ${esc(D.probe)}</div><button data-db="probe">■ STOP</button>`;
       else if (D) el.innerHTML = `<button data-db="prev">‹</button><div class="dbt"><span class="dbh"><b>${D.idx + 1}/${D.n}</b> ${dbTitle(D.t)}</span>${D.note ? `<small class="dbn">${esc(D.note)}</small>` : ''}${D.auto ? `<em class="dbauto">⏭ Daarna vanzelf: ${esc(D.auto)}</em>` : ''}${D.next ? `<i>Hierna: ${esc(D.next.split(' · ').join(' › '))}</i>` : ''}${D.cue ? `<em class="cue">PVW ▸ ${esc(D.cue)}</em>` : ''}${D.sk ? `<i>${esc(D.sk)}</i>` : ''}${D.heard ? `<em>hoort: “${esc(D.heard.slice(-40))}”</em>` : ''}</div><button data-db="next">›</button><button data-db="mic" class="${D.listen ? 'mic on' : 'mic'}">🎤</button><button data-db="follow" class="${D.follow ? 'on' : ''}" title="Zaal-tv loopt mee">TV</button><button data-x="cue" class="${D.cueOn ? 'on' : ''}" title="Volgende beeld vanzelf klaar in preview">PVW</button>`;
-      el.hidden = !D; }
+      el.hidden = !D;
+      { const vb = $('#volgB'), on = D && !D.probe && !D.oefa && D.next; vb.hidden = !on;
+        if (on) { const nz = D.nz || ['', -1, ''], pl = nz[1] >= 0 && ZL[nz[1]] ? ` (${ZL[nz[1]]})` : '';
+          setH(vb, `<b>▶ VOLGENDE</b><span>${D.idx + 2}. ${esc(D.next)}</span><small>${nz[0] ? `Zaal-tv: ${esc(nz[2] || nz[0])}${esc(pl)}` : 'Geen animatie'}</small>`); } } }
     { const tb = $('#testBtn'); if (tb) { tb.textContent = T.test ? '■ TESTBEELD UIT' : 'TESTBEELD + PIEP'; tb.classList.toggle('on', !!T.test); } }
     document.body.classList.toggle('pauze', !!T.pauze); { const z = $('#pauzeB'); z.classList.toggle('on', !!T.pauze); z.innerHTML = T.pauze ? '⏸ PAUZE UIT <small>(houd vast) · alles staat op slot</small>' : '⏸ PAUZESTAND <small>(houd vast)</small>'; }
     { const pb = $('#panic'); pb.classList.toggle('on', !!T.panic); pb.textContent = T.panic ? 'TERUG NAAR DE SHOW' : 'NOOD: LOGO OP ALLES'; }

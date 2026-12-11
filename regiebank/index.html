@@ -145,7 +145,18 @@
         <p class="note">Vóór de show telt de klok bovenin af naar de aftrap (dezelfde tijd als de zaal-tv-aftelling). Op de regie en de iPad komt een grote melding bij <b>deuren open</b>, <b>nog 5 minuten</b>, <b>nog 1 minuut</b> en <b>showtijd</b>.</p>
         <p class="note">De showklok start vanzelf zodra het draaiboek van "Aftellen" naar de aftrap gaat. Terug naar stap 1 zet hem weer op nul.</p></div>
       <div class="chkshow"><b>ZONDER INTERNET</b><ul id="chkOff" class="chklist"></ul><div class="row"><button id="chkOffBtn" class="sbtn">Werkt het zonder internet? Test</button></div></div>
-      <div class="row"><button id="chkClose" class="sbtn on">Sluiten</button></div></div>
+      <div class="row"><button id="chkWiz" class="sbtn">🔌 Aansluit-hulp (stap voor stap)</button><button id="chkClose" class="sbtn on">Sluiten</button></div></div>
+  </div>
+  <div id="dbEd" class="ask" role="dialog" aria-labelledby="dbEdT" hidden>
+    <div class="ask-card dbed-card"><div class="chk-head"><b id="dbEdT">DRAAIBOEK AANPASSEN</b><span class="note" id="dbEdN"></span></div>
+      <p class="note">Alles wordt meteen bewaard. ↑ ↓ = verschuiven · ✕ = weghalen · ＋ = nieuw punt eronder. De camera's, autocue-tekst en eigen woorden per punt schuiven mee.</p>
+      <div id="dbEdList" class="dbed-list"></div>
+      <div class="row"><button class="sbtn" data-dbe="add">＋ Punt aan het eind</button><button class="sbtn" data-dbe="std">Terug naar het standaard-draaiboek</button><span style="flex:1"></span><button class="sbtn on" data-dbe="close">Klaar</button></div></div>
+  </div>
+  <div id="wiz" class="ask" role="dialog" aria-labelledby="wizT" hidden>
+    <div class="ask-card wiz-card"><div class="chk-head"><b id="wizT">AANSLUIT-HULP</b><span class="note">stap voor stap alles aansluiten</span></div>
+      <div class="wiz-body"><ol id="wizSteps" class="wiz-steps"></ol><div id="wizNow" class="wiz-now"></div></div>
+      <div class="row"><button class="sbtn" data-wz="prev">← Vorige</button><span style="flex:1"></span><button class="sbtn" data-wz="close">Sluiten</button><button class="sbtn on" data-wz="next" id="wizNext">Volgende →</button></div></div>
   </div>
   <div id="sr" class="srov" hidden><div class="srcard"><input id="srIn" type="text" placeholder="Zoek: camera, naam, animatie, draaiboek, macro…" autocomplete="off" spellcheck="false" aria-label="Zoeken"><ul id="srList"></ul><p class="srhint">↑↓ kiezen · ↵ uitvoeren · ⇧↵ camera direct live · Esc sluiten</p></div></div>
   <div id="lockOv" class="lockov" hidden><span>🔒 REGIE OP SLOT</span></div>
