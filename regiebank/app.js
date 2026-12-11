@@ -1583,8 +1583,8 @@ function zaalGo(scene) {
 const ZNEXT_DEF = { kaart: 7.5, welkom: 10, intro: 7, logo: 6, draailogo: 8, ident: 17, allewiel: 5, brief: 6, nieuws: 4.5, live: 4.5, act: 7, opkomst: 6, timelapse: 4.5, loterij: 7, prins: 9, applaus: 5, tekst: 5, elfelf: 4, brievenbus: 4.5, onthul: 9, meter: 15, videobel: 20, raket: 16, slot: 10 };
 function zNextOf(k) {
   const p = String(S.zaal.znext || '').split(';').find((q) => q.split(':')[0] === k);
-  /* ansichtkaart gaat standaard vanzelf door naar Live vanoet (zelfde plaats), tenzij je iets anders kiest */
-  if (!p) return k === 'kaart' ? { next: 'live', sec: null } : null;
+  /* ansichtkaart gaat standaard vanzelf door naar Live vanoet en daarna naar de act-animatie (zelfde plaats, bv. Venlo › Boerebroelof), tenzij je iets anders kiest */
+  if (!p) return k === 'kaart' ? { next: 'live', sec: null } : k === 'live' ? { next: 'act', sec: null } : null;
   const [, next, sec] = p.split(':'); if (!next) return null;
   return { next, sec: sec === '' || sec == null ? null : +sec };
 }
@@ -5058,7 +5058,7 @@ keyForm.addEventListener('change', (e) => {
   const k = e.target.dataset?.zxn || e.target.dataset?.zxs; if (!k) return;
   const lab = e.target.closest('label'), next = lab.querySelector('[data-zxn]').value, sv = lab.querySelector('[data-zxs]').value.trim();
   const m = new Map(String(S.zaal.znext || '').split(';').filter(Boolean).map((p) => { const [a, ...r] = p.split(':'); return [a, r.join(':')]; }));
-  if (next && window.ZaalAnim?.SCENES.some(([q]) => q === next)) m.set(k, `${next}:${sv === '' ? '' : Math.max(0, Math.min(3600, +sv || 0))}`); else if (k === 'kaart') m.set(k, ''); else m.delete(k);
+  if (next && window.ZaalAnim?.SCENES.some(([q]) => q === next)) m.set(k, `${next}:${sv === '' ? '' : Math.max(0, Math.min(3600, +sv || 0))}`); else if (k === 'kaart' || k === 'live') m.set(k, ''); else m.delete(k);
   S.zaal.znext = [...m].map(([a, b]) => `${a}:${b}`).join(';'); save(); sendTally(true); renderKeysPane();
 });
 keyForm.addEventListener('change', (e) => { const k = e.target.dataset?.znote; if (!k) return; const v = e.target.value.trim().slice(0, 80); if (v) ZN[k] = v; else delete ZN[k]; znSave(); sendTally(true); renderKeysPane(); });
