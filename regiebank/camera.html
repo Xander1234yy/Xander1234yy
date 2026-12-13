@@ -123,7 +123,7 @@ button.on{background:#f08c00;color:#1a1000}
     stream.getTracks().forEach((t) => pc.addTrack(t, stream));
     RBSignal.preferH264(pc);
     setBr();
-    const me = pc; p.encodings[0].scaleResolutionDownBy = 1; p.encodings[0].priority = 'high'; p.encodings[0].networkPriority = 'high'; p.encodings[0].maxFramerate = 30; 
+    const me = pc;
     pc.onicecandidate = (e) => { if (e.candidate && me === pc) sig.send({ type: 'ice', to: 'mixer', from: cid, slot, cand: e.candidate.toJSON() }); };
     pc.onconnectionstatechange = () => {
       if (me !== pc) return;
