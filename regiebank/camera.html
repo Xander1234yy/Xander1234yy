@@ -83,7 +83,7 @@ button.on{background:#f08c00;color:#1a1000}
   let devName = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android-telefoon' : 'Laptop';
   let screenMode = false;
   if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && !mobile) $('#share').hidden = false;
-  let stream = null, pc = null, sig = null, facing = 'environment', hq = true, q = '4k', wake = null, ice = RBSignal.ICE, allowed = false;
+  let stream = null, pc = null, sig = null, facing = 'environment', hq = true, q = '4k', down = 1, wake = null, ice = RBSignal.ICE, allowed = false;
   /* kwaliteit: standaard 4K (scherp inzoomen met de virtuele cameraman), anders 1080p of 720p */
   const QS = { '4k': [3840, 2160, 30e6], '1080': [1920, 1080, 12e6], '720': [1280, 720, 5e6] }, QN = { '4k': '4K', '1080': '1080p', '720': '720p' };
   try { const sq = localStorage.getItem('regiebank-camq'); if (QS[sq]) q = sq; } catch (e) {}
@@ -130,6 +130,7 @@ button.on{background:#f08c00;color:#1a1000}
       const s = pc.connectionState;
       st(s === 'connected' ? 'Verbonden met de regie' : s === 'failed' ? 'Verbinding mislukt, opnieuw…' : s === 'disconnected' ? 'Verbinding weg…' : 'Verbinden…');
       if (s === 'failed') setTimeout(hello, 1500);
+      if (s === 'connected') sendSt();
     };
     const o = await pc.createOffer();
     await pc.setLocalDescription(o);
@@ -141,9 +142,35 @@ button.on{background:#f08c00;color:#1a1000}
     try {
       const vs = pc && pc.getSenders().find((s) => s.track && s.track.kind === 'video'); if (!vs) return;
       const p = vs.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
-      p.encodings[0].maxBitrate = screenMode ? 12e6 : QS[q][2]; p.encodings[0].scaleResolutionDownBy = 1; p.encodings[0].priority = 'high'; p.encodings[0].networkPriority = 'high'; p.encodings[0].maxFramerate = 30; p.degradationPreference = 'maintain-resolution';
+      p.encodings[0].maxBitrate = screenMode ? 12e6 : down > 1 ? 12e6 : QS[q][2]; p.encodings[0].scaleResolutionDownBy = screenMode ? 1 : down; p.encodings[0].priority = 'high'; p.encodings[0].networkPriority = 'high'; p.encodings[0].maxFramerate = 30; p.degradationPreference = 'maintain-resolution';
       vs.setParameters(p).catch(() => {});
     } catch (e) {}
+  }
+  /* camerabewaker: de regie kan kwaliteit en lens op afstand kiezen, en zet bij zwakke wifi even 1080p */
+  function sendSt() {
+    if (!sig || !pc || pc.connectionState !== 'connected' || screenMode) return;
+    const t = stream && stream.getVideoTracks()[0], gs = t && t.getSettings ? t.getSettings() : {};
+    sig.send({ type: 'camst', from: cid, slot, q, down, lenses: lenses.map((l) => l.z), lens: lenses[lensI] ? lenses[lensI].z : 1, facing, w: gs.width || 0, h: gs.height || 0, wk: !!(wake && !wake.released) });
+  }
+  setInterval(sendSt, 5000);
+  let noteT;
+  function note(t) { st(t); clearTimeout(noteT); noteT = setTimeout(() => { if (pc && pc.connectionState === 'connected') st('Verbonden met de regie'); }, 6000); }
+  async function camSet(m) {
+    if (screenMode) return;
+    if (m.down === 1 || m.down === 2) { if (down !== m.down) { down = m.down; setBr(); resShow(); note(down > 1 ? 'Wifi zwak: even 1080p naar de regie' : 'Wifi weer goed: 4K naar de regie'); } }
+    if (m.q && QS[m.q] && m.q !== q) {
+      q = m.q; try { localStorage.setItem('regiebank-camq', q); } catch (e) {} qLbl();
+      const t = stream && stream.getVideoTracks()[0];
+      let ok = false;
+      try { await t.applyConstraints({ width: { ideal: QS[q][0] }, height: { ideal: QS[q][1] }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 30, max: 30 } }); ok = q !== '4k' || (t.getSettings().width || 0) >= 3840; } catch (e) {}
+      if (!ok) await swapTracks().catch(() => {});
+      setBr(); resShow(); note(`Regie koos ${QN[q]}`);
+    }
+    if (m.lens && facing === 'environment' && lenses.length > 1) {
+      const k = lenses.findIndex((l) => l.z === +m.lens);
+      if (k >= 0 && k !== lensI) { lensI = k; lensLbl(); await swapTracks().catch(() => {}); note(`Regie koos lens ${$('#lens').textContent}`); }
+    }
+    sendSt();
   }
   async function onMsg(m) {
     if (m.type === 'request' && (m.slot === slot || m.slot === 'all')) hello();
@@ -160,7 +187,8 @@ button.on{background:#f08c00;color:#1a1000}
       $('#msgText').textContent = m.text; $('#msg').hidden = false;
       try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) {}
       clearTimeout(msgT); msgT = setTimeout(() => { $('#msg').hidden = true; }, 8000);
-    } else if (m.type === 'kick' && m.slot === slot && m.keep !== cid) { st('Andere camera nam deze ingang over'); if (pc) pc.close(); pc = null; }
+    } else if (m.type === 'camset' && m.to === cid && allowed) camSet(m);
+    else if (m.type === 'kick' && m.slot === slot && m.keep !== cid) { st('Andere camera nam deze ingang over'); if (pc) pc.close(); pc = null; }
   }
   let msgT;
   $('#msg').addEventListener('click', (e) => {
@@ -191,10 +219,10 @@ button.on{background:#f08c00;color:#1a1000}
     setBr();
     old.getTracks().forEach((t) => t.stop());
   }
-  $('#flip').addEventListener('click', async () => { facing = facing === 'environment' ? 'user' : 'environment'; $('#v').style.transform = facing === 'user' ? 'scaleX(-1)' : ''; $('#lens').hidden = facing !== 'environment' || lenses.length < 2; await swapTracks().catch(() => {}); });
+  $('#flip').addEventListener('click', async () => { setTimeout(sendSt, 1500); facing = facing === 'environment' ? 'user' : 'environment'; $('#v').style.transform = facing === 'user' ? 'scaleX(-1)' : ''; $('#lens').hidden = facing !== 'environment' || lenses.length < 2; await swapTracks().catch(() => {}); });
   const qLbl = () => { $('#hq').textContent = QN[q]; $('#hq').classList.toggle('on', q !== '720'); };
   qLbl();
-  $('#hq').addEventListener('click', async () => { q = q === '4k' ? '1080' : q === '1080' ? '720' : '4k'; try { localStorage.setItem('regiebank-camq', q); } catch (e) {} qLbl(); await swapTracks().catch(() => {}); setBr(); });
+  $('#hq').addEventListener('click', async () => { q = q === '4k' ? '1080' : q === '1080' ? '720' : '4k'; down = 1; try { localStorage.setItem('regiebank-camq', q); } catch (e) {} qLbl(); await swapTracks().catch(() => {}); setBr(); sendSt(); });
   /* lenzen achterkant (iPhone met ultragroothoek/tele): 0,5× – 1× – tele */
   let lenses = [], lensI = -1;
   async function findLenses() {
@@ -209,7 +237,7 @@ button.on{background:#f08c00;color:#1a1000}
     } catch (e) {}
   }
   const lensLbl = () => { const l = lenses[lensI]; $('#lens').textContent = !l ? '1×' : l.z === 0.5 ? '0,5×' : l.z === 1 ? '1×' : 'Tele'; };
-  $('#lens').addEventListener('click', async () => { if (facing !== 'environment' || !lenses.length) return; lensI = (lensI + 1) % lenses.length; lensLbl(); await swapTracks().catch(() => {}); });
+  $('#lens').addEventListener('click', async () => { if (facing !== 'environment' || !lenses.length) return; lensI = (lensI + 1) % lenses.length; lensLbl(); await swapTracks().catch(() => {}); sendSt(); });
   /* liggend: staand een hint tonen */
   let rotOk = false;
   const portrait = () => (window.matchMedia ? matchMedia('(orientation: portrait)').matches : innerHeight > innerWidth);
@@ -222,7 +250,7 @@ button.on{background:#f08c00;color:#1a1000}
     const s = t.getSettings ? t.getSettings() : {}; const w = s.width || $('#v').videoWidth, h = s.height || $('#v').videoHeight;
     if (!w) { e.hidden = true; return; }
     const fr = s.frameRate ? ` · ${Math.round(s.frameRate)}` : '';
-    e.textContent = `${w}×${h}${fr}`; e.hidden = false; e.classList.toggle('low', Math.min(w, h) < QS[q][1] * 0.95 || h > w);
+    e.textContent = `${w}×${h}${fr}${down > 1 ? ' → 1080p (wifi)' : ''}`; e.hidden = false; e.classList.toggle('low', Math.min(w, h) < QS[q][1] * 0.95 || h > w);
   }
   $('#v').addEventListener('resize', resShow); $('#v').addEventListener('loadedmetadata', resShow);
   $('#mic').addEventListener('click', (e) => { const on = e.target.classList.toggle('on'); stream?.getAudioTracks().forEach((t) => { t.enabled = on; }); });

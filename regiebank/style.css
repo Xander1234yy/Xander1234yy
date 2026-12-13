@@ -586,3 +586,7 @@ body.pauze::after{content:"⏸ PAUZESTAND · logo op alles · alle knoppen op sl
 .vced-s .vcs .sbtn{flex:none;width:auto;min-width:0;height:30px;min-height:0;padding:0 10px;font-size:13px}
 .vced-s .vcs input{flex:none}.vced-s .vcs em{flex:none}
 .vced-s .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.vced-s .row label{width:70px}.vced-s .row .sbtn{flex:1;min-width:0;height:34px;min-height:0;padding:0 6px}
+.cqbox{margin:6px 0;padding:6px 8px;border:1px solid #333;border-radius:3px;background:#161616}
+.cqm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
+.cqb{display:inline-flex;align-items:flex-end;gap:2px;height:14px}
+.cqb i{display:block;width:4px;border-radius:1px}

@@ -212,6 +212,7 @@ button.pauzeb.on{height:64px;background:#f2b632!important;color:#1a1000!importan
 @keyframes pz{50%{background:#a07a14!important}}
 button.pauzeb.on small{color:#1a1000;opacity:.85}
 body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data-hap]):not([data-il]){opacity:.3;pointer-events:none}
+.cqd{position:absolute;top:3px;right:3px;min-width:9px;height:9px;border-radius:5px;font:700 8px/9px -apple-system,system-ui;color:#000;font-style:normal;padding:0 2px}
 </style>
 </head>
 <body>
@@ -524,7 +525,8 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     const srcs = [0, 1, 2, 3, 4, 5, 6, 7, 'ss', 'rpl', 'black'];
     setH($('#' + id), srcs.map((s) => {
       const n = s === 'rpl' ? ['RPL', 'Replay'] : s === 'ss' ? ['SSRC', 'Super'] : s === 'black' ? ['BLK', 'Zwart'] : [String(s + 1), (T.names || [])[s] || ''];
-      return `<button data-bus="${id}" data-s="${s}" class="${s === cur ? cls : ''}">${n[0]}<small>${esc(n[1])}</small></button>`;
+      const cq = typeof s === 'number' && T.cq && T.cq[s];
+      return `<button data-bus="${id}" data-s="${s}" class="${s === cur ? cls : ''}"${cq ? ' style="position:relative"' : ''}>${n[0]}<small>${esc(n[1])}</small>${cq ? `<i class="cqd" title="${esc(cq[1])}" style="background:${cq[0] === 'ok' ? '#43a047' : cq[0] === 'warn' ? '#f9a825' : '#e53935'}">${/4K/.test(cq[1]) && !/1080p/.test(cq[1]) ? '4K' : ''}</i>` : ''}</button>`;
     }).join(''));
   }
   /* ---------- instellingen ---------- */

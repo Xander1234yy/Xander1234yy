@@ -713,6 +713,7 @@ async function onSig(m) {
     RBSignal.count(m.cand, tv.them);
     if (tv.ready) { try { await tv.pc.addIceCandidate(m.cand); } catch (e) { /* */ } } else tv.pending.push(m.cand);
   } else if (m.type === 'bye' && live.tvs[m.from]) stopTv(m.from);
+  else if (m.type === 'camst' && m.slot >= 0 && m.slot < N && live.pcs[m.slot]?.cid === m.from) cqCam(m.slot, m);
   else if (m.type === 'reply' && isApproved(m.from, 'cam') && m.slot >= 0 && m.slot < N) {
     const text = String(m.text || '').slice(0, 40);
     live.replies[m.slot] = { text, t: Date.now() };
@@ -2899,6 +2900,7 @@ function inputCard(inp, i) {
       <p class="note mono">Regie ${esc(room)} · ingang ${i + 1}</p>
       ${connected ? '' : `<p class="note mono linktxt">${esc(link)}</p>`}
       <div class="row"><button class="sbtn" data-act="copy">Kopieer link</button><button class="sbtn" data-act="reconnect">Opnieuw</button></div></div></div>
+      ${connected ? `<div class="cqbox" data-cq="${i}">${cqHtml(i)}</div>` : ''}
       <div class="row"><label>Beeld</label>${fitSel(inp)}<button class="sbtn ${inp.mirror ? 'on' : ''}" data-act="mirror">Spiegel</button></div>`;
   } else if (inp.type === 'screen') {
     extra = `<div class="row"><button class="sbtn on" data-act="pickscreen">${s?.stream ? 'Ander venster' : 'Kies venster'}</button>${fitSel(inp)}</div>
@@ -3035,6 +3037,8 @@ inputList.addEventListener('click', async (e) => {
   if (b.dataset.vq !== undefined) { inp.q = +b.dataset.vq; save(); renderAll(); return; }
   if (b.dataset.act === 'split4') { split4(i); return; }
   if (b.dataset.say) { say(i, b.dataset.say); return; }
+  if (b.dataset.cqq) { cqSet(i, b.dataset.cqq); return; }
+  if (b.dataset.cql) { cqLens(i, +b.dataset.cql); return; }
   if (b.dataset.pz !== undefined) {
     const k = +b.dataset.pz;
     if (live.pzSave === i) { inp.ptz[k] = { ...(live.zt[i] || zoomOf(i)) }; live.pzSave = null; toast(`Preset P${k + 1} bewaard`); save(); }
@@ -4895,6 +4899,81 @@ setInterval(() => {
 }, 20000);
 function storeCheck() { try { navigator.storage?.estimate?.().then((e) => { live.store = Math.max(0, (e.quota || 0) - (e.usage || 0)); }).catch(() => {}); } catch (e) { /* */ } }
 storeCheck();
+/* ================= camerabewaker: wifi-kwaliteit per iPhone, vanzelf 4K ↔ 1080p, kwaliteit en lens op afstand ================= */
+const CQ = {};
+const cqOf = (i) => (CQ[i] = CQ[i] || { auto: true, down: 1, bad: 0, good: 0, upAt: 0, block: 0, cam: null, st: null, prev: null });
+const cqSend = (i, o) => { const e = live.pcs[i]; if (e) live.sig?.send({ type: 'camset', to: e.cid, ...o }); };
+function cqCam(i, m) {
+  const c = cqOf(i), was = c.cam;
+  c.cam = { q: ['4k', '1080', '720'].includes(m.q) ? m.q : '1080', down: +m.down || 1, lenses: Array.isArray(m.lenses) ? m.lenses.map(Number).slice(0, 4) : [], lens: +m.lens || 1, wk: m.wk, fr: m.facing === 'user', t: Date.now() };
+  c.down = c.cam.down;
+  if (!was) cqPaint(i);
+}
+async function cqTick() {
+  for (let i = 0; i < N; i++) {
+    const e = live.pcs[i], c = CQ[i];
+    if (!e || e.pc.connectionState !== 'connected') { if (c) { c.st = null; c.prev = null; } continue; }
+    const q = cqOf(i);
+    let v = null;
+    try { (await e.pc.getStats()).forEach((x) => { if (x.type === 'inbound-rtp' && (x.kind || x.mediaType) === 'video') v = x; }); } catch (err) { /* */ }
+    if (!v) continue;
+    const now = performance.now(), p = q.prev;
+    q.prev = { t: now, b: v.bytesReceived || 0, l: v.packetsLost || 0, r: v.packetsReceived || 0, fz: v.freezeCount || 0, fd: v.framesDecoded || 0 };
+    if (!p) continue;
+    const dt = Math.max(0.2, (now - p.t) / 1000), dl = Math.max(0, q.prev.l - p.l), dr = Math.max(0, q.prev.r - p.r);
+    const st = { mbps: ((q.prev.b - p.b) * 8) / dt / 1e6, fps: v.framesPerSecond || (q.prev.fd - p.fd) / dt, w: v.frameWidth || 0, h: v.frameHeight || 0, loss: dl + dr ? (dl / (dl + dr)) * 100 : 0, fz: q.prev.fz - p.fz };
+    const fk = window.__rbCq && window.__rbCq[i]; if (fk) Object.assign(st, fk);
+    const want = q.cam?.q === '4k' ? 2160 : q.cam?.q === '720' ? 720 : 1080;
+    st.lvl = st.loss >= 5 || st.fps < 10 || st.fz > 0 ? 'bad' : st.loss >= 1.5 || st.fps < 18 ? 'warn' : 'ok';
+    st.low = q.cam && q.down === 1 && Math.min(st.w, st.h) && Math.min(st.w, st.h) < want * 0.9;
+    q.st = st;
+    /* automatisch: 6 s slecht in 4K → 1080p; 60 s goed → 4K opnieuw proberen; mislukt dat binnen 20 s, dan 5 min op 1080p */
+    if (q.auto && q.cam && q.cam.q === '4k') {
+      if (st.lvl === 'bad') { q.bad++; q.good = 0; } else if (st.lvl === 'ok') { q.good++; q.bad = 0; } else { q.bad = 0; }
+      const nm = S.inputs[i].name || `CAM ${i + 1}`;
+      if (q.down === 1 && q.bad >= 3) {
+        q.down = 2; q.bad = 0; q.good = 0; cqSend(i, { down: 2, why: 'wifi' });
+        if (Date.now() - q.upAt < 20000) q.block = Date.now() + 300000;
+        toast(`${nm}: wifi te zwak voor 4K → even 1080p`); logEv(`${nm}: wifi zwak, automatisch naar 1080p`);
+      } else if (q.down === 2 && q.good >= 30 && Date.now() > q.block) {
+        q.down = 1; q.good = 0; q.upAt = Date.now(); cqSend(i, { down: 1, why: 'wifi' });
+        toast(`${nm}: wifi weer goed → terug naar 4K`); logEv(`${nm}: wifi weer goed, terug naar 4K`);
+      }
+    }
+    cqPaint(i);
+  }
+}
+setInterval(cqTick, 2000);
+function cqSet(i, v) {
+  const q = cqOf(i);
+  if (v === 'auto') { q.auto = true; q.down = 1; q.bad = q.good = 0; q.block = 0; cqSend(i, { q: '4k', down: 1 }); }
+  else { q.auto = false; q.down = 1; cqSend(i, { q: v, down: 1 }); }
+  if (q.cam) { q.cam.q = v === 'auto' ? '4k' : v; q.cam.down = 1; }
+  cqPaint(i); sendTally(true);
+}
+function cqLens(i, z) { const q = cqOf(i); cqSend(i, { lens: z }); if (q.cam) q.cam.lens = z; cqPaint(i); }
+const CQ_COL = { ok: '#43a047', warn: '#f9a825', bad: '#e53935' };
+function cqLabel(i) {
+  const q = CQ[i], st = q?.st; if (!st) return null;
+  const res = st.h >= 2000 ? '4K' : st.h ? `${st.h}p` : '…';
+  const t = st.lvl === 'bad' ? 'wifi slecht' : st.lvl === 'warn' ? 'wifi matig' : 'wifi goed';
+  return { lvl: st.lvl, res, t, txt: `${res} · ${t}${q.down === 2 ? ' · automatisch 1080p' : ''}` };
+}
+function cqHtml(i) {
+  const q = cqOf(i), st = q.st, cam = q.cam;
+  if (!st) return '<p class="note">Camerabewaker: meten…</p>';
+  const bars = st.lvl === 'ok' ? 4 : st.lvl === 'warn' ? 2 : 1, col = CQ_COL[st.lvl];
+  const bh = [1, 2, 3, 4].map((k) => `<i style="height:${k * 3 + 2}px;background:${k <= bars ? col : '#444'}"></i>`).join('');
+  const why = q.down === 2 ? 'Wifi te zwak voor 4K: de iPhone stuurt even 1080p en gaat vanzelf terug naar 4K als het weer kan.' : st.low ? `De iPhone levert minder dan ${cam?.q === '4k' ? '4K' : cam?.q === '720' ? '720p' : '1080p'} (oudere iPhone of camera bezet?).` : st.lvl === 'bad' ? 'Beeld hapert: zet de iPhone dichter bij de wifi/hotspot of kies 1080p.' : st.lvl === 'warn' ? 'Wifi matig: houd het in de gaten.' : '';
+  const qb = (v, n) => `<button class="sbtn ${(v === 'auto' ? q.auto : !q.auto && cam?.q === v) ? 'on' : ''}" data-cqq="${v}">${n}</button>`;
+  const lz = cam && !cam.fr && cam.lenses.length > 1 ? `<div class="row"><label>Lens</label>${cam.lenses.map((z) => `<button class="sbtn ${cam.lens === z ? 'on' : ''}" data-cql="${z}">${z === 0.5 ? '0,5×' : z === 1 ? '1×' : 'Tele'}</button>`).join('')}</div>` : '';
+  return `<div class="cqm"><span class="cqb">${bh}</span><b style="color:${col}">${esc(cqLabel(i).txt)}</b><span class="mono">${st.mbps.toFixed(1).replace('.', ',')} Mbit/s · ${st.w}×${st.h} · ${Math.round(st.fps)} b/s${st.loss >= 0.5 ? ` · ${st.loss.toFixed(1).replace('.', ',')}% verlies` : ''}</span></div>
+    ${why ? `<p class="note">${why}</p>` : ''}${cam && cam.wk === false ? '<p class="note">⚠ Deze iPhone kan in slaap vallen: Instellingen › Scherm en helderheid › Automatische vergrendeling › Nooit.</p>' : ''}
+    ${cam ? `<div class="row"><label>Kwaliteit</label>${qb('auto', 'Auto 4K')}${qb('1080', '1080p')}${qb('720', '720p')}</div>${lz}` : '<p class="note">Oude camerapagina op de iPhone: herlaad hem voor kwaliteit en lens op afstand.</p>'}`;
+}
+const cqLast = {};
+function cqPaint(i) { const el = document.querySelector(`[data-cq="${i}"]`); if (!el) return; const h = cqHtml(i); if (cqLast[i] !== h || !el.innerHTML) { el.innerHTML = h; cqLast[i] = h; } }
+function cqTally() { const o = {}; for (const i in CQ) { const l = cqLabel(+i); if (l) o[i] = [l.lvl, l.txt]; } return o; }
 function checks() {
   const C = [], add = (st, t, d, a) => C.push({ st, t, d, a });
   const inName = (i) => `${i + 1} ${S.inputs[i].name || ''}`.trim();
@@ -4913,6 +4992,11 @@ function checks() {
   const list = (types) => S.inputs.map((x, i) => i).filter((i) => types.includes(S.inputs[i].type));
   const cams = list(['camera', 'remote', 'screen']), coff = cams.filter((i) => !srcReady(i));
   add(!cams.length ? 'warn' : coff.length ? (coff.length === cams.length ? 'bad' : 'warn') : 'ok', "Camera's", !cams.length ? 'Geen camera-ingangen ingesteld' : coff.length ? `Geen beeld: ${coff.map(inName).join(', ')}` : `${cams.length} ${cams.length === 1 ? 'camera geeft' : "camera's geven"} beeld`, coff.length || !cams.length ? ['Ingangen', 'inputs'] : null);
+  { const rs = list(['remote']).filter((i) => CQ[i]?.st), L = rs.map((i) => [i, cqLabel(i), CQ[i]]);
+    if (rs.length) {
+      const bad = L.filter(([, l]) => l.lvl === 'bad'), wn = L.filter(([, l, q]) => l.lvl === 'warn' || q.down === 2 || q.st.low || q.cam?.wk === false);
+      add(bad.length ? 'bad' : wn.length ? 'warn' : 'ok', 'Wifi-camera\'s', L.map(([i, l, q]) => `${inName(i)}: ${l.txt}${q.cam?.wk === false ? ' · kan in slaap vallen' : ''}`).join(' · '), bad.length || wn.length ? ['Ingangen', 'inputs'] : null);
+    } }
   const med = list(['video', 'image', 'playlist']), moff = med.filter((i) => !srcReady(i));
   if (med.length) add(moff.length ? 'warn' : 'ok', "Video's en beelden", moff.length ? `Niet geladen: ${moff.map(inName).join(', ')}` : `${med.length} klaar`, moff.length ? ['Ingangen', 'inputs'] : null);
   const zi = S.inputs.findIndex((x) => x.type === 'zaal');
@@ -5504,7 +5588,7 @@ function ctlTally() {
   const C = checks(), sm = chkSummary(C);
   const aud = [['master', 'Master', S.audio.master, false, false], ['mic', 'Microfoon', S.audio.mic.db, !!S.audio.mic.mute, false, !!S.audio.mic.on]];
   S.inputs.forEach((x, i) => { const c = S.audio.ch[i]; if (live.nodes[i] && c) aud.push([i, `${i + 1} ${x.name}`, c.db, !!c.mute, !!c.afv]); });
-  return { pr: prState(), fe: live.fe ? { id: live.fe.id, label: live.fe.label, from: live.fe.from, left: Math.max(0, Math.ceil((FE_MS - (Date.now() - live.fe.t)) / 1000)) } : null, chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, rek: rekInfo(), ad: { on: !!S.autodir.on, mode: S.autodir.mode || 'praat', cams: S.autodir.cams, wide: S.autodir.wide }, vc: vcTally(), al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
+  return { pr: prState(), fe: live.fe ? { id: live.fe.id, label: live.fe.label, from: live.fe.from, left: Math.max(0, Math.ceil((FE_MS - (Date.now() - live.fe.t)) / 1000)) } : null, chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, rek: rekInfo(), ad: { on: !!S.autodir.on, mode: S.autodir.mode || 'praat', cams: S.autodir.cams, wide: S.autodir.wide }, vc: vcTally(), cq: cqTally(), al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
 }
 
 /* ================= code op de regie en de iPad ================= */
@@ -5806,7 +5890,8 @@ async function startTest() {
       const frozen = f0 != null && f1 != null && f0 > 0 ? f1 === f0 : diff === 0;
       if (b.mx < 28) add('bad', nm, 'Beeld is zwart: lensdop erop, camera afgedekt of geen licht?');
       else if (frozen && inp.type !== 'screen') add('bad', nm, 'Beeld staat stil (bevroren): camera opnieuw verbinden');
-      else add('ok', nm, `Beeld komt binnen${el.videoHeight ? ` · ${el.videoHeight}p` : ''}`);
+      else add('ok', nm, `Beeld komt binnen${el.videoHeight ? ` · ${el.videoHeight >= 2000 ? '4K' : el.videoHeight + 'p'}` : ''}`);
+      if (inp.type === 'remote' && CQ[i]?.st) { const q = CQ[i], st = q.st; add(st.lvl === 'ok' && !st.low && q.down === 1 ? 'ok' : st.lvl === 'bad' ? 'bad' : 'warn', `${nm} · wifi`, `${cqLabel(i).txt} · ${st.mbps.toFixed(1).replace('.', ',')} Mbit/s${st.loss >= 0.5 ? ` · ${st.loss.toFixed(1).replace('.', ',')}% verlies` : ''}${q.cam?.wk === false ? ' · iPhone kan in slaap vallen' : ''}`); }
     }
     /* 2. uitgangen */
     await step('Tv-uitgang');
