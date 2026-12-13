@@ -27,26 +27,38 @@ button.on{background:#f08c00;color:#1a1000}
 .start[hidden]{display:none}
 .start button.alt2{display:block;margin:12px auto 0;background:#3a3a3d;color:#ddd}
 .start button.alt2[hidden]{display:none}
-.screen #flip,.screen #hq{display:none}
+.screen #flip,.screen #hq,.screen #lens{display:none}
 .start p{color:#777;font-size:13px;max-width:320px;margin:18px auto 0}
 .hide-ui .bar,.hide-ui .ctl{opacity:0}
 .msg{position:fixed;left:12px;right:12px;top:30%;z-index:6;background:#f08c00;color:#1a1000;border-radius:4px;padding:18px 16px 14px;text-align:center;box-shadow:0 8px 40px #000a}
 .msg[hidden]{display:none}
 .msg b{display:block;font-size:30px;line-height:1.15;margin-bottom:14px;word-break:break-word}
 .msg button{background:#1a1000;color:#fff;border:0;min-width:110px}
+.rot{position:fixed;inset:0;z-index:4;display:grid;place-items:center;background:#000b;text-align:center;padding:24px}
+.rot[hidden]{display:none}
+.rot .ph{width:46px;height:78px;border:4px solid #f2b632;border-radius:10px;margin:0 auto 22px;animation:rbRot 2.4s ease-in-out infinite}
+@keyframes rbRot{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
+.rot b{display:block;font-size:22px;color:#fff;margin-bottom:8px}
+.rot p{color:#bbb;max-width:320px;margin:0 auto 18px;font-size:14px}
+.rot button{background:#3a3a3d}
+.res{font:600 12px ui-monospace,Menlo,monospace;color:#8f8;padding:4px 6px;border-radius:2px;background:#0008}
+.res.low{color:#f2b632}
+.bar,.ctl{padding-left:calc(12px + env(safe-area-inset-left));padding-right:calc(12px + env(safe-area-inset-right))}
 .msg small{display:block;font-size:12px;letter-spacing:.1em;margin-bottom:6px;opacity:.7}
 </style>
 </head>
 <body>
 <video id="v" playsinline autoplay muted></video>
 <div id="tally" class="tally"></div>
-<div class="bar"><span id="tag" class="tag">CAM</span><span id="st" class="st">Verbinden…</span></div>
+<div class="bar"><span id="tag" class="tag">CAM</span><span id="st" class="st">Verbinden…</span><span id="res" class="res" hidden></span></div>
 <div class="ctl">
   <button id="flip">Draai</button>
+  <button id="lens" hidden>1×</button>
   <button id="mic" class="on">Mic</button>
   <button id="hq" class="on">1080p</button>
   <button id="ui">Verberg</button>
 </div>
+<div id="rot" class="rot" hidden><div><div class="ph"></div><b>Draai je iPhone liggend</b><p>Dan krijgt de regie een breed 16:9-beeld in volle 1080p. Staand wordt het een smal strookje.</p><button id="rotNo">Toch staand filmen</button></div></div>
 <div id="msg" class="msg" hidden><small>REGIE</small><b id="msgText"></b><button data-rep="OK">OK</button> <button data-rep="Probleem">Probleem</button></div>
 <div id="start" class="start"><div>
   <b>REGIEBANK · CAMERA</b>
@@ -75,7 +87,7 @@ button.on{background:#f08c00;color:#1a1000}
   const st = (t) => { $('#st').textContent = t; };
   $('#tag').textContent = `CAM ${slot + 1}`;
   if (!room || !(slot >= 0 && slot < 8)) $('#info').textContent = 'Ongeldige link. Scan de QR-code in de regie opnieuw.';
-  else $('#info').textContent = `Regie ${room}, ingang ${slot + 1}. Bij voorkeur op hetzelfde wifi-netwerk als de iPad.`;
+  else $('#info').textContent = `Regie ${room}, ingang ${slot + 1}. Liefst liggend en op hetzelfde wifi-netwerk (of hotspot) als de regie.`;
 
   async function getScreen() {
     let s;
@@ -87,10 +99,15 @@ button.on{background:#f08c00;color:#1a1000}
   }
   async function getMedia() {
     if (screenMode) return getScreen();
-    const v = { facingMode: facing, width: { ideal: hq ? 1920 : 1280 }, height: { ideal: hq ? 1080 : 720 }, frameRate: { ideal: 30 } };
+    /* altijd liggend 16:9 vragen; iOS draait het beeld zelf mee met de telefoon */
+    const v = { width: { ideal: hq ? 1920 : 1280 }, height: { ideal: hq ? 1080 : 720 }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 30, max: 30 } };
+    const ln = facing === 'environment' && lenses[lensI];
+    if (ln) v.deviceId = { exact: ln.id }; else v.facingMode = facing;
     const s = await navigator.mediaDevices.getUserMedia({ video: v, audio: { echoCancellation: false, noiseSuppression: true } });
     const micOn = $('#mic').classList.contains('on');
     s.getAudioTracks().forEach((t) => { t.enabled = micOn; });
+    const vt = s.getVideoTracks()[0];
+    try { const c = vt.getCapabilities ? vt.getCapabilities() : {}; const a = {}; if (c.focusMode && c.focusMode.includes('continuous')) a.focusMode = 'continuous'; if (c.exposureMode && c.exposureMode.includes('continuous')) a.exposureMode = 'continuous'; if (c.whiteBalanceMode && c.whiteBalanceMode.includes('continuous')) a.whiteBalanceMode = 'continuous'; if (Object.keys(a).length) vt.applyConstraints({ advanced: [a] }).catch(() => {}); } catch (e) {}
     return s;
   }
   async function offer() {
@@ -103,7 +120,7 @@ button.on{background:#f08c00;color:#1a1000}
     try {
       const vs = pc.getSenders().find((s) => s.track && s.track.kind === 'video');
       const p = vs.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
-      p.encodings[0].maxBitrate = hq ? 10e6 : 5e6; p.encodings[0].maxFramerate = 30; p.degradationPreference = 'maintain-resolution';
+      p.encodings[0].maxBitrate = hq ? 12e6 : 5e6; p.encodings[0].scaleResolutionDownBy = 1; p.encodings[0].priority = 'high'; p.encodings[0].networkPriority = 'high'; p.encodings[0].maxFramerate = 30; p.degradationPreference = 'maintain-resolution';
       vs.setParameters(p).catch(() => {});
     } catch (e) {}
     const me = pc;
@@ -155,18 +172,48 @@ button.on{background:#f08c00;color:#1a1000}
   async function begin() {
     if (!room) return;
     try { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = await getMedia(); } catch (e) { $('#info').textContent = screenMode ? 'Scherm delen geweigerd of niet mogelijk in deze browser.' : 'Geen toegang tot camera of microfoon. Sta het toe in de instellingen van je browser.'; return; }
-    $('#v').srcObject = stream; $('#start').hidden = true; keepAwake();
+    $('#v').srcObject = stream; $('#start').hidden = true; keepAwake(); findLenses(); rotChk(); resShow();
     if (sig) { if (allowed) offer(); else hello(); return; }
     sig = RBSignal.connect(room, onMsg, (s) => { if (s === 'online') hello(); else if (s === 'error') st('Geen verbinding met internet'); });
     if (!sig) st('Signaalserver niet bereikbaar');
   }
   async function swapTracks() {
-    const old = stream; stream = await getMedia(); $('#v').srcObject = stream;
+    const old = stream; old.getVideoTracks().forEach((t) => t.stop()); stream = await getMedia(); $('#v').srcObject = stream; resShow();
     if (pc) for (const s of pc.getSenders()) { const t = stream.getTracks().find((x) => x.kind === s.track?.kind); if (t) await s.replaceTrack(t); }
     old.getTracks().forEach((t) => t.stop());
   }
-  $('#flip').addEventListener('click', async () => { facing = facing === 'environment' ? 'user' : 'environment'; $('#v').style.transform = facing === 'user' ? 'scaleX(-1)' : ''; await swapTracks().catch(() => {}); });
+  $('#flip').addEventListener('click', async () => { facing = facing === 'environment' ? 'user' : 'environment'; $('#v').style.transform = facing === 'user' ? 'scaleX(-1)' : ''; $('#lens').hidden = facing !== 'environment' || lenses.length < 2; await swapTracks().catch(() => {}); });
   $('#hq').addEventListener('click', async (e) => { hq = !hq; e.target.textContent = hq ? '1080p' : '720p'; e.target.classList.toggle('on', hq); await swapTracks().catch(() => {}); });
+  /* lenzen achterkant (iPhone met ultragroothoek/tele): 0,5× – 1× – tele */
+  let lenses = [], lensI = -1;
+  async function findLenses() {
+    if (screenMode || lenses.length) return;
+    try {
+      const ds = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput' && /back|achter|rear/i.test(d.label) && !/dual|triple|dubbel|drie/i.test(d.label));
+      const z = (l) => (/ultra/i.test(l) ? 0.5 : /tele/i.test(l) ? 2 : 1);
+      lenses = ds.map((d) => ({ id: d.deviceId, z: z(d.label) })).sort((a, b) => a.z - b.z);
+      const seen = new Set(); lenses = lenses.filter((l) => (seen.has(l.z) ? false : seen.add(l.z)));
+      if (lenses.length > 1) { lensI = lenses.findIndex((l) => l.z === 1); if (lensI < 0) lensI = 0; lensLbl(); $('#lens').hidden = false; }
+      else lenses = [];
+    } catch (e) {}
+  }
+  const lensLbl = () => { const l = lenses[lensI]; $('#lens').textContent = !l ? '1×' : l.z === 0.5 ? '0,5×' : l.z === 1 ? '1×' : 'Tele'; };
+  $('#lens').addEventListener('click', async () => { if (facing !== 'environment' || !lenses.length) return; lensI = (lensI + 1) % lenses.length; lensLbl(); await swapTracks().catch(() => {}); });
+  /* liggend: staand een hint tonen */
+  let rotOk = false;
+  const portrait = () => (window.matchMedia ? matchMedia('(orientation: portrait)').matches : innerHeight > innerWidth);
+  function rotChk() { $('#rot').hidden = !(mobile && !screenMode && stream && !rotOk && portrait()); setTimeout(resShow, 700); }
+  $('#rotNo').addEventListener('click', () => { rotOk = true; rotChk(); });
+  addEventListener('resize', rotChk); addEventListener('orientationchange', rotChk);
+  try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}
+  function resShow() {
+    const t = stream && stream.getVideoTracks()[0]; const e = $('#res'); if (!t) { e.hidden = true; return; }
+    const s = t.getSettings ? t.getSettings() : {}; const w = s.width || $('#v').videoWidth, h = s.height || $('#v').videoHeight;
+    if (!w) { e.hidden = true; return; }
+    const fr = s.frameRate ? ` · ${Math.round(s.frameRate)}` : '';
+    e.textContent = `${w}×${h}${fr}`; e.hidden = false; e.classList.toggle('low', Math.min(w, h) < (hq ? 1080 : 720) || h > w);
+  }
+  $('#v').addEventListener('resize', resShow); $('#v').addEventListener('loadedmetadata', resShow);
   $('#mic').addEventListener('click', (e) => { const on = e.target.classList.toggle('on'); stream?.getAudioTracks().forEach((t) => { t.enabled = on; }); });
   $('#ui').addEventListener('click', () => document.body.classList.add('hide-ui'));
   document.addEventListener('click', (e) => { if (document.body.classList.contains('hide-ui') && e.target.id !== 'ui') document.body.classList.remove('hide-ui'); });
