@@ -2191,6 +2191,30 @@
   }
   /* veertje dat naar beneden dwarrelt */
   function veer(x, px, py, z, r) { x.save(); x.translate(px, py); x.rotate(r); x.scale(z, z); x.fillStyle = '#e9ecf5'; x.beginPath(); x.ellipse(0, 0, 8, 26, 0, 0, 7); x.fill(); x.strokeStyle = '#9aa3bd'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -26); x.lineTo(0, 32); x.stroke(); x.restore(); }
+  /* klein polaroidje rechts op de kaart met een voorproefje van de act-animatie (die als derde komt) */
+  function teaser(x, cw, ch, u, li, S) {
+    const k = u - 4.4, pop = eBack(clamp(k / 0.55, 0, 1)); if (pop <= 0) return;
+    const iw = cw * 0.18, ih = iw * 9 / 16, pad = iw * 0.05, fw = iw + pad * 2, fh = ih + pad * 4.2;
+    const px = cw * 0.865, py = ch * 0.69 + Math.sin(u * 1.6) * 4 * S, rot = 0.07 + Math.sin(u * 1.1) * 0.015 + (1 - clamp(k / 0.55, 0, 1)) * 0.5;
+    x.save(); x.translate(px, py); x.rotate(rot); x.scale(pop, pop);
+    /* schaduw en wit fotokader */
+    x.save(); x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 24 * S; x.shadowOffsetY = 10 * S; x.fillStyle = '#fffdf7'; x.fillRect(-fw / 2, -fh / 2, fw, fh); x.restore();
+    /* het filmpje: de act-animatie zelf, klein en al bewegend */
+    const ix = -iw / 2, iy = -fh / 2 + pad, s2 = ih / 1080, sec = 2.5 + k;
+    x.save(); x.beginPath(); x.rect(ix, iy, iw, ih); x.clip(); x.translate(ix, iy);
+    try { if (li === 3) { ACTA[3](x, iw, ih, sec, s2, false); ACTA[3](x, iw, ih, sec, s2, true); } else ACTA[li](x, iw, ih, sec, s2); } catch (e) { x.fillStyle = '#333'; x.fillRect(0, 0, iw, ih); }
+    /* glans en een rood opname-bolletje */
+    { const g = x.createLinearGradient(0, 0, iw, ih); g.addColorStop(0, 'rgba(255,255,255,.18)'); g.addColorStop(0.45, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, iw, ih); }
+    if ((u % 1.2) < 0.75) { x.fillStyle = '#e53935'; x.beginPath(); x.arc(iw - 16 * S, 16 * S, 7 * S, 0, 7); x.fill(); }
+    x.restore();
+    x.strokeStyle = 'rgba(0,0,0,.12)'; x.lineWidth = 2 * S; x.strokeRect(ix, iy, iw, ih);
+    /* onderschrift, met de hand */
+    x.fillStyle = INK; x.font = `italic 700 ${30 * S}px Georgia, serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(TX('Straks op ’t podium!'), 0, fh / 2 - pad * 1.6, fw - pad * 2);
+    /* plakbandje */
+    x.save(); x.translate(0, -fh / 2); x.rotate(-0.06); x.fillStyle = 'rgba(242,214,140,.85)'; x.fillRect(-iw * 0.18, -12 * S, iw * 0.36, 24 * S); x.restore();
+    x.restore();
+  }
   function kaartInhoud(x, cw, ch, t, u, li, zoom) {
     const S = ch / 1080, th = THEME[li], loc = LOCS[li], sec = t / 1000;
     { const g = x.createLinearGradient(0, 0, 0, ch); g.addColorStop(0, th.sky); g.addColorStop(0.75, '#fffaf0'); g.addColorStop(1, '#fff'); x.fillStyle = g; x.fillRect(0, 0, cw, ch); }
@@ -2255,6 +2279,8 @@
         for (let r2 = 0; r2 < 4; r2++) { x.beginPath(); for (let k = 0; k <= 30; k++) { const qx = cx - r * 3.2 + k * 10 * S, qy = cy - 45 * S + r2 * 30 * S + Math.sin(k * 0.7) * 7 * S; k ? x.lineTo(qx, qy) : x.moveTo(qx, qy); } x.stroke(); }
         x.restore(); }
     }
+    /* teaser van de act-animatie: een polaroidje met de act al bewegend erin, 'straks!' */
+    if (zoom >= 1 && u > 4.4) teaser(x, cw, ch, u, li, S);
     /* confetti na het inzoomen */
     if (zoom > 0.5) { const cols = [th.c, th.a, GOLD, R, '#fff']; for (let i = 0; i < 40; i++) { const fy = ((sec * (60 + rnd(i) * 70) * S + rnd(i + 9) * ch) % (ch + 40 * S)) - 20 * S, fx = rnd(i + 3) * cw + Math.sin(sec * 1.5 + i) * 30 * S;
       x.save(); x.globalAlpha *= 0.8 * clamp((zoom - 0.5) * 2, 0, 1); x.translate(fx, fy); x.rotate(sec * 2 + i); x.fillStyle = cols[i % cols.length]; x.fillRect(-8 * S, -4 * S, 16 * S, 8 * S); x.restore(); } }
