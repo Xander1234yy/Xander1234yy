@@ -69,7 +69,7 @@ const saveApproved = () => { try { localStorage.setItem('regiebank-approved', JS
 const keep = (o, ks) => Object.fromEntries(ks.map((k) => [k, o[k]]));
 function snapshot() {
   return JSON.parse(JSON.stringify({
-    inputs: S.inputs.map((x) => keep(x, ['name', 'type', 'color', 'fit', 'deviceId', 'loop', 'startOnAir', 'mirror', 'mediaId', 'list', 'ptz', 'from', 'q', 'trim'])),
+    inputs: S.inputs.map((x) => keep(x, ['name', 'type', 'color', 'fit', 'deviceId', 'loop', 'startOnAir', 'mirror', 'mediaId', 'list', 'ptz', 'from', 'q', 'trim', 'vc'])),
     pgm: S.pgm, pvw: S.pvw, trans: S.trans, sting: S.sting,
     key: keep(S.key, ['src', 'mode', 'size', 'x', 'y', 'border', 'bcolor', 'kcolor', 'sim', 'smooth', 'spill']),
     ss: S.ss,
@@ -877,7 +877,9 @@ function qrSvg(text) {
 const Z0 = () => ({ z: 1, x: 0.5, y: 0.5 });
 const zoomOf = (i) => live.zoom[i] || Z0();
 function cropOf(i, sw, sh, mirror) {
-  const z = zoomOf(i), vi = S.inputs[i];
+  let z = zoomOf(i); const vi = S.inputs[i];
+  /* virtuele cameraman: zweven = het shot beweegt heel zacht mee, zoals een camera uit de hand */
+  if (vi?.vc?.drift && z.z > 1.05) { const tt = performance.now() / 1000; z = { z: z.z, x: z.x + (Math.sin(tt * 0.55 + i) * 0.7 + Math.sin(tt * 1.3 + i * 3) * 0.3) * 0.009, y: z.y + (Math.sin(tt * 0.41 + i * 2) * 0.7 + Math.sin(tt * 1.1 + i) * 0.3) * 0.006 }; }
   let bx = 0, by = 0, bw = sw, bh = sh;
   if (vi?.type === 'vak') { const q = clamp(vi.q | 0, 0, 3), tr = clamp(+vi.trim || 0, 0, 0.2); bw = sw / 2; bh = sh / 2; bx = (q % 2) * bw; by = (q >> 1) * bh; bx += bw * tr; by += bh * tr; bw *= 1 - 2 * tr; bh *= 1 - 2 * tr; }
   if (z.z <= 1.001) return [bx, by, bw, bh];
@@ -885,9 +887,16 @@ function cropOf(i, sw, sh, mirror) {
   return [bx + clamp(zx * bw - cw / 2, 0, bw - cw), by + clamp(z.y * bh - ch / 2, 0, bh - ch), cw, ch];
 }
 function stepZoom(dt) {
-  const k = 1 - Math.exp(-dt * 4);
+  const k = 1 - Math.exp(-dt * 4), now = performance.now();
   live.zt.forEach((t, i) => {
     if (!t) return;
+    /* virtuele cameraman: vloeiend in een vaste tijd, in 'uitsnede-ruimte' (midden + breedte), zodat zoomen en schuiven natuurlijk voelt */
+    if (t.t0) {
+      const e = eio(clamp((now - t.t0) / t.dur, 0, 1)), f = t.from, w = lerp(1 / f.z, 1 / t.z, e);
+      live.zoom[i] = { z: 1 / w, x: lerp(f.x, t.x, e), y: lerp(f.y, t.y, e) };
+      if (e >= 1) { live.zoom[i] = { z: t.z, x: t.x, y: t.y }; live.zt[i] = null; }
+      return;
+    }
     const c = { ...zoomOf(i) };
     let done = true;
     for (const f of ['z', 'x', 'y']) { c[f] += (t[f] - c[f]) * k; if (Math.abs(t[f] - c[f]) > 0.002) done = false; }
@@ -895,13 +904,146 @@ function stepZoom(dt) {
     if (done) live.zt[i] = null;
   });
 }
-function ptzGo(v) {
+function ptzGo(v, how) {
   const [i, k] = String(v).split(':').map(Number);
   if (!S.inputs[i]) return;
-  if (k < 0) { live.zt[i] = Z0(); return; }
-  const p = S.inputs[i].ptz?.[k];
-  if (p) live.zt[i] = { ...p }; else toast(`Preset ${k + 1} van ingang ${i + 1} is leeg`);
+  const p = k < 0 ? Z0() : S.inputs[i].ptz?.[k];
+  if (!p) { toast(`${k < 4 ? `Shot ${k + 1}` : 'Preset'} van ingang ${i + 1} is leeg`); return; }
+  const c = vcOf(i), mv = how || c.move, tg = { z: Math.max(1, +p.z || 1), x: +p.x, y: +p.y };
+  live.vcCur[i] = k;
+  if (mv === 'cut') { live.zoom[i] = tg; live.zt[i] = null; }
+  else live.zt[i] = { ...tg, from: { ...zoomOf(i) }, t0: performance.now(), dur: clamp(+c.dur || 2, 0.3, 8) * 1000 };
+  sendTally(true);
 }
+
+/* ================= virtuele cameraman: één brede camera, meerdere shots (uitsnedes) ================= */
+const eio = (k) => k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+live.vcCur = {}; live.vcf = {};
+const lerp = (a, b, k) => a + (b - a) * k;
+const VC_NAMES = ['LINKS', 'MIDDEN', 'RECHTS', 'SHOT 4'], VC_COL = ['#42a5f5', '#ffb21a', '#ab47bc', '#26a69a'];
+function vcOf(i) { return Object.assign({ move: 'glide', dur: 2, drift: false, follow: false }, S.inputs[i]?.vc || {}); }
+function vcSet(i, k, v) {
+  const inp = S.inputs[i]; if (!inp) return;
+  const c = vcOf(i);
+  if (k === 'move') c.move = v === 'cut' ? 'cut' : 'glide';
+  else if (k === 'dur') c.dur = clamp(+v || 2, 0.5, 6);
+  else if (k === 'drift') c.drift = !!(v === true || v === '1' || v === 1);
+  else if (k === 'follow') { c.follow = !!(v === true || v === '1' || v === 1); live.vcf[i] = null; }
+  else return;
+  inp.vc = c; save(); sendTally(true); if (!$('#vcEd').hidden && VCE.i === i) vceSide();
+  logEv(`Virtuele camera ${srcName(i)}: ${k === 'move' ? (c.move === 'cut' ? 'direct wisselen' : 'vloeiend bewegen') : k === 'dur' ? `${c.dur} s` : k === 'drift' ? (c.drift ? 'zweven aan' : 'zweven uit') : c.follow ? 'volg de actie aan' : 'volg de actie uit'}`);
+}
+const vcShots = (i) => (S.inputs[i]?.ptz || []).map((p, k) => p ? { k, n: p.n || VC_NAMES[k], ...p } : null).filter(Boolean);
+/* hoe scherp blijft een uitsnede: vergelijk de pixels van de bron met de uitgang */
+function vcQual(i, z) {
+  const el = srcReady(i), sw = el ? (el.videoWidth || el.naturalWidth || 0) / (S.inputs[i]?.type === 'vak' ? 2 : 1) : 0, out = RES[S.res] || 1920;
+  if (!sw) return { t: `${(+z).toFixed(1).replace('.', ',')}×`, c: '#777' };
+  const r = sw / z / out;
+  return r >= 0.95 ? { t: `${(+z).toFixed(1).replace('.', ',')}× · scherp`, c: '#43a047' } : r >= 0.6 ? { t: `${(+z).toFixed(1).replace('.', ',')}× · nog goed`, c: '#f9a825' } : { t: `${(+z).toFixed(1).replace('.', ',')}× · te vaag`, c: '#e53935' };
+}
+/* beweging in het beeld meten (32×18), ook per gebied: voor 'volg de actie' en voor de auto-regie */
+const VCM = { c: document.createElement('canvas'), prev: {}, grid: {}, last: {} };
+VCM.c.width = 32; VCM.c.height = 18; VCM.x = VCM.c.getContext('2d', { willReadFrequently: true });
+function vcMotion(i, now) {
+  if (now - (VCM.last[i] || 0) < 100) return VCM.grid[i] || null;
+  VCM.last[i] = now;
+  const el = srcReady(i); if (!el) return null;
+  try {
+    VCM.x.drawImage(el, 0, 0, 32, 18);
+    const d = VCM.x.getImageData(0, 0, 32, 18).data, p = VCM.prev[i], cur = new Float32Array(576), g = new Float32Array(576);
+    for (let k = 0, j = 0; k < d.length; k += 4, j++) { cur[j] = d[k] * 0.3 + d[k + 1] * 0.59 + d[k + 2] * 0.11; if (p) { const df = Math.abs(cur[j] - p[j]); g[j] = df > 10 ? df : 0; } }
+    VCM.prev[i] = cur; if (S.inputs[i]?.mirror) for (let r = 0; r < 18; r++) g.subarray(r * 32, r * 32 + 32).reverse();
+    VCM.grid[i] = window.__rbVcGrid?.[i] || (p ? g : null); return VCM.grid[i];
+  } catch (e) { return null; }
+}
+/* som van de beweging binnen een uitsnede */
+function vcMotionIn(g, s) { if (!g) return 0; const w = 1 / s.z, x0 = clamp(s.x - w / 2, 0, 1 - w), y0 = clamp(s.y - w / 2, 0, 1 - w); let sum = 0, n = 0;
+  for (let r = Math.floor(y0 * 18); r < Math.ceil((y0 + w) * 18); r++) for (let c = Math.floor(x0 * 32); c < Math.ceil((x0 + w) * 32); c++) { sum += g[r * 32 + c] || 0; n++; } return n ? sum / n : 0; }
+/* volg de actie: het kader loopt rustig achter de beweging aan */
+function vcFollowTick(now) {
+  S.inputs.forEach((inp, i) => {
+    if (!inp?.vc?.follow || live.zt[i]) return;
+    const z = zoomOf(i); if (z.z <= 1.05) return;
+    const g = vcMotion(i, now); if (!g) return;
+    let sx = 0, sy = 0, sw = 0; for (let j = 0; j < 576; j++) if (g[j]) { sx += (j % 32 + 0.5) * g[j]; sy += (Math.floor(j / 32) + 0.5) * g[j]; sw += g[j]; }
+    if (sw < 60) return;
+    const f = live.vcf[i] = live.vcf[i] || { x: z.x, y: z.y }, tx = sx / sw / 32, ty = sy / sw / 18;
+    f.x += (tx - f.x) * 0.05; f.y += (ty - f.y) * 0.03;
+    const w = 1 / z.z, nx = clamp(f.x, w / 2, 1 - w / 2), ny = clamp(f.y - w * 0.08, w / 2, 1 - w / 2);
+    /* dode zone: kleine bewegingen niet volgen, anders wiebelt het */
+    if (Math.abs(nx - z.x) > w * 0.06 || Math.abs(ny - z.y) > w * 0.06) live.zoom[i] = { z: z.z, x: z.x + (nx - z.x) * 0.12, y: z.y + (ny - z.y) * 0.08 };
+  });
+}
+/* kleine beeldjes van elke uitsnede voor de iPad-knoppen */
+const VCT = mk(192, 108), VCTX = VCT.getContext('2d'); let vcThLast = 0;
+function vcThumbs(now) {
+  if (!(live.thumbWant && Date.now() - live.thumbWant < 12000) || now - vcThLast < 1500 || (!live.sig && !live.bc)) return;
+  vcThLast = now; const out = {};
+  S.inputs.forEach((inp, i) => {
+    const sh = vcShots(i); if (sh.length < 1) return; const el = srcReady(i); if (!el) return;
+    const sw = el.videoWidth || el.naturalWidth, shh = el.videoHeight || el.naturalHeight; out[i] = {};
+    for (const s of [{ k: -1, z: 1, x: 0.5, y: 0.5 }, ...sh]) { const bw = sw / s.z, bh = shh / s.z, zx = inp.mirror ? 1 - s.x : s.x;
+      try { VCTX.save(); if (inp.mirror) { VCTX.translate(192, 0); VCTX.scale(-1, 1); } VCTX.drawImage(el, clamp(zx * sw - bw / 2, 0, sw - bw), clamp(s.y * shh - bh / 2, 0, shh - bh), bw, bh, 0, 0, 192, 108); VCTX.restore(); out[i][s.k] = VCT.toDataURL('image/jpeg', 0.5); } catch (e) { /* */ } }
+  });
+  if (!Object.keys(out).length) return;
+  const msg = { type: 'vcth', th: out }; live.sig?.send(msg); try { live.bc?.postMessage(msg); } catch (e) { /* */ } lnBroadcast(JSON.stringify(msg));
+}
+function vcTally() {
+  return S.inputs.map((inp, i) => { const sh = vcShots(i); if (!sh.length) return null; const c = vcOf(i); return { i, nm: inp.name, sh: sh.map((s) => ({ k: s.k, n: s.n })), cur: live.vcCur[i] ?? null, move: c.move, dur: c.dur, drift: c.drift, follow: c.follow, pgm: S.pgm === i, pvw: S.pvw === i }; }).filter(Boolean);
+}
+
+/* ---------- uitsnedes instellen: kader slepen in het beeld van de brede camera ---------- */
+const VCE = { i: -1, sel: 0, drag: null, raf: 0 };
+function vcOpen(i) {
+  VCE.i = i; VCE.sel = Math.max(0, [0, 1, 2, 3].find((k) => !S.inputs[i].ptz?.[k]) ?? 0); VCE.drag = null;
+  $('#vcEdT').textContent = `VIRTUELE CAMERAMAN · ${srcName(i)}`; $('#vcEd').hidden = false; vceSide();
+  cancelAnimationFrame(VCE.raf); const loop = () => { if ($('#vcEd').hidden) return; vceDraw(); VCE.raf = requestAnimationFrame(loop); }; loop();
+}
+function vceRect() { const cv = $('#vcEdC'), r = cv.getBoundingClientRect(); return { cv, r }; }
+function vceDraw() {
+  const i = VCE.i, inp = S.inputs[i], cv = $('#vcEdC'), x = cv.getContext('2d'), W = cv.width, H = cv.height, el = srcReady(i);
+  x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
+  if (el) { const sw = el.videoWidth || el.naturalWidth, sh = el.videoHeight || el.naturalHeight, nh = Math.round(960 * sh / sw); if (nh > 100 && cv.height !== nh) { cv.height = nh; return; } x.save(); if (inp.mirror) { x.translate(W, 0); x.scale(-1, 1); } x.drawImage(el, 0, 0, sw, sh, 0, 0, W, H); x.restore(); }
+  else { x.fillStyle = '#888'; x.font = '600 18px system-ui'; x.textAlign = 'center'; x.fillText(live.src[i]?.status || 'Nog geen beeld van deze ingang', W / 2, H / 2); }
+  const box = (s, col, lbl, dash, th) => { const w = W / s.z, h = H / s.z, bx = clamp(s.x * W - w / 2, 0, W - w), by = clamp(s.y * H - h / 2, 0, H - h); x.strokeStyle = col; x.lineWidth = th || 3; x.setLineDash(dash ? [10, 6] : []); x.strokeRect(bx, by, w, h); x.setLineDash([]);
+    if (lbl) { x.font = '800 13px system-ui'; const tw = x.measureText(lbl).width + 14; x.fillStyle = col; x.fillRect(bx, by, tw, 22); x.fillStyle = '#111'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(lbl, bx + 7, by + 11); } };
+  (inp.ptz || []).forEach((p, k) => { if (p && !(VCE.drag && VCE.sel === k)) box(p, VC_COL[k], p.n || VC_NAMES[k], k !== VCE.sel, k === VCE.sel ? 4 : 2); });
+  if (VCE.drag?.s) box(VCE.drag.s, VC_COL[VCE.sel], (S.inputs[i].ptz?.[VCE.sel]?.n) || VC_NAMES[VCE.sel], false, 4);
+  /* waar de camera nu kijkt */
+  const z = zoomOf(i); if (z.z > 1.01) box(z, '#e53935', 'NU', false, 2);
+}
+function vceSide() {
+  const i = VCE.i, inp = S.inputs[i], c = vcOf(i);
+  $('#vcEdS').innerHTML = [0, 1, 2, 3].map((k) => { const p = inp.ptz?.[k], q = p ? vcQual(i, p.z) : null;
+    return `<div class="vcs ${VCE.sel === k ? 'on' : ''}" data-vcsel="${k}"><i style="background:${VC_COL[k]}"></i><input data-vcn="${k}" maxlength="12" value="${esc(p?.n || VC_NAMES[k])}" aria-label="Naam shot ${k + 1}">${p ? `<em style="background:${q.c}">${q.t}</em><button class="sbtn" data-vcgo="${k}">▶</button><button class="sbtn" data-vcdel="${k}" title="Wissen">✕</button>` : '<span class="note">sleep een kader</span>'}</div>`; }).join('') +
+    `<div class="vcs" data-vcgo="-1"><i style="background:#bdbdbd"></i><b>TOTAAL</b><span class="note">het hele beeld</span><button class="sbtn" data-vcgo="-1">▶</button></div>
+    <div class="row"><label>Beweging</label><button class="sbtn ${c.move === 'cut' ? 'on' : ''}" data-vcset="move:cut">Direct</button><button class="sbtn ${c.move !== 'cut' ? 'on' : ''}" data-vcset="move:glide">Vloeiend</button></div>
+    ${c.move !== 'cut' ? `<div class="row"><label>Duur</label>${[1, 2, 3, 4].map((d) => `<button class="sbtn ${+c.dur === d ? 'on' : ''}" data-vcset="dur:${d}">${d} s</button>`).join('')}</div>` : ''}
+    <div class="row"><button class="sbtn ${c.drift ? 'on' : ''}" data-vcset="drift:${c.drift ? 0 : 1}">🎥 Zweven</button><button class="sbtn ${c.follow ? 'on' : ''}" data-vcset="follow:${c.follow ? 0 : 1}">🏃 Volg de actie</button></div>
+    <p class="note">Kies links een shot en sleep in het beeld een kader. Groen = scherp, oranje = nog goed, rood = te vaag (zet de camera dichterbij of zoom minder ver in). <b>Zweven</b>: het beeld beweegt zacht mee. <b>Volg de actie</b>: het kader loopt vanzelf mee met wie beweegt.</p>`;
+}
+(() => {
+  const ed = $('#vcEd'); if (!ed) return;
+  const pos = (e) => { const { cv, r } = vceRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)]; };
+  $('#vcEdC').addEventListener('pointerdown', (e) => { const [px, py] = pos(e); VCE.drag = { x0: px, y0: py, s: null }; e.target.setPointerCapture?.(e.pointerId); });
+  $('#vcEdC').addEventListener('pointermove', (e) => { const d = VCE.drag; if (!d) return; const [px, py] = pos(e);
+    /* altijd in de verhouding van het beeld: breedte bepaalt de zoom */
+    const w = clamp(Math.max(Math.abs(px - d.x0), Math.abs(py - d.y0)), 0.08, 1), x0 = px < d.x0 ? d.x0 - w : d.x0, y0 = py < d.y0 ? d.y0 - w : d.y0;
+    d.s = { z: 1 / w, x: clamp(x0 + w / 2, w / 2, 1 - w / 2), y: clamp(y0 + w / 2, w / 2, 1 - w / 2) }; });
+  const up = () => { const d = VCE.drag; VCE.drag = null; if (!d?.s || d.s.z < 1.05) return; const inp = S.inputs[VCE.i], k = VCE.sel;
+    inp.ptz[k] = { z: +d.s.z.toFixed(3), x: +d.s.x.toFixed(4), y: +d.s.y.toFixed(4), n: inp.ptz[k]?.n || VC_NAMES[k] }; save(); logEv(`Virtuele camera ${srcName(VCE.i)}: shot ${inp.ptz[k].n} ingesteld`);
+    const nx = [0, 1, 2, 3].find((q) => !inp.ptz[q]); if (nx != null) VCE.sel = nx; vceSide(); sendTally(true); };
+  $('#vcEdC').addEventListener('pointerup', up); $('#vcEdC').addEventListener('pointercancel', () => { VCE.drag = null; });
+  ed.addEventListener('click', (e) => { const b = e.target.closest('[data-vcgo],[data-vcdel],[data-vcset],[data-vcsel],[data-vcclose]'); if (!b || e.target.matches('input')) return; const d = b.dataset, i = VCE.i, inp = S.inputs[i];
+    if (d.vcclose !== undefined) { ed.hidden = true; renderInputs(); return; }
+    if (d.vcgo !== undefined) { ptzGo(`${i}:${d.vcgo}`); return; }
+    if (d.vcdel !== undefined) { inp.ptz[+d.vcdel] = null; VCE.sel = +d.vcdel; save(); vceSide(); sendTally(true); return; }
+    if (d.vcset) { const [k, v] = d.vcset.split(':'); vcSet(i, k, v); vceSide(); return; }
+    if (d.vcsel !== undefined) { VCE.sel = +d.vcsel; vceSide(); } });
+  ed.addEventListener('change', (e) => { const k = e.target.dataset.vcn; if (k === undefined) return; const inp = S.inputs[VCE.i], v = e.target.value.trim().toUpperCase().slice(0, 12) || VC_NAMES[+k];
+    if (inp.ptz[+k]) inp.ptz[+k].n = v; else inp.ptz[+k] = null; save(); sendTally(true); });
+  ed.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); ed.hidden = true; renderInputs(); } });
+})();
 
 /* ================= replay (herhaling met slow-motion) ================= */
 const RW = 960, RH = 540; // replay-geheugen (lichter voor de Mac, scherp genoeg voor herhalingen)
@@ -997,7 +1139,22 @@ function adMotion(now, cams) {
     ADM.m[i] = (ADM.m[i] ?? v) * 0.7 + v * 0.3;
   }
 }
+/* staat er een virtuele camera (met shots) op programma, dan regisseert de act-stand binnen die camera: shot naar shot, vloeiend */
+const ADV = { t: 0, dur: 0, n: 0, low: 0 };
+function vcDirector(now, a, i) {
+  if (S.prog > 0 || S.auto || S.stingRun || live.zt[i]?.t0) { ADV.t = now; return; }
+  const sh = vcShots(i), g = vcMotion(i, now), cur = live.vcCur[i] ?? -1, mv = (k) => k < 0 ? 0.5 : vcMotionIn(g, sh.find((s) => s.k === k));
+  if (!ADV.dur) { ADV.t = now; ADV.dur = (a.hold + Math.random() * a.hold * 0.8) * 1000; }
+  const held = now - ADV.t, others = sh.filter((s) => s.k !== cur).map((s) => [s.k, mv(s.k) + Math.random() * 1.2]).sort((p, q) => q[1] - p[1]);
+  if (cur >= 0 && mv(cur) < 1 && others.length && others[0][1] > 3) ADV.low += 0.1; else ADV.low = 0;
+  const minHold = Math.max(2500, a.hold * 500), maxHold = cur < 0 ? Math.min(ADV.dur, 6000) : ADV.dur;
+  if (!(held >= maxHold || (held >= minHold && ADV.low > 1.5))) return;
+  const want = cur >= 0 && ADV.n % 3 === 2 ? -1 : others.length ? others[0][0] : -1;
+  ADV.n++; ADV.t = now; ADV.dur = (a.hold + Math.random() * a.hold * 0.8) * 1000; ADV.low = 0;
+  if (want !== cur) ptzGo(`${i}:${want}`, a.style === 'cut' ? 'cut' : 'glide');
+}
 function actDirector(now, a) {
+  if (typeof S.pgm === 'number' && vcShots(S.pgm).length >= 2) { vcDirector(now, a, S.pgm); return; }
   const wide = a.wide === '' ? null : +a.wide, cams = a.cams.filter((i) => hasSignal(i)), pool = [...new Set([...cams, ...(wide == null || !hasSignal(wide) ? [] : [wide])])];
   if (pool.length < 2 || !pool.includes(S.pgm) || S.prog > 0 || S.auto || S.stingRun) { ADM.shotT = now; return; }
   adMotion(now, pool);
@@ -2771,7 +2928,7 @@ function inputCard(inp, i) {
     const z = live.zt[i] || zoomOf(i), saving = live.pzSave === i;
     extra += `<div class="row"><label>Zoom</label><input type="range" min="1" max="4" step="0.05" value="${z.z}" data-z="z"><span class="val">${z.z.toFixed(1)}×</span></div>
       ${z.z > 1.01 ? `<div class="row"><label>Positie</label><input type="range" min="0" max="1" step="0.01" value="${z.x}" data-z="x" aria-label="Links-rechts"><input type="range" min="0" max="1" step="0.01" value="${z.y}" data-z="y" aria-label="Boven-onder"></div>` : ''}
-      <div class="row"><label>Presets</label>${[0, 1, 2, 3].map((k) => `<button class="sbtn ${inp.ptz?.[k] ? 'set' : ''}" data-pz="${k}">P${k + 1}</button>`).join('')}<button class="sbtn ${saving ? 'on' : ''}" data-act="pzsave">${saving ? 'Kies vak' : 'Bewaar'}</button><button class="sbtn" data-act="pzreset">Heel</button></div>`;
+      <div class="row"><label>Presets</label>${[0, 1, 2, 3].map((k) => `<button class="sbtn ${inp.ptz?.[k] ? 'set' : ''}" data-pz="${k}">P${k + 1}</button>`).join('')}<button class="sbtn ${saving ? 'on' : ''}" data-act="pzsave">${saving ? 'Kies vak' : 'Bewaar'}</button><button class="sbtn" data-act="pzreset">Heel</button></div>${inp.type !== 'image' ? `<div class="row"><button class="sbtn ${vcShots(i).length ? 'on' : ''}" data-act="vcam">🎥 Virtuele cameraman${vcShots(i).length ? ` (${vcShots(i).length} shots)` : ''}</button></div>` : ''}`;
   }
   if (inp.type === 'remote' && s?.stream) {
     extra += `<div class="row talk">${SAY_QUICK.map((q) => `<button class="sbtn" data-say="${esc(q)}">${esc(q)}</button>`).join('')}</div>
@@ -2891,6 +3048,7 @@ inputList.addEventListener('click', async (e) => {
   const a = b.dataset.act; if (!a) return;
   if (a === 'pzsave') { live.pzSave = live.pzSave === i ? null : i; renderInputs(); return; }
   if (a === 'pzreset') { act('ptz', `${i}:-1`); setTimeout(renderInputs, 50); return; }
+  if (a === 'vcam') { vcOpen(i); return; }
   if (a === 'say') { const f = b.closest('.card').querySelector('[data-f="saytxt"]'); say(i, f.value); f.value = ''; return; }
   if (a === 'pickscreen') { startScreen(i); return; }
   if (a === 'mirror') inp.mirror = !inp.mirror;
@@ -3788,6 +3946,8 @@ function frame2(now) {
   if (S.count.running && countRemain() <= 0) { S.count.running = false; S.count.remain = 0; }
   live.keyFrameDone = false;
   stepZoom(dt);
+  vcFollowTick(now);
+  vcThumbs(now);
   meterTick();
   replayStep(dt);
   autoDirector(now);
@@ -5331,6 +5491,7 @@ function ctlExtra(a, v) {
   if (a === 'rek') { rekDo(String(v)); return true; }
   if (a === 'akkoord') { akkGo(); return true; }
   if (a === 'autodir') { adSet(String(v)); return true; }
+  if (a === 'vcset' && Array.isArray(v)) { vcSet(+v[0], String(v[1]), v[2]); return true; }
   if (a === 'akl') { if (S.zaal.akh) { akkLogo(v === '1' || v === 1); save(); sendTally(true); if (paneOn('keys')) renderKeysPane(); } return true; }
   if (a === 'akk') { S.zaal.akk = v === 'uit' ? 'uit' : ''; save(); sendTally(true); if (paneOn('keys')) renderKeysPane(); return true; }
   if (a === 'doors') { SHOW.doors = clamp(+v | 0, 0, 180); showSave(); showLastHtml = ''; showTick(); return true; }
@@ -5342,7 +5503,7 @@ function ctlTally() {
   const C = checks(), sm = chkSummary(C);
   const aud = [['master', 'Master', S.audio.master, false, false], ['mic', 'Microfoon', S.audio.mic.db, !!S.audio.mic.mute, false, !!S.audio.mic.on]];
   S.inputs.forEach((x, i) => { const c = S.audio.ch[i]; if (live.nodes[i] && c) aud.push([i, `${i + 1} ${x.name}`, c.db, !!c.mute, !!c.afv]); });
-  return { pr: prState(), fe: live.fe ? { id: live.fe.id, label: live.fe.label, from: live.fe.from, left: Math.max(0, Math.ceil((FE_MS - (Date.now() - live.fe.t)) / 1000)) } : null, chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, rek: rekInfo(), ad: { on: !!S.autodir.on, mode: S.autodir.mode || 'praat', cams: S.autodir.cams, wide: S.autodir.wide }, al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
+  return { pr: prState(), fe: live.fe ? { id: live.fe.id, label: live.fe.label, from: live.fe.from, left: Math.max(0, Math.ceil((FE_MS - (Date.now() - live.fe.t)) / 1000)) } : null, chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, rek: rekInfo(), ad: { on: !!S.autodir.on, mode: S.autodir.mode || 'praat', cams: S.autodir.cams, wide: S.autodir.wide }, vc: vcTally(), al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
 }
 
 /* ================= code op de regie en de iPad ================= */

@@ -153,6 +153,11 @@
       <div id="dbEdList" class="dbed-list"></div>
       <div class="row"><button class="sbtn" data-dbe="add">＋ Punt aan het eind</button><button class="sbtn" data-dbe="std">Terug naar het standaard-draaiboek</button><span style="flex:1"></span><button class="sbtn on" data-dbe="close">Klaar</button></div></div>
   </div>
+  <div id="vcEd" class="ask" role="dialog" aria-labelledby="vcEdT" hidden>
+    <div class="ask-card dbed-card vced-card"><div class="chk-head"><b id="vcEdT">VIRTUELE CAMERAMAN</b><span style="flex:1"></span><button class="sbtn" data-vcclose>Sluiten</button></div>
+      <div class="vced"><div class="vced-l"><canvas id="vcEdC" width="960" height="540"></canvas><p class="note">Sleep een kader in het beeld: dat wordt het gekozen shot. Rood kader = waar de camera nu kijkt.</p></div><div id="vcEdS" class="vced-s"></div></div>
+    </div>
+  </div>
   <div id="txEd" class="ask" role="dialog" aria-labelledby="txEdT0" hidden>
     <div class="ask-card dbed-card txed-card"><div class="chk-head"><b id="txEdT0">ALLE TEKSTEN AANPASSEN</b><span class="note" id="txEdN"></span><span style="flex:1"></span><input id="txEdQ" placeholder="🔍 Zoek een tekst…" autocomplete="off"></div>
       <p class="note">Kies links een animatie en typ rechts de nieuwe tekst. Het voorbeeld en de zaal-tv passen meteen aan. Leeg = die tekst weg. TERUG = weer de oorspronkelijke tekst. Teksten in het logo zelf (Vastelaovend blif van ôs) zitten in het plaatje en kun je hier niet aanpassen.</p>
