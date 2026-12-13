@@ -86,6 +86,8 @@
     hoof: (t, v = 0.25) => { tone(t, 420, 0.05, { vol: v, f2: 260 }); noise(t, 0.03, { vol: v * 0.5, f: 1500, q: 2 }); },
     tuba: (t, m, v = 0.22) => tone(t, mtof(m), 0.28, { type: 'sawtooth', vol: v, a: 0.02, filt: [300, 700] }),
   };
+  /* duif: roekoe */
+  const coo = (t, v) => { tone(t, 540, 0.2, { type: 'triangle', vol: v, f2: 440, a: 0.03 }); tone(t + 0.24, 480, 0.36, { type: 'triangle', vol: v, f2: 320, a: 0.04 }); tone(t + 0.24, 960, 0.3, { type: 'sine', vol: v * 0.15, f2: 640, a: 0.04 }); };
   const JINGLE = [[0, 67, 0.14], [0.15, 72, 0.14], [0.3, 76, 0.14], [0.45, 79, 0.5]];
   const TATA = [[0, 72, 0.12], [0.13, 72, 0.12], [0.26, 72, 0.12], [0.4, 77, 0.55]];
 
@@ -109,7 +111,7 @@
       P(1.3, (t) => S.crash(t, 0.2));
       for (let i = 0; i < 24; i++) { const tf = 0.3 + i * 0.27 + R(i) * 0.15; if (tf > 3 && R(i + 50) > 0.45) continue; P(tf, (t) => S.shutter(t, 0.22)); }
     },
-    kaart: (P, st) => {
+    kaart: (P, st, R, E) => {
       const n = Math.max(3, Math.min(12, String((window.ZaalAnim && window.ZaalAnim.LOCS[st.loc | 0] || {}).n || 'BAEK').length));
       P(0, (t) => S.whoosh(t, 1.0, 0.22)); P(0.9, (t) => S.thud(t, 0.25));
       for (let i = 0; i < n; i++) P(1.12 + i * 0.08, (t) => { S.pop(t, 380 + i * 60, 0.22); S.marimba(t, 72 + [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26][i], 0.08); });
@@ -117,6 +119,12 @@
       P(2.7, (t) => S.whoosh(t, 0.9, 0.25)); P(3.5, (t) => { S.kick(t, 0.7); S.crash(t, 0.22); S.popper(t, 0.3); });
       P(3.62, (t) => S.fanfare(t, [[0, 67, 0.12], [0.13, 72, 0.12], [0.26, 76, 0.12], [0.39, 79, 0.5]], 0.14));
       P(4.4, (t) => S.sparkle(t, 0.12)); P(7.3, (t) => S.sparkle(t, 0.1));
+      /* postduif: fladderen, roekoe, en BAM bij de stempel */
+      E(0.09, 0, (t) => noise(t, 0.05, { vol: 0.07, f: 1100, f2: 500, q: 0.9 }), 0, 2.6);
+      P(0.25, (t) => coo(t, 0.16)); P(1.2, (t) => S.whoosh(t, 0.5, 0.12));
+      P(1.78, (t) => { tone(t, 180, 0.35, { type: 'square', vol: 0.06, f2: 520 }); S.pop(t + 0.02, 300, 0.25); });
+      E(14, 9.6, (t) => coo(t, 0.14), 9);
+      E(14, 5.5, (t) => { for (let i = 0; i < 6; i++) S.tick(t + i * 0.33, 0.05, 1600); }, 5.5);
     },
     live: (P) => {
       P(0, (t) => S.whoosh(t, 0.7, 0.22)); P(0.5, (t) => S.fanfare(t, [[0, 74, 0.1], [0.11, 79, 0.1], [0.22, 83, 0.35]], 0.12));
