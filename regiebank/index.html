@@ -153,6 +153,12 @@
       <div id="dbEdList" class="dbed-list"></div>
       <div class="row"><button class="sbtn" data-dbe="add">＋ Punt aan het eind</button><button class="sbtn" data-dbe="std">Terug naar het standaard-draaiboek</button><span style="flex:1"></span><button class="sbtn on" data-dbe="close">Klaar</button></div></div>
   </div>
+  <div id="txEd" class="ask" role="dialog" aria-labelledby="txEdT0" hidden>
+    <div class="ask-card dbed-card txed-card"><div class="chk-head"><b id="txEdT0">ALLE TEKSTEN AANPASSEN</b><span class="note" id="txEdN"></span><span style="flex:1"></span><input id="txEdQ" placeholder="🔍 Zoek een tekst…" autocomplete="off"></div>
+      <p class="note">Kies links een animatie en typ rechts de nieuwe tekst. Het voorbeeld en de zaal-tv passen meteen aan. Leeg = die tekst weg. TERUG = weer de oorspronkelijke tekst. Teksten in het logo zelf (Vastelaovend blif van ôs) zitten in het plaatje en kun je hier niet aanpassen.</p>
+      <div class="txed"><div id="txEdS" class="txed-s"></div><div class="txed-r"><div class="txed-p"><canvas id="txEdC" width="480" height="270"></canvas><div><b id="txEdT"></b><button class="sbtn" data-txa="play">↻ Opnieuw afspelen</button><button class="sbtn" data-txa="live">▶ Nu op de zaal-tv</button><button class="sbtn" data-txa="reset">Alles van deze animatie terug</button></div></div><div id="txEdL" class="txed-l"></div></div></div>
+      <div class="row"><span style="flex:1"></span><button class="sbtn on" data-txa="close">Klaar</button></div></div>
+  </div>
   <div id="wiz" class="ask" role="dialog" aria-labelledby="wizT" hidden>
     <div class="ask-card wiz-card"><div class="chk-head"><b id="wizT">AANSLUIT-HULP</b><span class="note">stap voor stap alles aansluiten</span></div>
       <div class="wiz-body"><ol id="wizSteps" class="wiz-steps"></ol><div id="wizNow" class="wiz-now"></div></div>

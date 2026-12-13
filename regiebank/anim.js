@@ -55,6 +55,16 @@
     const L = d * 0.86 / 0.4405; for (const k of ['ring', 'map']) part(x, k, cx - 0.486 * L, cy - 0.3947 * L, L);
   }
   function font(px) { return `${px}px ${SLAB}`; }
+  /* eigen teksten: elke tekst op de zaal-tv kan vervangen worden (st.txo = { 'origineel': 'nieuw' }). We vangen het tekenen van tekst af, zodat het voor alle animaties werkt. */
+  let TXO = {}, SEEN = null;
+  const TXK = (v) => typeof v === 'string' && /[A-Za-zÀ-ÿ].*[A-Za-zÀ-ÿ]/.test(v);
+  function TX(v) { if (!TXK(v)) return v; if (SEEN) SEEN.add(v); const o = TXO[v]; return typeof o === 'string' ? o : v; }
+  function txHook(x) {
+    if (!x || x.__tx) return; const P = Object.getPrototypeOf(x); if (!P || !P.fillText) return; x.__tx = 1;
+    x.fillText = function (v, ...a) { return P.fillText.call(this, TX(v), ...a); };
+    x.strokeText = function (v, ...a) { return P.strokeText.call(this, TX(v), ...a); };
+    x.measureText = function (v) { const q = SEEN; SEEN = null; try { return P.measureText.call(this, TX(v)); } finally { SEEN = q; } };
+  }
   /** dikke slab-letters met diepte, zoals in het logo */
   function slab(x, txt, cx, cy, size, col, o = {}) {
     x.save(); x.translate(cx, cy); if (o.r) x.rotate(o.r); if (o.s) x.scale(o.s, o.s);
@@ -993,6 +1003,7 @@
   /* titel: letters vallen één voor één, eerst groot in het midden, dan naar boven; daarna glimt er licht overheen */
   let titleCv = null;
   function actTitle(x, w, h, u, sec, txt, col, dc, s) {
+    txt = TX(txt);
     if (!titleCv) titleCv = document.createElement('canvas');
     const size = 150 * s, c = titleCv; if (c.width !== w || c.height !== Math.round(size * 2.2)) { c.width = w; c.height = Math.round(size * 2.2); }
     const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
@@ -2137,7 +2148,7 @@
     const ga = eOut(seg(u, 0.8, 1.4));
     if (ga > 0) { x.save(); x.globalAlpha *= ga; x.fillStyle = th.c; x.font = `italic 600 ${64 * S}px Georgia, serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText('Groete vanoet', cw / 2, ch * 0.2 + (1 - ga) * 20 * S); x.restore(); }
     /* plaatsnaam: letter voor letter */
-    const N = loc.n.toUpperCase(), base = ch * 0.4;
+    const N = TX(loc.n.toUpperCase()), base = ch * 0.4;
     let F = 250 * S; x.save(); x.font = font(F); x.textBaseline = 'alphabetic'; x.lineJoin = 'round';
     { const w0 = x.measureText(N).width + (N.length - 1) * 6 * S + F * 0.14; if (w0 > cw * 0.86) { F *= cw * 0.86 / w0; x.font = font(F); } }
     const ws = [...N].map((c) => x.measureText(c).width), tot = ws.reduce((a, b) => a + b, 0) + (N.length - 1) * 6 * S;
@@ -2321,6 +2332,7 @@
   /** teken de huidige scène (met overvloeier van de vorige) */
   function draw(x, w, h, t, st) {
     st = st || {};
+    TXO = st.txo && typeof st.txo === 'object' ? st.txo : {}; txHook(x);
     if (st.scene !== 'intro' && st.prev !== 'intro') stopIntro();
     else if (st.scene !== 'intro' && (t - (st.t0 || 0)) > 450) stopIntro();
     if (st.scene !== 'ident' && !(st.prev === 'ident' && (t - (st.t0 || 0)) < 450)) stopIdent();
@@ -2379,5 +2391,19 @@
   function ZTR_OF(st, sc) { const m = String(st.ztr || '').split(';').map((p) => p.split(':')).find((p) => p[0] === sc); return m && ZTR.some((z) => z[0] === m[1]) ? m[1] : 'fade'; }
   /* voor de geluiden (sfx.js): dezelfde animatietijd als het beeld, ook bij de prins in eigen tempo */
   const uOf = (st, t) => { const u = (t - (st.t0 || 0) - (bumpOf(st) ? BD : 0)) / 1000; return st.scene === 'prins' && st.pman && Array.isArray(st.ptap) ? manU(st.ptap, t, u) : u; };
-  window.ZaalAnim = { draw, SCENES, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, bumpOf, BUMP_DELAY: BD, logoMark };
+  /* alle teksten van een animatie verzamelen (voor de tekst-editor): de animatie onzichtbaar op een paar momenten tekenen */
+  let txCv = null;
+  function texts(k, st) {
+    if (!SC[k] || k === 'intro' || k === 'ident') return [];
+    if (!txCv) { txCv = document.createElement('canvas'); txCv.width = 640; txCv.height = 360; }
+    const x = txCv.getContext('2d'); txHook(x); const now = Date.now(), set = new Set(), keep = TXO; TXO = {};
+    for (const sec of [0.6, 1.2, 2, 3, 4.5, 6, 8, 11, 15, 20, 26]) {
+      SEEN = set; x.save();
+      try { const s2 = { ...st, scene: k, prev: '', t0: now - sec * 1000, tx: null }; SC[k](x, 640, 360, now, s2, sec); } catch (e) { /* */ }
+      x.restore(); SEEN = null;
+    }
+    TXO = keep; return [...set];
+  }
+  function preview(x, w, h, t, st) { TXO = st.txo && typeof st.txo === 'object' ? st.txo : {}; txHook(x); x.save(); scene(x, w, h, t, st, st.scene, st.t0 || 0); x.restore(); }
+  window.ZaalAnim = { texts, preview, draw, SCENES, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, bumpOf, BUMP_DELAY: BD, logoMark };
 })();

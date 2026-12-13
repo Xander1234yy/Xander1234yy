@@ -75,13 +75,14 @@ function snapshot() {
     ss: S.ss,
     dsk1: keep(S.dsk1, ['name', 'sub', 'accent', 'pos', 'people', 'cur', 'cur2']), dsk2: keep(S.dsk2, ['corner', 'size', 'opacity', 'mediaId']),
     ticker: keep(S.ticker, ['text', 'speed', 'bg']), pres: keep(S.pres, ['mode', 'idx', 'name', 'src']),
-    count: keep(S.count, ['label', 'mins']), brb: keep(S.brb, ['title', 'sub', 'bg']), zaal: { ...keep(S.zaal, ZAAL_KEYS), acts: S.zaal.acts || {} },
+    count: keep(S.count, ['label', 'mins']), brb: keep(S.brb, ['title', 'sub', 'bg']), zaal: { ...keep(S.zaal, ZAAL_KEYS), acts: S.zaal.acts || {}, txo: S.zaal.txo || {} },
     onAir: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
     audio: { master: S.audio.master, monitor: S.audio.monitor, limiter: S.audio.limiter, mic: { ...S.audio.mic, on: false }, ch: S.audio.ch },
   }));
 }
 function assignSnap(d) {
   ['trans', 'sting', 'key', 'ss', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'].forEach((k) => { if (d[k]) Object.assign(S[k], d[k]); });
+  if (!S.zaal.txo || typeof S.zaal.txo !== 'object' || Array.isArray(S.zaal.txo)) S.zaal.txo = {};
   if (!S.zaal.acts || typeof S.zaal.acts !== 'object') S.zaal.acts = S.zaal.act ? { [S.zaal.loc | 0]: S.zaal.act } : {};
   if (d.audio) {
     S.audio.master = d.audio.master ?? 0; S.audio.monitor = d.audio.monitor ?? true; S.audio.limiter = d.audio.limiter ?? true;
@@ -3102,6 +3103,7 @@ function zaalCard() {
     ${edBlock}
     <div class="row"><button class="sbtn" data-zgo>↻ Opnieuw</button><button class="sbtn" data-zwin>Zaal-tv venster</button><button class="sbtn ${z.oefen ? 'red on' : ''}" data-zoefen>${z.oefen ? '● Oefenmodus aan' : 'Oefenmodus'}</button></div>
     ${(() => { const sc = window.RegieSfx?.cfg || { on: true, vol: 0.8 }; return `<div class="row sfxrow"><label><input type="checkbox" data-sfxon ${sc.on ? 'checked' : ''}> 🔊 Geluid bij animaties</label><label class="sfxvol">volume <input type="range" min="0" max="100" value="${Math.round(sc.vol * 100)}" data-sfxvol><output>${Math.round(sc.vol * 100)}%</output></label><button class="sbtn" data-sfxtest>Test</button></div>`; })()}
+    <div class="row"><button class="sbtn on" data-txed="${esc(z.scene)}" title="Elke tekst in elke animatie zelf aanpassen">✏️ Alle teksten aanpassen${Object.keys(S.zaal.txo || {}).length ? ` (${Object.keys(S.zaal.txo).length} eigen)` : ''}</button></div>
     <details class="ztrbox"${live.ztrOpen ? ' open' : ''}><summary>Overgangen per animatie</summary>
       <div class="ztrlist">${A.SCENES.map(([k, n]) => `<label><span>${esc(n)}</span><select data-ztr="${k}">${A.ZTR.map(([v, l]) => `<option value="${v}" ${A.ZTR_OF(z, k) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>
       <p class="note">Hoe elke animatie in beeld komt. <b>Overvloeien</b> = zacht (standaard), <b>Witte flits</b> = knal, <b>Confetti-veeg</b> = schuine veeg met confetti, <b>Bumper</b> = 2 tellen logo-filmpje met whoosh ertussen (handig tussen acts en intermezzo's), <b>Direct</b> = meteen.</p></details>
@@ -4312,6 +4314,65 @@ function renderDbEd() {
     <select data-dbf="loc" aria-label="Plaats" ${ZLOC_Z.includes(x.z) ? '' : 'disabled'}><option value="-1">${ZLOC_Z.includes(x.z) ? '— plaats —' : '(geen plaats)'}</option>${ZLOCS.map((n, k) => `<option value="${k}" ${x.loc === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <span class="btns"><button data-dbe="up" title="Omhoog" ${i ? '' : 'disabled'}>↑</button><button data-dbe="down" title="Omlaag" ${i < DRAAIBOEK.length - 1 ? '' : 'disabled'}>↓</button><button data-dbe="ins" title="Nieuw punt hieronder">＋</button><button class="x" data-dbe="del" title="Weghalen">✕</button></span></div>`).join('');
 }
+/* ===== tekst-editor: elke tekst op de zaal-tv zelf aanpassen ===== */
+const TXED = { k: '', q: '', cache: {}, raf: 0, t0: 0 };
+function txList(k) {
+  if (!TXED.cache[k]) { const set = new Set(), locs = ['kaart', 'live', 'act'].includes(k) ? [0, 1, 2, 3, 4] : [S.zaal.loc | 0];
+    for (const l of locs) for (const t of (window.ZaalAnim?.texts?.(k, { ...S.zaal, loc: l, act: (S.zaal.acts || {})[l] || '', txo: {} }) || [])) set.add(t);
+    TXED.cache[k] = [...set]; }
+  return TXED.cache[k];
+}
+function txScenes() { return (window.ZaalAnim?.SCENES || []).filter(([k]) => !zIsHidden(k) && k !== 'intro' && k !== 'ident'); }
+function txCnt(k) { const O = S.zaal.txo || {}, L = TXED.cache[k]; return L ? L.filter((t) => O[t] != null).length : 0; }
+function txHit(k, q) { const O = S.zaal.txo || {}, L = TXED.cache[k]; return !q || (L ? L.some((t) => t.toLowerCase().includes(q) || String(O[t] ?? '').toLowerCase().includes(q)) : true); }
+function renderTxS() {
+  const O = S.zaal.txo || {}, q = TXED.q.trim().toLowerCase(), n = Object.keys(O).length;
+  $('#txEdN').textContent = `${n} tekst${n === 1 ? '' : 'en'} aangepast`;
+  const el = $('#txEdS'), hh = txScenes().map(([k, nm]) => `<button class="txs ${k === TXED.k ? 'on' : ''} ${txHit(k, q) ? '' : 'dim'}" data-txk="${k}"><img src="thumbs/${k}.jpg" alt=""><span>${esc(nm)}</span>${txCnt(k) ? `<em>${txCnt(k)}</em>` : ''}</button>`).join(''); if (el.__h !== hh) { el.innerHTML = hh; el.__h = hh; }
+}
+function renderTxEd() {
+  const O = S.zaal.txo || {}, q = TXED.q.trim().toLowerCase(), sc = txScenes();
+  if (!sc.some(([k]) => k === TXED.k)) TXED.k = sc[0]?.[0] || '';
+  const L = txList(TXED.k), rows = L.filter((t) => !q || t.toLowerCase().includes(q) || String(O[t] ?? '').toLowerCase().includes(q));
+  renderTxS(); $('#txEdT').textContent = zName(TXED.k);
+  $('#txEdL').innerHTML = rows.length ? rows.map((t) => `<label class="txr ${O[t] != null ? 'chg' : ''}"><small>${esc(t)}</small><input data-txo="${esc(t)}" value="${esc(O[t] ?? t)}" spellcheck="false"><button class="sbtn" data-txr="${esc(t)}" title="Terug naar de oorspronkelijke tekst" ${O[t] == null ? "disabled" : ""}>TERUG</button></label>`).join('')
+    : `<p class="note">${L.length ? 'Geen tekst gevonden met deze zoekterm.' : 'Deze animatie heeft geen eigen tekst (of de tekst zit in het logo-plaatje).'}</p>`;
+}
+/* de teksten van de andere animaties rustig op de achtergrond verzamelen (voor de tellers en het zoeken) */
+function txFill() { if ($('#txEd').hidden) return; const k = txScenes().map(([q]) => q).find((q) => !TXED.cache[q]); if (!k) return; txList(k); renderTxS(); setTimeout(txFill, 40); }
+function txPrev() {
+  const c = $('#txEdC'); if (!c || $('#txEd').hidden) { TXED.raf = 0; return; }
+  const now = Date.now(), d = Math.max(4, (zDurOf(TXED.k) > 0 ? zDurOf(TXED.k) : 8) + 3) * 1000; if (!TXED.t0 || now - TXED.t0 > d) TXED.t0 = now;
+  try { window.ZaalAnim?.preview?.(c.getContext('2d'), c.width, c.height, now, { ...S.zaal, scene: TXED.k, prev: '', t0: TXED.t0, tx: null }); } catch (e) { /* */ }
+  TXED.raf = requestAnimationFrame(txPrev);
+}
+function openTxEd(on, k) {
+  $('#txEd').hidden = !on; if (!on) return;
+  TXED.cache = {}; if (k) TXED.k = k; TXED.t0 = 0; renderTxEd(); setTimeout(txFill, 200); if (!TXED.raf) TXED.raf = requestAnimationFrame(txPrev);
+}
+function txSet(t, v) {
+  const O = { ...(S.zaal.txo || {}) }; v = String(v ?? '').slice(0, 300);
+  if (v === t) delete O[t]; else O[t] = v;
+  S.zaal.txo = O; save(); sendTally(true);
+}
+$('#txEd').addEventListener('input', (e) => {
+  if (e.target.id === 'txEdQ') { TXED.q = e.target.value; renderTxEd(); return; }
+  const t = e.target.dataset?.txo; if (t == null) return; txSet(t, e.target.value);
+  const r = e.target.closest('.txr'); r.classList.toggle('chg', e.target.value !== t); r.querySelector('[data-txr]').disabled = e.target.value === t;
+  renderTxS();
+});
+$('#txEd').addEventListener('change', (e) => { if (e.target.dataset?.txo != null) logEv(`Zaal-tv: tekst aangepast in ${zName(TXED.k)}`); });
+$('#txEd').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.txk) { TXED.k = b.dataset.txk; TXED.t0 = 0; renderTxEd(); $('#txEdL').scrollTop = 0; return; }
+  if (b.dataset.txr != null) { txSet(b.dataset.txr, b.dataset.txr); renderTxEd(); return; }
+  if (b.dataset.txa === 'close') { openTxEd(false); if (paneOn('keys')) renderKeysPane(); return; }
+  if (b.dataset.txa === 'play') { TXED.t0 = 0; return; }
+  if (b.dataset.txa === 'live') { openTxEd(false); zaalGo(TXED.k); save(); sendTally(true); return; }
+  if (b.dataset.txa === 'reset') { const L = txList(TXED.k), O = { ...(S.zaal.txo || {}) }; if (!L.some((t) => O[t] != null) || !confirm(`Alle teksten van ${zName(TXED.k)} terugzetten?`)) return; L.forEach((t) => delete O[t]); S.zaal.txo = O; save(); sendTally(true); renderTxEd(); return; }
+});
+keyForm.addEventListener('click', (e) => { const b = e.target.closest('[data-txed]'); if (b) openTxEd(true, b.dataset.txed); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#txEd').hidden) { e.preventDefault(); e.stopImmediatePropagation(); openTxEd(false); } }, true);
 function openDbEd(on) { $('#dbEd').hidden = !on; if (on) { renderDbEd(); setTimeout(() => $('#dbEdList .dbed-row.on')?.scrollIntoView({ block: 'center' }), 50); } }
 $('#dbEd').addEventListener('change', (e) => {
   const f = e.target.dataset.dbf, row = e.target.closest('[data-dbr]'); if (!f || !row) return;
@@ -4862,6 +4923,7 @@ function srcItems() {
   add('Regie', 'Startcontrole (CHECK)', () => openChk(true));
   add('Regie', 'Aansluit-hulp (stap voor stap aansluiten)', () => openWiz(true));
   add('Regie', 'Draaiboek aanpassen', () => openDbEd(true));
+  add('Zaal-tv', 'Alle teksten aanpassen', () => openTxEd(true, S.zaal.scene));
   add('Regie', 'Tv-venster openen', () => openWin());
   add('Regie', 'Testbeeld + piep', () => testCard(!live.test));
   add('Regie', 'Donkere regiestand', () => setDark(!document.body.classList.contains('dark')));
