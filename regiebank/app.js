@@ -54,7 +54,7 @@ const S = {
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
-const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide'];
+const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide', 'zhand'];
 const zLen = (k) => (k === 'credits' ? 3000 : k === 'ztr' || k === 'znext' ? 800 : k === 'zhide' ? 400 : k === 'wmsg' ? 300 : 120);
 const live = { tvs: {}, zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
 let room = '';
@@ -811,6 +811,7 @@ function handleCtl(m) {
   else if (a === 'set') remoteSet(m.k, v);
   else if (a === 'zaal' && typeof v === 'string') { zaalGo(v); }
   else if (a === 'ptap') pTap(+v < 0 ? -1 : 1);
+  else if (a === 'zverder') zVerder();
   else if (a === 'db') { if (v === 'go') dbVolgende(); else if (v === 'next') dbGo(DB_.idx + 1); else if (v === 'prev') dbGo(DB_.idx - 1); else if (v === 'mic') dbListen(!(DB_.listen && live.sr)); else if (v === 'probe') probeer(); else if (v === 'oefa' || v === 'oefa30') oefAvond(v === 'oefa30' ? 30 : 12); else if (v === 'oefp') oefPause(); else if (v === 'probeinf') probeer(true); else if (v === 'follow') { DB_.follow = !DB_.follow; dbSave(); sendTally(true); } else if (typeof v === 'number') dbGo(v, 'force'); }
   else if (a === 'zaalset' && Array.isArray(v) && zTextKey(v[0])) { zaalText(v[0], v[1]); if (paneOn('keys')) renderKeysPane(); }
   else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene' && v[0] !== 'zhide') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : v[0] === 'callIn' ? clamp(+v[1] | 0, 0, N) : String(v[1] ?? '').slice(0, zLen(v[0])); if (v[0] === 'loc') zActSync(); else if (v[0] === 'act') zActStore(); if (paneOn('keys')) renderKeysPane(); save(); }
@@ -839,7 +840,7 @@ function sendTally(force) {
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(curP() * 100) / 100, pt: !!live.pt, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
-    zn: ZN, zaal: { ...zDurTally(), scene: S.zaal.scene, oefen: !!S.zaal.oefen, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length },
+    zn: ZN, zaal: { ...zDurTally(), act: String(S.zaal.act || window.ZaalAnim?.LOCS?.[S.zaal.loc | 0]?.act || '').slice(0, 60), scene: S.zaal.scene, oefen: !!S.zaal.oefen, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length },
     vids: S.inputs.map((x, i) => {
       if (x.type !== 'video' && x.type !== 'playlist') return null;
       const el = live.src[i]?.el, d = el && isFinite(el.duration) ? el.duration : 0;
@@ -1598,16 +1599,25 @@ function zNextOf(k) {
   const [, next, sec] = p.split(':'); if (!next) return null;
   return { next, sec: sec === '' || sec == null ? null : +sec };
 }
+/* ansichtkaart → Live vanoet → act: standaard tik je zelf door (VOLGENDE/VERDER), met dezelfde vloeiende overgang. 'auto' = vanzelf na de ingestelde tijd. Tijdens de oefenavond loopt het vanzelf. */
+const zHandOf = (k) => (k === 'kaart' || k === 'live') && S.zaal.zhand !== 'auto' && !live.oefa;
+function zVerder() {
+  const z = S.zaal, r = zNextOf(z.scene); if (!r || !zHandOf(z.scene) || zIsHidden(r.next) || !window.ZaalAnim?.SCENES.some(([q]) => q === r.next)) return false;
+  if (live.pauze) { pauzeWarn(); return true; }
+  const from = z.scene; live.znDone = z.t0; zaalGo(r.next);
+  logEv(`Zaal-tv: zelf verder van ${(window.ZaalAnim.SCENES.find(([q]) => q === from) || [, from])[1]} naar ${(window.ZaalAnim.SCENES.find(([q]) => q === r.next) || [, r.next])[1]}`);
+  save(); sendTally(true); return true;
+}
 /* hoe lang een animatie duurt (seconden), voor de knoppen op de iPad */
 const zDurOf = (k) => { const s0 = zSecRaw(k); return k === 'elfelf' && s0 == null ? -1 : k === 'prins' && S.zaal.pman ? -2 : +(s0 != null ? s0 : ZNEXT_DEF[k] ?? 0) || 0; };
 function zDurTally() {
   const z = S.zaal, zd = {}; for (const k of Object.keys(ZNEXT_DEF)) zd[k] = zDurOf(k);
   const r = zNextOf(z.scene), bd = window.ZaalAnim?.bumpOf?.(z) ? window.ZaalAnim.BUMP_DELAY : 0;
-  return { zd, zage: z.t0 ? Math.max(0, (Date.now() - z.t0 - bd) / 1000) : 0, zauto: r && !zIsHidden(r.next) ? r.next : '', ztgt: z.tgt || '14:11' };
+  return { zd, zage: z.t0 ? Math.max(0, (Date.now() - z.t0 - bd) / 1000) : 0, zauto: r && !zIsHidden(r.next) ? r.next : '', zhand: S.zaal.zhand !== 'auto', zwait: r && zHandOf(z.scene) && !zIsHidden(r.next) ? r.next : '', ztgt: z.tgt || '14:11' };
 }
 function zNextTick() {
   const z = S.zaal, r = zNextOf(z.scene); if (!r || !z.t0 || live.pauze || live.znDone === z.t0) return;
-  if (!window.ZaalAnim?.SCENES.some(([q]) => q === r.next) || zIsHidden(r.next)) return;
+  if (!window.ZaalAnim?.SCENES.some(([q]) => q === r.next) || zIsHidden(r.next) || zHandOf(z.scene)) return;
   let sec = r.sec ?? ZNEXT_DEF[z.scene] ?? 6, el;
   const now = Date.now();
   if (z.scene === 'elfelf') { const [hh, mm] = String(z.tgt || '14:11').split(/[:.]/).map((n) => +n || 0), tg = new Date(now); tg.setHours(hh, mm, 0, 0); el = (now - tg.getTime()) / 1000; if (r.sec == null) sec = 4; }
@@ -3095,6 +3105,7 @@ function zaalCard() {
     <details class="ztrbox"${live.ztrOpen ? ' open' : ''}><summary>Overgangen per animatie</summary>
       <div class="ztrlist">${A.SCENES.map(([k, n]) => `<label><span>${esc(n)}</span><select data-ztr="${k}">${A.ZTR.map(([v, l]) => `<option value="${v}" ${A.ZTR_OF(z, k) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>
       <p class="note">Hoe elke animatie in beeld komt. <b>Overvloeien</b> = zacht (standaard), <b>Witte flits</b> = knal, <b>Confetti-veeg</b> = schuine veeg met confetti, <b>Bumper</b> = 2 tellen logo-filmpje met whoosh ertussen (handig tussen acts en intermezzo's), <b>Direct</b> = meteen.</p></details>
+    <div class="row"><label>Ansichtkaart → Live vanoet → act</label><button class="sbtn ${z.zhand !== 'auto' ? 'on' : ''}" data-zhandset="">👆 Zelf tikken</button><button class="sbtn ${z.zhand === 'auto' ? 'on' : ''}" data-zhandset="auto">⏭ Vanzelf</button></div><p class="note">Bij <b>Zelf tikken</b> blijft elke animatie staan tot jij op de iPad op <b>▶ VERDER</b> tikt (de grote groene knop). Dan komt de volgende met dezelfde vloeiende overgang. Na de act gaat VOLGENDE weer naar het volgende punt van het draaiboek. Tijdens de oefenavond loopt het altijd vanzelf.</p>
     <details class="ztrbox"${live.zxOpen ? ' open' : ''} data-zx><summary>⏱ Hoe lang elke animatie duurt + wat er daarna vanzelf komt</summary>
       <div class="zxlist">${A.SCENES.map(([k, n]) => { const r = zNextOf(k); return `<label><span>${esc(n)}</span><select data-zxn="${k}"><option value="">— niets, blijft staan —</option>${A.SCENES.filter(([q]) => q !== k).map(([q, m]) => `<option value="${q}" ${r?.next === q ? 'selected' : ''}>→ ${esc(m)}</option>`).join('')}</select><input type="number" min="0" max="3600" step="0.5" data-zxs="${k}" value="${zSecRaw(k) ?? ''}" placeholder="${ZNEXT_DEF[k] ?? 6}" title="na hoeveel seconden (leeg = als de animatie klaar is)"><small>s</small></label>`; }).join('')}</div>
       <p class="note"><b>Seconden</b> = hoe lang de animatie in beeld blijft voordat de volgende vanzelf begint (dit staat ook als ⏱ op de iPad, in de oefenavond en op het afgedrukte draaiboek). Leeg = de standaardtijd (grijs). Kies per animatie welke animatie er <b>direct daarna</b> vanzelf begint. Het getal is na hoeveel seconden; leeg = zodra de animatie klaar is (grijze waarde). Bij <b>Aftellen 14.11</b> tellen de seconden vanaf 14.11 uur, bij de <b>prins in eigen tempo</b> vanaf het 11e punt. Zelf een andere animatie kiezen stopt de automatische stap. Op de tegel zie je ⏭ wat er daarna komt.</p></details>
@@ -4132,6 +4143,7 @@ function showTick() {
 /* VOLGENDE (grote knop op de iPad): volgend punt + de animatie op de zaal-tv (ook als meelopen uit staat) + eerste beeld op preview */
 function dbVolgende() {
   if (live.probe) return;
+  if (zVerder()) return;
   if (DB_.idx >= DRAAIBOEK.length - 1) { toast('Dit was het laatste punt van het draaiboek'); return; }
   const f = DB_.follow; DB_.follow = true; dbGo(DB_.idx + 1, 'volgende'); DB_.follow = f; dbSave();
 }
@@ -4220,11 +4232,12 @@ function srEnsure(msg) {
 function dbAuto(it) {
   if (!it || !it.z) return '';
   const r = zNextOf(it.z); if (!r || zIsHidden(r.next)) return '';
+  if (zHandOf(it.z)) { const ch = [it.z, r.next]; let k = r.next, n = 0; while (zHandOf(k) && n++ < 3) { const q = zNextOf(k); if (!q || zIsHidden(q.next)) break; ch.push(q.next); k = q.next; } return ch.map(zName).join(' → ') + ' (jij tikt VERDER)'; }
   const sec = r.sec ?? ZNEXT_DEF[it.z] ?? 6, from = it.z === 'elfelf' ? ' na 14.11' : it.z === 'prins' && S.zaal.pman ? ' na punt 11' : '';
   const ss = String(sec).replace('.', ',');
   return `${zName(it.z)} → ${zName(r.next)} ${from ? `${ss} s${from}` : `na ${ss} s`}${r.sec == null ? ' (als hij klaar is)' : ''}`;
 }
-function dbTally() { const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1]; return { probe: live.probe ? `${live.probe.inf ? '∞ ' + cdFmt(Date.now() - live.probe.t0) : Math.round((Date.now() - live.probe.t0) / 1000) + ' s'} · ${live.probe.step}` : '', probeInf: !!live.probe?.inf, probeBad: live.probeRep && !live.probe ? live.probeRep.rep.filter((r) => !r[0]).map((r) => r[1]) : null, idx: DB_.idx, n: DRAAIBOEK.length, t: it.t, note: it.n, nz: nx ? [nx.z || '', nx.loc ?? -1, (window.ZaalAnim?.SCENES.find(([q]) => q === nx.z) || [, ''])[1]] : null, auto: dbAuto(it), next: nx ? nx.t : '', sk: showText(true), follow: DB_.follow, listen: !!(DB_.listen && live.sr), can: !!SR, heard: Date.now() - live.heardT < 8000 ? live.heard : '', list: DRAAIBOEK.map((x) => x.t), zl: DRAAIBOEK.map((x) => [x.z || '', x.loc ?? -1]), cue: (() => { const c = cueNext(); return c ? `${c.i + 1} ${c.name}${c.later ? ` (${c.item})` : ''}` : ''; })(), cueOn: !!(CUE && CUE.on), oefa: live.oefa ? { left: oefLeft(), paused: live.oefa.paused } : null }; }
+function dbTally() { const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1]; return { probe: live.probe ? `${live.probe.inf ? '∞ ' + cdFmt(Date.now() - live.probe.t0) : Math.round((Date.now() - live.probe.t0) / 1000) + ' s'} · ${live.probe.step}` : '', probeInf: !!live.probe?.inf, probeBad: live.probeRep && !live.probe ? live.probeRep.rep.filter((r) => !r[0]).map((r) => r[1]) : null, idx: DB_.idx, n: DRAAIBOEK.length, t: it.t, note: it.n, nz: nx ? [nx.z || '', nx.loc ?? -1, (window.ZaalAnim?.SCENES.find(([q]) => q === nx.z) || [, ''])[1]] : null, auto: dbAuto(it), autoH: !!(it && it.z && zHandOf(it.z)), next: nx ? nx.t : '', sk: showText(true), follow: DB_.follow, listen: !!(DB_.listen && live.sr), can: !!SR, heard: Date.now() - live.heardT < 8000 ? live.heard : '', list: DRAAIBOEK.map((x) => x.t), zl: DRAAIBOEK.map((x) => [x.z || '', x.loc ?? -1]), cue: (() => { const c = cueNext(); return c ? `${c.i + 1} ${c.name}${c.later ? ` (${c.item})` : ''}` : ''; })(), cueOn: !!(CUE && CUE.on), oefa: live.oefa ? { left: oefLeft(), paused: live.oefa.paused } : null }; }
 /* klein balkje bovenin de regie */
 function renderDb() {
   const el = $('#dbBar'); if (!el) return;
@@ -5135,6 +5148,7 @@ keyForm.addEventListener('change', (e) => {
   if (next && window.ZaalAnim?.SCENES.some(([q]) => q === next)) m.set(k, `${next}:${sv === '' ? '' : Math.max(0, Math.min(3600, +sv || 0))}`); else if (sv !== '') m.set(k, `:${Math.max(0, Math.min(3600, +sv || 0))}`); else if (k === 'kaart' || k === 'live') m.set(k, ''); else m.delete(k);
   S.zaal.znext = [...m].map(([a, b]) => `${a}:${b}`).join(';'); save(); sendTally(true); renderKeysPane();
 });
+keyForm.addEventListener('click', (e) => { const b = e.target.closest('[data-zhandset]'); if (!b) return; S.zaal.zhand = b.dataset.zhandset; save(); sendTally(true); renderKeysPane(); });
 keyForm.addEventListener('change', (e) => { const k = e.target.dataset?.znote; if (!k) return; const v = e.target.value.trim().slice(0, 80); if (v) ZN[k] = v; else delete ZN[k]; znSave(); sendTally(true); renderKeysPane(); });
 keyForm.addEventListener('change', (e) => { if (e.target.matches('[data-pri]')) { live.pr.i = +e.target.value; prSet(0, false); renderKeysPane(); } });
 let prTxtT = 0;
