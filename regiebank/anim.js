@@ -16,7 +16,7 @@
   const LOCS = [
     { n: 'Valkenburg', d: 'Valkeberg', p: [0.5345, 0.524], act: 'Act 1 · Auw wieverbal' },
     { n: 'Venlo', p: [0.5045, 0.2675], act: 'Act 2 · Boerebroelof' },
-    { n: 'Sittard', d: 'Zitterd', p: [0.5115, 0.405], act: 'Act 3 · Appelsienesjmiete' },
+    { n: 'Sittard', d: 'Zitterd', k: 'Zitterd', p: [0.5115, 0.405], act: 'Act 3 · Appelsienesjmiete' },
     { n: 'Maastricht', d: 'Mestreech', p: [0.4795, 0.5445], act: 'Act 4 · Zaate hermenie' },
     { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet' },
   ];
@@ -2250,7 +2250,8 @@
     const ga = eOut(seg(u, 0.8, 1.4));
     if (ga > 0) { x.save(); x.globalAlpha *= ga; x.fillStyle = th.c; x.font = `italic 600 ${64 * S}px Georgia, serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText('Groete vanoet', cw / 2, ch * 0.2 + (1 - ga) * 20 * S); x.restore(); }
     /* plaatsnaam: letter voor letter */
-    const N = TX(loc.n.toUpperCase()), base = ch * 0.4;
+    /* naam op de kaart: k = zoals ze het daar zelf zeggen (bv. Zitterd), anders de gewone naam */
+    const N = TX((loc.k || loc.n).toUpperCase()), base = ch * 0.4;
     let F = 250 * S; x.save(); x.font = font(F); x.textBaseline = 'alphabetic'; x.lineJoin = 'round';
     { const w0 = x.measureText(N).width + (N.length - 1) * 6 * S + F * 0.14; if (w0 > cw * 0.86) { F *= cw * 0.86 / w0; x.font = font(F); } }
     const ws = [...N].map((c) => x.measureText(c).width), tot = ws.reduce((a, b) => a + b, 0) + (N.length - 1) * 6 * S;

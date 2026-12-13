@@ -110,7 +110,7 @@
       for (let i = 0; i < 24; i++) { const tf = 0.3 + i * 0.27 + R(i) * 0.15; if (tf > 3 && R(i + 50) > 0.45) continue; P(tf, (t) => S.shutter(t, 0.22)); }
     },
     kaart: (P, st, R, E) => {
-      const n = Math.max(3, Math.min(12, String((window.ZaalAnim && window.ZaalAnim.LOCS[st.loc | 0] || {}).n || 'BAEK').length));
+      const n = Math.max(3, Math.min(12, String((window.ZaalAnim && window.ZaalAnim.LOCS[st.loc | 0] || {}).k || (window.ZaalAnim && window.ZaalAnim.LOCS[st.loc | 0] || {}).n || 'BAEK').length));
       P(0, (t) => S.whoosh(t, 1.0, 0.22)); P(0.9, (t) => S.thud(t, 0.25));
       for (let i = 0; i < n; i++) P(1.12 + i * 0.08, (t) => { S.pop(t, 380 + i * 60, 0.22); S.marimba(t, 72 + [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26][i], 0.08); });
       P(1.55, (t) => S.thud(t, 0.45)); P(1.78, (t) => { S.thud(t, 0.3); S.click(t + 0.03, 0.2); });
