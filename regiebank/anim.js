@@ -1135,7 +1135,7 @@
       x.fillStyle = '#ff5c8a'; heart(x, 70 * s, -100 * s, 12 * s);
       x.fillStyle = '#333'; x.fillRect(84 * s, -126 * s, 10 * s, 42 * s);
       for (const [wx, wr] of [[-50 * s, 50 * s], [88 * s, 29 * s]]) { x.save(); x.translate(wx, -wr); x.rotate(sec * 6); x.fillStyle = '#222'; x.beginPath(); x.arc(0, 0, wr, 0, 7); x.fill(); x.fillStyle = GOLD; x.beginPath(); x.arc(0, 0, wr * 0.45, 0, 7); x.fill(); x.fillStyle = '#222'; x.fillRect(-wr * 0.45, -2 * s, wr * 0.9, 4 * s); x.restore(); }
-      for (let k = 0; k < 5; k++) { const q = (sec * 1.5 + k / 5) % 1; x.globalAlpha = (1 - q) * 0.5; x.fillStyle = '#999'; x.beginPath(); x.arc(89 * s - q * 50 * s, -130 * s - q * 90 * s, (8 + q * 20) * s, 0, 7); x.fill(); } x.globalAlpha = 1;
+      for (let k = 0; k < 5; k++) { const q = (((sec * 1.5 + k / 5) % 1) + 1) % 1; x.globalAlpha = (1 - q) * 0.5; x.fillStyle = '#999'; x.beginPath(); x.arc(89 * s - q * 50 * s, -130 * s - q * 90 * s, (8 + q * 20) * s, 0, 7); x.fill(); } x.globalAlpha = 1;
       x.restore();
       /* rozenblaadjes */
       for (let i = 0; i < 40; i++) { const sp = (40 + rnd(i) * 60) * s, py = ((rnd(i + 1) * h + sec * sp) % (h + 40 * s)) - 20 * s, px = rnd(i + 2) * w + Math.sin(sec * 1.2 + i) * 50 * s, big = i < 6 ? 2.4 : 1; x.save(); x.translate(px, py); x.rotate(sec * 2 + i); x.scale(1, Math.cos(sec * 3 + i)); x.globalAlpha = i < 6 ? 0.5 : 0.85; x.fillStyle = i % 3 ? '#ff8fb1' : '#ffffff'; x.beginPath(); x.ellipse(0, 0, 9 * s * big, 6 * s * big, 0, 0, 7); x.fill(); x.restore(); }
@@ -1195,7 +1195,7 @@
         x.fillStyle = 'rgba(0,0,0,.3)'; x.beginPath(); x.ellipse(0, Math.abs(step) * 10 * s, 50 * sc, 10 * sc, 0, 0, 7); x.fill();
         x.rotate(wob);
         x.strokeStyle = '#f4f4f4'; x.lineWidth = 17 * sc; x.lineCap = 'round'; x.beginPath(); x.moveTo(-12 * sc, -95 * sc); x.lineTo(-14 * sc - step * 18 * sc, 0); x.moveTo(12 * sc, -95 * sc); x.lineTo(14 * sc + step * 18 * sc, 0); x.stroke();
-        x.fillStyle = '#111'; for (const d of [-1, 1]) { rrect(x, d * (14 * sc + d * step * 18 * sc) - 12 * sc, -8 * sc, 28 * sc, 12 * sc, 5 * sc); x.fill(); }
+        for (const d of [-1, 1]) { const fx = d * (14 + step * 18) * sc; x.fillStyle = '#111'; rrect(x, fx - 11 * sc, -9 * sc, 34 * sc, 15 * sc, 7 * sc); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; rrect(x, fx + 6 * sc, -7 * sc, 11 * sc, 4 * sc, 2 * sc); x.fill(); }
         x.fillStyle = '#b3202c'; rrect(x, -38 * sc, -205 * sc, 76 * sc, 118 * sc, 16 * sc); x.fill(); x.fillStyle = GOLD; x.fillRect(-38 * sc, -205 * sc, 14 * sc, 14 * sc); x.fillRect(24 * sc, -205 * sc, 14 * sc, 14 * sc); x.fillRect(-38 * sc, -112 * sc, 76 * sc, 8 * sc); for (let k = 0; k < 4; k++) { x.beginPath(); x.arc(0, -188 * sc + k * 22 * sc, 4.5 * sc, 0, 7); x.fill(); }
         x.strokeStyle = GOLD; x.lineWidth = 3 * sc; x.beginPath(); x.moveTo(-36 * sc, -195 * sc); x.quadraticCurveTo(0, -150 * sc, 36 * sc, -195 * sc); x.stroke();
         x.fillStyle = '#f2c9a5'; x.beginPath(); x.arc(0, -238 * sc, 29 * sc, 0, 7); x.fill();
@@ -2401,8 +2401,9 @@
     return P0 + 11 * ST + Math.max(0, (t - taps[10]) / 1000);
   }
   function scene(x, w, h, t, st, name, t0) {
-    const fn = (!BROKEN[name] && SC[name]) || SC.logo;
-    let u = (t - t0) / 1000;
+    /* kapotte animatie: 4 seconden het logo, daarna opnieuw proberen (een eenmalige fout blijft zo niet de hele avond hangen) */
+    const fn = (!(BROKEN[name] && Date.now() - BROKEN[name].t < 4000) && SC[name]) || SC.logo;
+    let u = Math.max(0, (t - t0) / 1000);
     /* 11 punten in eigen tempo: de tijd van de animatie volgt de tikken */
     if (name === 'prins' && st.pman && Array.isArray(st.ptap)) { u = manU(st.ptap, t, u); t0 = t - u * 1000; }
     bg(x, w, h, t);
@@ -2410,7 +2411,7 @@
     /* een fout in één animatie mag nooit de zaal-tv of de regie op zwart zetten: dan het logo laten zien */
     x.save();
     try { fn(x, w, h, t, { ...st, t0 }, u); }
-    catch (e) { BROKEN[name] = String(e && e.message || e); console.warn('Zaal-tv animatie', name, 'faalt:', e); x.restore(); x.save(); try { SC.logo(x, w, h, t, st, u); } catch (e2) { /* */ } }
+    catch (e) { const wasB = BROKEN[name]; BROKEN[name] = { m: String(e && e.message || e), t: Date.now() }; if (!wasB) console.warn('Zaal-tv animatie', name, 'faalt:', e); x.restore(); x.save(); try { SC.logo(x, w, h, t, st, u); } catch (e2) { /* */ } }
     x.restore();
   }
   /** teken de huidige scène (met overvloeier van de vorige) */
