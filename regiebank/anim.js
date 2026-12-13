@@ -923,7 +923,7 @@
     const a1 = eOut(seg(v, 0.5, 0.9)); if (a1 > 0) { x.save(); x.globalAlpha = a1; x.font = `700 ${50 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${10 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ÔS NUUJE', w / 2, h * 0.34); x.restore(); }
     const a2 = eBack(seg(v, 0.8, 1.2)); if (a2 > 0) slab(x, (st.ptitle || 'JEUGPRINS').toUpperCase(), w / 2, h * 0.47, h * 0.13, O, { s: lerp(1.8, 1, a2), r: -0.03, max: w * 0.85 });
     const a3 = eBack(seg(v, 1.5, 2)); if (a3 > 0) {
-      const f = fit(x, st.pname || 'Naam', w * 0.86, h * 0.3, h * 0.2);
+      const f = fit(x, st.pname || '? ? ?', w * 0.86, h * 0.3, h * 0.2);
       f.L.forEach((l, i) => slab(x, l, w / 2, h * 0.7 + (i - (f.L.length - 1) / 2) * f.size * 1.05, f.size, R, { s: lerp(2.2, 1, a3) * (1 + 0.02 * Math.sin(sec * 3)), r: -0.03 }));
     }
     for (let i = 0; i < 4; i++) { const tb = st.t0 + (T + 1.5 + i * 1.6) * 1000; burst(x, w, h, t, tb, 80, 0, h, -1.0, 20 + i * 2, i % 2 === 1); burst(x, w, h, t, tb, 80, w, h, -Math.PI + 1.0, 21 + i * 2, i % 2 === 0); }
@@ -1737,7 +1737,7 @@
     const v = u - 2.4;
     const a1 = eOut(seg(v, 0, 0.4)); if (a1 > 0) { x.save(); x.globalAlpha = a1; x.font = `700 ${50 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${10 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ÔS NUUJE ' + String(st.ptitle || 'Jeugprins').toUpperCase(), w / 2, h * 0.36); x.restore(); }
     /* naam letter voor letter */
-    const name = st.pname || 'Naam', f = fit(x, name, w * 0.88, h * 0.26, h * 0.22), size = f.size, line = f.L.join(' ');
+    const name = st.pname || '? ? ?', f = fit(x, name, w * 0.88, h * 0.26, h * 0.22), size = f.size, line = f.L.join(' ');
     x.save(); x.font = font(size); const full = x.measureText(line).width, sc0 = Math.min(1, (w * 0.9) / full); x.restore();
     const n = line.length, per = 0.11; let shown = 0;
     for (let i = 0; i < n; i++) {

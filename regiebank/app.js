@@ -37,7 +37,7 @@ const S = {
   ss: { layout: '2', boxes: [0, 1, 2, 3], bg: '#101010', border: 3, bcolor: '#ffffff' },
   dsk1: { on: false, a: 0, name: 'Ralph Huntjens', sub: 'Burgemeister Gullit', accent: '#e0201b', pos: 'left', people: null, cur: 0, cur2: -1 },
   dsk2: { on: false, a: 0, corner: 'tr', size: 0.09, opacity: 0.85, mediaId: '' },
-  ticker: { on: false, a: 0, text: 'Welkom bij de uitzending  •  Volg ons online', speed: 120, bg: '#e0201b' },
+  ticker: { on: false, a: 0, text: 'Welkom bij de Jeugzitting Baek  •  Allewiel!', speed: 120, bg: '#e0201b' },
   pres: { on: false, a: 0, mode: 'full', idx: 0, name: '', src: 'file' },
   count: { on: false, a: 0, label: 'We beginnen over', mins: 5, remain: 300, end: 0, running: false },
   brb: { on: false, a: 0, title: 'Zo terug', sub: 'De uitzending gaat zo verder', bg: '#101010' },

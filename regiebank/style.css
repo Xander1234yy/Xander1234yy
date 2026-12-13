@@ -552,3 +552,6 @@ body.pauze::after{content:"⏸ PAUZESTAND · logo op alles · alle knoppen op sl
 #bwAlarm[hidden]{display:none}#bwAlarm b{font-size:22px;letter-spacing:.08em}#bwAlarm span{font-weight:600}
 #bwAlarm button{background:#fff;color:#b3261e;border:0;border-radius:4px;padding:8px 12px;font-weight:700;cursor:pointer}#bwAlarm button+button{background:#7a1a14;color:#fff}
 @keyframes bwp{from{box-shadow:0 0 0 4px #ff8a80,0 10px 30px #000a}to{box-shadow:0 0 0 10px #ff8a8055,0 10px 30px #000a}}
+/* smallere schermen (MacBook Air/Pro 13"): titel weg zodat de klok en knoppen niet over elkaar vallen */
+@media (max-width:1680px){.brand>b{display:none}.brand{gap:8px}}
+@media (max-width:1680px){.top{gap:8px;padding:0 6px}.top .clock{flex:none;font-size:14px;padding:2px 6px}.brand{flex:none}.tally-box{gap:4px}.tally-box .tbtn{padding-left:7px;padding-right:7px}#vidBtn{display:none}.top .dbbar{max-width:290px}.top .onair{flex:none}}

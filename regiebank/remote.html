@@ -337,9 +337,9 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
 <div id="zpts" hidden><div class="grid" style="grid-template-columns:1fr 1fr;margin-top:6px"><button data-zpm="" id="zpmA">AUTOMATISCH</button><button data-zpm="1" id="zpmM">ZELF KLIKKEN</button></div>
 <div id="zptap" class="grid" style="grid-template-columns:3fr 1fr;margin-top:6px"><button class="big" id="zTap" data-ztap="1" style="color:#f2b632">★ PUNT 1</button><button class="big" data-ztap="-1" id="zTapB">↶</button></div></div>
 <p class="hint">Tik een animatie om hem te starten op de zaal-tv. Nog eens tikken = opnieuw. Staat altijd aan op ingang 3: kies 3 bij programma om het in de uitzending te zetten.</p>
-<h2>PRESENTATIE</h2>
+<div id="presBox" hidden><h2>PRESENTATIE</h2>
 <div id="score" class="score">Geen presentatie geladen</div>
-<div class="grid" style="grid-template-columns:1fr 1fr"><button class="big" data-pr="prev">◀ VORIGE</button><button class="big" data-pr="next">VOLGENDE ▶</button></div>
+<div class="grid" style="grid-template-columns:1fr 1fr"><button class="big" data-pr="prev">◀ VORIGE</button><button class="big" data-pr="next">VOLGENDE ▶</button></div></div>
 <h2>AFTELKLOK</h2>
 <div class="ctrow"><span id="ctTime" class="cttime">05:00</span><input type="range" id="ctMins" min="1" max="120" step="1" aria-label="Minuten aftelklok"><span id="ctMinsV" class="ctv">5 min</span></div>
 <div class="grid" style="grid-template-columns:repeat(3,1fr)"><button data-ct="start" id="ctStart">Start</button><button data-ct="pause">Pauze</button><button data-ct="reset">Reset</button></div>
@@ -722,6 +722,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     { const pb = $('#panic'); pb.classList.toggle('on', !!T.panic); pb.textContent = T.panic ? 'TERUG NAAR DE SHOW' : 'NOOD: LOGO OP ALLES'; }
     $('#recBtn').classList.toggle('on', !!T.rec); $('#rec').classList.toggle('on', !!T.rec);
     $('#ctStart').classList.toggle('on', !!T.count);
+    $('#presBox').hidden = !(T.pres && T.pres.n);
     $('#score').textContent = T.pres && T.pres.n ? `${T.pres.name || 'Presentatie'} · dia ${T.pres.idx + 1} van ${T.pres.n}` : 'Geen presentatie geladen (laad hem op de regie bij Graphics)';
   }
   function onMsg(m) {
