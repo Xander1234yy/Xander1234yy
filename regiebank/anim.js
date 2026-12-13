@@ -2285,7 +2285,7 @@
     const bq = seg(q, 1.3, 1.6) * (1 - seg(q, 3.6, 3.85)); if (bq <= 0) return;
     const M = MASC[li] || MASC[0], tt = M.say; x.save(); x.globalAlpha *= bq;
     x.font = `800 ${50 * S}px "IBM Plex Sans Condensed", sans-serif`; const tw = x.measureText(tt).width;
-    const bx = Math.max(tw / 2 + 50 * S, info.bx + 30 * S), by = info.by - ch * 0.335, k = lerp(0.5, 1, eBack(seg(q, 1.3, 1.65)));
+    const bx = Math.max(tw / 2 + 50 * S, info.bx + 30 * S), by = info.by - ch * (li === 4 ? 0.2 : 0.335), k = lerp(0.5, 1, eBack(seg(q, 1.3, 1.65)));
     x.translate(bx, by); x.scale(k, k); x.rotate(-0.03);
     x.fillStyle = '#fff'; x.strokeStyle = INK; x.lineWidth = 5 * S; rrect(x, -tw / 2 - 32 * S, -46 * S, tw + 64 * S, 92 * S, 44 * S); x.fill(); x.stroke();
     const tx0 = info.bx - bx - 10 * S; x.beginPath(); x.moveTo(tx0 - 10 * S, 40 * S); x.lineTo(tx0 - 8 * S, 92 * S); x.lineTo(tx0 + 32 * S, 40 * S); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.fillRect(tx0 - 14 * S, 34 * S, 48 * S, 9 * S);
