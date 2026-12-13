@@ -110,6 +110,8 @@ button.on{background:#f08c00;color:#1a1000}
     const micOn = $('#mic').classList.contains('on');
     s.getAudioTracks().forEach((t) => { t.enabled = micOn; });
     const vt = s.getVideoTracks()[0];
+    /* 4K afdwingen: geeft de iPhone toch minder, dan expliciet 3840×2160 vragen */
+    if (q === '4k' && vt && vt.getSettings && (vt.getSettings().width || 0) < 3840) { try { await vt.applyConstraints({ width: { exact: 3840 }, height: { exact: 2160 }, frameRate: { ideal: 30 } }); } catch (e) { try { await vt.applyConstraints({ width: { min: 2560 }, frameRate: { ideal: 30 } }); } catch (e2) {} } }
     try { const c = vt.getCapabilities ? vt.getCapabilities() : {}; const a = {}; if (c.focusMode && c.focusMode.includes('continuous')) a.focusMode = 'continuous'; if (c.exposureMode && c.exposureMode.includes('continuous')) a.exposureMode = 'continuous'; if (c.whiteBalanceMode && c.whiteBalanceMode.includes('continuous')) a.whiteBalanceMode = 'continuous'; if (Object.keys(a).length) vt.applyConstraints({ advanced: [a] }).catch(() => {}); } catch (e) {}
     return s;
   }
