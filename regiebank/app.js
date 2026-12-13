@@ -938,8 +938,9 @@ const vcShots = (i) => (S.inputs[i]?.ptz || []).map((p, k) => p ? { k, n: p.n ||
 function vcQual(i, z) {
   const el = srcReady(i), sw = el ? (el.videoWidth || el.naturalWidth || 0) / (S.inputs[i]?.type === 'vak' ? 2 : 1) : 0, out = RES[S.res] || 1920;
   if (!sw) return { t: `${(+z).toFixed(1).replace('.', ',')}×`, c: '#777' };
-  const r = sw / z / out;
-  return r >= 0.95 ? { t: `${(+z).toFixed(1).replace('.', ',')}× · scherp`, c: '#43a047' } : r >= 0.6 ? { t: `${(+z).toFixed(1).replace('.', ',')}× · nog goed`, c: '#f9a825' } : { t: `${(+z).toFixed(1).replace('.', ',')}× · te vaag`, c: '#e53935' };
+  /* echte pixels in het uitsnede-kader: 4K-bron op 2× = nog steeds Full HD */
+  const cw = sw / z, zt = `${(+z).toFixed(1).replace('.', ',')}×`;
+  return cw >= out * 0.95 ? { t: `${zt} · scherp`, c: '#43a047' } : cw >= 1800 ? { t: `${zt} · Full HD`, c: '#43a047' } : cw >= 1150 ? { t: `${zt} · nog goed`, c: '#f9a825' } : { t: `${zt} · te vaag${sw < 3000 ? ' (bron is geen 4K)' : ''}`, c: '#e53935' };
 }
 /* beweging in het beeld meten (32×18), ook per gebied: voor 'volg de actie' en voor de auto-regie */
 const VCM = { c: document.createElement('canvas'), prev: {}, grid: {}, last: {} };
@@ -1020,7 +1021,7 @@ function vceSide() {
     <div class="row"><label>Beweging</label><button class="sbtn ${c.move === 'cut' ? 'on' : ''}" data-vcset="move:cut">Direct</button><button class="sbtn ${c.move !== 'cut' ? 'on' : ''}" data-vcset="move:glide">Vloeiend</button></div>
     ${c.move !== 'cut' ? `<div class="row"><label>Duur</label>${[1, 2, 3, 4].map((d) => `<button class="sbtn ${+c.dur === d ? 'on' : ''}" data-vcset="dur:${d}">${d} s</button>`).join('')}</div>` : ''}
     <div class="row"><button class="sbtn ${c.drift ? 'on' : ''}" data-vcset="drift:${c.drift ? 0 : 1}">🎥 Zweven</button><button class="sbtn ${c.follow ? 'on' : ''}" data-vcset="follow:${c.follow ? 0 : 1}">🏃 Volg de actie</button></div>
-    <p class="note">Kies links een shot en sleep in het beeld een kader. Groen = scherp, oranje = nog goed, rood = te vaag (zet de camera dichterbij of zoom minder ver in). <b>Zweven</b>: het beeld beweegt zacht mee. <b>Volg de actie</b>: het kader loopt vanzelf mee met wie beweegt.</p>`;
+    <p class="note">Kies links een shot en sleep in het beeld een kader. Groen = scherp, oranje = nog goed, rood = te vaag (zet de iPhone op 4K, de camera dichterbij of zoom minder ver in). <b>Zweven</b>: het beeld beweegt zacht mee. <b>Volg de actie</b>: het kader loopt vanzelf mee met wie beweegt.</p>`;
 }
 (() => {
   const ed = $('#vcEd'); if (!ed) return;
