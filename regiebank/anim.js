@@ -1629,6 +1629,8 @@
   SC.elfelf = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = t / 1000, [hh, mm] = String(st.tgt || '14:11').split(/[:.]/).map((n) => +n || 0);
     const TA = tgtAt(st, t), tv = TA.tv, tg = new Date(TA.tg); const rem = (TA.tg - tv) / 1000;
+    /* wacht op akkoord van de regie: de cijfers ademen zacht, de secondewijzer trilt (niet bevroren) */
+    const hold = !!(st.akh && +st.rekp);
     if (rem > 0) {
       /* skyline van Baek onderin en het logo rechtsboven */
       skyline(x, w, h, t, 4, seg(u, 0.1, 1.3));
@@ -1647,7 +1649,7 @@
       x.lineCap = 'round';
       x.save(); x.rotate(hr); x.strokeStyle = INK; x.lineWidth = r * 0.07; x.beginPath(); x.moveTo(0, r * 0.08); x.lineTo(0, -r * 0.48); x.stroke(); x.restore();
       x.save(); x.rotate(mn); x.strokeStyle = G; x.lineWidth = r * 0.045; x.beginPath(); x.moveTo(0, r * 0.1); x.lineTo(0, -r * 0.78); x.stroke(); x.restore();
-      x.save(); x.rotate(sc2); x.strokeStyle = R; x.lineWidth = r * 0.016; x.beginPath(); x.moveTo(0, r * 0.15); x.lineTo(0, -r * 0.85); x.stroke(); x.restore();
+      x.save(); x.rotate(sc2 + (hold ? Math.sin(sec * 7) * 0.035 : 0)); x.strokeStyle = R; x.lineWidth = r * 0.016; x.beginPath(); x.moveTo(0, r * 0.15); x.lineTo(0, -r * 0.85); x.stroke(); x.restore();
       x.fillStyle = R; x.beginPath(); x.arc(0, 0, r * 0.05, 0, 7); x.fill();
       x.restore();
       const tx = w * 0.71, a1 = eOut(seg(u, 0.3, 0.8));
@@ -1655,7 +1657,7 @@
       x.fillText('NOG', tx, h * 0.415); x.restore();
       const S0 = Math.ceil(rem), hs = Math.floor(S0 / 3600), ms = Math.floor((S0 % 3600) / 60), ss = S0 % 60;
       const txt = hs > 0 ? `${hs}:${String(ms).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${String(ms).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
-      if (a1 > 0) slab(x, txt, tx, h * 0.555, h * (hs > 0 ? 0.13 : 0.17), R, { s: lerp(1.4, 1, eBack(seg(u, 0.4, 0.9))), max: w * 0.36 });
+      if (a1 > 0) slab(x, txt, tx, h * 0.555, h * (hs > 0 ? 0.13 : 0.17), R, { s: lerp(1.4, 1, eBack(seg(u, 0.4, 0.9))) * (hold ? 1 + 0.045 * Math.sin(sec * 4.2) : 1), max: w * 0.36 });
       x.save(); x.globalAlpha = eOut(seg(u, 0.7, 1.2)); x.font = font(48 * s); x.fillStyle = O; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.lineJoin = 'round'; x.lineWidth = 14 * s; x.strokeStyle = 'rgba(251,243,230,.92)'; x.strokeText(`tot de aftrap om ${hh}.${String(mm).padStart(2, '0')} oer`, tx, h * 0.7, w * 0.4); x.fillText(`tot de aftrap om ${hh}.${String(mm).padStart(2, '0')} oer`, tx, h * 0.7, w * 0.4); x.restore();
       /* de laatste 11 seconden: groot aftellen over het hele beeld */
@@ -2450,6 +2452,9 @@
       scene(x, w, h, t, { ...st, ...tx.old }, st.scene, tc);
       x.save(); x.globalAlpha = eOut(clamp((t - tx.t) / 600, 0, 1)); scene(x, w, h, t, st, st.scene, tc); x.restore();
     } else scene(x, w, h, t, st, st.scene, tc);
+    /* aftellen wacht op akkoord en de regie koos 'logo': het logo vloeit eroverheen (en weer weg bij akkoord) */
+    if (st.scene === 'elfelf') { const on = +st.akl || 0, off = +st.akl0 || 0, la = on ? eInOut(clamp((t - on) / 700, 0, 1)) : off ? 1 - eInOut(clamp((t - off) / 700, 0, 1)) : 0;
+      if (la > 0) { x.save(); x.globalAlpha *= la; scene(x, w, h, t, st, 'logo', on || off - 4000); x.restore(); } }
     /* oefenmodus: klein label in de hoek, zodat iedereen weet dat het een repetitie is */
     if (st.oefen) { const s = h / 1080, pw = 250 * s, ph = 62 * s, px = 28 * s, py = 26 * s, a = 0.75 + 0.25 * Math.sin(t / 400);
       x.save(); x.globalAlpha = a; x.fillStyle = '#c62828'; rrect(x, px, py, pw, ph, 12 * s); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 3 * s; x.stroke();
