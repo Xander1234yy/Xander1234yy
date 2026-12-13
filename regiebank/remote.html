@@ -48,6 +48,7 @@ button.on{background:var(--amber);color:#1a1000}
 .zgr.edit button.pick{outline:3px solid #f2b632;transform:scale(1.05);background:#4a3a10;color:#ffd77a}
 button.big{height:64px;font-size:17px}
 div.bwa{background:#b3261e;color:#fff;padding:12px 14px;border-radius:6px;margin:0 0 8px;font:700 16px -apple-system,system-ui;box-shadow:0 0 0 3px #ff8a80}div.bwa[hidden]{display:none}div.bwa b{font-size:20px;letter-spacing:.06em}
+div.qname{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}div.qname input{font:600 17px -apple-system,system-ui;padding:12px;border-radius:5px;border:1px solid #444;background:#111;color:#fff}div.qname .qnb{display:grid;grid-template-columns:2fr 1fr;gap:6px}div.qname button{height:54px;font-weight:800}div.qname button.go{background:#c62828;color:#fff;border-color:#ff8a80;font-size:18px}
 button.big.volg{height:auto!important;min-height:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:0 0 8px;padding:10px 14px;background:#1b5e20;border:2px solid #4caf50;color:#fff;text-align:left;border-radius:6px}button.big.volg[hidden]{display:none}button.big.volg b{font-size:24px;letter-spacing:.06em}button.big.volg span{font-size:17px;font-weight:700;text-transform:uppercase}button.big.volg small{font-size:13px;color:#c8f0c9;font-weight:600}
 div.dbr{display:flex;gap:6px;align-items:stretch;margin:0 0 6px}div.dbr button{min-width:52px;height:auto;font-size:20px}div.dbr button.mic.on{background:#d32f2f;color:#fff}
 div.dbr .dbt{flex:1;min-width:0;background:#15120c;border:1px solid #3a3020;border-radius:4px;padding:6px 10px;font:700 15px 'IBM Plex Sans Condensed',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#f3ead2;display:flex;flex-direction:column;gap:2px}
@@ -349,6 +350,8 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
 <h2>MACRO'S</h2><div id="macros" class="grid"></div>
 <h2>SCÈNES</h2><div id="scenes" class="grid"></div>
 <h2>GRAPHICS</h2><div id="keys" class="grid k"></div>
+<h2>NAAM IN BEELD</h2>
+<div class="qname"><input id="qnN" type="text" maxlength="40" placeholder="Naam (bv. Emma Janssen)" autocomplete="off" autocapitalize="words" aria-label="Naam"><input id="qnS" type="text" maxlength="60" placeholder="Wie of wat (bv. Jeugdprinses 2025)" autocomplete="off" aria-label="Tweede regel"><div class="qnb"><button id="qnGo" class="go">▶ IN BEELD</button><button id="qnSave">+ ALLEEN IN DE LIJST</button></div><div id="qnInfo" class="hint"></div></div>
 <h2>PRESENTATOREN</h2><div id="people" class="people"></div><p class="hint">LIVE = deze naam in beeld. +2 = tweede naam erbij (rechts). Nog eens +2 = weer weg.</p>
 </div></div></div>
 
@@ -441,6 +444,10 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     return left > 0 ? `<span data-zleft="${d}">nog ${sFmt(Math.ceil(left))}</span> · totaal ${sFmt(d)}${an ? ` · dan ${esc(an)}` : ''}` : `klaar (${sFmt(d)})${an ? '' : ' · blijft staan'}`;
   }
   setInterval(() => { const n = document.querySelector('#znow [data-zleft]'); if (!n || !T || !T.zaal) return; const d = +n.dataset.zleft, left = d - (zAge0 + (performance.now() - zAgeAt) / 1000); n.textContent = left > 0 ? `nog ${sFmt(Math.ceil(left))}` : 'klaar'; }, 250);
+  /* naam snel intikken en in beeld zetten */
+  const qnSend = (live) => { const n = $('#qnN').value.trim(), sb = $('#qnS').value.trim(); if (!n) { $('#qnN').focus(); return; } send('qname', { n, s: sb, live }); haptic(20); if (live) { $('#qnN').blur(); $('#qnS').blur(); } };
+  document.addEventListener('click', (e) => { if (e.target.closest('#qnGo')) qnSend(true); else if (e.target.closest('#qnSave')) qnSend(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.target.id === 'qnN' || e.target.id === 'qnS')) { e.preventDefault(); if (e.target.id === 'qnN' && !$('#qnS').value) $('#qnS').focus(); else qnSend(true); } });
   function zSave() { try { localStorage.setItem('regiebank-zorder', JSON.stringify(zOrd)); } catch (e) {} }
   let hapOn = true; try { hapOn = localStorage.getItem('regiebank-hap') !== '0'; } catch (e) {}
   let hapLb = null;
@@ -722,6 +729,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     { const pb = $('#panic'); pb.classList.toggle('on', !!T.panic); pb.textContent = T.panic ? 'TERUG NAAR DE SHOW' : 'NOOD: LOGO OP ALLES'; }
     $('#recBtn').classList.toggle('on', !!T.rec); $('#rec').classList.toggle('on', !!T.rec);
     $('#ctStart').classList.toggle('on', !!T.count);
+    { const o = T.dskOut; $('#qnInfo').textContent = o ? `Na ${o} seconden gaat de naam vanzelf weer uit beeld. De naam komt ook in de lijst hieronder.` : 'De naam blijft in beeld tot je hem weghaalt. De naam komt ook in de lijst hieronder.'; }
     $('#presBox').hidden = !(T.pres && T.pres.n);
     $('#score').textContent = T.pres && T.pres.n ? `${T.pres.name || 'Presentatie'} · dia ${T.pres.idx + 1} van ${T.pres.n}` : 'Geen presentatie geladen (laad hem op de regie bij Graphics)';
   }

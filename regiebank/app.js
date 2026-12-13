@@ -797,6 +797,14 @@ function handleCtl(m) {
   else if (a === 'pres') presGo(v);
   else if (a === 'style' && STYLES.some(([k]) => k === v)) act('style', v);
   else if (a === 'rate' && RATES.includes(+v)) act('rate', +v);
+  else if (a === 'qname' && v && typeof v === 'object') {
+    const n = String(v.n || '').trim().slice(0, 40), sb = String(v.s || '').trim().slice(0, 60); if (!n) return;
+    fixPeople(); const d = S.dsk1; let i = d.people.findIndex((p) => (p.name || '').toLowerCase() === n.toLowerCase());
+    if (i < 0) { d.people.push({ name: n, sub: sb }); if (d.people.length > 30) d.people.shift(); i = d.people.length - 1; } else if (sb) d.people[i].sub = sb;
+    pickPerson(i);
+    if (v.live) { if (S.dsk1.on) setKeyer('dsk1', true); else act('on', 'dsk1'); toast(`Naambalk in beeld: ${n}`); } else toast(`In de lijst gezet: ${n}`);
+    if (paneOn('keys')) renderKeysPane(); save(); sendTally(true); if (m.id) ctlAck(m, true);
+  }
   else if (a === 'person') { act('person', +v); if (m.live && !S.dsk1.on) act('on', 'dsk1'); }
   else if (a === 'person2') { act('person2', +v); if (m.live && S.dsk1.cur2 >= 0 && !S.dsk1.on) act('on', 'dsk1'); }
   else if (a === 'scene' && typeof v === 'string') act('scene', v);
@@ -827,7 +835,7 @@ function sendTally(force) {
   const msg = {
     type: 'tally', pgm, pvw, names: S.inputs.map((x) => x.name),
     bus: { pgm: S.pgm, pvw: S.pvw }, pvwNo: SAFE.on && !hasSignal(S.pvw), keyers: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
-    ftb: S.ftb.on, panic: !!live.panic, bwa: BW.src >= 0 && !BW.done && !BW.cancel ? live.bwAlarm : null, pauze: !!live.pauze, test: !!live.test, ...(Date.now() - (live.ctlLast || 0) < 20000 && typeof ctlTally === 'function' ? ctlTally() : {}), db: typeof dbTally === 'function' ? dbTally() : null, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
+    ftb: S.ftb.on, dskOut: dskOutSec(), panic: !!live.panic, bwa: BW.src >= 0 && !BW.done && !BW.cancel ? live.bwAlarm : null, pauze: !!live.pauze, test: !!live.test, ...(Date.now() - (live.ctlLast || 0) < 20000 && typeof ctlTally === 'function' ? ctlTally() : {}), db: typeof dbTally === 'function' ? dbTally() : null, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(curP() * 100) / 100, pt: !!live.pt, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
