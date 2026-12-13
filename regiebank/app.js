@@ -524,10 +524,135 @@ function iceServers() {
 function initSignal() {
   netShow(window.RBSignal && window.supabase ? 'connecting' : 'offline');
   if (!window.RBSignal) return;
-  live.sig = RBSignal.connect(room, onSig, (st) => {
+  const real = RBSignal.connect(room, onSig, (st) => {
     netShow(st);
     if (st === 'online') { requestRemote('all'); sendTally(true); }
   });
+  /* alles wat de regie verstuurt gaat via internet én rechtstreeks naar toestellen die zonder internet gekoppeld zijn */
+  live.sig = { real, send: (m) => { try { real && real.send(m); } catch (e) { /* */ } offBroadcast(m); }, close: () => { try { real && real.close(); } catch (e) { /* */ } } };
+}
+/* ================= koppelen zonder internet: QR heen (link), QR terug (camera van de Mac) ================= */
+live.offl = [];
+function offBroadcast(m) {
+  if (!live.offl.length) return;
+  let t = null;
+  for (const o of live.offl) if (o.dc.readyState === 'open') { try { o.dc.send(t || (t = JSON.stringify(m))); } catch (e) { /* */ } }
+}
+const OFF_KINDS = { cam: 'Camera-iPhone', ctl: 'iPad-bediening', mic: 'Microfoon-telefoon', tv: 'Tv-scherm' };
+const OP = { kind: 'cam', slot: 0, run: null };
+function offLink(kind, slot) { return kind === 'cam' ? camLink(slot) : kind === 'ctl' ? ctlLink() : kind === 'mic' ? micLink() : tvLink(slot === 1 ? 'mv' : ''); }
+function offLabel(kind, slot) { return kind === 'cam' ? `${S.inputs[slot]?.name || 'CAM'} (ingang ${slot + 1})` : kind === 'tv' ? (slot === 1 ? 'Tv (multiview)' : 'Tv (programma)') : OFF_KINDS[kind]; }
+function offEl() {
+  let o = document.getElementById('offPair'); if (o) return o;
+  o = document.createElement('div'); o.id = 'offPair'; o.className = 'offpair'; o.hidden = true;
+  o.innerHTML = `<div class="offbox"><div class="offhd"><b>KOPPELEN ZONDER INTERNET</b><button class="sbtn" id="offX">Sluiten</button></div>
+    <div class="offkind" id="offKind"></div>
+    <div class="offsteps"><div class="offst"><h4>Stap 1 · scan met het toestel</h4><div id="offQr" class="offqr"></div><p class="note">Open de gewone camera-app van de iPhone of iPad en richt hem op deze code. Tik op de link die verschijnt.</p></div>
+    <div class="offst"><h4>Stap 2 · houd het toestel hier voor</h4><video id="offCam" playsinline muted autoplay></video><p class="note" id="offMsg">Het toestel toont daarna een eigen QR-code. Houd dat scherm voor de camera van deze Mac.</p></div></div>
+    <p class="note">Werkt als alle toestellen op hetzelfde wifi-netwerk of dezelfde hotspot zitten, ook zonder internet. Open elke link wel één keer vooraf mét internet, dan staat de pagina op het toestel klaar.</p>
+    <div id="offList" class="offlist"></div></div>`;
+  document.body.appendChild(o);
+  o.querySelector('#offX').addEventListener('click', () => offClose());
+  o.querySelector('#offKind').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; OP.kind = b.dataset.ok; OP.slot = +b.dataset.os || 0; offStart(); });
+  return o;
+}
+function offKinds() {
+  const cams = S.inputs.map((x, i) => i).filter((i) => ['remote', 'none'].includes(S.inputs[i].type));
+  const b = (k, sl, t) => `<button class="sbtn ${OP.kind === k && OP.slot === sl ? 'on' : ''}" data-ok="${k}" data-os="${sl}">${esc(t)}</button>`;
+  $('#offKind').innerHTML = `<div class="row"><label>Camera</label>${cams.map((i) => b('cam', i, `${i + 1} ${S.inputs[i].type === 'none' ? 'leeg' : S.inputs[i].name}`)).join('')}</div>
+    <div class="row"><label>Overig</label>${b('ctl', 0, 'iPad-bediening')}${b('mic', 0, 'Microfoon-telefoon')}${b('tv', 0, 'Tv (programma)')}${b('tv', 1, 'Tv (multiview)')}</div>`;
+}
+async function offOpen(kind, slot) {
+  offEl().hidden = false;
+  if (kind) { OP.kind = kind; OP.slot = slot || 0; }
+  if (OP.kind === 'cam' && !['remote', 'none'].includes(S.inputs[OP.slot]?.type)) {
+    const k = S.inputs.findIndex((x, j) => x.type === 'remote' && !live.pcs[j]); const k2 = k >= 0 ? k : S.inputs.findIndex((x) => x.type === 'remote' || x.type === 'none');
+    if (k2 >= 0) OP.slot = k2; else OP.kind = 'ctl';
+  }
+  await offStart();
+}
+function offClose() {
+  const o = document.getElementById('offPair'); if (o) o.hidden = true;
+  offStopScan();
+  if (OP.run && !OP.run.done) { try { OP.run.pc.close(); } catch (e) { /* */ } }
+  OP.run = null;
+}
+function offStopScan() { clearInterval(OP.scanT); OP.scanT = null; if (OP.cam) { OP.cam.getTracks().forEach((t) => t.stop()); OP.cam = null; } }
+async function offScanner() {
+  if (OP.dec) return OP.dec;
+  if ('BarcodeDetector' in window) { try { const bd = new BarcodeDetector({ formats: ['qr_code'] }); OP.dec = async (c) => { const r = await bd.detect(c); return r[0]?.rawValue || ''; }; return OP.dec; } catch (e) { /* */ } }
+  if (!window.jsQR) await new Promise((res) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+  if (!window.jsQR) return null;
+  OP.dec = async (c) => { const x = c.getContext('2d', { willReadFrequently: true }), d = x.getImageData(0, 0, c.width, c.height); const r = window.jsQR(d.data, d.width, d.height, { inversionAttempts: 'dontInvert' }); return r ? r.data : ''; };
+  return OP.dec;
+}
+async function offStart() {
+  offKinds();
+  if (OP.run && !OP.run.done) { try { OP.run.pc.close(); } catch (e) { /* */ } }
+  const run = OP.run = { kind: OP.kind, slot: OP.slot, done: false };
+  const msg = (t) => { if (OP.run === run) $('#offMsg').textContent = t; };
+  $('#offQr').innerHTML = '<p class="note">QR-code maken…</p>';
+  /* eerst de camera van de Mac aan: dan geeft de browser ook het echte wifi-adres vrij */
+  if (!OP.cam) {
+    try { const ds = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'); const bi = ds.find((d) => /facetime|ingebouwd|built-in|macbook/i.test(d.label));
+      OP.cam = await navigator.mediaDevices.getUserMedia({ video: { ...(bi ? { deviceId: { exact: bi.deviceId } } : {}), width: { ideal: 1280 }, height: { ideal: 720 } } });
+      $('#offCam').srcObject = OP.cam;
+    } catch (e) { msg('De camera van de Mac mag niet aan: sta hem toe (adresbalk › camera), anders kan de Mac het antwoord niet lezen.'); }
+  }
+  let o;
+  try { o = await RBSignal.offerOffline(); } catch (e) { $('#offQr').innerHTML = `<p class="note">Lukt niet: ${esc(e.message || e)}</p>`; return; }
+  if (OP.run !== run) { try { o.pc.close(); } catch (e) { /* */ } return; }
+  Object.assign(run, o);
+  const url = `${offLink(run.kind, run.slot)}~x=${o.code}`;
+  $('#offQr').innerHTML = qrSvg(url) || '<p class="note">QR-bibliotheek niet geladen</p>';
+  window.__rbOffUrl = url;
+  msg(`Voor ${offLabel(run.kind, run.slot)}. Het toestel toont daarna een eigen QR-code: houd dat scherm voor de camera van deze Mac.`);
+  o.dc.onopen = () => offLinked(run);
+  o.pc.onconnectionstatechange = () => { if (o.pc.connectionState === 'failed' && OP.run === run) msg('Verbinden mislukt: zitten beide toestellen op hetzelfde wifi-netwerk of dezelfde hotspot?'); };
+  const dec = await offScanner(), cv = document.createElement('canvas');
+  clearInterval(OP.scanT);
+  let busy = false;
+  const take = async (txt) => {
+    if (!/^RB1:/.test(txt || '') || run.ans) return;
+    run.ans = true; msg('Antwoord gelezen ✓ · verbinden…');
+    try { await o.answer(txt); } catch (e) { run.ans = false; msg('Deze QR-code hoort bij een oude koppeling: scan stap 1 opnieuw met het toestel.'); }
+  };
+  window.__rbOffAnswer = take;
+  if (!dec) { msg('Kan hier geen QR-codes lezen (geen internet bij de eerste keer laden?).'); return; }
+  OP.scanT = setInterval(async () => {
+    const v = $('#offCam'); if (busy || run.ans || !v || !v.videoWidth) return;
+    busy = true;
+    try { const w = Math.min(960, v.videoWidth); cv.width = w; cv.height = Math.round(w * v.videoHeight / v.videoWidth); cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height); await take(await dec(cv)); } catch (e) { /* */ }
+    busy = false;
+  }, 250);
+}
+function offLinked(run) {
+  run.done = true;
+  const item = { dc: run.dc, pc: run.pc, kind: run.kind, slot: run.slot, label: offLabel(run.kind, run.slot), t: Date.now() };
+  live.offl.push(item);
+  run.dc.onmessage = (ev) => {
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (!m || typeof m !== 'object') return;
+    /* wie fysiek de QR-code van deze Mac scande, is welkom */
+    if (m.type === 'hello' && typeof m.from === 'string' && ['cam', 'ctl', 'tv'].includes(m.kind || 'cam') && !isApproved(m.from, m.kind || 'cam')) {
+      approved = approved.filter((a) => a.id !== m.from); approved.push({ id: m.from, kind: m.kind || 'cam', name: m.name || item.label, at: Date.now() }); saveApproved();
+    }
+    if (m.type === 'hello' && m.kind === 'cam' && S.inputs[m.slot]?.type === 'none') { /* lege ingang wordt vanzelf een iPhone-ingang bij het aanbod */ }
+    onSig(m);
+  };
+  run.dc.onclose = () => { live.offl = live.offl.filter((x) => x !== item); toast(`${item.label}: verbinding zonder internet weg`); logEv(`${item.label}: koppeling zonder internet verbroken`); offListRender(); };
+  if (run.kind === 'cam') live.sig.send({ type: 'request', slot: run.slot });
+  sendTally(true);
+  toast(`${item.label} gekoppeld zonder internet ✓`); logEv(`${item.label} gekoppeld zonder internet`);
+  $('#offMsg').textContent = `✓ ${item.label} is gekoppeld. Kies hierboven het volgende toestel.`;
+  $('#offQr').innerHTML = '<div class="offok">✓</div>';
+  clearInterval(OP.scanT); OP.scanT = null;
+  offListRender();
+}
+(() => { const cb = document.getElementById('chkBtn'); if (!cb || document.getElementById('offBtn')) return; const b = document.createElement('button'); b.id = 'offBtn'; b.className = 'tbtn'; b.textContent = '📶'; b.title = 'Koppelen zonder internet: iPhones, iPad, microfoon-telefoon en tv via QR-codes'; b.addEventListener('click', () => offOpen()); cb.before(b); })();
+function offListRender() {
+  const el = document.getElementById('offList'); if (!el) return;
+  el.innerHTML = live.offl.length ? `<b>Zonder internet verbonden:</b> ${live.offl.map((x) => esc(offLabel(x.kind, x.slot))).join(' · ')}` : '';
 }
 let netLast = 'connecting';
 function netShow(st) {
@@ -2899,7 +3024,7 @@ function inputCard(inp, i) {
       <p class="note">${connected ? '<span class="ok">● Verbonden</span>' : 'iPhone: scan de QR-code. Laptop: open de link hieronder en kies Camera of Deel scherm. Je krijgt hier de vraag om hem toe te staan.'}</p>
       <p class="note mono">Regie ${esc(room)} · ingang ${i + 1}</p>
       ${connected ? '' : `<p class="note mono linktxt">${esc(link)}</p>`}
-      <div class="row"><button class="sbtn" data-act="copy">Kopieer link</button><button class="sbtn" data-act="reconnect">Opnieuw</button></div></div></div>
+      <div class="row"><button class="sbtn" data-act="copy">Kopieer link</button><button class="sbtn" data-act="reconnect">Opnieuw</button>${live.pcs[i] ? '<button class="sbtn" data-act="camrestart" title="De iPhone zet zijn camera en verbinding opnieuw op">↻ Herstart iPhone</button>' : ''}<button class="sbtn" data-act="offpair" title="Koppelen via QR-codes, werkt ook zonder internet">📶 Zonder internet</button></div></div></div>
       ${connected ? `<div class="cqbox" data-cq="${i}">${cqHtml(i)}</div>` : ''}
       <div class="row"><label>Beeld</label>${fitSel(inp)}<button class="sbtn ${inp.mirror ? 'on' : ''}" data-act="mirror">Spiegel</button></div>`;
   } else if (inp.type === 'screen') {
@@ -3058,6 +3183,8 @@ inputList.addEventListener('click', async (e) => {
   if (a === 'pickscreen') { startScreen(i); return; }
   if (a === 'mirror') inp.mirror = !inp.mirror;
   if (a === 'restart') startCamera(i);
+  if (a === 'camrestart') { camRestart(i); return; }
+  if (a === 'offpair') { offOpen('cam', i); return; }
   if (a === 'reconnect') { stopSource(i); live.src[i] = { status: 'Wacht op iPhone…' }; requestRemote(i); renderInputs(); }
   if (a === 'copy') { try { await navigator.clipboard.writeText(camLink(i)); toast('Link gekopieerd'); } catch (err) { toast(camLink(i)); } }
   if (a === 'play') el?.play().catch(() => {});
@@ -4951,6 +5078,14 @@ function cqSet(i, v) {
   if (q.cam) { q.cam.q = v === 'auto' ? '4k' : v; q.cam.down = 1; }
   cqPaint(i); sendTally(true);
 }
+function camRestart(i) {
+  const e = live.pcs[i]; if (!e) { toast('Deze iPhone is niet verbonden'); return; }
+  live.sig?.send({ type: 'camset', to: e.cid, restart: 1 });
+  if (live.src[i]) live.src[i].status = 'Herstarten…';
+  const q = CQ[i]; if (q) { q.st = null; q.prev = null; }
+  toast(`${S.inputs[i].name || 'Camera'}: herstart gevraagd`); logEv(`${S.inputs[i].name || 'Camera'}: herstart op afstand`);
+  renderInputs();
+}
 function cqLens(i, z) { const q = cqOf(i); cqSend(i, { lens: z }); if (q.cam) q.cam.lens = z; cqPaint(i); }
 const CQ_COL = { ok: '#43a047', warn: '#f9a825', bad: '#e53935' };
 function cqLabel(i) {
@@ -5011,8 +5146,9 @@ function checks() {
     if (Array.isArray(live.padBat)) { const [pc, ch] = live.padBat; add(ch ? 'ok' : pc < 30 ? 'bad' : 'warn', 'iPad aan de lader', ch ? `Aan de lader (${pc}%)` : `Op de accu: ${pc}%`); }
   }
   add(pad ? 'ok' : 'warn', 'iPad', pad ? (lnOpenCount() ? 'Verbonden · rechtstreeks over de wifi (werkt ook zonder internet)' : 'Verbonden via internet') : 'Niet verbonden (of nog niet herladen)', pad ? null : ['iPad koppelen', 'pad']);
+  if (live.offl.length) add('ok', 'Zonder internet gekoppeld', live.offl.map((x) => offLabel(x.kind, x.slot)).join(' · '));
   const net = netLast === 'online' && navigator.onLine;
-  add(net ? 'ok' : 'warn', 'Netwerk', net ? 'Online (nodig voor iPhones en iPad)' : "Geen netwerk: kabels en opnemen werken wel, iPhones en iPad niet");
+  add(net || live.offl.length ? 'ok' : 'warn', 'Netwerk', net ? 'Online (nodig voor iPhones en iPad)' : live.offl.length ? 'Geen internet, maar gekoppelde toestellen werken rechtstreeks over de wifi' : "Geen internet: kabels en opnemen werken wel. iPhones en iPad koppel je met 📶 Zonder internet", net ? null : ['📶 Koppelen', 'offpair']);
   const pe = $('#perfSt'), pc = pe?.className || '';
   add(pc.includes('bad') ? 'bad' : pc.includes('warn') ? 'warn' : 'ok', 'Snelheid', pe?.textContent || '');
   add(live.test ? 'warn' : 'ok', 'Testbeeld en toon', live.test ? 'Staat nu op programma, met piep. Zet uit voor de show' : 'Kleurenbalk met piep: stel vooraf tv/beamer (randen, scherpte, kleur) en het geluid af', live.test ? ['Testbeeld uit', 'test'] : ['Testbeeld + toon', 'test']);
@@ -5059,6 +5195,7 @@ $('#chk').addEventListener('click', (e) => {
   else if (k === 'inputs') tab('inputs');
   else if (k === 'audio') tab('audio');
   else if (k === 'pad') { openChk(false); showPadHint(true); }
+  else if (k === 'offpair') { openChk(false); offOpen(); }
   else if (k === 'db0') dbGo(0, 'force');
   else if (k === 'panic') panic();
   else if (k === 'ftb') { if (S.ftb.on) act('ftb'); }

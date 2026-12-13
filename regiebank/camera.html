@@ -68,6 +68,7 @@ button.on{background:#f08c00;color:#1a1000}
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="sig.js"></script>
 <script>if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').then((r) => setInterval(() => r.update().catch(() => {}), 300000)).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || document.getElementById('rbUpd')) return; const b = document.createElement('button'); b.id = 'rbUpd'; b.textContent = 'Nieuwe versie van de Regiebank – tik om te vernieuwen'; b.style.cssText = 'position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;padding:14px 20px;border-radius:12px;border:0;background:#f2b632;color:#1a1000;font:700 15px -apple-system,system-ui;box-shadow:0 6px 24px rgba(0,0,0,.5)'; b.onclick = () => location.reload(); document.body.appendChild(b); }); }</script>
@@ -156,6 +157,11 @@ button.on{background:#f08c00;color:#1a1000}
   let noteT;
   function note(t) { st(t); clearTimeout(noteT); noteT = setTimeout(() => { if (pc && pc.connectionState === 'connected') st('Verbonden met de regie'); }, 6000); }
   async function camSet(m) {
+    if (m.restart) {
+      st('Regie herstart de camera…');
+      try { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = await getMedia(); $('#v').srcObject = stream; resShow(); } catch (e) { st('Camera opnieuw starten lukt niet: tik op Start camera'); $('#start').hidden = false; return; }
+      allowed = true; offer(); return;
+    }
     if (screenMode) return;
     if (m.down === 1 || m.down === 2) { if (down !== m.down) { down = m.down; setBr(); resShow(); note(down > 1 ? 'Wifi zwak: even 1080p naar de regie' : 'Wifi weer goed: 4K naar de regie'); } }
     if (m.q && QS[m.q] && m.q !== q) {

@@ -44,7 +44,9 @@ button{height:64px;min-width:240px;padding:0 24px;border:0;border-radius:14px;ba
 </main>
 <div id="blk" hidden><i></i><span>Tik 2× om terug te gaan</span></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="sig.js"></script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 <script>
 (() => {
   const room = decodeURIComponent(location.hash.slice(1)).split('-')[0].toUpperCase().replace(/[^A-Z0-9]/g, '');
