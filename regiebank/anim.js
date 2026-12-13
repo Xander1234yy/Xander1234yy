@@ -17,7 +17,7 @@
     { n: 'Valkenburg', d: 'Valkeberg', p: [0.5345, 0.524], act: 'Act 1 · Auw wieverbal' },
     { n: 'Venlo', p: [0.5045, 0.2675], act: 'Act 2 · Boerebroelof' },
     { n: 'Sittard', d: 'Zitterd', k: 'Zitterd', p: [0.5115, 0.405], act: 'Act 3 · Appelsienesjmiete' },
-    { n: 'Maastricht', d: 'Mestreech', p: [0.4795, 0.5445], act: 'Act 4 · Zaate hermenie' },
+    { n: 'Maastricht', d: 'Mestreech', k: 'Mestreech', p: [0.4795, 0.5445], act: 'Act 4 · Zaate hermenie' },
     { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet' },
   ];
   const SCENES = [
@@ -396,7 +396,7 @@
     { c: '#2e5e3a', a: '#c9a24a', sky: '#dfe8d2', tag: 'Grotte, mergel & kasteile', sil: '#2e5e3a' }, // Valkenburg
     { c: '#1f4e8c', a: '#f2b632', sky: '#dce6f2', tag: 'Aan de Maos · Sjtad van lol en plezeer', sil: '#1f4e8c' }, // Venlo
     { c: '#e07b2e', a: '#2e5e3a', sky: '#fbe3c8', tag: 'Appelsienesjtad · De Mert', sil: '#b85a1c' }, // Sittard
-    { c: '#c0402a', a: '#2b2b2b', sky: '#f6dcd2', tag: 'Mestreech · Vriethof & Mooswief', sil: '#9a2f1e' }, // Maastricht
+    { c: '#c0402a', a: '#2b2b2b', sky: '#f6dcd2', tag: 'Vriethof & Mooswief', sil: '#9a2f1e' }, // Maastricht
     { c: '#2e5e3a', a: '#f2b632', sky: '#f3e7c4', tag: 'Ôs Baek · Leechsjtoet & vleegveld', sil: '#24492e' }, // Baek
   ];
   /* hulpjes om gebouwen te tekenen (op een 1920×1080-raster, grond = 1080) */
