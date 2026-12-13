@@ -602,3 +602,11 @@ body.pauze::after{content:"⏸ PAUZESTAND · logo op alles · alle knoppen op sl
 .offst video{width:100%;aspect-ratio:16/9;background:#000;border-radius:3px;transform:scaleX(-1);object-fit:cover}
 .offok{font-size:140px;color:#2e9d4a;font-weight:700}
 .offlist{margin-top:8px;font-size:13px;color:#8f8}
+.gdbox{margin:6px 0;padding:6px 8px;border:1px solid #333;border-radius:3px;background:#161616}
+.gdrow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.gdp{font-size:11px;padding:2px 6px;border-radius:2px;background:#1f3a24;color:#8f8}
+.gdp.bad{background:#4a1c1c;color:#ff8a80}
+.gdcmp{display:flex;gap:6px;margin:6px 0}
+.gdcmp figure{margin:0;flex:1}
+.gdcmp img{width:100%;display:block;border-radius:2px;border:1px solid #444}
+.gdcmp figcaption{font-size:11px;color:#aaa;margin-top:2px}

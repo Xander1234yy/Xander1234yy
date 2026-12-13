@@ -3051,6 +3051,7 @@ function inputCard(inp, i) {
   } else if (inp.type === 'color') {
     extra = `<div class="row"><label>Kleur</label><input type="color" data-f="color" value="${esc(inp.color)}"></div>`;
   }
+  if (GD_TYPES.includes(inp.type)) extra += `<div class="gdbox" data-gd="${i}">${gdHtml(i)}</div>`;
   if (MEDIA_TYPES.includes(inp.type) && inp.type !== 'image' && inp.type !== 'vak') extra += `<div class="row"><button class="sbtn" data-act="split4" title="Voor een quad-multiviewer: maakt 4 nieuwe ingangen, één per vakje">⊞ Opsplitsen in 4 vakjes</button></div>`;
   if (isMed(inp)) {
     const z = live.zt[i] || zoomOf(i), saving = live.pzSave === i;
@@ -3163,6 +3164,8 @@ inputList.addEventListener('click', async (e) => {
   if (b.dataset.act === 'split4') { split4(i); return; }
   if (b.dataset.say) { say(i, b.dataset.say); return; }
   if (b.dataset.cqq) { cqSet(i, b.dataset.cqq); return; }
+  if (b.dataset.cqd) { const e2 = live.pcs[i]; if (e2) live.sig?.send({ type: 'camset', to: e2.cid, dark: +b.dataset.cqd }); if (CQ[i]?.cam) CQ[i].cam.dk = b.dataset.cqd === '1'; cqPaint(i); return; }
+  if (b.dataset.gd) { gdAct(i, b.dataset.gd); return; }
   if (b.dataset.cql) { cqLens(i, +b.dataset.cql); return; }
   if (b.dataset.pz !== undefined) {
     const k = +b.dataset.pz;
@@ -5032,7 +5035,7 @@ const cqOf = (i) => (CQ[i] = CQ[i] || { auto: true, down: 1, bad: 0, good: 0, up
 const cqSend = (i, o) => { const e = live.pcs[i]; if (e) live.sig?.send({ type: 'camset', to: e.cid, ...o }); };
 function cqCam(i, m) {
   const c = cqOf(i), was = c.cam;
-  c.cam = { q: ['4k', '1080', '720'].includes(m.q) ? m.q : '1080', down: +m.down || 1, lenses: Array.isArray(m.lenses) ? m.lenses.map(Number).slice(0, 4) : [], lens: +m.lens || 1, wk: m.wk, fr: m.facing === 'user', t: Date.now() };
+  c.cam = { dk: !!m.dk, q: ['4k', '1080', '720'].includes(m.q) ? m.q : '1080', down: +m.down || 1, lenses: Array.isArray(m.lenses) ? m.lenses.map(Number).slice(0, 4) : [], lens: +m.lens || 1, wk: m.wk, fr: m.facing === 'user', t: Date.now() };
   c.down = c.cam.down;
   if (!was) cqPaint(i);
 }
@@ -5078,6 +5081,149 @@ function cqSet(i, v) {
   if (q.cam) { q.cam.q = v === 'auto' ? '4k' : v; q.cam.down = 1; }
   cqPaint(i); sendTally(true);
 }
+/* ================= camerabewaker deel 2: verschoven camera, scherpte en licht ================= */
+const GD_TYPES = ['camera', 'remote'];
+const GD = { st: {}, ref: {} };
+try { GD.ref = JSON.parse(localStorage.getItem('regiebank-gd') || '{}') || {}; } catch (e) { GD.ref = {}; }
+const gdSave = () => { try { localStorage.setItem('regiebank-gd', JSON.stringify(GD.ref)); } catch (e) { /* */ } };
+const GDW = 96, GDH = 54;
+const gdC = document.createElement('canvas'); gdC.width = GDW; gdC.height = GDH;
+const gdX = gdC.getContext('2d', { willReadFrequently: true });
+const gfC = document.createElement('canvas'); gfC.width = 240; gfC.height = 135;
+const gfX = gfC.getContext('2d', { willReadFrequently: true });
+const gtC = document.createElement('canvas'); gtC.width = 192; gtC.height = 108;
+/* test-haken: window.__rbGd = { i: { shift: [dx, dy], filter: 'blur(3px)' } } */
+function gdDraw(x, el, w, h, i, sub) {
+  const fk = window.__rbGd && window.__rbGd[i], sw = el.videoWidth || el.naturalWidth, sh = el.videoHeight || el.naturalHeight;
+  x.save(); x.filter = fk?.filter || 'none'; x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
+  const dx = fk?.shift ? fk.shift[0] * w / GDW : 0, dy = fk?.shift ? fk.shift[1] * h / GDH : 0;
+  if (sub) x.drawImage(el, sw * 0.3, sh * 0.3, sw * 0.4, sh * 0.4, dx, dy, w, h); else x.drawImage(el, 0, 0, sw, sh, dx, dy, w, h);
+  x.restore();
+}
+function gdGray(el, i) {
+  gdDraw(gdX, el, GDW, GDH, i, false);
+  const d = gdX.getImageData(0, 0, GDW, GDH).data, g = new Uint8Array(GDW * GDH);
+  for (let k = 0, p = 0; k < d.length; k += 4, p++) g[p] = (d[k] * 77 + d[k + 1] * 150 + d[k + 2] * 29) >> 8;
+  return g;
+}
+function gdGrad(g) {
+  const o = new Float32Array(GDW * GDH);
+  for (let y = 1; y < GDH - 1; y++) for (let x = 1; x < GDW - 1; x++) { const p = y * GDW + x; o[p] = Math.abs(g[p + 1] - g[p - 1]) + Math.abs(g[p + GDW] - g[p - GDW]); }
+  return o;
+}
+/* beste verschuiving tussen vastgelegd en huidig beeld (op de randen, zodat bewegende mensen weinig uitmaken) */
+function gdShift(a, b) {
+  const R = 10; let best = Infinity, bx = 0, by = 0, d0 = 0;
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    let s = 0, n = 0;
+    for (let y = R + 1; y < GDH - R - 1; y += 1) { const yb = y + dy; for (let x = R + 1; x < GDW - R - 1; x += 1) { s += Math.abs(a[y * GDW + x] - b[yb * GDW + x + dx]); n++; } }
+    s /= n; if (dx === 0 && dy === 0) d0 = s;
+    if (s < best - 1e-6 || (Math.abs(s - best) < 1e-6 && Math.abs(dx) + Math.abs(dy) < Math.abs(bx) + Math.abs(by))) { best = s; bx = dx; by = dy; }
+  }
+  return { dx: bx, dy: by, best, d0 };
+}
+const b64e = (u8) => { let t = ''; for (let k = 0; k < u8.length; k += 8192) t += String.fromCharCode.apply(null, u8.subarray(k, k + 8192)); return btoa(t); };
+const b64d = (s2) => { const t = atob(s2), u = new Uint8Array(t.length); for (let k = 0; k < t.length; k++) u[k] = t.charCodeAt(k); return u; };
+function gdThumb(el, i) { gdDraw(gtC.getContext('2d'), el, 192, 108, i, false); return gtC.toDataURL('image/jpeg', 0.7); }
+function gdPin(i, quiet) {
+  const el = srcReady(i); if (!el) { if (!quiet) toast('Geen beeld om vast te leggen'); return false; }
+  const g = gdGray(el, i), st = GD.st[i] || {};
+  GD.ref[i] = { g: b64e(g), th: gdThumb(el, i), t: Date.now(), sh: st.sharp || 0, lens: CQ[i]?.cam ? `${CQ[i].cam.lens}${CQ[i].cam.fr ? 'f' : ''}` : '' };
+  GD.st[i] = { ...st, mv: 0, moved: null, base: st.sharp || 0 };
+  gdSave(); if (!quiet) { toast(`${S.inputs[i].name}: positie vastgelegd`); logEv(`${S.inputs[i].name}: camerapositie vastgelegd`); }
+  gdPaint(i); return true;
+}
+function gdPinAll() { let n = 0; S.inputs.forEach((x, i) => { if (GD_TYPES.includes(x.type) && gdPin(i, true)) n++; }); toast(n ? `${n} ${n === 1 ? 'camerapositie' : 'cameraposities'} vastgelegd` : 'Geen camera met beeld'); logEv(`${n} cameraposities vastgelegd`); renderInputs(); }
+function gdAct(i, a) {
+  const st = GD.st[i] = GD.st[i] || {};
+  if (a === 'pin') gdPin(i);
+  else if (a === 'unpin') { delete GD.ref[i]; st.moved = null; gdSave(); gdPaint(i); }
+  else if (a === 'ok') { gdPin(i); }
+  else if (a === 'ign') { st.ignUntil = Date.now() + 10 * 60e3; st.moved = null; gdPaint(i); }
+  else if (a === 'hand') { const x = S.inputs[i]; x.gdHand = !x.gdHand; st.moved = null; save(); gdPaint(i); }
+}
+function gdLvl(i) {
+  const st = GD.st[i]; if (!st) return [];
+  const w = [];
+  if (st.moved) w.push(['bad', `verschoven (${st.moved})`]);
+  if (st.blur) w.push(['warn', 'wazig']);
+  if (st.dark) w.push(['warn', 'te donker']);
+  if (st.over) w.push(['warn', 'overbelicht']);
+  return w;
+}
+function gdTick() {
+  const now = Date.now();
+  for (let i = 0; i < N; i++) {
+    const inp = S.inputs[i];
+    if (!GD_TYPES.includes(inp?.type)) continue;
+    const el = srcReady(i), st = GD.st[i] = GD.st[i] || {};
+    if (!el) { st.live = false; continue; }
+    st.live = true;
+    let lum = 0, clip = 0, blk = 0, sharp = 0;
+    try {
+      /* licht over het hele beeld */
+      gdDraw(gfX, el, 240, 135, i, false);
+      const d = gfX.getImageData(0, 0, 240, 135).data, n = d.length / 4;
+      for (let k = 0; k < d.length; k += 4) { const y = (d[k] * 77 + d[k + 1] * 150 + d[k + 2] * 29) >> 8; lum += y; if (y > 248) clip++; if (y < 18) blk++; }
+      lum /= n; clip /= n; blk /= n;
+      /* scherpte in het midden, op ware grootte */
+      gdDraw(gfX, el, 240, 135, i, true);
+      const e = gfX.getImageData(0, 0, 240, 135).data, W = 240, G = new Float32Array(W * 135);
+      for (let k = 0, p = 0; k < e.length; k += 4, p++) G[p] = e[k] * 0.3 + e[k + 1] * 0.59 + e[k + 2] * 0.11;
+      let m = 0, m2 = 0, c = 0;
+      for (let y = 1; y < 134; y++) for (let x = 1; x < W - 1; x++) { const p = y * W + x, l = 4 * G[p] - G[p - 1] - G[p + 1] - G[p - W] - G[p + W]; m += l; m2 += l * l; c++; }
+      sharp = m2 / c - (m / c) ** 2;
+    } catch (err) { continue; }
+    st.lum = lum; st.sharp = sharp;
+    /* basis voor scherpte: het beste van de laatste minuut (vergeten gaat langzaam) */
+    st.base = Math.max(sharp, (st.base || sharp) * 0.995);
+    const hold = (k, cond) => { st[k + 'N'] = cond ? (st[k + 'N'] || 0) + 1 : 0; return st[k + 'N'] >= 3; };
+    const was = gdLvl(i).map((x) => x[1]).join();
+    st.dark = hold('dk', lum < 38 && blk > 0.5);
+    st.over = hold('ov', clip > 0.22);
+    st.blN = st.base > 30 && sharp < st.base * 0.3 && !st.dark ? (st.blN || 0) + 1 : 0; st.blur = st.blN >= 5;
+    /* verschoven? alleen als er een vastgelegde positie is en het geen handcamera is */
+    const ref = GD.ref[i];
+    if (ref && !inp.gdHand && !(st.ignUntil > now)) {
+      const lensNow = CQ[i]?.cam ? `${CQ[i].cam.lens}${CQ[i].cam.fr ? 'f' : ''}` : '';
+      if (ref.lens && lensNow && ref.lens !== lensNow) { st.moved = null; st.mv = 0; }
+      else {
+        const a = gdGrad(b64d(ref.g)), b = gdGrad(gdGray(el, i)), sh = gdShift(a, b);
+        const big = Math.max(Math.abs(sh.dx), Math.abs(sh.dy)) >= 3 && sh.best < sh.d0 * 0.8;
+        st.sh = sh;
+        st.mv = big ? Math.min(6, (st.mv || 0) + 1) : Math.max(0, (st.mv || 0) - 1);
+        if (st.mv >= 3 && !st.moved) {
+          const dir = [sh.dx > 1 ? 'naar links' : sh.dx < -1 ? 'naar rechts' : '', sh.dy > 1 ? 'omhoog' : sh.dy < -1 ? 'omlaag' : ''].filter(Boolean).join(' en ');
+          st.moved = dir || 'beeld anders'; st.now = gdThumb(el, i);
+          toast(`⚠ ${inp.name}: camera is verschoven (${st.moved})`); logEv(`${inp.name}: camera verschoven (${st.moved})`);
+        } else if (st.mv === 0 && st.moved) st.moved = null;
+      }
+    }
+    const nw = gdLvl(i).filter((x) => x[1] !== 'verschoven').map((x) => x[1]).join();
+    if (nw !== was) { const f = gdLvl(i).filter((x) => !/verschoven/.test(x[1])); if (f.length && !was.includes(f[0][1])) toast(`${inp.name}: ${f.map((x) => x[1]).join(', ')}`); sendTally(true); }
+    gdPaint(i);
+  }
+}
+setInterval(gdTick, 2000);
+window.__rbGdDbg = () => Object.fromEntries(Object.entries(GD.st).map(([k, v]) => [k, { sharp: Math.round(v.sharp), base: Math.round(v.base), lum: Math.round(v.lum), sh: v.sh, mv: v.mv, moved: v.moved }]));
+function gdHtml(i) {
+  const st = GD.st[i] || {}, ref = GD.ref[i], inp = S.inputs[i];
+  if (!st.live) return '<p class="note">Bewaker: wacht op beeld…</p>';
+  const W = gdLvl(i).filter((x) => !/verschoven/.test(x[1]));
+  const lightTxt = st.over ? 'overbelicht' : st.dark ? 'te donker' : 'licht goed';
+  const sharpTxt = st.blur ? 'wazig' : 'scherp';
+  const pill = (t, bad) => `<span class="gdp ${bad ? 'bad' : ''}">${bad ? '⚠' : '✓'} ${t}</span>`;
+  let h = `<div class="gdrow">${pill(sharpTxt, st.blur)}${pill(lightTxt, st.over || st.dark)}${inp.gdHand ? '<span class="gdp">✋ uit de hand</span>' : ref ? pill(st.moved ? 'verschoven' : 'staat goed', !!st.moved) : ''}</div>`;
+  if (st.blur) h += '<p class="note">Beeld is onscherp: tik op de iPhone op het onderwerp om scherp te stellen, of maak de lens schoon.</p>';
+  if (st.dark) h += '<p class="note">Beeld is te donker: meer licht op het podium, of de camera dichterbij.</p>';
+  if (st.over) h += '<p class="note">Een groot deel is wit uitgebeten: spot recht in de lens? Draai de camera iets of tik op de iPhone op een donkerder plek.</p>';
+  if (st.moved && ref) h += `<div class="gdcmp"><figure><img src="${ref.th}"><figcaption>Vastgelegd</figcaption></figure><figure><img src="${st.now || ''}"><figcaption>Nu · ${esc(st.moved)}</figcaption></figure></div>
+    <div class="row"><button class="sbtn on" data-gd="ok">Nieuwe positie is goed</button><button class="sbtn" data-gd="ign">10 min negeren</button></div>`;
+  h += `<div class="row"><label>Positie</label><button class="sbtn ${ref ? 'on' : ''}" data-gd="pin">📌 ${ref ? 'Opnieuw vastleggen' : 'Leg vast'}</button>${ref ? '<button class="sbtn" data-gd="unpin">Los</button>' : ''}<button class="sbtn ${inp.gdHand ? 'on' : ''}" data-gd="hand" title="Camera wordt uit de hand bediend: geen verschuif-alarm">✋ Uit de hand</button></div>`;
+  return h;
+}
+const gdLast = {};
+function gdPaint(i) { const el = document.querySelector(`[data-gd="${i}"]`); if (!el || el.tagName === 'BUTTON') return; const h = gdHtml(i); if (gdLast[i] !== h || !el.innerHTML) { el.innerHTML = h; gdLast[i] = h; } }
 function camRestart(i) {
   const e = live.pcs[i]; if (!e) { toast('Deze iPhone is niet verbonden'); return; }
   live.sig?.send({ type: 'camset', to: e.cid, restart: 1 });
@@ -5104,7 +5250,7 @@ function cqHtml(i) {
   const lz = cam && !cam.fr && cam.lenses.length > 1 ? `<div class="row"><label>Lens</label>${cam.lenses.map((z) => `<button class="sbtn ${cam.lens === z ? 'on' : ''}" data-cql="${z}">${z === 0.5 ? '0,5×' : z === 1 ? '1×' : 'Tele'}</button>`).join('')}</div>` : '';
   return `<div class="cqm"><span class="cqb">${bh}</span><b style="color:${col}">${esc(cqLabel(i).txt)}</b><span class="mono">${st.mbps.toFixed(1).replace('.', ',')} Mbit/s · ${st.w}×${st.h} · ${Math.round(st.fps)} b/s${st.loss >= 0.5 ? ` · ${st.loss.toFixed(1).replace('.', ',')}% verlies` : ''}</span></div>
     ${why ? `<p class="note">${why}</p>` : ''}${cam && cam.wk === false ? '<p class="note">⚠ Deze iPhone kan in slaap vallen: Instellingen › Scherm en helderheid › Automatische vergrendeling › Nooit.</p>' : ''}
-    ${cam ? `<div class="row"><label>Kwaliteit</label>${qb('auto', 'Auto 4K')}${qb('1080', '1080p')}${qb('720', '720p')}</div>${lz}` : '<p class="note">Oude camerapagina op de iPhone: herlaad hem voor kwaliteit en lens op afstand.</p>'}`;
+    ${cam ? `<div class="row"><label>Kwaliteit</label>${qb('auto', 'Auto 4K')}${qb('1080', '1080p')}${qb('720', '720p')}</div>${lz}<div class="row"><label>Scherm</label><button class="sbtn ${cam.dk ? 'on' : ''}" data-cqd="${cam.dk ? 0 : 1}">🌑 ${cam.dk ? 'Zwart (tik: weer aan)' : 'Scherm iPhone zwart'}</button></div>` : '<p class="note">Oude camerapagina op de iPhone: herlaad hem voor kwaliteit en lens op afstand.</p>'}`;
 }
 const cqLast = {};
 function cqPaint(i) { const el = document.querySelector(`[data-cq="${i}"]`); if (!el) return; const h = cqHtml(i); if (cqLast[i] !== h || !el.innerHTML) { el.innerHTML = h; cqLast[i] = h; } }
@@ -5132,6 +5278,8 @@ function checks() {
       const bad = L.filter(([, l]) => l.lvl === 'bad'), wn = L.filter(([, l, q]) => l.lvl === 'warn' || q.down === 2 || q.st.low || q.cam?.wk === false);
       add(bad.length ? 'bad' : wn.length ? 'warn' : 'ok', 'Wifi-camera\'s', L.map(([i, l, q]) => `${inName(i)}: ${l.txt}${q.cam?.wk === false ? ' · kan in slaap vallen' : ''}`).join(' · '), bad.length || wn.length ? ['Ingangen', 'inputs'] : null);
     } }
+  { const cs = list(GD_TYPES).filter((i) => GD.st[i]?.live), L = cs.map((i) => [i, gdLvl(i)]).filter(([, w]) => w.length), unp = cs.filter((i) => !GD.ref[i] && !S.inputs[i].gdHand);
+    if (cs.length) add(L.some(([, w]) => w.some((x) => x[0] === 'bad')) ? 'bad' : L.length || unp.length ? 'warn' : 'ok', 'Camerabeeld', L.length ? L.map(([i, w]) => `${inName(i)}: ${w.map((x) => x[1]).join(', ')}`).join(' · ') : unp.length ? `Scherp en goed belicht. Positie nog niet vastgelegd: ${unp.map(inName).join(', ')}` : 'Scherp, goed belicht en alle posities vastgelegd', unp.length ? ['📌 Alles vastleggen', 'gdpin'] : L.length ? ['Ingangen', 'inputs'] : null); }
   const med = list(['video', 'image', 'playlist']), moff = med.filter((i) => !srcReady(i));
   if (med.length) add(moff.length ? 'warn' : 'ok', "Video's en beelden", moff.length ? `Niet geladen: ${moff.map(inName).join(', ')}` : `${med.length} klaar`, moff.length ? ['Ingangen', 'inputs'] : null);
   const zi = S.inputs.findIndex((x) => x.type === 'zaal');
@@ -5196,6 +5344,7 @@ $('#chk').addEventListener('click', (e) => {
   else if (k === 'audio') tab('audio');
   else if (k === 'pad') { openChk(false); showPadHint(true); }
   else if (k === 'offpair') { openChk(false); offOpen(); }
+  else if (k === 'gdpin') gdPinAll();
   else if (k === 'db0') dbGo(0, 'force');
   else if (k === 'panic') panic();
   else if (k === 'ftb') { if (S.ftb.on) act('ftb'); }
