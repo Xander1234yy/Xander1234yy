@@ -49,7 +49,7 @@ const S = {
   iso: false, res: '1080', gpu: true,
   replay: { on: false, src: 'pgm', speed: 0.5, len: 8, auto: true },
   fps: 30, lite: false, macCam: false,
-  autodir: { on: false, cams: [0, 1], wide: '', hold: 4, sens: -45, style: 'cut' },
+  autodir: { on: false, cams: [0, 1], wide: '', hold: 4, sens: -45, style: 'cut', mode: 'praat' },
   stream: { url: '', token: '' },
   turn: { url: '', user: '', cred: '' },
 };
@@ -985,9 +985,43 @@ function rmsDb(an) {
   let sum = 0; for (let k = 0; k < rbuf.length; k++) sum += rbuf[k] * rbuf[k];
   return 10 * Math.log10(sum / rbuf.length + 1e-12);
 }
+/* ---- act-stand: bij dans en muziek kiest hij zelf het beste shot op beweging, met afwisseling (zoals een echte regisseur) ---- */
+const ADM = { c: document.createElement('canvas'), prev: {}, m: {}, last: 0, shotT: 0, dur: 0, n: 0, lowT: 0 };
+ADM.c.width = 32; ADM.c.height = 18; ADM.x = ADM.c.getContext('2d', { willReadFrequently: true });
+function adMotion(now, cams) {
+  if (now - ADM.last < 200) return; ADM.last = now;
+  for (const i of cams) {
+    let v = 0;
+    if (window.__rbMotion) v = window.__rbMotion[i] ?? 0;
+    else { const el = srcReady(i); if (el) { try { ADM.x.drawImage(el, 0, 0, 32, 18); const d = ADM.x.getImageData(0, 0, 32, 18).data, p = ADM.prev[i], cur = new Uint8Array(576); let s = 0; for (let k = 0, j = 0; k < d.length; k += 4, j++) { cur[j] = (d[k] * 3 + d[k + 1] * 6 + d[k + 2]) / 10; if (p) s += Math.abs(cur[j] - p[j]); } ADM.prev[i] = cur; v = p ? s / 576 : 0; } catch (e) { v = 0; } } }
+    ADM.m[i] = (ADM.m[i] ?? v) * 0.7 + v * 0.3;
+  }
+}
+function actDirector(now, a) {
+  const wide = a.wide === '' ? null : +a.wide, cams = a.cams.filter((i) => hasSignal(i)), pool = [...new Set([...cams, ...(wide == null || !hasSignal(wide) ? [] : [wide])])];
+  if (pool.length < 2 || !pool.includes(S.pgm) || S.prog > 0 || S.auto || S.stingRun) { ADM.shotT = now; return; }
+  adMotion(now, pool);
+  if (!ADM.dur) { ADM.shotT = now; ADM.dur = (a.hold + Math.random() * a.hold * 0.8) * 1000; }
+  const held = now - ADM.shotT, mv = (i) => ADM.m[i] ?? 0, cur = S.pgm, onWide = cur === wide;
+  /* het huidige shot is 'dood' (niets beweegt) terwijl het elders wel beweegt: eerder wisselen */
+  const best = pool.filter((i) => i !== cur).sort((p, q) => mv(q) - mv(p))[0];
+  if (mv(cur) < 1.2 && best != null && mv(best) > 3) ADM.lowT += 0.1; else ADM.lowT = 0;
+  const minHold = Math.max(2000, a.hold * 500), maxHold = onWide ? Math.min(ADM.dur, 6000) : ADM.dur * (mv(cur) > 6 ? 1.3 : 1);
+  if (!(held >= maxHold || (held >= minHold && ADM.lowT > 1.5))) return;
+  /* volgende shot: om de paar keer het totaalshot, anders de camera met de meeste beweging (nooit twee keer hetzelfde) */
+  let want;
+  const tot = pool.reduce((s, i) => s + mv(i), 0);
+  if (wide != null && pool.includes(wide) && !onWide && (ADM.n % 3 === 2 || tot < 2)) want = wide;
+  else { const c = cams.filter((i) => i !== cur && i !== wide).map((i) => [i, mv(i) + Math.random() * 1.5]).sort((p, q) => q[1] - p[1]); want = c.length ? c[0][0] : wide; }
+  if (want == null || want === cur) { ADM.shotT = now; return; }
+  ADM.n++; ADM.shotT = now; ADM.dur = (a.hold + Math.random() * a.hold * 0.8) * 1000; ADM.lowT = 0;
+  S.pvw = want; renderBuses();
+  if (a.style === 'cut') cut(); else auto();
+}
 function autoDirector(now) {
   const a = S.autodir;
   if (!a.on || now - AD.last < 100) return;
+  if (a.mode === 'act') { AD.last = now; actDirector(now, a); return; }
   AD.last = now;
   const wide = a.wide === '' ? null : +a.wide;
   const pool = [...a.cams, ...(wide == null ? [] : [wide])];
@@ -3338,7 +3372,8 @@ function renderDir() {
     <p class="note">Het geheugen bewaart steeds de laatste 30 seconden (als het aan staat). Toets P = replay.</p>
   </div>
   <div class="card"><h3>Auto-regie <button class="sbtn red ${a.on ? 'on' : ''}" data-ad="on" style="margin-left:auto">${a.on ? 'AAN' : 'Uit'}</button></h3>
-    <p class="note">Schakelt vanzelf naar de camera van wie er praat. Werkt met iPhone-camera's (hun microfoon) en video's.</p>
+    <div class="row"><label>Stand</label><button class="sbtn ${a.mode !== 'act' ? 'on' : ''}" data-admode="praat">🗣 Praten</button><button class="sbtn ${a.mode === 'act' ? 'on' : ''}" data-admode="act">💃 Act (dans &amp; muziek)</button></div>
+    <p class="note">${a.mode === 'act' ? 'Act: kiest zelf het shot waar het meest beweegt, wisselt om de paar seconden (nooit twee keer hetzelfde) en pakt om de paar shots het totaalshot. Staat er een camera stil op een leeg stuk, dan gaat hij eerder weg.' : "Praten: schakelt vanzelf naar de camera van wie er praat. Werkt met iPhone-camera's (hun microfoon) en video's."}</p>
     <div class="row"><label>Camera's</label>${S.inputs.map((x, i) => `<button class="sbtn ${a.cams.includes(i) ? 'on' : ''}" data-adcam="${i}" title="${esc(x.name)}">${i + 1}</button>`).join('')}</div>
     <div class="row"><label>Totaalshot</label><select data-ad="wide"><option value="">Geen</option>${S.inputs.map((x, i) => `<option value="${i}" ${a.wide !== '' && +a.wide === i ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div>
     <div class="row"><label>Minimaal</label><input type="range" min="1" max="15" step="1" value="${a.hold}" data-ad="hold"><span class="val">${a.hold} s</span></div>
@@ -3367,7 +3402,7 @@ function renderDirLog() {
 function updateDirLive() {
   const b = $('#rpBuf'); if (b) b.textContent = `Geheugen: ${Math.round(rpSeconds())} s`;
   const l = $('#adLv');
-  if (l) l.innerHTML = S.autodir.cams.map((i) => { const d = AD.lv[i] ?? -90, pc = clamp((d + 70) / 50, 0, 1) * 100; return `<span class="adm ${S.pgm === i ? 'on' : ''}"><b>${i + 1}</b><i style="width:${pc}%"></i></span>`; }).join('');
+  if (l) l.innerHTML = S.autodir.mode === 'act' ? [...new Set([...S.autodir.cams, ...(S.autodir.wide === '' ? [] : [+S.autodir.wide])])].map((i) => { const pc = clamp((ADM.m[i] ?? 0) / 12, 0, 1) * 100; return `<span class="adm ${S.pgm === i ? 'on' : ''}"><b>${i + 1}</b><i style="width:${pc}%"></i></span>`; }).join('') : S.autodir.cams.map((i) => { const d = AD.lv[i] ?? -90, pc = clamp((d + 70) / 50, 0, 1) * 100; return `<span class="adm ${S.pgm === i ? 'on' : ''}"><b>${i + 1}</b><i style="width:${pc}%"></i></span>`; }).join('');
 }
 const dirForm = $('#dirForm');
 dirForm.addEventListener('click', async (e) => {
@@ -3391,6 +3426,7 @@ dirForm.addEventListener('click', async (e) => {
   else if (d.ad === 'on') { a.on = !a.on; AD.lastSwitch = 0; logEv(`Auto-regie ${a.on ? 'aan' : 'uit'}`); renderAutoSt(); }
   else if (d.adcam !== undefined) { const i = +d.adcam; a.cams = a.cams.includes(i) ? a.cams.filter((x) => x !== i) : [...a.cams, i].sort(); }
   else if (d.adst) a.style = d.adst;
+  else if (d.admode) { a.mode = d.admode === 'act' ? 'act' : 'praat'; ADM.dur = 0; ADM.n = 0; logEv(`Auto-regie: stand ${a.mode === 'act' ? 'act (beweging)' : 'praten'}`); renderAutoSt(); }
   else return;
   save(); renderDir();
 });
@@ -3404,7 +3440,9 @@ dirForm.addEventListener('change', (e) => {
   if (e.target.dataset.r === 'src') { S.replay.src = e.target.value === 'pgm' ? 'pgm' : +e.target.value; live.rp.frames = []; save(); }
   if (e.target.dataset.ad === 'wide') { S.autodir.wide = e.target.value; save(); }
 });
-function renderAutoSt() { $('#autoSt').hidden = !S.autodir.on; }
+function renderAutoSt() { const el = $('#autoSt'); el.hidden = !S.autodir.on; el.textContent = S.autodir.mode === 'act' ? 'AUTO-REGIE · ACT' : 'AUTO-REGIE'; }
+/* vanaf de iPad: uit, praten of act */
+function adSet(v) { const a = S.autodir; if (v === 'uit') a.on = false; else { a.on = true; a.mode = v === 'act' ? 'act' : 'praat'; } AD.lastSwitch = 0; ADM.dur = 0; ADM.n = 0; logEv(a.on ? `Auto-regie aan (${a.mode === 'act' ? 'act' : 'praten'})` : 'Auto-regie uit'); renderAutoSt(); save(); if (paneOn('dir')) renderDir(); sendTally(true); }
 
 /* ================= UI: output pane ================= */
 let storageTxt = '';
@@ -5292,6 +5330,7 @@ function ctlExtra(a, v) {
   if (a === 'stpong') { if (live.stPong == null && +v > 0) live.stPong = Math.max(0, performance.now() - +v); return true; }
   if (a === 'rek') { rekDo(String(v)); return true; }
   if (a === 'akkoord') { akkGo(); return true; }
+  if (a === 'autodir') { adSet(String(v)); return true; }
   if (a === 'akl') { if (S.zaal.akh) { akkLogo(v === '1' || v === 1); save(); sendTally(true); if (paneOn('keys')) renderKeysPane(); } return true; }
   if (a === 'akk') { S.zaal.akk = v === 'uit' ? 'uit' : ''; save(); sendTally(true); if (paneOn('keys')) renderKeysPane(); return true; }
   if (a === 'doors') { SHOW.doors = clamp(+v | 0, 0, 180); showSave(); showLastHtml = ''; showTick(); return true; }
@@ -5303,7 +5342,7 @@ function ctlTally() {
   const C = checks(), sm = chkSummary(C);
   const aud = [['master', 'Master', S.audio.master, false, false], ['mic', 'Microfoon', S.audio.mic.db, !!S.audio.mic.mute, false, !!S.audio.mic.on]];
   S.inputs.forEach((x, i) => { const c = S.audio.ch[i]; if (live.nodes[i] && c) aud.push([i, `${i + 1} ${x.name}`, c.db, !!c.mute, !!c.afv]); });
-  return { pr: prState(), fe: live.fe ? { id: live.fe.id, label: live.fe.label, from: live.fe.from, left: Math.max(0, Math.ceil((FE_MS - (Date.now() - live.fe.t)) / 1000)) } : null, chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, rek: rekInfo(), al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
+  return { pr: prState(), fe: live.fe ? { id: live.fe.id, label: live.fe.label, from: live.fe.from, left: Math.max(0, Math.ceil((FE_MS - (Date.now() - live.fe.t)) / 1000)) } : null, chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, rek: rekInfo(), ad: { on: !!S.autodir.on, mode: S.autodir.mode || 'praat', cams: S.autodir.cams, wide: S.autodir.wide }, al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
 }
 
 /* ================= code op de regie en de iPad ================= */
