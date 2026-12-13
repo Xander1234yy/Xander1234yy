@@ -54,7 +54,7 @@ const S = {
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
-const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide', 'zhand'];
+const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide', 'zhand', 'rek', 'rekp', 'rekd'];
 const zLen = (k) => (k === 'credits' ? 3000 : k === 'ztr' || k === 'znext' ? 800 : k === 'zhide' ? 400 : k === 'wmsg' ? 300 : 120);
 const live = { tvs: {}, zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
 let room = '';
@@ -1621,7 +1621,7 @@ function zNextTick() {
   if (!window.ZaalAnim?.SCENES.some(([q]) => q === r.next) || zIsHidden(r.next) || zHandOf(z.scene)) return;
   let sec = r.sec ?? ZNEXT_DEF[z.scene] ?? 6, el;
   const now = Date.now();
-  if (z.scene === 'elfelf') { const [hh, mm] = String(z.tgt || '14:11').split(/[:.]/).map((n) => +n || 0), tg = new Date(now); tg.setHours(hh, mm, 0, 0); el = (now - tg.getTime()) / 1000; if (r.sec == null) sec = 4; }
+  if (z.scene === 'elfelf') { if (+z.rekp) return; el = (now - window.ZaalAnim.tgtAt(z, now).T) / 1000; if (r.sec == null) sec = 4; }
   else if (z.scene === 'prins' && z.pman) { const tp = Array.isArray(z.ptap) ? z.ptap : []; if (tp.length < 11) return; el = (now - tp[10]) / 1000; if (r.sec == null) sec = 4; }
   else el = (now - z.t0 - (window.ZaalAnim.bumpOf?.(z) ? window.ZaalAnim.BUMP_DELAY : 0)) / 1000;
   if (el < sec) return;
@@ -3026,7 +3026,7 @@ function renderKeysPane() {
 }
 const keyForm = $('#keyForm');
 const zaalIn = () => S.inputs.findIndex((x) => x.type === 'zaal');
-const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'znext', 'zhide'].includes(k);
+const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'znext', 'zhide', 'rek', 'rekp', 'rekd', 'zhand'].includes(k);
 function zPendMark(el, k) {
   const same = el.value === String(S.zaal[k] ?? '');
   el.classList.toggle('zpend', !same);
@@ -3074,7 +3074,7 @@ function zaalCard() {
     act: `<div class="row"><label>Act</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zaloc="${i}">${esc(((z.acts || {})[i] || l.act).split('·').pop().trim())}</button>`).join('')}</div><p class="note">Eigen animatie per act: auw wieve (Valkenburg), boerebroelof (Venlo), appelsienen (Sittard), zaate hermenie (Maastricht), leechsjtoet (Baek). Gebruikt dezelfde act-tekst als Live vanoet.</p><div class="row"><button class="sbtn" data-zkloc="${z.loc | 0}">✉ Ansichtkaart van ${esc(A.LOCS[z.loc | 0]?.n || '')}</button></div>`,
     brief: f('brief', 'Tekst brief', 90), nieuws: f('nieuws', 'Breakend-nuuts-balk', 120), timelapse: f('tl', 'Tekst', 40),
     loterij: f('num', 'Nummer', 6), applaus: `${f('aword', 'Grote tekst', 24)}${f('applaus', 'Onderregel', 60)}<p class="note">Grote tekst leeg = APPLAUS!. Bv. BRAVO!, MERCI!, ALLEWIEL! of een naam. Onderregel = kleine regel eronder.</p>`, tekst: f('text', 'Tekst', 90),
-    elfelf: `${f('tgt', 'Aftrap om', 5)}<p class="note">Telt af tot deze tijd (bv. 14:11). De laatste 11 seconden groot in beeld, daarna knal + ALLEWIEL!</p>`,
+    elfelf: `${f('tgt', 'Aftrap om', 5)}<p class="note">Telt af tot deze tijd (bv. 14:11). De laatste 11 seconden groot in beeld, daarna knal + ALLEWIEL!</p>${rekBtns()}`,
     brievenbus: f('post', 'Tekst brief', 90),
     onthul: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}<p class="note"><b>Jeugprins</b> komt uit de <b>Pottentaot</b> (het beeld splijt open), <b>Adjudant</b> uit de <b>kluis</b> (kluisdeur zwaait open). Daarna komt de naam letter voor letter. Vul de naam pas vlak voor het moment in.</p>`,
     meter: `${f('mtitle', 'Titel', 40)}<p class="note">${live.meter?.an ? '<span class="ok">● Microfoon meet mee</span>' : live.meter?.err ? '<span class="warn">' + esc(live.meter.err) + '</span>' : 'Microfoon start vanzelf zodra je de applausmeter kiest.'} Gemeten met de microfoon van deze Mac. Opnieuw kiezen = record wissen.</p><div class="rmic"><div class="row"><label>Microfoon</label>${[['auto', 'Automatisch'], ['laptop', 'Laptop'], ['phone', 'Telefoon in de zaal']].map(([v, l]) => `<button class="sbtn ${(z.msrc || 'auto') === v ? 'on' : ''}" data-zmsrc="${v}">${l}</button>`).join('')}</div>
@@ -3207,6 +3207,7 @@ keyForm.addEventListener('click', (e) => {
   else if (e.target.closest?.('[data-zedit-k]')) { live.zedit = e.target.closest('[data-zedit-k]').dataset.zeditK; renderKeysPane(); keyForm.querySelector('.zedit')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
   else if (ds.zmsrc) { S.zaal.msrc = ds.zmsrc === 'auto' ? '' : ds.zmsrc; save(); renderKeysPane(); return; }
   else if (ds.zmiccopy !== undefined) { navigator.clipboard?.writeText(micLink()).then(() => toast('Link gekopieerd: stuur hem naar de telefoon in de zaal'), () => toast(micLink())); return; }
+  else if (ds.rek) { rekDo(ds.rek); return; }
   else if (ds.zs) { zaalGo(ds.zs); save(); return; }
   else if (ds.zoefen !== undefined) { S.zaal.oefen = S.zaal.oefen ? '' : '1'; save(); sendTally(true); renderKeysPane(); return; }
   else if (ds.zgo !== undefined) { zaalGo(S.zaal.scene); return; }
@@ -4127,7 +4128,8 @@ function showTick() {
   if (!r && cd) {
     cls += ' cd' + (cd.left < 5 * 60e3 ? ' soon' : '');
     const dt = cd.doors > 5 && cd.dLeft > 0 ? ` · deuren ${cdFmt(cd.dLeft)}` : '';
-    h = cd.left > 0 ? `<b>START</b> ${hhmm(cd.T)} · nog ${cdFmt(cd.left)}${dt}` : `<b>SHOWTIJD</b> ${hhmm(cd.T)} · +${cdFmt(-cd.left)}`;
+    const RK = rekInfo(), rk = RK.p ? ' <span class="late">⏸ STIL</span>' : RK.off ? ` <span class="late">+${rekTxt(RK.off * 1000)}</span>` : '';
+    h = cd.left > 0 ? `<b>START</b> ${esc(String(S.zaal.tgt || '').replace(':', '.')) || hhmm(cd.T)} · nog ${cdFmt(cd.left)}${rk}${dt}` : `<b>SHOWTIJD</b> ${hhmm(cd.T)} · +${cdFmt(-cd.left)}`;
     el.title = `Aftellen naar de aftrap om ${hhmm(cd.T)}${cd.doors ? ` (deuren open ${cd.doors} min vooraf)` : ''}. Instellen in de startcontrole. Klik voor de startcontrole.`;
   }
   else if (!r) h = 'SHOW –';
@@ -5284,6 +5286,7 @@ function ctlExtra(a, v) {
   if (a === 'win') { openWin(v || undefined); return true; }
   if (a === 'stest') { startTest(); return true; }
   if (a === 'stpong') { if (live.stPong == null && +v > 0) live.stPong = Math.max(0, performance.now() - +v); return true; }
+  if (a === 'rek') { rekDo(String(v)); return true; }
   if (a === 'doors') { SHOW.doors = clamp(+v | 0, 0, 180); showSave(); showLastHtml = ''; showTick(); return true; }
   if (a === 'pr') { prCtl(String(v)); return true; }
   if (a === 'cue') { CUE.on = !CUE.on; cueSave(); if (CUE.on) cueFrom(DB_.idx); renderDb(); if (paneOn('keys')) renderKeysPane(); return true; }
@@ -5293,7 +5296,7 @@ function ctlTally() {
   const C = checks(), sm = chkSummary(C);
   const aud = [['master', 'Master', S.audio.master, false, false], ['mic', 'Microfoon', S.audio.mic.db, !!S.audio.mic.mute, false, !!S.audio.mic.on]];
   S.inputs.forEach((x, i) => { const c = S.audio.ch[i]; if (live.nodes[i] && c) aud.push([i, `${i + 1} ${x.name}`, c.db, !!c.mute, !!c.afv]); });
-  return { pr: prState(), fe: live.fe ? { id: live.fe.id, label: live.fe.label, from: live.fe.from, left: Math.max(0, Math.ceil((FE_MS - (Date.now() - live.fe.t)) / 1000)) } : null, chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
+  return { pr: prState(), fe: live.fe ? { id: live.fe.id, label: live.fe.label, from: live.fe.from, left: Math.max(0, Math.ceil((FE_MS - (Date.now() - live.fe.t)) / 1000)) } : null, chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, rek: rekInfo(), al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
 }
 
 /* ================= code op de regie en de iPad ================= */
@@ -5474,9 +5477,9 @@ function cueHtml(i) {
 if (SHOW.doors == null) SHOW.doors = 30;
 function cdTarget() {
   const m = /^(\d{1,2})[:.](\d{2})$/.exec(String(S.zaal.tgt || '').trim()); if (!m) return 0;
-  const d = new Date(); d.setHours(+m[1], +m[2], 0, 0);
-  let t = d.getTime(); if (t < Date.now() - 6 * 3600e3) t += 86400e3;
-  return t;
+  const off = rekOff(), d = new Date(Date.now() - off); d.setHours(+m[1], +m[2], 0, 0);
+  let t = d.getTime(); if (t < Date.now() - off - 6 * 3600e3) t += 86400e3;
+  return t + off;
 }
 const cdFmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 3600 ? `${Math.floor(s / 3600)}:${pad2(Math.floor(s / 60) % 60)}:${pad2(s % 60)}` : `${Math.floor(s / 60)}:${pad2(s % 60)}`; };
 /* null = niet tonen (show loopt al, of de aftrap is ver weg of lang geleden) */
@@ -5494,13 +5497,17 @@ function cdAlert(title, sub) {
   if (el) { el.innerHTML = `<b>${esc(title)}</b><span>${esc(sub)}</span>`; el.hidden = false; clearTimeout(cdAlert.t); cdAlert.t = setTimeout(() => { el.hidden = true; }, 12000); }
   logEv(`Aftellen: ${title}`); sendTally(true);
 }
-function cdTick() {
-  const I = cdInfo(); if (!I) return;
-  const now = Date.now(), A = [];
+function cdList(I) {
+  const A = [];
   if (I.doors > 5) A.push(['deur', I.T - I.doors * 60e3, 'DEUREN OPEN', `Nog ${I.doors} minuten tot de aftrap om ${hhmm(I.T)}`]);
   A.push(['m5', I.T - 5 * 60e3, 'NOG 5 MINUTEN', 'Iedereen op zijn plek · camera\'s en zaal-tv klaar']);
   A.push(['m1', I.T - 60e3, 'NOG 1 MINUUT', 'Stand-by…']);
   A.push(['go', I.T, 'SHOWTIJD!', 'Allewiel! Veel plezier 🎉']);
+  return A;
+}
+function cdTick() {
+  const I = cdInfo(); if (!I || +S.zaal.rekp) return;
+  const now = Date.now(), A = cdList(I);
   for (const [k, at, title, sub] of A) {
     const key = `${I.T}-${k}`;
     if (now >= at && now - at < 90e3 && !cdFired[key]) {
@@ -5512,6 +5519,25 @@ function cdTick() {
   }
 }
 setInterval(cdTick, 1000);
+
+/* ================= aftellen rekken: de aftelklok (zaal-tv, piepjes, meldingen) later laten uitkomen of even stilzetten ================= */
+function rekOff() { return window.ZaalAnim?.rekOff ? window.ZaalAnim.rekOff(S.zaal, Date.now()) : 0; }
+function rekTxt(ms) { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}:${pad2(s % 60)}` : `${s} s`; }
+function rekDo(v) {
+  const z = S.zaal, now = Date.now(); let r = +z.rek || 0, p = +z.rekp || 0;
+  if (v === 'pause') { if (p) { r += (now - p) / 1000; p = 0; logEv(`Aftellen loopt weer (${rekTxt((r) * 1000)} gerekt)`); } else { p = now; logEv('Aftellen stilgezet'); } }
+  else if (v === 'reset') { r = 0; p = 0; logEv('Aftellen weer op de echte klok'); }
+  else { const d = +v || 0; if (!d) return; r = Math.max(p ? -(now - p) / 1000 : 0, r + d); logEv(`Aftellen ${d > 0 ? 'gerekt' : 'ingekort'} met ${rekTxt(Math.abs(d) * 1000)} (totaal ${rekTxt(r * 1000 + (p ? now - p : 0))})`); }
+  r = Math.round(r);
+  z.rek = r ? String(r) : ''; z.rekp = p ? String(p) : ''; z.rekd = r || p ? new Date().toDateString() : '';
+  /* meldingen die door het rekken al voorbij zijn niet nog eens geven */
+  const I = cdInfo(); if (I) { for (const [k, at] of cdList(I)) if (at <= now) cdFired[`${I.T}-${k}`] = now; try { localStorage.setItem('regiebank-cdfired', JSON.stringify(cdFired)); } catch (e) { /* */ } }
+  save(); showLastHtml = ''; showTick(); sendTally(true); if (paneOn('keys')) renderKeysPane();
+}
+/* een rek van een andere dag (oefenen) nooit meenemen naar de show */
+if ((S.zaal.rek || S.zaal.rekp) && S.zaal.rekd !== new Date().toDateString()) { S.zaal.rek = ''; S.zaal.rekp = ''; S.zaal.rekd = ''; }
+function rekInfo() { const o = rekOff(); return { off: Math.round(o / 1000), p: !!+S.zaal.rekp }; }
+function rekBtns(cls = 'sbtn') { const R = rekInfo(); return `<div class="row rekrow"><label>Rekken</label><button class="${cls}" data-rek="-60">−1 min</button><button class="${cls}" data-rek="30">+30 s</button><button class="${cls}" data-rek="60">+1 min</button><button class="${cls}" data-rek="300">+5 min</button><button class="${cls} ${R.p ? 'red on' : ''}" data-rek="pause">${R.p ? '▶ Verder' : '⏸ Stilzetten'}</button>${R.off || R.p ? `<button class="${cls}" data-rek="reset">Echte klok</button>` : ''}</div><p class="note">${R.p ? '<b>Aftellen staat stil.</b> ' : ''}${R.off ? `Gerekt: <b>+${rekTxt(R.off * 1000)}</b>. ` : ''}Rekken laat de klok op de zaal-tv achterlopen, zodat het aftellen en de knal toch precies op ${esc(String(S.zaal.tgt || '14:11').replace(':', '.'))} uitkomen. De piepjes en de meldingen (nog 5 min, showtijd) schuiven mee.</p>`; }
 $('#cdAl')?.addEventListener('click', () => { $('#cdAl').hidden = true; });
 
 /* ================= starttest: alles één voor één nameten (er gaat niets naar de tv's) ================= */

@@ -49,7 +49,7 @@ button.on{background:var(--amber);color:#1a1000}
 button.big{height:64px;font-size:17px}
 div.bwa{background:#b3261e;color:#fff;padding:12px 14px;border-radius:6px;margin:0 0 8px;font:700 16px -apple-system,system-ui;box-shadow:0 0 0 3px #ff8a80}div.bwa[hidden]{display:none}div.bwa b{font-size:20px;letter-spacing:.06em}
 div.qname{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}div.qname input{font:600 17px -apple-system,system-ui;padding:12px;border-radius:5px;border:1px solid #444;background:#111;color:#fff}div.qname .qnb{display:grid;grid-template-columns:2fr 1fr;gap:6px}div.qname button{height:54px;font-weight:800}div.qname button.go{background:#c62828;color:#fff;border-color:#ff8a80;font-size:18px}
-button.big.volg{height:auto!important;min-height:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:0 0 8px;padding:10px 14px;background:#1b5e20;border:2px solid #4caf50;color:#fff;text-align:left;border-radius:6px}button.big.volg[hidden]{display:none}button.big.volg.verder{background:#0d47a1;border-color:#42a5f5}button.big.volg.verder small{color:#cfe3ff}.zhrow{display:flex;gap:6px;align-items:center;margin:-2px 0 10px;font-size:13px;color:#aaa}.zhrow[hidden]{display:none}.zhrow span{flex:1}.zhrow button{height:auto!important;min-height:0;padding:6px 10px;font-size:12px;font-weight:700;background:#222;border:1px solid #444;color:#ccc;border-radius:5px}.zhrow button.on{background:#2e7d32;border-color:#4caf50;color:#fff}button.big.volg b{font-size:24px;letter-spacing:.06em}button.big.volg span{font-size:17px;font-weight:700;text-transform:uppercase}button.big.volg small{font-size:13px;color:#c8f0c9;font-weight:600}
+button.big.volg{height:auto!important;min-height:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:0 0 8px;padding:10px 14px;background:#1b5e20;border:2px solid #4caf50;color:#fff;text-align:left;border-radius:6px}button.big.volg[hidden]{display:none}button.big.volg.verder{background:#0d47a1;border-color:#42a5f5}button.big.volg.verder small{color:#cfe3ff}.zhrow{display:flex;gap:6px;align-items:center;margin:-2px 0 10px;font-size:13px;color:#aaa}.zhrow[hidden]{display:none}.zhrow span{flex:1}.zhrow button{height:auto!important;min-height:0;padding:6px 10px;font-size:12px;font-weight:700;background:#222;border:1px solid #444;color:#ccc;border-radius:5px}.zhrow button.on{background:#2e7d32;border-color:#4caf50;color:#fff}.rekrow{flex-wrap:wrap}.rekrow span{flex:1 1 100%}.rekrow span b{color:#ffb21a}[data-rek].on{background:#b71c1c!important;border-color:#ef5350!important;color:#fff!important}[data-rek].rek0[hidden]{display:none}button.big.volg b{font-size:24px;letter-spacing:.06em}button.big.volg span{font-size:17px;font-weight:700;text-transform:uppercase}button.big.volg small{font-size:13px;color:#c8f0c9;font-weight:600}
 div.dbr{display:flex;gap:6px;align-items:stretch;margin:0 0 6px}div.dbr button{min-width:52px;height:auto;font-size:20px}div.dbr button.mic.on{background:#d32f2f;color:#fff}
 div.dbr .dbt{flex:1;min-width:0;background:#15120c;border:1px solid #3a3020;border-radius:4px;padding:6px 10px;font:700 15px 'IBM Plex Sans Condensed',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#f3ead2;display:flex;flex-direction:column;gap:2px}
 div.dbr .dbt b{color:#f2b632}div.dbr .dbt i{font-style:normal;font-size:12px;color:#8a8170}div.dbr .dbt em{font-style:normal;font-size:12px;color:#9ad09d;text-transform:none}
@@ -236,7 +236,8 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
       <p class="hint">Op slot: niemand kan per ongeluk op de Mac klikken. De iPad werkt gewoon door.</p></div>
     <div class="card"><h2>AFTELLEN NAAR DE SHOW</h2><div id="cdBig" class="cdbig">–</div><div id="cdSub" class="hint" style="text-align:center"></div>
       <div class="f"><label>Deuren open</label><button data-doors="0">Geen</button><button data-doors="15">15 min</button><button data-doors="30">30 min</button><button data-doors="45">45 min</button><button data-doors="60">60 min</button></div>
-      <p class="hint">Aftrap-tijd stel je in bij INSTELLINGEN › Zaal-tv › Aftrap om. Meldingen bij deuren open, nog 5 min, nog 1 min en showtijd.</p></div>
+      <div class="f rekf"><label>Rekken</label><button data-rek="-60">−1 MIN</button><button data-rek="30">+30 S</button><button data-rek="60">+1 MIN</button><button data-rek="300">+5 MIN</button><button data-rek="pause" class="rekp">⏸ STIL</button><button data-rek="reset" class="rek0">ECHTE KLOK</button></div>
+      <p class="hint">Aftrap-tijd stel je in bij INSTELLINGEN › Zaal-tv › Aftrap om. Meldingen bij deuren open, nog 5 min, nog 1 min en showtijd. <b>Rekken</b>: de klok op de zaal-tv loopt achter, zodat het aftellen en de knal toch precies op de aftrap-tijd uitkomen.</p></div>
     <div class="card" hidden><h2>AUTOCUE</h2><div id="prMini" class="prmini"></div><div id="prInfo" class="hint" style="text-align:center"></div>
       <div class="f"><button data-ac="play" id="prPlayB">▶ START</button><button data-ac="top">⏮ BEGIN</button><button data-ac="back">−10 S</button><button data-ac="fwd">+10 S</button></div>
       <div class="f"><button data-ac="slower">LANGZAMER</button><button data-ac="faster">SNELLER</button><button data-ac="smaller">A−</button><button data-ac="bigger">A+</button><button data-ac="mirror" id="prMirB">SPIEGELEN</button><button data-ac="voice" id="prVoB">🎤 VOLGT STEM</button></div>
@@ -320,6 +321,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
 <div class="dbr" id="dbr"></div>
 <button class="big volg" id="volgB" data-db="go" hidden></button>
 <div class="zhrow" id="zhRow" hidden><span>Ansichtkaart → Live vanoet → act:</span><button data-zhand="">👆 ZELF TIKKEN</button><button data-zhand="auto">⏭ VANZELF</button></div>
+<div class="zhrow rekrow" id="rekRow" hidden><span id="rekTx">Aftellen rekken:</span><button data-rek="-60">−1 MIN</button><button data-rek="30">+30 S</button><button data-rek="60">+1 MIN</button><button data-rek="300">+5 MIN</button><button data-rek="pause" class="rekp">⏸ STIL</button><button data-rek="reset" class="rek0">ECHTE KLOK</button></div>
 <h2>PROGRAMMA</h2><div id="pgm" class="grid bus"></div>
 <h2>PREVIEW</h2><div id="pvwNo" class="pvwno" hidden>⚠ PREVIEW HEEFT GEEN BEELD · CUT/AUTO vraagt nog een keer drukken</div><div id="pvw" class="grid bus"></div>
 <h2>OVERGANG</h2>
@@ -879,11 +881,18 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     else {
       const left = c.at - Date.now(), dl = left - c.doors * 60000;
       p.hidden = false; p.classList.toggle('soon', left < 300000);
-      p.textContent = left > 0 ? `START ${c.tgt} · ${cdFmt(left)}` : `SHOWTIJD +${cdFmt(-left)}`;
+      const rk = T.rek || {}, rs = rk.p ? ' · ⏸ STIL' : rk.off ? ` · +${rekF(rk.off)}` : '';
+      p.textContent = left > 0 ? `START ${T.tgt || c.tgt} · ${cdFmt(left)}${rs}` : `SHOWTIJD +${cdFmt(-left)}`;
       $('#cdBig').textContent = left > 0 ? cdFmt(left) : 'SHOWTIJD!';
-      $('#cdSub').textContent = `Aftrap om ${c.tgt}${c.doors > 5 ? (dl > 0 ? ` · deuren open over ${cdFmt(dl)}` : ' · deuren zijn open') : ''}`;
+      $('#cdSub').textContent = `Aftrap om ${T.tgt || c.tgt}${rs}${c.doors > 5 ? (dl > 0 ? ` · deuren open over ${cdFmt(dl)}` : ' · deuren zijn open') : ''}`;
     }
     document.querySelectorAll('[data-doors]').forEach((b) => b.classList.toggle('on', T && +b.dataset.doors === T.doors));
+    /* rekken: knoppen bij het aftellen en (zolang het aftellen op de zaal-tv staat) onder de grote knop */
+    { const rk = (T && T.rek) || {}, rr = $('#rekRow');
+      document.querySelectorAll('[data-rek="pause"]').forEach((b) => { b.classList.toggle('on', !!rk.p); b.textContent = rk.p ? '▶ VERDER' : '⏸ STIL'; });
+      document.querySelectorAll('[data-rek="reset"]').forEach((b) => { b.hidden = !(rk.p || rk.off); });
+      rr.hidden = !(T && allowed && T.zaal && T.zaal.scene === 'elfelf');
+      if (!rr.hidden) { const left = c ? c.at - Date.now() : null; $('#rekTx').innerHTML = `Aftellen ${rk.p ? '<b>STAAT STIL</b>' : left > 0 ? `nog <b>${cdFmt(left)}</b>` : ''}${rk.off ? ` · gerekt <b>+${rekF(rk.off)}</b>` : ''}`; } }
     const al = T && allowed ? T.al : null;
     if (al && al.id !== cdSeen) {
       cdSeen = al.id; const el = $('#cdAl');
@@ -893,6 +902,8 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     }
   }
   setInterval(cdRender, 1000);
+  const rekF = (s) => s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s} s`;
+  document.querySelectorAll('[data-rek]').forEach((b) => b.addEventListener('click', () => { send('rek', b.dataset.rek); haptic(15); }));
   $('#cdAl').addEventListener('click', () => { $('#cdAl').hidden = true; });
   document.querySelectorAll('[data-doors]').forEach((b) => b.addEventListener('click', () => send('doors', +b.dataset.doors)));
   $('#stGo').addEventListener('click', () => send('stest'));

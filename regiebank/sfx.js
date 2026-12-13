@@ -242,8 +242,8 @@
     /* X: op de wandklok, ten opzichte van de doeltijd (aftellen naar 14.11) */
     const wall = now / 1000, w0 = lastWall, w1 = wall + LOOK;
     const X = (dt, fn) => {
-      const [hh, mm] = String(st.tgt || '14:11').split(/[:.]/).map((n) => +n || 0), tg = new Date(now); tg.setHours(hh, mm, 0, 0);
-      const tt = tg.getTime() / 1000 + dt; if (tt > w0 && tt <= w1) try { fn(base + Math.max(0, tt - wall)); } catch (e) { /* */ }
+      if (+st.rekp) return; // aftellen staat stil
+      const tt = window.ZaalAnim.tgtAt(st, now).T / 1000 + dt; if (tt > w0 && tt <= w1) try { fn(base + Math.max(0, tt - wall)); } catch (e) { /* */ }
     };
     if (!cfg.mute[st.scene]) sc(P, st, window.ZaalAnim.rnd, E, X);
     lastU = Math.max(u0, u1); lastWall = w1;

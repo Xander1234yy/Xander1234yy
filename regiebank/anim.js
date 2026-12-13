@@ -1617,15 +1617,23 @@
       lights(x, w, h, t, 0.9 * k, (1 - k) * h * 0.4);
     },
   };
+  /* ===== aftellen rekken: de klok van het aftellen loopt 'rek' seconden achter (en staat stil zolang 'rekp' gezet is),
+     zodat de wijzers en het aftellen toch precies op 14.11 uitkomen ===== */
+  const rekOff = (st, now) => { const r = (+(st && st.rek) || 0) * 1000, p = +(st && st.rekp) || 0; return Math.max(0, r + (p ? Math.max(0, now - p) : 0)); };
+  /* T = echte tijd (ms) waarop de knal komt, off = hoeveel de aftelklok achterloopt */
+  function tgtAt(st, now) {
+    const off = rekOff(st, now), tv = now - off, [hh, mm] = String((st && st.tgt) || '14:11').split(/[:.]/).map((n) => +n || 0);
+    const d = new Date(tv); d.setHours(hh, mm, 0, 0); return { T: d.getTime() + off, off, tv, tg: d.getTime() };
+  }
   /* ===== 1. aftellen naar 14.11 u, daarna knal + ALLEWIEL! ===== */
   SC.elfelf = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = t / 1000, [hh, mm] = String(st.tgt || '14:11').split(/[:.]/).map((n) => +n || 0);
-    const tg = new Date(t); tg.setHours(hh, mm, 0, 0); const rem = (tg.getTime() - t) / 1000;
+    const TA = tgtAt(st, t), tv = TA.tv, tg = new Date(TA.tg); const rem = (TA.tg - tv) / 1000;
     if (rem > 0) {
       /* skyline van Baek onderin en het logo rechtsboven */
       skyline(x, w, h, t, 4, seg(u, 0.1, 1.3));
       { const LL = h * 0.33, W2 = LL / 0.62, H2 = LL / 0.97, ka = eBack(seg(u, 0.2, 0.9)); if (ka > 0) { const ls = t / 1000, pk = (ls % 2) < 0.3 ? Math.sin(((ls % 2) / 0.3) * Math.PI) * 0.06 : 0; x.save(); x.translate(w * 0.865, h * 0.01 + LL / 2 + Math.sin(ls * 1.7) * 12 * s); x.rotate(Math.sin(ls * 1.2) * 0.05); x.scale(ka * (1 + pk), ka * (1 + pk)); x.translate(-W2 / 2, -H2 / 2); SC.logo(x, W2, H2, t); x.restore(); } }
-      const cx = w * 0.26, cy = h * 0.52, r = h * 0.31, k = eBack(seg(u, 0, 0.7)), d = new Date(t);
+      const cx = w * 0.26, cy = h * 0.52, r = h * 0.31, k = eBack(seg(u, 0, 0.7)), d = new Date(tv);
       x.save(); x.translate(cx, cy); x.scale(k, k);
       for (let i = 0; i < 3; i++) { x.globalAlpha = 0.1 - i * 0.025; x.fillStyle = O; x.beginPath(); x.arc(0, 0, r * (1.12 + i * 0.1), 0, 7); x.fill(); }
       x.globalAlpha = 1; x.fillStyle = '#fffaf0'; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); x.lineWidth = r * 0.07; x.strokeStyle = R; x.stroke();
@@ -1653,7 +1661,7 @@
       /* de laatste 11 seconden: groot aftellen over het hele beeld */
       if (rem <= 11) { const n = Math.ceil(rem), f = rem - Math.floor(rem); x.save(); x.fillStyle = 'rgba(251,243,230,.92)'; x.fillRect(0, 0, w, h); x.restore(); slab(x, String(n), w / 2, h * 0.5, h * 0.55, n === 11 ? G : R, { s: 0.7 + 0.5 * f, depth: 0.06 }); }
     } else {
-      const v = -rem, tb = tg.getTime();
+      const v = -rem, tb = TA.T;
       rays(x, w / 2, h * 0.45, Math.hypot(w, h), t, 22, 'rgba(242,182,50,.25)', eOut(seg(v, 0, 0.5)));
       for (let i = 0; i < 3; i++) { burst(x, w, h, t, tb + i * 700, 90, 0, h, -1.0, 40 + i, i === 1); burst(x, w, h, t, tb + i * 700, 90, w, h, -Math.PI + 1.0, 50 + i, i !== 1); }
       if (v < 0.4) { x.fillStyle = `rgba(255,255,255,${1 - v / 0.4})`; x.fillRect(0, 0, w, h); }
@@ -2460,5 +2468,5 @@
     TXO = keep; return [...set];
   }
   function preview(x, w, h, t, st) { TXO = st.txo && typeof st.txo === 'object' ? st.txo : {}; txHook(x); x.save(); scene(x, w, h, t, st, st.scene, st.t0 || 0); x.restore(); }
-  window.ZaalAnim = { texts, preview, draw, SCENES, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, bumpOf, BUMP_DELAY: BD, logoMark };
+  window.ZaalAnim = { texts, preview, draw, SCENES, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, bumpOf, BUMP_DELAY: BD, logoMark, rekOff, tgtAt };
 })();
