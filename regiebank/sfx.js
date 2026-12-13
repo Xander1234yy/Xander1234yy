@@ -124,6 +124,9 @@
       P(0.25, (t) => coo(t, 0.16)); P(1.2, (t) => S.whoosh(t, 0.5, 0.12));
       P(1.78, (t) => { tone(t, 180, 0.35, { type: 'square', vol: 0.06, f2: 520 }); S.pop(t + 0.02, 300, 0.25); });
       E(14, 9.6, (t) => coo(t, 0.14), 9);
+      /* mascotte: boing omhoog, en een glijfluitje als hij weer wegduikt */
+      E(14, 4.95, (t) => { tone(t, 260, 0.28, { type: 'sine', vol: 0.12, f2: 720 }); S.pop(t + 0.05, 520, 0.18); }, 4.9);
+      E(14, 8.55, (t) => tone(t, 1100, 0.45, { type: 'sine', vol: 0.08, f2: 280 }), 8.5);
       E(14, 5.5, (t) => { for (let i = 0; i < 6; i++) S.tick(t + i * 0.33, 0.05, 1600); }, 5.5);
     },
     live: (P) => {

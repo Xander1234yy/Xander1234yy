@@ -2191,11 +2191,113 @@
     x.font = font(66); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.strokeStyle = '#fff'; x.strokeText(txt, 0, 4); x.fillStyle = col || '#c0402a'; x.fillText(txt, 0, 4);
     x.restore();
   }
+  /* ===== mascotte per plaats: piept achter de skyline omhoog, zwaait, zegt iets en duikt weer weg =====
+     Valkenburg: kasteelridder · Venlo: asperzje · Sittard: appelsien · Maastricht: sjtökske vlaai · Baek: vleegtuigske */
+  const MASC = [
+    { x: 0.15, say: 'Hoezee, Valkeberg!' }, { x: 0.15, say: 'Sjtad van lol!' }, { x: 0.15, say: 'Hallo Zitterd!' },
+    { x: 0.15, say: 'Ein sjtökske vlaai?' }, { x: 0.16, say: 'Ôs Baek!' },
+  ];
+  const MP = 14, M0 = 4.6, MD = 4.4;
+  function mOogjes(x, ex, ey, r, lx, ly, blink, gap = 1.05) {
+    for (const d of [-1, 1]) { const cx = ex + d * r * gap;
+      x.fillStyle = '#fff'; x.beginPath(); x.ellipse(cx, ey, r, r * (1 - blink * 0.9), 0, 0, 7); x.fill(); x.strokeStyle = '#2b2b2b'; x.lineWidth = r * 0.16; x.stroke();
+      if (blink < 0.6) { x.fillStyle = '#2b2b2b'; x.beginPath(); x.arc(cx + lx * r * 0.42, ey + ly * r * 0.42, r * 0.5, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(cx + lx * r * 0.42 + r * 0.16, ey + ly * r * 0.42 - r * 0.2, r * 0.16, 0, 7); x.fill(); } }
+  }
+  function mMond(x, mx, my, r, open) { x.fillStyle = '#5a1a1a'; x.beginPath(); x.ellipse(mx, my, r, r * (0.35 + open * 0.55), 0, 0, Math.PI); x.fill(); if (open > 0.3) { x.fillStyle = '#ff7a8a'; x.beginPath(); x.ellipse(mx, my + r * (0.2 + open * 0.3), r * 0.5, r * 0.25 * open, 0, 0, Math.PI); x.fill(); } x.strokeStyle = '#2b2b2b'; x.lineWidth = r * 0.18; x.beginPath(); x.moveTo(mx - r, my); x.lineTo(mx + r, my); x.stroke(); }
+  function mArm(x, sx, sy, len, ang, col, w, hand) { x.strokeStyle = col; x.lineWidth = w; x.lineCap = 'round'; const ex = sx + Math.cos(ang) * len, ey = sy + Math.sin(ang) * len; x.beginPath(); x.moveTo(sx, sy); x.lineTo(ex, ey); x.stroke(); x.fillStyle = hand || '#fff'; x.beginPath(); x.arc(ex, ey, w * 0.85, 0, 7); x.fill(); x.strokeStyle = '#2b2b2b'; x.lineWidth = w * 0.18; x.stroke(); return [ex, ey]; }
+  /* elke mascotte: getekend rond (0,0) = midden van het lijf, ongeveer 240 hoog; wave = zwaaihoek, talk = mond open, blink */
+  const MDRAW = [
+    /* Valkenburg: kasteelridder met pluim en zwaardje */
+    (x, o) => {
+      x.fillStyle = '#b8bfc9'; rr2(x, -62, -20, 124, 150, 30); x.fill(); x.fillStyle = '#2e5e3a'; rr2(x, -46, -10, 92, 140, 14); x.fill();
+      x.fillStyle = '#c9a24a'; x.beginPath(); x.moveTo(-24, 50); x.lineTo(-24, 20); x.lineTo(-14, 20); x.lineTo(-14, 30); x.lineTo(-4, 30); x.lineTo(-4, 14); x.lineTo(6, 14); x.lineTo(6, 30); x.lineTo(16, 30); x.lineTo(16, 20); x.lineTo(26, 20); x.lineTo(26, 50); x.closePath(); x.fill();
+      mArm(x, -54, 10, 60, 2.2, '#b8bfc9', 26, '#8a929e');
+      const [hx, hy] = mArm(x, 54, 10, 66, -0.9 - o.wave, '#b8bfc9', 26, '#8a929e');
+      x.save(); x.translate(hx, hy); x.rotate(-0.9 - o.wave + Math.PI / 2 - 0.2); x.fillStyle = '#e8edf2'; x.fillRect(-6, -110, 12, 96); x.beginPath(); x.moveTo(-6, -110); x.lineTo(0, -126); x.lineTo(6, -110); x.fill(); x.fillStyle = '#c9a24a'; x.fillRect(-22, -16, 44, 10); x.fillStyle = '#6b3f1f'; x.fillRect(-5, -6, 10, 22); x.restore();
+      /* hoofd + helm */
+      x.fillStyle = '#f2c9a5'; x.beginPath(); x.arc(0, -78, 50, 0, 7); x.fill();
+      x.fillStyle = '#9aa3ad'; x.beginPath(); x.arc(0, -84, 58, Math.PI * 1.02, Math.PI * 1.98); x.lineTo(58, -60); x.lineTo(44, -60); x.lineTo(44, -86); x.lineTo(-44, -86); x.lineTo(-44, -60); x.lineTo(-58, -60); x.closePath(); x.fill();
+      x.fillStyle = '#7f8894'; x.fillRect(-7, -92, 14, 44);
+      x.fillStyle = '#c0402a'; x.save(); x.translate(0, -140); x.rotate(Math.sin(o.sec * 6) * 0.25); for (let k = 0; k < 3; k++) { x.beginPath(); x.ellipse(-10 + k * 10, -26 - k * 4, 12, 34, -0.5 + k * 0.4, 0, 7); x.fill(); } x.restore();
+      mOogjes(x, 0, -76, 13, o.lx, o.ly, o.blink, 1.35); mMond(x, 0, -46, 15, o.talk);
+      x.fillStyle = 'rgba(255,100,100,.35)'; x.beginPath(); x.arc(-34, -52, 9, 0, 7); x.arc(34, -52, 9, 0, 7); x.fill();
+    },
+    /* Venlo: asperzje met strikje */
+    (x, o) => {
+      const g = x.createLinearGradient(-50, 0, 50, 0); g.addColorStop(0, '#e9e2cf'); g.addColorStop(0.5, '#fffdf5'); g.addColorStop(1, '#ddd4bd'); x.fillStyle = g;
+      x.beginPath(); x.moveTo(-46, 140); x.lineTo(-46, -60); x.quadraticCurveTo(-46, -150, 0, -175); x.quadraticCurveTo(46, -150, 46, -60); x.lineTo(46, 140); x.closePath(); x.fill();
+      x.fillStyle = '#a77fb0'; x.beginPath(); x.moveTo(-40, -110); x.quadraticCurveTo(-40, -158, 0, -178); x.quadraticCurveTo(40, -158, 40, -110); x.quadraticCurveTo(0, -96, -40, -110); x.fill();
+      x.fillStyle = '#8d5f98'; for (let k = 0; k < 4; k++) { x.beginPath(); x.moveTo(-30 + k * 20, -110 - (k % 2) * 8); x.quadraticCurveTo(-20 + k * 20, -140, -10 + k * 20, -112); x.fill(); }
+      x.strokeStyle = 'rgba(160,140,100,.5)'; x.lineWidth = 3; for (const yy of [10, 60, 110]) { x.beginPath(); x.moveTo(-30, yy); x.quadraticCurveTo(-10, yy - 14, 6, yy); x.stroke(); }
+      mArm(x, -44, 0, 54, 2.4, '#efe8d4', 16);
+      mArm(x, 44, 0, 60, -0.8 - o.wave, '#efe8d4', 16);
+      mOogjes(x, 0, -62, 16, o.lx, o.ly, o.blink); mMond(x, 0, -28, 16, o.talk);
+      x.fillStyle = 'rgba(255,120,120,.35)'; x.beginPath(); x.arc(-32, -36, 9, 0, 7); x.arc(32, -36, 9, 0, 7); x.fill();
+      x.fillStyle = '#1f4e8c'; x.beginPath(); x.moveTo(0, 4); x.lineTo(-30, -10); x.lineTo(-30, 18); x.closePath(); x.moveTo(0, 4); x.lineTo(30, -10); x.lineTo(30, 18); x.closePath(); x.fill(); x.fillStyle = '#f2b632'; x.beginPath(); x.arc(0, 4, 8, 0, 7); x.fill();
+    },
+    /* Sittard: appelsien */
+    (x, o) => {
+      mArm(x, -86, 20, 50, 2.5, '#e8761a', 18, '#fff');
+      mArm(x, 86, 0, 58, -0.7 - o.wave, '#e8761a', 18, '#fff');
+      const g = x.createRadialGradient(-30, -60, 10, 0, -20, 120); g.addColorStop(0, '#ffc45e'); g.addColorStop(1, '#ec6f0c'); x.fillStyle = g; x.beginPath(); x.arc(0, -20, 100, 0, 7); x.fill();
+      x.fillStyle = 'rgba(180,70,0,.25)'; for (let k = 0; k < 26; k++) { x.beginPath(); x.arc(Math.cos(k * 2.4) * (30 + (k * 13) % 60), -20 + Math.sin(k * 2.4) * (30 + (k * 13) % 60), 2.2, 0, 7); x.fill(); }
+      x.fillStyle = '#5a3a1a'; x.fillRect(-4, -134, 8, 22); x.fillStyle = '#2e8b57'; x.save(); x.translate(8, -128); x.rotate(-0.5 + Math.sin(o.sec * 4) * 0.15); x.beginPath(); x.ellipse(28, 0, 30, 13, 0, 0, 7); x.fill(); x.restore();
+      mOogjes(x, 0, -40, 20, o.lx, o.ly, o.blink); mMond(x, 0, 12, 22, o.talk);
+      x.fillStyle = 'rgba(255,80,80,.4)'; x.beginPath(); x.arc(-58, 2, 14, 0, 7); x.arc(58, 2, 14, 0, 7); x.fill();
+    },
+    /* Maastricht: sjtökske vlaai */
+    (x, o) => {
+      mArm(x, -70, 40, 50, 2.6, '#d9a35b', 16);
+      mArm(x, 74, 30, 58, -0.6 - o.wave, '#d9a35b', 16);
+      x.fillStyle = '#d9a35b'; x.beginPath(); x.moveTo(-110, 100); x.lineTo(110, 100); x.lineTo(0, -150); x.closePath(); x.fill();
+      x.fillStyle = '#a3263a'; x.beginPath(); x.moveTo(-84, 80); x.lineTo(84, 80); x.lineTo(0, -112); x.closePath(); x.fill();
+      x.strokeStyle = '#c98a3c'; x.lineWidth = 10; x.lineCap = 'round'; for (const [a, b2] of [[-60, 40], [-30, -20]]) { x.beginPath(); x.moveTo(a, b2); x.lineTo(-a, b2); x.stroke(); } x.beginPath(); x.moveTo(-40, 70); x.lineTo(20, -70); x.moveTo(40, 70); x.lineTo(-20, -70); x.stroke();
+      x.fillStyle = '#c98a3c'; rr2(x, -116, 92, 232, 26, 12); x.fill();
+      x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.ellipse(-20, -70, 6, 12, 0.5, 0, 7); x.fill();
+      mOogjes(x, 0, 10, 16, o.lx, o.ly, o.blink); mMond(x, 0, 46, 16, o.talk);
+    },
+    /* Baek: vleegtuigske met gezichtje */
+    (x, o) => {
+      x.save(); x.rotate(-0.12 + Math.sin(o.sec * 3) * 0.05);
+      x.fillStyle = '#c0402a'; x.beginPath(); x.moveTo(-20, -10); x.lineTo(-60, -110); x.lineTo(-10, -110); x.lineTo(40, -10); x.closePath(); x.fill();
+      x.fillStyle = '#f4f1ea'; rr2(x, -150, -30, 300, 76, 38); x.fill(); x.strokeStyle = '#c9c2b2'; x.lineWidth = 3; x.stroke();
+      x.fillStyle = '#c0402a'; x.fillRect(-140, 10, 280, 10); x.beginPath(); x.moveTo(-150, -10); x.lineTo(-180, -80); x.lineTo(-130, -80); x.lineTo(-110, -20); x.closePath(); x.fill();
+      x.fillStyle = '#9a2f1e'; x.beginPath(); x.moveTo(-10, 20); x.lineTo(-50, 90); x.lineTo(0, 90); x.lineTo(40, 20); x.closePath(); x.fill();
+      x.fillStyle = '#8fd3ff'; for (let k = 0; k < 4; k++) { x.beginPath(); x.arc(-80 + k * 30, -4, 7, 0, 7); x.fill(); }
+      x.fillStyle = '#bfe6ff'; x.beginPath(); x.ellipse(110, -6, 34, 26, 0, 0, 7); x.fill();
+      mOogjes(x, 108, -8, 11, o.lx, o.ly, o.blink); mMond(x, 112, 22, 12, o.talk);
+      x.fillStyle = '#2b2b2b'; x.beginPath(); x.ellipse(152, 8, 5, 24 * Math.abs(Math.sin(o.sec * 40)), 0, 0, 7); x.fill();
+      x.restore();
+    },
+  ];
+  function rr2(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+  /* q = tijd sinds het begin van deze beurt (0..MD) */
+  function mascotte(x, cw, ch, li, q, sec, S) {
+    const M = MASC[li] || MASC[0], z = ch / 1080 * 1.55;
+    const up = q < 0.35 ? eOut(q / 0.35) * 0.35 : q < 0.7 ? 0.35 : q < 1.15 ? lerp(0.35, 1, eBack((q - 0.7) / 0.45)) : q < MD - 0.45 ? 1 : 1 - eInOut((q - (MD - 0.45)) / 0.45) * 1.05;
+    const bx = cw * M.x, by = ch * 1.06 - up * ch * 0.3 + (q > 1.15 && q < MD - 0.45 ? Math.sin(sec * 5) * 6 * S : 0);
+    const peek = q < 0.7, talk = q > 1.4 && q < 3.6 ? Math.abs(Math.sin(sec * 11)) : 0;
+    const o = { sec, wave: q > 1.15 && q < MD - 0.45 ? Math.sin(sec * 9) * 0.55 : 0.2, talk, blink: Math.max(0, 1 - Math.abs(((sec * 0.9) % 3.1) - 0.08) * 14), lx: peek ? (q < 0.45 ? -0.8 : 0.8) : 0.5, ly: peek ? -0.5 : -0.1 };
+    x.save(); x.translate(bx, by); x.scale(z, z); x.rotate(peek ? Math.sin(q * 9) * 0.06 : 0); try { MDRAW[li](x, o); } catch (e) { /* */ } x.restore();
+    return { bx, by, z, up };
+  }
+  function mBubbel(x, cw, ch, li, q, info, S) {
+    const bq = seg(q, 1.3, 1.6) * (1 - seg(q, 3.6, 3.85)); if (bq <= 0) return;
+    const M = MASC[li] || MASC[0], tt = M.say; x.save(); x.globalAlpha *= bq;
+    x.font = `800 ${50 * S}px "IBM Plex Sans Condensed", sans-serif`; const tw = x.measureText(tt).width;
+    const bx = Math.max(tw / 2 + 50 * S, info.bx + 30 * S), by = info.by - ch * 0.335, k = lerp(0.5, 1, eBack(seg(q, 1.3, 1.65)));
+    x.translate(bx, by); x.scale(k, k); x.rotate(-0.03);
+    x.fillStyle = '#fff'; x.strokeStyle = INK; x.lineWidth = 5 * S; rrect(x, -tw / 2 - 32 * S, -46 * S, tw + 64 * S, 92 * S, 44 * S); x.fill(); x.stroke();
+    const tx0 = info.bx - bx - 10 * S; x.beginPath(); x.moveTo(tx0 - 10 * S, 40 * S); x.lineTo(tx0 - 8 * S, 92 * S); x.lineTo(tx0 + 32 * S, 40 * S); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.fillRect(tx0 - 14 * S, 34 * S, 48 * S, 9 * S);
+    x.fillStyle = INK; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(tt, 0, 3 * S); x.restore();
+  }
   function kaartInhoud(x, cw, ch, t, u, li, zoom) {
     const S = ch / 1080, th = THEME[li], loc = LOCS[li], sec = t / 1000;
     { const g = x.createLinearGradient(0, 0, 0, ch); g.addColorStop(0, th.sky); g.addColorStop(0.75, '#fffaf0'); g.addColorStop(1, '#fff'); x.fillStyle = g; x.fillRect(0, 0, cw, ch); }
     rays(x, cw / 2, ch * 0.98, Math.hypot(cw, ch), t, 18, 'rgba(255,255,255,.55)', 0.5);
-    sil2(x, cw, ch, li, th.sil, 0.92, ch * 0.1 + (1 - eOut(seg(u, 0.4, 2.2))) * ch * 0.45);
+    /* mascotte achter de skyline (na het inzoomen, daarna elke 14 seconden) */
+    let mInfo = null, mq = -1; if (zoom >= 1 && u >= M0) { mq = (u - M0) % MP; if (mq < MD) mInfo = mascotte(x, cw, ch, li, mq, sec, ch / 1080); }
+    sil2(x, cw, ch, li, th.sil, 1, ch * 0.1 + (1 - eOut(seg(u, 0.4, 2.2))) * ch * 0.45);
     /* 'Groete vanoet' */
     const ga = eOut(seg(u, 0.8, 1.4));
     if (ga > 0) { x.save(); x.globalAlpha *= ga; x.fillStyle = th.c; x.font = `italic 600 ${64 * S}px Georgia, serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText('Groete vanoet', cw / 2, ch * 0.2 + (1 - ga) * 20 * S); x.restore(); }
@@ -2275,6 +2377,7 @@
           x.fillStyle = INK; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(tt, 0, 2 * S); x.restore(); }
       }
     }
+    if (mInfo) mBubbel(x, cw, ch, li, mq, mInfo, S);
     /* confetti na het inzoomen */
     if (zoom > 0.5) { const cols = [th.c, th.a, GOLD, R, '#fff']; for (let i = 0; i < 40; i++) { const fy = ((sec * (60 + rnd(i) * 70) * S + rnd(i + 9) * ch) % (ch + 40 * S)) - 20 * S, fx = rnd(i + 3) * cw + Math.sin(sec * 1.5 + i) * 30 * S;
       x.save(); x.globalAlpha *= 0.8 * clamp((zoom - 0.5) * 2, 0, 1); x.translate(fx, fy); x.rotate(sec * 2 + i); x.fillStyle = cols[i % cols.length]; x.fillRect(-8 * S, -4 * S, 16 * S, 8 * S); x.restore(); } }
