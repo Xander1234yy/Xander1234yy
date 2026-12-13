@@ -2139,58 +2139,6 @@
   /* ===== ansichtkaart vóór elke act (zoals de filmpjes per land op het Songfestival) =====
      een oude ansichtkaart vliegt binnen, krijgt een postzegel en stempel, we zoomen erin:
      de plaatsnaam valt letter voor letter op zijn plek en daaronder de act */
-  /* postduif met postpetje (grappig): f = vleugelslag (-1..1), pk = pikken (0..1), op = snavel open (0..1) */
-  function duif(x, px, py, z, o = {}) {
-    const f = o.f || 0, pk = o.pk || 0, dir = o.dir || 1, sq = o.sq || 0;
-    x.save(); x.translate(px, py); x.scale(dir * z, z * (1 - sq * 0.12)); x.lineJoin = 'round'; x.lineCap = 'round';
-    const IK = '#33304a';
-    /* pootjes */
-    if (o.feet !== false) { x.strokeStyle = '#e0763a'; x.lineWidth = 5; const st = o.step || 0;
-      for (const [fx, ph] of [[-8, 0], [10, Math.PI]]) { const lift = Math.max(0, Math.sin(st + ph)) * 10; x.beginPath(); x.moveTo(fx, 40); x.lineTo(fx + Math.sin(st + ph) * 8, 66 - lift); x.lineTo(fx + Math.sin(st + ph) * 8 + 10, 68 - lift); x.stroke(); } }
-    /* staart */
-    x.fillStyle = '#6f7894'; x.beginPath(); x.moveTo(-50, 5); x.lineTo(-100, -8 + f * 4); x.lineTo(-96, 20 + f * 4); x.closePath(); x.fill();
-    x.fillStyle = IK; x.fillRect(-100, -8 + f * 4, 6, 28);
-    /* lijf */
-    x.fillStyle = '#9aa3bd'; x.beginPath(); x.ellipse(-5, 8, 62, 42, -0.12, 0, 7); x.fill();
-    x.fillStyle = '#c9cfdf'; x.beginPath(); x.ellipse(14, 22, 40, 24, -0.2, 0, 7); x.fill();
-    /* nek (glanzend groen-paars) en kop, pikkend */
-    x.save(); x.translate(38, -18); x.rotate(pk * 0.9);
-    x.fillStyle = '#5f8f7e'; x.beginPath(); x.ellipse(0, 4, 22, 26, 0.3, 0, 7); x.fill();
-    x.fillStyle = '#8c6aa8'; x.globalAlpha = 0.5; x.beginPath(); x.ellipse(-4, 12, 18, 14, 0.3, 0, 7); x.fill(); x.globalAlpha = 1;
-    x.fillStyle = '#8e98b4'; x.beginPath(); x.arc(10, -22, 27, 0, 7); x.fill();
-    /* snavel */
-    const op = (o.op || 0) * 0.35; x.fillStyle = '#e8a23a';
-    x.beginPath(); x.moveTo(30, -28); x.lineTo(58, -22 - op * 20); x.lineTo(32, -18); x.closePath(); x.fill();
-    x.beginPath(); x.moveTo(31, -18); x.lineTo(54, -16 + op * 30); x.lineTo(30, -12); x.closePath(); x.fill();
-    x.fillStyle = '#f4efe6'; x.beginPath(); x.ellipse(30, -30, 6, 4, 0, 0, 7); x.fill();
-    /* grote gekke ogen */
-    for (const [ex, er] of [[6, 13], [22, 11]]) { x.fillStyle = '#fff'; x.beginPath(); x.arc(ex, -30, er, 0, 7); x.fill(); x.strokeStyle = IK; x.lineWidth = 2.5; x.stroke();
-      const lx = o.look != null ? o.look : 0.4, ly = o.lookY || 0; x.fillStyle = IK; x.beginPath(); x.arc(ex + lx * er * 0.45, -30 + ly * er * 0.45, er * 0.48, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(ex + lx * er * 0.45 + 2, -33 + ly * er * 0.45, 2.2, 0, 7); x.fill(); }
-    /* postpetje */
-    x.save(); x.translate(8, -50); x.rotate(-0.18 + (o.capT || 0));
-    x.fillStyle = '#1f3b7a'; x.beginPath(); x.moveTo(-26, 6); x.quadraticCurveTo(-24, -24, 6, -24); x.quadraticCurveTo(30, -22, 30, 6); x.closePath(); x.fill();
-    x.fillStyle = '#f2b632'; x.fillRect(-27, -2, 58, 9);
-    x.fillStyle = '#152a59'; x.beginPath(); x.ellipse(36, 8, 22, 6, 0.1, 0, 7); x.fill();
-    x.fillStyle = '#fff'; x.fillRect(-4, -18, 18, 12); x.strokeStyle = '#c0402a'; x.lineWidth = 2; x.beginPath(); x.moveTo(-4, -18); x.lineTo(5, -11); x.lineTo(14, -18); x.stroke();
-    x.restore();
-    x.restore();
-    /* vleugel */
-    x.save(); x.translate(-10, -4); x.rotate(-0.25 - f * 0.9);
-    x.fillStyle = '#7d87a5'; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(-30, -70, -78, -60); x.quadraticCurveTo(-70, -30, -60, -18); x.quadraticCurveTo(-40, 6, 0, 10); x.closePath(); x.fill();
-    x.strokeStyle = IK; x.lineWidth = 3; for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(-30 - i * 14, -30 - i * 8); x.lineTo(-44 - i * 14, -18 - i * 6); x.stroke(); }
-    x.restore();
-    x.restore();
-  }
-  /* veertje dat naar beneden dwarrelt */
-  function veer(x, px, py, z, r) { x.save(); x.translate(px, py); x.rotate(r); x.scale(z, z); x.fillStyle = '#e9ecf5'; x.beginPath(); x.ellipse(0, 0, 8, 26, 0, 0, 7); x.fill(); x.strokeStyle = '#9aa3bd'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -26); x.lineTo(0, 32); x.stroke(); x.restore(); }
-  /* stripwolk 'BAM!' */
-  function bam(x, px, py, z, txt, col) {
-    x.save(); x.translate(px, py); x.scale(z, z); x.rotate(-0.12);
-    x.beginPath(); for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, r = i % 2 ? 62 : 100 + (i % 4 === 0 ? 14 : 0); x.lineTo(Math.cos(a) * r * 1.35, Math.sin(a) * r); } x.closePath();
-    x.fillStyle = '#ffe14d'; x.fill(); x.lineWidth = 7; x.strokeStyle = '#c0402a'; x.stroke();
-    x.font = font(66); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.strokeStyle = '#fff'; x.strokeText(txt, 0, 4); x.fillStyle = col || '#c0402a'; x.fillText(txt, 0, 4);
-    x.restore();
-  }
   /* ===== mascotte per plaats: piept achter de skyline omhoog, zwaait, zegt iets en duikt weer weg =====
      Valkenburg: kasteelridder · Venlo: asperzje · Sittard: appelsien · Maastricht: sjtökske vlaai · Baek: vleegtuigske */
   const MASC = [
@@ -2356,27 +2304,6 @@
         for (let r2 = 0; r2 < 4; r2++) { x.beginPath(); for (let k = 0; k <= 30; k++) { const qx = cx - r * 3.2 + k * 10 * S, qy = cy - 45 * S + r2 * 30 * S + Math.sin(k * 0.7) * 7 * S; k ? x.lineTo(qx, qy) : x.moveTo(qx, qy); } x.stroke(); }
         x.restore(); }
     }
-    /* BAM! als de stempel neerkomt */
-    { const bk = seg(u, 1.76, 2.35); if (za > 0 && bk > 0 && bk < 1) { const zz = eBack(clamp(bk * 3, 0, 1)) * (1 - seg(bk, 0.75, 1)); if (zz > 0) bam(x, cw - 470 * S, 150 * S, zz * S * 1.15, 'BAM!'); } }
-    /* na het inzoomen: een duifje met postpetje wandelt over de kaart, pikt wat en zegt roekoe */
-    if (zoom >= 1 && u > 5.5) {
-      const P = 14, q = (u - 5.5) % P, z = ch / 1080 * 1.35, gy = ch * 0.865;
-      if (q < 9.5) {
-        let wx, step = 0, pk = 0, dir = -1, look = 0.4;
-        if (q < 3) { wx = lerp(cw + 140 * S, cw * 0.72, eOut(q / 3)); step = q * 9; }
-        else if (q < 6.5) { wx = cw * 0.72; const r = q - 3; pk = r < 1.6 ? Math.max(0, Math.sin(r * Math.PI * 2.5)) * (r < 1.2 ? 1 : 0) : 0; look = r > 1.6 && r < 2.6 ? -0.6 : 0.4; dir = r > 1.7 && r < 2.6 ? 1 : -1; }
-        else { wx = lerp(cw * 0.72, -160 * S, (q - 6.5) / 3); step = (q - 6.5) * 10; }
-        const bob = step ? Math.abs(Math.sin(step)) * -6 * S : 0;
-        duif(x, wx, gy - 66 * z + bob, z, { step, pk, dir, look, f: 0.15 });
-        /* tekstwolkje */
-        const bq = seg(q, 4.1, 4.4) * (1 - seg(q, 5.9, 6.2));
-        if (bq > 0) { x.save(); x.globalAlpha *= bq; const bx = wx - 40 * S, by = gy - 66 * z - 150 * z; x.translate(bx, by); x.scale(lerp(0.6, 1, eBack(seg(q, 4.1, 4.5))), lerp(0.6, 1, eBack(seg(q, 4.1, 4.5))));
-          x.font = `700 ${46 * S}px "IBM Plex Sans Condensed", sans-serif`; const tt = 'Roekoe!', tw = x.measureText(tt).width;
-          x.fillStyle = '#fff'; x.strokeStyle = INK; x.lineWidth = 4 * S; rrect(x, -tw / 2 - 26 * S, -40 * S, tw + 52 * S, 80 * S, 36 * S); x.fill(); x.stroke();
-          x.beginPath(); x.moveTo(10 * S, 38 * S); x.lineTo(34 * S, 70 * S); x.lineTo(34 * S, 38 * S); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.fillRect(8 * S, 32 * S, 30 * S, 8 * S);
-          x.fillStyle = INK; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(tt, 0, 2 * S); x.restore(); }
-      }
-    }
     if (mInfo) mBubbel(x, cw, ch, li, mq, mInfo, S);
     /* confetti na het inzoomen */
     if (zoom > 0.5) { const cols = [th.c, th.a, GOLD, R, '#fff']; for (let i = 0; i < 40; i++) { const fy = ((sec * (60 + rnd(i) * 70) * S + rnd(i + 9) * ch) % (ch + 40 * S)) - 20 * S, fx = rnd(i + 3) * cw + Math.sin(sec * 1.5 + i) * 30 * S;
@@ -2394,24 +2321,13 @@
     /* de kaart: vliegt binnen, hangt even, dan zoomen we erin tot hij het hele beeld vult */
     const fly = eOut(seg(u, 0, 1.1)), zoom = eInOut(seg(u, 2.7, 3.6)), cw = w * 0.6, ch = h * 0.6;
     const sc = lerp(lerp(0.35, 1, fly), w / cw, zoom), rot = lerp(lerp(-0.6, -0.045, fly) + Math.sin(sec * 1.3) * 0.012, 0, zoom);
-    /* schokje als de stempel neerkomt, en een veerkrachtige landing */
-    const jk = seg(u, 1.76, 2.15), jol = jk > 0 && jk < 1 ? (1 - jk) * 14 * s : 0, sqz = Math.sin(seg(u, 1.0, 1.45) * Math.PI) * 0.06 * (1 - zoom);
-    const cx = lerp(lerp(-w * 0.25, w / 2, fly), w / 2, zoom) + Math.sin(u * 90) * jol, cy = lerp(h / 2 + (1 - fly) * h * 0.25 + Math.sin(sec * 1.1) * 6 * s, h / 2, zoom) + Math.cos(u * 77) * jol;
-    x.save(); x.translate(cx, cy); x.rotate(rot + Math.sin(u * 60) * jol * 0.0008); x.scale(sc * (1 + sqz), sc * (1 - sqz)); x.translate(-cw / 2, -ch / 2);
+    const cx = lerp(lerp(-w * 0.25, w / 2, fly), w / 2, zoom), cy = lerp(h / 2 + (1 - fly) * h * 0.25 + Math.sin(sec * 1.1) * 6 * s, h / 2, zoom);
+    x.save(); x.translate(cx, cy); x.rotate(rot); x.scale(sc, sc); x.translate(-cw / 2, -ch / 2);
     const bd = cw * 0.028 * (1 - zoom);
     if (zoom < 1) { x.save(); x.shadowColor = `rgba(0,0,0,${0.5 * (1 - zoom)})`; x.shadowBlur = 50 * s; x.shadowOffsetY = 20 * s; x.fillStyle = CR; x.fillRect(-bd, -bd, cw + bd * 2, ch + bd * 2); x.restore(); }
     x.beginPath(); x.rect(0, 0, cw, ch); x.clip();
     kaartInhoud(x, cw, ch, t, u, li, zoom);
     x.restore();
-    /* de postduif brengt de kaart: houdt hem vast aan de bovenrand, laat los en vliegt er vandoor (met een verloren veertje) */
-    if (u < 3.2) {
-      const hold = (q) => { const lx = 0, ly = -ch / 2 * sc, c = Math.cos(rot), sn = Math.sin(rot); return [cx + lx * c - ly * sn, cy + lx * sn + ly * c]; };
-      const z = h / 1080 * 1.25 * lerp(0.6, 1, fly), fl = Math.sin(sec * 22);
-      if (u < 1.15) { const [hx, hy] = hold(); duif(x, hx - 30 * z, hy - 70 * z, z, { f: fl, feet: true, op: 1, look: 0.8, lookY: 0.4 }); }
-      else { const k = seg(u, 1.15, 3.0), [hx, hy] = hold(), ex = lerp(hx - 30 * z, w + 200 * s, eOut(k) * 0.6 + k * 0.4), ey = hy - 70 * z - Math.sin(k * Math.PI * 0.9) * h * 0.25 - k * h * 0.45;
-        duif(x, ex, ey, z, { f: Math.sin(sec * 30), op: k < 0.3 ? 1 : 0, look: 1, capT: -Math.sin(k * 9) * 0.25 }); }
-      const fk = seg(u, 1.2, 3.2); if (fk > 0 && fk < 1) { const [hx, hy] = hold(); x.save(); x.globalAlpha *= 1 - seg(fk, 0.8, 1); veer(x, hx + 40 * s + Math.sin(fk * 9) * 50 * s, hy - 60 * s + fk * h * 0.35, s * 1.3, Math.sin(fk * 7) * 0.8); x.restore(); }
-    }
   };
   SC.ident = (x, w, h, t, st, u) => {
     x.fillStyle = '#1d2333'; x.fillRect(0, 0, w, h);
