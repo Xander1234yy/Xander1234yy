@@ -69,7 +69,7 @@ const saveApproved = () => { try { localStorage.setItem('regiebank-approved', JS
 const keep = (o, ks) => Object.fromEntries(ks.map((k) => [k, o[k]]));
 function snapshot() {
   return JSON.parse(JSON.stringify({
-    inputs: S.inputs.map((x) => keep(x, ['name', 'type', 'color', 'fit', 'deviceId', 'loop', 'startOnAir', 'mirror', 'mediaId', 'list', 'ptz', 'from', 'q', 'trim', 'vc'])),
+    inputs: S.inputs.map((x) => keep(x, ['name', 'type', 'color', 'fit', 'deviceId', 'loop', 'startOnAir', 'mirror', 'mediaId', 'list', 'ptz', 'from', 'q', 'trim', 'vc', 'vcn'])),
     pgm: S.pgm, pvw: S.pvw, trans: S.trans, sting: S.sting,
     key: keep(S.key, ['src', 'mode', 'size', 'x', 'y', 'border', 'bcolor', 'kcolor', 'sim', 'smooth', 'spill']),
     ss: S.ss,
@@ -1139,7 +1139,16 @@ function vcSet(i, k, v) {
   inp.vc = c; save(); sendTally(true); if (!$('#vcEd').hidden && VCE.i === i) vceSide();
   logEv(`Virtuele camera ${srcName(i)}: ${k === 'move' ? (c.move === 'cut' ? 'direct wisselen' : 'vloeiend bewegen') : k === 'dur' ? `${c.dur} s` : k === 'drift' ? (c.drift ? 'zweven aan' : 'zweven uit') : c.follow ? 'volg de actie aan' : 'volg de actie uit'}`);
 }
-const vcShots = (i) => (S.inputs[i]?.ptz || []).map((p, k) => p ? { k, n: p.n || VC_NAMES[k], ...p } : null).filter(Boolean);
+/* eigen naam per shot (bv. 'Bun 1'): blijft ook bewaard als het kader nog leeg is of opnieuw getekend wordt */
+const vcName = (i, k) => (S.inputs[i]?.vcn?.[k] || S.inputs[i]?.ptz?.[k]?.n || VC_NAMES[k] || `Shot ${k + 1}`);
+function vcRename(i, k, v) {
+  const inp = S.inputs[i]; if (!inp || k < 0 || k > 3) return;
+  v = String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 16) || VC_NAMES[k];
+  inp.vcn = [0, 1, 2, 3].map((q) => (q === k ? v : inp.vcn?.[q] || inp.ptz?.[q]?.n || VC_NAMES[q]));
+  if (inp.ptz?.[k]) inp.ptz[k].n = v;
+  save(); sendTally(true); logEv(`Virtuele camera ${srcName(i)}: shot ${k + 1} heet nu ${v}`);
+}
+const vcShots = (i) => (S.inputs[i]?.ptz || []).map((p, k) => p ? { k, ...p, n: vcName(i, k) } : null).filter(Boolean);
 /* hoe scherp blijft een uitsnede: vergelijk de pixels van de bron met de uitgang */
 function vcQual(i, z) {
   const el = srcReady(i), sw = el ? (el.videoWidth || el.naturalWidth || 0) / (S.inputs[i]?.type === 'vak' ? 2 : 1) : 0, out = RES[S.res] || 1920;
@@ -1214,20 +1223,20 @@ function vceDraw() {
   else { x.fillStyle = '#888'; x.font = '600 18px system-ui'; x.textAlign = 'center'; x.fillText(live.src[i]?.status || 'Nog geen beeld van deze ingang', W / 2, H / 2); }
   const box = (s, col, lbl, dash, th) => { const w = W / s.z, h = H / s.z, bx = clamp(s.x * W - w / 2, 0, W - w), by = clamp(s.y * H - h / 2, 0, H - h); x.strokeStyle = col; x.lineWidth = th || 3; x.setLineDash(dash ? [10, 6] : []); x.strokeRect(bx, by, w, h); x.setLineDash([]);
     if (lbl) { x.font = '800 13px system-ui'; const tw = x.measureText(lbl).width + 14; x.fillStyle = col; x.fillRect(bx, by, tw, 22); x.fillStyle = '#111'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(lbl, bx + 7, by + 11); } };
-  (inp.ptz || []).forEach((p, k) => { if (p && !(VCE.drag && VCE.sel === k)) box(p, VC_COL[k], p.n || VC_NAMES[k], k !== VCE.sel, k === VCE.sel ? 4 : 2); });
-  if (VCE.drag?.s) box(VCE.drag.s, VC_COL[VCE.sel], (S.inputs[i].ptz?.[VCE.sel]?.n) || VC_NAMES[VCE.sel], false, 4);
+  (inp.ptz || []).forEach((p, k) => { if (p && !(VCE.drag && VCE.sel === k)) box(p, VC_COL[k], vcName(VCE.i, k), k !== VCE.sel, k === VCE.sel ? 4 : 2); });
+  if (VCE.drag?.s) box(VCE.drag.s, VC_COL[VCE.sel], vcName(i, VCE.sel), false, 4);
   /* waar de camera nu kijkt */
   const z = zoomOf(i); if (z.z > 1.01) box(z, '#e53935', 'NU', false, 2);
 }
 function vceSide() {
   const i = VCE.i, inp = S.inputs[i], c = vcOf(i);
   $('#vcEdS').innerHTML = [0, 1, 2, 3].map((k) => { const p = inp.ptz?.[k], q = p ? vcQual(i, p.z) : null;
-    return `<div class="vcs ${VCE.sel === k ? 'on' : ''}" data-vcsel="${k}"><i style="background:${VC_COL[k]}"></i><input data-vcn="${k}" maxlength="12" value="${esc(p?.n || VC_NAMES[k])}" aria-label="Naam shot ${k + 1}">${p ? `<em style="background:${q.c}">${q.t}</em><button class="sbtn" data-vcgo="${k}">▶</button><button class="sbtn" data-vcdel="${k}" title="Wissen">✕</button>` : '<span class="note">sleep een kader</span>'}</div>`; }).join('') +
+    return `<div class="vcs ${VCE.sel === k ? 'on' : ''}" data-vcsel="${k}"><i style="background:${VC_COL[k]}"></i><input data-vcn="${k}" maxlength="16" value="${esc(vcName(i, k))}" title="Tik om de naam te veranderen, bv. Bun 1" aria-label="Naam shot ${k + 1}">${p ? `<em style="background:${q.c}">${q.t}</em><button class="sbtn" data-vcgo="${k}">▶</button><button class="sbtn" data-vcdel="${k}" title="Wissen">✕</button>` : '<span class="note">sleep een kader</span>'}</div>`; }).join('') +
     `<div class="vcs" data-vcgo="-1"><i style="background:#bdbdbd"></i><b>TOTAAL</b><span class="note">het hele beeld</span><button class="sbtn" data-vcgo="-1">▶</button></div>
     <div class="row"><label>Beweging</label><button class="sbtn ${c.move === 'cut' ? 'on' : ''}" data-vcset="move:cut">Direct</button><button class="sbtn ${c.move !== 'cut' ? 'on' : ''}" data-vcset="move:glide">Vloeiend</button></div>
     ${c.move !== 'cut' ? `<div class="row"><label>Duur</label>${[1, 2, 3, 4].map((d) => `<button class="sbtn ${+c.dur === d ? 'on' : ''}" data-vcset="dur:${d}">${d} s</button>`).join('')}</div>` : ''}
     <div class="row"><button class="sbtn ${c.drift ? 'on' : ''}" data-vcset="drift:${c.drift ? 0 : 1}">🎥 Zweven</button><button class="sbtn ${c.follow ? 'on' : ''}" data-vcset="follow:${c.follow ? 0 : 1}">🏃 Volg de actie</button></div>
-    <p class="note">Kies links een shot en sleep in het beeld een kader. Groen = scherp, oranje = nog goed, rood = te vaag (zet de iPhone op 4K, de camera dichterbij of zoom minder ver in). <b>Zweven</b>: het beeld beweegt zacht mee. <b>Volg de actie</b>: het kader loopt vanzelf mee met wie beweegt.</p>`;
+    <p class="note"><b>Naam veranderen:</b> tik op de naam (bv. LINKS) en typ wat je wilt, bv. <b>Bun 1</b>. Kies links een shot en sleep in het beeld een kader. Groen = scherp, oranje = nog goed, rood = te vaag (zet de iPhone op 4K, de camera dichterbij of zoom minder ver in). <b>Zweven</b>: het beeld beweegt zacht mee. <b>Volg de actie</b>: het kader loopt vanzelf mee met wie beweegt.</p>`;
 }
 (() => {
   const ed = $('#vcEd'); if (!ed) return;
@@ -1238,7 +1247,7 @@ function vceSide() {
     const w = clamp(Math.max(Math.abs(px - d.x0), Math.abs(py - d.y0)), 0.08, 1), x0 = px < d.x0 ? d.x0 - w : d.x0, y0 = py < d.y0 ? d.y0 - w : d.y0;
     d.s = { z: 1 / w, x: clamp(x0 + w / 2, w / 2, 1 - w / 2), y: clamp(y0 + w / 2, w / 2, 1 - w / 2) }; });
   const up = () => { const d = VCE.drag; VCE.drag = null; if (!d?.s || d.s.z < 1.05) return; const inp = S.inputs[VCE.i], k = VCE.sel;
-    inp.ptz[k] = { z: +d.s.z.toFixed(3), x: +d.s.x.toFixed(4), y: +d.s.y.toFixed(4), n: inp.ptz[k]?.n || VC_NAMES[k] }; save(); logEv(`Virtuele camera ${srcName(VCE.i)}: shot ${inp.ptz[k].n} ingesteld`);
+    inp.ptz[k] = { z: +d.s.z.toFixed(3), x: +d.s.x.toFixed(4), y: +d.s.y.toFixed(4), n: vcName(VCE.i, k) }; save(); logEv(`Virtuele camera ${srcName(VCE.i)}: shot ${inp.ptz[k].n} ingesteld`);
     const nx = [0, 1, 2, 3].find((q) => !inp.ptz[q]); if (nx != null) VCE.sel = nx; vceSide(); sendTally(true); };
   $('#vcEdC').addEventListener('pointerup', up); $('#vcEdC').addEventListener('pointercancel', () => { VCE.drag = null; });
   ed.addEventListener('click', (e) => { const b = e.target.closest('[data-vcgo],[data-vcdel],[data-vcset],[data-vcsel],[data-vcclose]'); if (!b || e.target.matches('input')) return; const d = b.dataset, i = VCE.i, inp = S.inputs[i];
@@ -1247,8 +1256,8 @@ function vceSide() {
     if (d.vcdel !== undefined) { inp.ptz[+d.vcdel] = null; VCE.sel = +d.vcdel; save(); vceSide(); sendTally(true); return; }
     if (d.vcset) { const [k, v] = d.vcset.split(':'); vcSet(i, k, v); vceSide(); return; }
     if (d.vcsel !== undefined) { VCE.sel = +d.vcsel; vceSide(); } });
-  ed.addEventListener('change', (e) => { const k = e.target.dataset.vcn; if (k === undefined) return; const inp = S.inputs[VCE.i], v = e.target.value.trim().toUpperCase().slice(0, 12) || VC_NAMES[+k];
-    if (inp.ptz[+k]) inp.ptz[+k].n = v; else inp.ptz[+k] = null; save(); sendTally(true); });
+  ed.addEventListener('change', (e) => { const k = e.target.dataset.vcn; if (k === undefined) return; vcRename(VCE.i, +k, e.target.value); e.target.value = vcName(VCE.i, +k); });
+  ed.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset?.vcn !== undefined) e.target.blur(); });
   ed.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); ed.hidden = true; renderInputs(); } });
 })();
 
@@ -4719,7 +4728,7 @@ let ZCAM = {}; try { ZCAM = JSON.parse(localStorage.getItem('regiebank-zcam') ||
 const zcamSave = () => { try { localStorage.setItem('regiebank-zcam', JSON.stringify(ZCAM)); } catch (e) { /* */ } };
 const CAM_H = { mix: '📺 Mixen', cut: '✂ Direct', pvw: '👁 Op preview' };
 const camSrcs = () => S.inputs.map((x, i) => [x, i]).filter(([x]) => x && x.type !== 'none' && x.type !== 'zaal');
-const camShotName = (c) => (c.k == null || c.k < 0 ? 'hele beeld' : (vcShots(c.i).find((s) => s.k === c.k)?.n || VC_NAMES[c.k] || `shot ${c.k + 1}`));
+const camShotName = (c) => (c.k == null || c.k < 0 ? 'hele beeld' : vcName(c.i, c.k));
 const fsec = (v) => `${String(Math.round(v * 10) / 10).replace('.', ',')} s`;
 /* wanneer: 'start' = meteen, 'sec' = na c.s seconden (vanaf het begin van de animatie; de animatie loopt op de zaal-tv gewoon door), 'end' = als de animatie klaar is. c.b = na zoveel seconden terug (0 = blijft staan) */
 function camWhen(c, hasZ = true) { const w = c.w === 'sec' ? `na ${fsec(c.s || 10)}` : c.w === 'end' && hasZ ? 'na anim.' : 'meteen'; return c.b > 0 && c.h !== 'pvw' ? `${w} · ${fsec(c.b)} terug` : w; }
@@ -4793,6 +4802,8 @@ function camPkEl() {
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) { if (e.target === el) camPkClose(); return; }
     const c = CPK.c;
+    const rn = e.target.closest('[data-cpren]');
+    if (rn) { const [i, k] = rn.dataset.cpren.split(':').map(Number), v = prompt(`Nieuwe naam voor dit shot (bv. Bun 1):`, vcName(i, k)); if (v != null) { vcRename(i, k, v); camPkRender(); if (paneOn('keys')) renderKeysPane(); } return; }
     if (b.dataset.cpt) { const [i, k] = b.dataset.cpt.split(':').map(Number); CPK.c = { ...c, i, k }; camPkRender(); return; }
     if (b.dataset.cpw) { CPK.c = { ...c, w: b.dataset.cpw }; camPkRender(); return; }
     if (b.dataset.cph) { CPK.c = { ...c, h: b.dataset.cph }; camPkRender(); return; }
@@ -4840,9 +4851,9 @@ function camPkRender() {
   const ttl = isDb ? `Punt ${CPK.key + 1}: ${it?.t || ''}` : `Animatie: ${zName(CPK.key)}`;
   const srcs = camSrcs();
   const tiles = srcs.map(([x, i]) => {
-    const sh = [{ k: -1, n: 'HELE BEELD' }, ...vcShots(i)];
+    const sh = [{ k: -1, n: 'Hele beeld' }, ...vcShots(i)];
     return `<div class="cpsrc"><div class="cpnm"><b>${i + 1}</b> ${esc(x.name || '')}${vcShots(i).length ? '' : ' <small>(nog geen virtuele-camera-shots: alleen het hele beeld)</small>'}</div>
-      <div class="cptiles">${sh.map((s) => `<button class="cpt ${c.i === i && c.k === s.k ? 'on' : ''}" data-cpt="${i}:${s.k}" style="--vc:${s.k < 0 ? '#9e9e9e' : VC_COL[s.k] || '#9e9e9e'}"><canvas width="192" height="108" data-cpc="${i}:${s.k}"></canvas><span>${esc(String(s.n).toUpperCase())}</span></button>`).join('')}</div></div>`;
+      <div class="cptiles">${sh.map((s) => `<button class="cpt ${c.i === i && c.k === s.k ? 'on' : ''}" data-cpt="${i}:${s.k}" style="--vc:${s.k < 0 ? '#9e9e9e' : VC_COL[s.k] || '#9e9e9e'}"><canvas width="192" height="108" data-cpc="${i}:${s.k}"></canvas><span>${esc(String(s.n))}</span>${s.k >= 0 ? `<i class="cpren" data-cpren="${i}:${s.k}" title="Naam veranderen">✎</i>` : ''}</button>`).join('')}</div></div>`;
   }).join('') || '<p class="note">Er zijn nog geen camera\'s ingesteld (Ingangen).</p>';
   camPkEl().innerHTML = `<div class="cpbox" role="dialog" aria-label="Camera daarna kiezen">
     <div class="cphead"><b>🎥 ${isDb ? 'Camera bij dit punt' : 'Camera na deze animatie'}</b><span>${esc(ttl)}</span><button data-cpa="close" title="Sluiten">✕</button></div>
