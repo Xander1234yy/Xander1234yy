@@ -1110,6 +1110,14 @@ function stepZoom(dt) {
     if (done) live.zt[i] = null;
   });
 }
+/* jouw keuze blijft staan: kies je zelf een shot (of het draaiboek doet dat), dan wisselt de auto-regie op die camera niet meer van shot,
+   tot je de auto-regie opnieuw aanzet */
+live.vcHold = {};
+function vcHoldSet(v) {
+  const i = +String(v).split(':')[0]; if (!S.inputs[i]) return;
+  if (S.autodir.on && S.autodir.mode === 'act' && !live.vcHold[i]) toast(`${srcName(i)}: jouw shot blijft staan. De auto-regie wisselt hier niet meer zelf van shot (opnieuw aanzetten = weer automatisch)`);
+  live.vcHold[i] = true;
+}
 function ptzGo(v, how) {
   const [i, k] = String(v).split(':').map(Number);
   if (!S.inputs[i]) return;
@@ -1252,7 +1260,7 @@ function vceSide() {
   $('#vcEdC').addEventListener('pointerup', up); $('#vcEdC').addEventListener('pointercancel', () => { VCE.drag = null; });
   ed.addEventListener('click', (e) => { const b = e.target.closest('[data-vcgo],[data-vcdel],[data-vcset],[data-vcsel],[data-vcclose]'); if (!b || e.target.matches('input')) return; const d = b.dataset, i = VCE.i, inp = S.inputs[i];
     if (d.vcclose !== undefined) { ed.hidden = true; renderInputs(); return; }
-    if (d.vcgo !== undefined) { ptzGo(`${i}:${d.vcgo}`); return; }
+    if (d.vcgo !== undefined) { vcHoldSet(`${i}:${d.vcgo}`); ptzGo(`${i}:${d.vcgo}`); return; }
     if (d.vcdel !== undefined) { inp.ptz[+d.vcdel] = null; VCE.sel = +d.vcdel; save(); vceSide(); sendTally(true); return; }
     if (d.vcset) { const [k, v] = d.vcset.split(':'); vcSet(i, k, v); vceSide(); return; }
     if (d.vcsel !== undefined) { VCE.sel = +d.vcsel; vceSide(); } });
@@ -1358,6 +1366,7 @@ function adMotion(now, cams) {
 /* staat er een virtuele camera (met shots) op programma, dan regisseert de act-stand binnen die camera: shot naar shot, vloeiend */
 const ADV = { t: 0, dur: 0, n: 0, low: 0 };
 function vcDirector(now, a, i) {
+  if (live.vcHold[i]) { ADV.t = now; return; }
   if (S.prog > 0 || S.auto || S.stingRun || live.zt[i]?.t0) { ADV.t = now; return; }
   const sh = vcShots(i), g = vcMotion(i, now), cur = live.vcCur[i] ?? -1, mv = (k) => k < 0 ? 0.5 : vcMotionIn(g, sh.find((s) => s.k === k));
   if (!ADV.dur) { ADV.t = now; ADV.dur = (a.hold + Math.random() * a.hold * 0.8) * 1000; }
@@ -2437,7 +2446,7 @@ function exec(a, v) {
     case 'rec': toggleRec(); break;
     case 'scene': recallScene(v); break;
     case 'replay': replayStart(true); break;
-    case 'ptz': ptzGo(v); break;
+    case 'ptz': vcHoldSet(v); ptzGo(v); break;
     case 'person': pickPerson(+v); if (paneOn('keys')) renderKeysPane(); break;
     case 'person2': pick2(+v); if (paneOn('keys')) renderKeysPane(); break;
     default: break;
@@ -3755,7 +3764,7 @@ function renderDir() {
   </div>
   <div class="card"><h3>Auto-regie <button class="sbtn red ${a.on ? 'on' : ''}" data-ad="on" style="margin-left:auto">${a.on ? 'AAN' : 'Uit'}</button></h3>
     <div class="row"><label>Stand</label><button class="sbtn ${a.mode !== 'act' ? 'on' : ''}" data-admode="praat">🗣 Praten</button><button class="sbtn ${a.mode === 'act' ? 'on' : ''}" data-admode="act">💃 Act (dans &amp; muziek)</button></div>
-    <p class="note">${a.mode === 'act' ? 'Act: kiest zelf het shot waar het meest beweegt, wisselt om de paar seconden (nooit twee keer hetzelfde) en pakt om de paar shots het totaalshot. Staat er een camera stil op een leeg stuk, dan gaat hij eerder weg.' : "Praten: schakelt vanzelf naar de camera van wie er praat. Werkt met iPhone-camera's (hun microfoon) en video's."}</p>
+    <p class="note">${a.mode === 'act' ? 'Act: kiest zelf het shot waar het meest beweegt, wisselt om de paar seconden (nooit twee keer hetzelfde) en pakt om de paar shots het totaalshot. Staat er een camera stil op een leeg stuk, dan gaat hij eerder weg. <b>Kies je zelf een shot</b> (bv. TOTAAL, ook via het draaiboek of de iPad), dan blijft dat staan: de auto-regie wisselt op die camera niet meer zelf, tot je hem opnieuw aanzet.' : "Praten: schakelt vanzelf naar de camera van wie er praat. Werkt met iPhone-camera's (hun microfoon) en video's."}</p>
     <div class="row"><label>Camera's</label>${S.inputs.map((x, i) => `<button class="sbtn ${a.cams.includes(i) ? 'on' : ''}" data-adcam="${i}" title="${esc(x.name)}">${i + 1}</button>`).join('')}</div>
     <div class="row"><label>Totaalshot</label><select data-ad="wide"><option value="">Geen</option>${S.inputs.map((x, i) => `<option value="${i}" ${a.wide !== '' && +a.wide === i ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div>
     <div class="row"><label>Minimaal</label><input type="range" min="1" max="15" step="1" value="${a.hold}" data-ad="hold"><span class="val">${a.hold} s</span></div>
@@ -3805,7 +3814,7 @@ dirForm.addEventListener('click', async (e) => {
     const el = Object.assign(document.createElement('a'), { href: url, download: `regiebank-logboek-${stamp()}.txt` });
     document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); return;
   }
-  else if (d.ad === 'on') { a.on = !a.on; AD.lastSwitch = 0; logEv(`Auto-regie ${a.on ? 'aan' : 'uit'}`); renderAutoSt(); }
+  else if (d.ad === 'on') { a.on = !a.on; if (a.on) live.vcHold = {}; AD.lastSwitch = 0; logEv(`Auto-regie ${a.on ? 'aan' : 'uit'}`); renderAutoSt(); }
   else if (d.adcam !== undefined) { const i = +d.adcam; a.cams = a.cams.includes(i) ? a.cams.filter((x) => x !== i) : [...a.cams, i].sort(); }
   else if (d.adst) a.style = d.adst;
   else if (d.admode) { a.mode = d.admode === 'act' ? 'act' : 'praat'; ADM.dur = 0; ADM.n = 0; logEv(`Auto-regie: stand ${a.mode === 'act' ? 'act (beweging)' : 'praten'}`); renderAutoSt(); }
@@ -3824,7 +3833,7 @@ dirForm.addEventListener('change', (e) => {
 });
 function renderAutoSt() { const el = $('#autoSt'); el.hidden = !S.autodir.on; el.textContent = S.autodir.mode === 'act' ? 'AUTO-REGIE · ACT' : 'AUTO-REGIE'; }
 /* vanaf de iPad: uit, praten of act */
-function adSet(v) { const a = S.autodir; if (v === 'uit') a.on = false; else { a.on = true; a.mode = v === 'act' ? 'act' : 'praat'; } AD.lastSwitch = 0; ADM.dur = 0; ADM.n = 0; logEv(a.on ? `Auto-regie aan (${a.mode === 'act' ? 'act' : 'praten'})` : 'Auto-regie uit'); renderAutoSt(); save(); if (paneOn('dir')) renderDir(); sendTally(true); }
+function adSet(v) { const a = S.autodir; if (v === 'uit') a.on = false; else { a.on = true; live.vcHold = {}; a.mode = v === 'act' ? 'act' : 'praat'; } AD.lastSwitch = 0; ADM.dur = 0; ADM.n = 0; logEv(a.on ? `Auto-regie aan (${a.mode === 'act' ? 'act' : 'praten'})` : 'Auto-regie uit'); renderAutoSt(); save(); if (paneOn('dir')) renderDir(); sendTally(true); }
 
 /* ================= UI: output pane ================= */
 let storageTxt = '';
@@ -4759,7 +4768,7 @@ function camFire(c, why, n = 0) {
   clearTimeout(live.camBackT);
   /* tussendoor: na c.b seconden terug naar wat er ervoor stond (meestal de zaal-tv met de animatie die gewoon doorliep) */
   if (c.b > 0 && c.h !== 'pvw' && !onAir && from != null) live.camBackT = setTimeout(() => camBack(c, from), c.b * 1000);
-  if (c.k != null && (c.k < 0 || inp.ptz?.[c.k])) ptzGo(`${c.i}:${c.k}`, onAir ? undefined : 'cut');
+  if (c.k != null && (c.k < 0 || inp.ptz?.[c.k])) { if (why !== 'probeer') live.vcHold[c.i] = true; ptzGo(`${c.i}:${c.k}`, onAir ? undefined : 'cut'); }
   if (!onAir) { setPvw(c.i); if (c.h === 'cut') cut(); else if (c.h !== 'pvw') auto(); }
   logEv(`Camera daarna (${why}): ${camDesc(c)}`); toast(`🎥 ${camDesc(c, true)}${c.h === 'pvw' ? ' staat klaar op preview' : ''}`);
   sendTally(true);
