@@ -150,8 +150,88 @@ function restoreBackupGo(b) {
   if (keepMisc) try { localStorage.setItem('regiebank-misc', keepMisc); } catch (e) { /* */ }
   clearTimeout(saveT); window.__rbNoSave = true; location.reload();
 }
+/* ---------- elk uur een back-up als bestand, buiten de browser ----------
+   Chrome/Edge: in een map naar keuze (kies je Dropbox-map op de Mac, dan staat hij vanzelf ook in Dropbox).
+   Safari: elk uur een download in de map Downloads. Alleen instellingen (klein bestand); media zitten in 'Show exporteren'. */
+const FBK = (() => { try { return Object.assign({ mode: '', last: 0, name: '', n: 0 }, JSON.parse(localStorage.getItem('regiebank-fbk') || '{}')); } catch (e) { return { mode: '', last: 0, name: '', n: 0 }; } })();
+const FBK_EVERY = 60 * 60 * 1000, FBK_KEEP = 48;
+let fbkDir = null, fbkPerm = '';
+const fbkSave = () => { try { localStorage.setItem('regiebank-fbk', JSON.stringify(FBK)); } catch (e) { /* */ } };
+const fbkCan = () => typeof window.showDirectoryPicker === 'function';
+/* de gekozen map onthouden (eigen kleine database, los van de media) */
+function fbkKv(mode, fn) {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('regiebank-kv', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => { const t = r.result.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => res(q?.result); t.onerror = () => rej(t.error); };
+  });
+}
+async function fbkLoad() {
+  if (FBK.mode !== 'dir' || !fbkCan()) return;
+  try { fbkDir = await fbkKv('readonly', (s) => s.get('bkdir')) || null; fbkPerm = fbkDir ? await fbkDir.queryPermission({ mode: 'readwrite' }) : ''; } catch (e) { fbkDir = null; }
+  if (paneOn('out')) renderBackups();
+}
+function fbkData() {
+  autoSave();
+  const ls = {}; for (const k of SHOW_KEYS) { try { const v = localStorage.getItem(k); if (v != null) ls[k] = v; } catch (e) { /* */ } }
+  try { const m = JSON.parse(ls['regiebank-misc'] || '{}'); if (m.stream) m.stream.token = ''; if (m.turn) m.turn.cred = ''; ls['regiebank-misc'] = JSON.stringify(m); } catch (e) { /* */ }
+  return JSON.stringify({ app: 'regiebank-backup', v: 2, at: Date.now(), ls });
+}
+const fbkName = () => `regiebank-backup-${stamp()}.json`;
+async function fbkWrite(why) {
+  const txt = fbkData(), nm = fbkName();
+  if (FBK.mode === 'dir') {
+    if (!fbkDir) { await fbkLoad(); if (!fbkDir) return false; }
+    try { fbkPerm = await fbkDir.queryPermission({ mode: 'readwrite' }); } catch (e) { fbkPerm = ''; }
+    if (fbkPerm !== 'granted') { if (why === 'klik') { try { fbkPerm = await fbkDir.requestPermission({ mode: 'readwrite' }); } catch (e) { /* */ } } if (fbkPerm !== 'granted') { if (paneOn('out')) renderBackups(); return false; } }
+    try {
+      const fh = await fbkDir.getFileHandle(nm, { create: true }), w = await fh.createWritable(); await w.write(txt); await w.close();
+      /* alleen de nieuwste 48 bewaren (2 dagen) */
+      const old = []; for await (const [n, h] of fbkDir.entries()) if (h.kind === 'file' && /^regiebank-backup-.*\.json$/.test(n)) old.push(n);
+      old.sort().reverse().slice(FBK_KEEP).forEach((n) => fbkDir.removeEntry(n).catch(() => {}));
+    } catch (e) { toast('Back-up naar de map mislukt: ' + (e.message || e)); return false; }
+  } else if (FBK.mode === 'dl') {
+    const url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: nm }); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } else return false;
+  FBK.last = Date.now(); FBK.name = nm; FBK.n++; fbkSave(); logEv(`Back-up-bestand bewaard: ${nm}`);
+  if (paneOn('out')) renderBackups();
+  return true;
+}
+async function fbkPick() {
+  if (!fbkCan()) { FBK.mode = 'dl'; fbkSave(); toast('Deze browser kan geen map kiezen: elk uur komt er een back-up in Downloads'); fbkWrite('klik'); return; }
+  try {
+    const d = await window.showDirectoryPicker({ id: 'regiebank-backup', mode: 'readwrite', startIn: 'documents' });
+    fbkDir = d; fbkPerm = 'granted'; FBK.mode = 'dir'; FBK.dir = d.name || 'gekozen map'; fbkSave();
+    await fbkKv('readwrite', (s) => s.put(d, 'bkdir'));
+    if (await fbkWrite('klik')) toast(`Back-up-map: ${FBK.dir}. Elk uur komt er een bestand bij`);
+  } catch (e) { if (e.name !== 'AbortError') toast('Map kiezen mislukt: ' + (e.message || e)); }
+}
+function fbkOff() { FBK.mode = ''; fbkSave(); fbkDir = null; fbkKv('readwrite', (s) => s.delete('bkdir')).catch(() => {}); renderBackups(); toast('Back-up-bestanden staan uit (de back-ups in de browser lopen gewoon door)'); }
+async function fbkOpen(file) {
+  try {
+    const d = JSON.parse(await file.text());
+    if (d.app !== 'regiebank-backup' || !d.ls) throw new Error('dit is geen back-up van de regiebank');
+    if (!confirm(`Back-up van ${new Date(d.at).toLocaleString('nl-NL')} terugzetten? De huidige stand wordt eerst zelf als back-up bewaard. Media blijven staan.`)) return;
+    fourEyes('Back-up-bestand terugzetten', () => restoreBackupGo({ ls: d.ls }));
+  } catch (e) { toast('Openen mislukt: ' + (e.message || e)); }
+}
+/* elke minuut kijken of het uur om is */
+function fbkTick() { if (FBK.mode && Date.now() - (FBK.last || 0) >= FBK_EVERY) fbkWrite('uur'); }
+function fbkHtml() {
+  const ago = FBK.last ? Math.round((Date.now() - FBK.last) / 60000) : -1, when = ago < 0 ? 'nog niet' : ago < 1 ? 'net' : ago < 90 ? `${ago} min geleden` : new Date(FBK.last).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  const need = FBK.mode === 'dir' && fbkDir && fbkPerm && fbkPerm !== 'granted';
+  const st = !FBK.mode ? '<span class="fbk off">○ uit</span>' : need ? '<span class="fbk warn">⚠ map opnieuw toestaan</span>' : `<span class="fbk on">● elk uur · laatste ${esc(when)}</span>`;
+  return `<div class="fbkbox"><div class="row"><b>📁 Elk uur een back-up-bestand</b>${st}</div>
+    <div class="row">${fbkCan() ? `<button class="sbtn ${FBK.mode === 'dir' ? 'on' : ''}" data-o="fbkdir">${FBK.mode === 'dir' ? `📂 ${esc(FBK.dir || 'map')} · andere map` : '📂 Kies een map'}</button>` : ''}<button class="sbtn ${FBK.mode === 'dl' ? 'on' : ''}" data-o="fbkdl">⬇ Elk uur downloaden</button>${need ? '<button class="sbtn red" data-o="fbknow">Toestaan en nu bewaren</button>' : FBK.mode ? '<button class="sbtn" data-o="fbknow">Nu bewaren</button>' : ''}${FBK.mode ? '<button class="sbtn" data-o="fbkoff">Uit</button>' : ''}<span class="sbtn file">Back-up-bestand openen<input type="file" accept=".json,application/json" data-f="fbkimp"></span></div>
+    <p class="note">${fbkCan() ? 'Kies je <b>Dropbox-map</b> op de Mac (bv. Dropbox › Regiebank): dan staat elke back-up vanzelf ook in Dropbox, ook als de Mac kapotgaat. ' : 'Deze browser kan geen map kiezen: de back-up komt elk uur in <b>Downloads</b>. Zet in Safari › Instellingen › Algemeen de downloadmap eventueel op je Dropbox-map. '}De nieuwste 48 blijven in de map staan (2 dagen). Het bestand is klein: alleen instellingen, draaiboek en camera's, geen media en geen wachtwoorden.${need ? ' <b>Na het herladen vraagt de browser opnieuw om toestemming voor de map:</b> tik op <b>Toestaan en nu bewaren</b>.' : ''}</p></div>`;
+}
 /* ---------- show bewaren / openen: alle instellingen + media in één .regiebank-bestand ---------- */
-const SHOW_KEYS = ['regiebank', 'regiebank-macros', 'regiebank-misc', 'regiebank-scenes', 'regiebank-keys', 'regiebank-tvq2', 'regiebank-prompt'];
+/* SHOW_EXTRA: draaiboek, camera's per punt/animatie en eigen woorden (sinds versie 2 van het bestand) */
+const SHOW_EXTRA = ['regiebank-dbeigen', 'regiebank-cue', 'regiebank-zcam', 'regiebank-dbwords'];
+const SHOW_KEYS = ['regiebank', 'regiebank-macros', 'regiebank-misc', 'regiebank-scenes', 'regiebank-keys', 'regiebank-tvq2', 'regiebank-prompt', ...SHOW_EXTRA];
 const SHOW_MAGIC = 'REGIEBANK-SHOW-1\n';
 async function exportShow() {
   clearTimeout(saveT);
@@ -174,7 +254,7 @@ async function exportShow() {
     list.push({ ...meta, type: blob.type, size: blob.size, off });
     parts.push(blob); off += blob.size;
   }
-  const head = JSON.stringify({ app: 'regiebank', v: 1, at: Date.now(), ls, media: list });
+  const head = JSON.stringify({ app: 'regiebank', v: 2, at: Date.now(), ls, media: list });
   const hb = new TextEncoder().encode(head);
   const file = new Blob([SHOW_MAGIC, String(hb.length).padStart(12, '0'), hb, ...parts], { type: 'application/octet-stream' });
   const url = URL.createObjectURL(file);
@@ -205,7 +285,7 @@ async function importShow(file) {
       const bytes = await file.slice(base + off, base + off + size).arrayBuffer();
       await DB.put('media', { ...meta, blob: new Blob([bytes], { type: type || '' }) });
     }
-    for (const k of SHOW_KEYS) { try { if (head.ls[k] != null) localStorage.setItem(k, head.ls[k]); else localStorage.removeItem(k); } catch (e) { /* */ } }
+    for (const k of SHOW_KEYS) { try { if (head.ls[k] != null) localStorage.setItem(k, head.ls[k]); else if (!SHOW_EXTRA.includes(k) || head.v >= 2) localStorage.removeItem(k); } catch (e) { /* */ } }
     try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); if (m.stream && !m.stream.token) m.stream.token = keep.token; if (m.turn && !m.turn.cred) m.turn.cred = keep.cred; Object.assign(m, { res: keep.res, fps: keep.fps, lite: keep.lite, gpu: keep.gpu, macCam: !!keep.macCam }); localStorage.setItem('regiebank-misc', JSON.stringify(m)); } catch (e) { /* */ }
     clearTimeout(saveT); window.__rbNoSave = true;
     location.reload();
@@ -3436,8 +3516,8 @@ function zaalCard() {
       <div class="ztrlist">${A.SCENES.map(([k, n]) => `<label><span>${esc(n)}</span><select data-ztr="${k}">${A.ZTR.map(([v, l]) => `<option value="${v}" ${A.ZTR_OF(z, k) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>
       <p class="note">Hoe elke animatie in beeld komt. <b>Overvloeien</b> = zacht (standaard), <b>Witte flits</b> = knal, <b>Confetti-veeg</b> = schuine veeg met confetti, <b>Bumper</b> = 2 tellen logo-filmpje met whoosh ertussen (handig tussen acts en intermezzo's), <b>Direct</b> = meteen.</p></details>
     <div class="row"><label>Ansichtkaart → Live vanoet → act</label><button class="sbtn ${z.zhand !== 'auto' ? 'on' : ''}" data-zhandset="">👆 Zelf tikken</button><button class="sbtn ${z.zhand === 'auto' ? 'on' : ''}" data-zhandset="auto">⏭ Vanzelf</button></div><p class="note">Bij <b>Zelf tikken</b> blijft elke animatie staan tot jij op de iPad op <b>▶ VERDER</b> tikt (de grote groene knop). Dan komt de volgende met dezelfde vloeiende overgang. Na de act gaat VOLGENDE weer naar het volgende punt van het draaiboek. Tijdens de oefenavond loopt het altijd vanzelf.</p>
-    <details class="ztrbox"${live.zxOpen ? ' open' : ''} data-zx><summary>⏱ Hoe lang elke animatie duurt + wat er daarna vanzelf komt</summary>
-      <div class="zxlist">${A.SCENES.map(([k, n]) => { const r = zNextOf(k); return `<label><span>${esc(n)}</span><select data-zxn="${k}"><option value="">— niets, blijft staan —</option>${A.SCENES.filter(([q]) => q !== k).map(([q, m]) => `<option value="${q}" ${r?.next === q ? 'selected' : ''}>→ ${esc(m)}</option>`).join('')}</select><input type="number" min="0" max="3600" step="0.5" data-zxs="${k}" value="${zSecRaw(k) ?? ''}" placeholder="${ZNEXT_DEF[k] ?? 6}" title="na hoeveel seconden (leeg = als de animatie klaar is)"><small>s</small></label>`; }).join('')}</div>
+    <details class="ztrbox"${live.zxOpen ? ' open' : ''} data-zx><summary>⏱ Hoe lang elke animatie duurt + wat er daarna vanzelf komt (animatie én 🎥 camera)</summary>
+      <div class="zxlist">${A.SCENES.map(([k, n]) => { const r = zNextOf(k); return `<label><span>${esc(n)}</span><select data-zxn="${k}"><option value="">— niets, blijft staan —</option>${A.SCENES.filter(([q]) => q !== k).map(([q, m]) => `<option value="${q}" ${r?.next === q ? 'selected' : ''}>→ ${esc(m)}</option>`).join('')}</select><input type="number" min="0" max="3600" step="0.5" data-zxs="${k}" value="${zSecRaw(k) ?? ''}" placeholder="${ZNEXT_DEF[k] ?? 6}" title="na hoeveel seconden (leeg = als de animatie klaar is)"><small>s</small><button class="dbcam ${ZCAM[k] ? 'on' : ''}" data-zcam="${k}" title="Welke camera komt er als deze animatie klaar is">🎥 ${ZCAM[k] ? esc(camDesc(ZCAM[k], true)) : 'camera'}</button></label>`; }).join('')}</div>
       <p class="note"><b>Seconden</b> = hoe lang de animatie in beeld blijft voordat de volgende vanzelf begint (dit staat ook als ⏱ op de iPad, in de oefenavond en op het afgedrukte draaiboek). Leeg = de standaardtijd (grijs). Kies per animatie welke animatie er <b>direct daarna</b> vanzelf begint. Het getal is na hoeveel seconden; leeg = zodra de animatie klaar is (grijze waarde). Bij <b>Aftellen 14.11</b> tellen de seconden vanaf 14.11 uur, bij de <b>prins in eigen tempo</b> vanaf het 11e punt. Zelf een andere animatie kiezen stopt de automatische stap. Op de tegel zie je ⏭ wat er daarna komt.</p></details>
     ${hid.length ? `<details class="ztrbox zdelbox"${live.zdOpen ? ' open' : ''} data-zd><summary>🗑 Verwijderde animaties (${hid.length})</summary>
       <div class="zdlist">${hid.map((k) => `<div class="zdrow"><img src="thumbs/${k}.jpg" alt="" loading="lazy"><span>${esc(zName(k))}</span><button class="sbtn" data-zundel="${k}">↩ Terugzetten</button></div>`).join('')}</div>
@@ -3748,7 +3828,7 @@ async function updateStorage() {
 function renderBackups() {
   const el = document.getElementById('bkList'); if (!el) return;
   const list = backups();
-  el.innerHTML = `<div class="row"><button class="sbtn" data-o="bknow">Nu back-up maken</button><span class="note">${list.length} back-up${list.length === 1 ? '' : 's'}</span></div>`
+  el.innerHTML = fbkHtml() + `<div class="row"><button class="sbtn" data-o="bknow">Nu back-up maken</button><span class="note">${list.length} back-up${list.length === 1 ? '' : 's'}</span></div>`
     + list.map((b, i) => `<div class="row"><span class="mono" style="flex:1">${esc(new Date(b.at).toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span><button class="sbtn" data-o="bkrestore" data-i="${i}">Terugzetten</button></div>`).join('');
 }
 function renderOut() {
@@ -3788,7 +3868,7 @@ function renderOut() {
   </div>
   <div class="card"><h3>Show bewaren / openen</h3>
     <div class="row"><button class="sbtn on" data-o="showexp">Show exporteren</button><span class="sbtn file">Show openen<input type="file" accept=".regiebank" data-f="showimp"></span></div>
-    <p class="note"><b>Automatisch opslaan staat altijd aan:</b> elke wijziging wordt meteen op dit apparaat bewaard (zie ✓ OPGESLAGEN bovenin). Elke 5 minuten maakt de regie ook een back-up; hieronder kun je een eerdere stand terugzetten.</p>
+    <p class="note"><b>Automatisch opslaan staat altijd aan:</b> elke wijziging wordt meteen op dit apparaat bewaard (zie ✓ OPGESLAGEN bovenin). Elke 5 minuten maakt de regie ook een back-up in de browser, en elk uur een bestand op de Mac (als je dat hieronder aanzet). Hieronder kun je een eerdere stand terugzetten.</p>
     <div id="bkList"></div>
     <p class="note">Bewaart alles in één bestand: ingangen, graphics, logo, presentatie, media, scènes, macro's, toetsen en instellingen. Open het op een andere Mac, iPad of pc via regiebank.vercel.app › Uitvoer › Show openen. Opnames zitten er niet in (die download je los), wachtwoorden en tokens ook niet. Camera's kies je op het nieuwe apparaat opnieuw (knop bij Ingangen).</p>
   </div>
@@ -3820,7 +3900,7 @@ function renderOut() {
     <div class="row"><button class="sbtn" data-o="reset">Instellingen herstellen</button></div>
   </div>`;
 }
-$('#outForm').addEventListener('change', (e) => { if (e.target.dataset.f === 'showimp' && e.target.files[0]) { importShow(e.target.files[0]); e.target.value = ''; } });
+$('#outForm').addEventListener('change', (e) => { if (e.target.dataset.f === 'showimp' && e.target.files[0]) { importShow(e.target.files[0]); e.target.value = ''; } if (e.target.dataset.f === 'fbkimp' && e.target.files[0]) { fbkOpen(e.target.files[0]); e.target.value = ''; } });
 $('#outForm').addEventListener('input', (e) => {
   const k = e.target.dataset.st, t = e.target.dataset.turn;
   if (k) { S.stream[k] = e.target.value; save(); }
@@ -3861,6 +3941,10 @@ $('#outForm').addEventListener('click', async (e) => {
   if (o === 'showexp') exportShow();
   if (o === 'bkrestore') restoreBackup(+b.dataset.i);
   if (o === 'bknow') { makeBackup(true); renderBackups(); toast('Back-up gemaakt'); }
+  if (o === 'fbkdir') fbkPick();
+  if (o === 'fbkdl') { FBK.mode = 'dl'; fbkSave(); fbkWrite('klik'); toast('Elk uur komt er een back-up-bestand in Downloads'); }
+  if (o === 'fbknow') { if (await fbkWrite('klik')) toast('Back-up-bestand bewaard'); }
+  if (o === 'fbkoff') fbkOff();
   if (o === 'still') still();
   if (o === 'copytv' || o === 'copytvmv') { const l = tvLink(o === 'copytvmv' ? 'mv' : 'pgm'); try { await navigator.clipboard.writeText(l); toast('Link gekopieerd'); } catch (err) { toast(l); } }
   if (o === 'panelwin') { openPanel(); return; }
@@ -4421,7 +4505,7 @@ function dbMatch(txt, words) {
 }
 /* eigen draaiboek (zelf aangepast in de regie) vervangt het standaard-draaiboek */
 const DB_STD = DRAAIBOEK.map((x) => ({ ...x, w: [...(x.w || [])] }));
-try { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.length) DRAAIBOEK.splice(0, DRAAIBOEK.length, ...e.filter((x) => x && typeof x.t === 'string').map((x) => ({ id: String(x.id || ''), t: x.t.slice(0, 80), n: String(x.n || '').slice(0, 300), z: String(x.z || ''), ...(x.loc >= 0 ? { loc: x.loc | 0 } : {}), w: Array.isArray(x.w) ? x.w.map(String).slice(0, 20) : [] }))); } catch (e) { /* */ }
+try { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.length) DRAAIBOEK.splice(0, DRAAIBOEK.length, ...e.filter((x) => x && typeof x.t === 'string').map((x) => ({ id: String(x.id || ''), t: x.t.slice(0, 80), n: String(x.n || '').slice(0, 300), z: String(x.z || ''), ...(x.loc >= 0 ? { loc: x.loc | 0 } : {}), ...(x.cam && x.cam.i >= 0 ? { cam: { i: x.cam.i | 0, k: x.cam.k == null ? -1 : x.cam.k | 0, w: x.cam.w === 'end' ? 'end' : 'start', h: ['mix', 'cut', 'pvw'].includes(x.cam.h) ? x.cam.h : 'mix' } } : {}), w: Array.isArray(x.w) ? x.w.map(String).slice(0, 20) : [] }))); } catch (e) { /* */ }
 const DB_ = { idx: 0, follow: true, listen: false };
 try { Object.assign(DB_, JSON.parse(localStorage.getItem('regiebank-draaiboek') || '{}')); } catch (e) { /* */ }
 DB_.idx = clamp(DB_.idx | 0, 0, DRAAIBOEK.length - 1);
@@ -4496,6 +4580,7 @@ function dbGo(i, why) {
   if (PR.follow && !live.probe) prSwitch(i);
   const it = DRAAIBOEK[i];
   if (DB_.follow && it.z) { if (it.loc != null) { S.zaal.loc = it.loc; zActSync(); } zaalGo(it.z); }
+  camArm(i);
   logEv(`Draaiboek: ${it.t}${why === 'gehoord' ? ' (gehoord)' : ''}`);
   if (why === 'gehoord') toast(`Draaiboek → ${it.t} (gehoord: "${live.heard}")`);
   renderDb(); if (paneOn('keys')) renderKeysPane(); sendTally(true); save();
@@ -4604,7 +4689,7 @@ function dbPrint() {
     const k = x.z, d = k ? zDurOf(k) : 0; if (d > 0) tot += d;
     const r = k ? zNextOf(k) : null, an = r && SC.get(r.next) ? ` → dan ${esc(SC.get(r.next))}` : '';
     const cues = (CUE.list[i] || []).map((q) => esc(S.inputs[q] ? `${q + 1} ${S.inputs[q].name}` : `In ${q + 1}`)).join(' › ');
-    return `<tr><td class="nr">${i + 1}</td><td class="ok"></td><td><b>${esc(x.t)}</b><div class="n">${esc(x.n || '')}</div>${cues ? `<div class="cue">Beeld: ${cues}</div>` : ''}</td>
+    return `<tr><td class="nr">${i + 1}</td><td class="ok"></td><td><b>${esc(x.t)}</b><div class="n">${esc(x.n || '')}</div>${cues ? `<div class="cue">Beeld: ${cues}</div>` : ''}${x.cam && S.inputs[x.cam.i] ? `<div class="cue">🎥 ${x.cam.w === 'end' && x.z ? 'Na de animatie' : 'Meteen'}: ${esc(camDesc(x.cam))}</div>` : ''}</td>
       <td class="z">${k ? `<img src="thumbs/${k}.jpg" alt=""><div><b>${esc(SC.get(k) || k)}</b>${x.loc >= 0 && ZLOC[x.loc] ? `<span>${ZLOC[x.loc]}</span>` : ''}<span class="d">${durT(k) ? '⏱ ' + durT(k) : ''}${an}</span></div>` : '<i>—</i>'}</td></tr>`;
   }).join('');
   const used = new Set(DRAAIBOEK.map((x) => x.z).filter(Boolean));
@@ -4627,6 +4712,136 @@ ${extra ? `<h2>Andere animaties <small>niet in het draaiboek, wel los te starten
   const w = window.open('', '_blank'); if (!w) { toast('Pop-up geblokkeerd: sta pop-ups toe voor de regiebank'); return; }
   w.document.open(); w.document.write(html); w.document.close(); logEv('Draaiboek afgedrukt');
 }
+/* ---------- camera daarna: per draaiboekpunt of per animatie kies je een camera + een virtuele-camerapositie ----------
+   punt: DRAAIBOEK[i].cam = { i: ingang, k: shot (-1 = hele beeld), w: 'start' (meteen) | 'end' (na de animatie), h: 'mix' | 'cut' | 'pvw' }
+   animatie: ZCAM[scene] = { i, k, h } (altijd zodra die animatie klaar is) */
+let ZCAM = {}; try { ZCAM = JSON.parse(localStorage.getItem('regiebank-zcam') || '{}') || {}; } catch (e) { /* */ }
+const zcamSave = () => { try { localStorage.setItem('regiebank-zcam', JSON.stringify(ZCAM)); } catch (e) { /* */ } };
+const CAM_H = { mix: '📺 Mixen', cut: '✂ Direct', pvw: '👁 Op preview' };
+const camSrcs = () => S.inputs.map((x, i) => [x, i]).filter(([x]) => x && x.type !== 'none' && x.type !== 'zaal');
+const camShotName = (c) => (c.k == null || c.k < 0 ? 'hele beeld' : (vcShots(c.i).find((s) => s.k === c.k)?.n || VC_NAMES[c.k] || `shot ${c.k + 1}`));
+function camDesc(c, short) {
+  if (!c || !S.inputs[c.i]) return '';
+  const nm = `${c.i + 1} ${S.inputs[c.i].name || ''}`.trim();
+  return short ? `${nm} · ${camShotName(c)}` : `${nm} · ${camShotName(c)} · ${(CAM_H[c.h] || CAM_H.mix).slice(2).trim().toLowerCase()}`;
+}
+/* is animatie k nu klaar? (zelfde klok als 'daarna automatisch') */
+function zDoneNow(k, now = Date.now()) {
+  const z = S.zaal; if (!z.t0 || z.scene !== k || !window.ZaalAnim) return false;
+  let sec = zSecRaw(k) ?? ZNEXT_DEF[k] ?? 6, el;
+  if (k === 'elfelf') { if (+z.rekp) return false; el = (now - window.ZaalAnim.tgtAt(z, now).T) / 1000; if (zSecRaw(k) == null) sec = 4; }
+  else if (k === 'prins' && z.pman) { const tp = Array.isArray(z.ptap) ? z.ptap : []; if (tp.length < 11) return false; el = (now - tp[10]) / 1000; if (zSecRaw(k) == null) sec = 4; }
+  else el = (now - z.t0 - (window.ZaalAnim.bumpOf?.(z) ? window.ZaalAnim.BUMP_DELAY : 0)) / 1000;
+  return el >= sec;
+}
+/* komt er na animatie k nog vanzelf (of na VERDER) een andere animatie? dan is het punt nog niet klaar */
+function zMore(k) { const r = zNextOf(k); return !!(r && window.ZaalAnim?.SCENES.some(([q]) => q === r.next) && !zIsHidden(r.next)); }
+function camFire(c, why, n = 0) {
+  if (!c || live.probe) return;
+  const inp = S.inputs[c.i]; if (!inp || inp.type === 'none') { toast(`Camera daarna: ingang ${c.i + 1} bestaat niet meer`); return; }
+  if (live.pauze) return;
+  /* midden in een overgang: even wachten */
+  if ((S.prog > 0 || S.auto || S.stingRun) && S.pgm !== c.i && n < 20) { setTimeout(() => camFire(c, why, n + 1), 150); return; }
+  const onAir = S.pgm === c.i;
+  if (c.k != null && (c.k < 0 || inp.ptz?.[c.k])) ptzGo(`${c.i}:${c.k}`, onAir ? undefined : 'cut');
+  if (!onAir) { setPvw(c.i); if (c.h === 'cut') cut(); else if (c.h !== 'pvw') auto(); }
+  logEv(`Camera daarna (${why}): ${camDesc(c)}`); toast(`🎥 ${camDesc(c, true)}${c.h === 'pvw' ? ' staat klaar op preview' : ''}`);
+  sendTally(true);
+}
+/* wacht-taak voor 'na de animatie' van een draaiboekpunt */
+live.camJob = null;
+function camArm(i) {
+  live.camJob = null;
+  const it = DRAAIBOEK[i], c = it?.cam; if (!c || live.probe) return;
+  if (c.w !== 'end' || !it.z) { setTimeout(() => camFire(c, `punt ${i + 1}`), 60); return; }
+  live.camJob = { c, idx: i, start: it.z, seen: false };
+}
+setInterval(() => {
+  const now = Date.now(), z = S.zaal, J = live.camJob;
+  if (J) {
+    if (DB_.idx !== J.idx) live.camJob = null;
+    else if (!J.seen) { if (z.scene === J.start && z.t0) J.seen = true; }
+    else if (z.scene && zDoneNow(z.scene, now) && !zMore(z.scene)) { live.camJob = null; live.zcamDone = z.t0; camFire(J.c, `na de animatie van punt ${J.idx + 1}`); }
+  }
+  /* per animatie: zodra hij klaar is */
+  const zc = ZCAM[z.scene];
+  if (zc && z.t0 && live.zcamDone !== z.t0 && !(live.camJob?.seen) && zDoneNow(z.scene, now)) { live.zcamDone = z.t0; camFire(zc, `na ${zName(z.scene)}`); }
+}, 200);
+/* ---- kiezer ---- */
+const CPK = { src: '', key: '', c: null, raf: 0 };
+function camPkEl() {
+  let el = $('#camPk'); if (el) return el;
+  el = document.createElement('div'); el.id = 'camPk'; el.className = 'campk'; el.hidden = true; document.body.appendChild(el);
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) { if (e.target === el) camPkClose(); return; }
+    const c = CPK.c;
+    if (b.dataset.cpt) { const [i, k] = b.dataset.cpt.split(':').map(Number); CPK.c = { ...c, i, k }; camPkRender(); return; }
+    if (b.dataset.cpw) { CPK.c = { ...c, w: b.dataset.cpw }; camPkRender(); return; }
+    if (b.dataset.cph) { CPK.c = { ...c, h: b.dataset.cph }; camPkRender(); return; }
+    if (b.dataset.cpa === 'try') { if (c.i >= 0) camFire(c, 'probeer'); return; }
+    if (b.dataset.cpa === 'none') { camPkStore(null); camPkClose(); return; }
+    if (b.dataset.cpa === 'ok') { if (c.i < 0) { toast('Tik eerst op een camerapositie'); return; } camPkStore(c); camPkClose(); return; }
+    if (b.dataset.cpa === 'close') camPkClose();
+  });
+  return el;
+}
+function camPkOpen(src, key) {
+  const cur = src === 'db' ? DRAAIBOEK[key]?.cam : ZCAM[key];
+  CPK.src = src; CPK.key = key; CPK.c = { i: -1, k: -1, w: 'end', h: 'mix', ...(cur || {}) };
+  if (src === 'db' && !DRAAIBOEK[key]?.z) CPK.c.w = 'start';
+  camPkEl().hidden = false; camPkRender();
+  cancelAnimationFrame(CPK.raf); const loop = () => { if (camPkEl().hidden) return; camPkThumbs(); CPK.raf = setTimeout(() => requestAnimationFrame(loop), 500); }; loop();
+}
+function camPkClose() { const el = $('#camPk'); if (el) el.hidden = true; clearTimeout(CPK.raf); }
+function camPkStore(c) {
+  const v = c ? { i: c.i, k: c.k, h: c.h, ...(CPK.src === 'db' ? { w: c.w } : {}) } : null;
+  if (CPK.src === 'db') {
+    const it = DRAAIBOEK[CPK.key]; if (!it) return;
+    if (v) it.cam = v; else delete it.cam;
+    logEv(`Draaiboek ${CPK.key + 1} ${it.t}: ${v ? 'camera ' + camDesc(v) : 'geen camera meer'}`);
+    dbEdSave(!$('#dbEd').hidden);
+    if (CPK.key === DB_.idx && v) camArm(DB_.idx);
+  } else {
+    if (v) ZCAM[CPK.key] = v; else delete ZCAM[CPK.key];
+    zcamSave(); logEv(`Animatie ${zName(CPK.key)}: ${v ? 'daarna camera ' + camDesc(v) : 'geen camera meer'}`);
+  }
+  if (paneOn('keys')) renderKeysPane(); renderDb(); sendTally(true);
+}
+function camPkRender() {
+  const c = CPK.c, isDb = CPK.src === 'db', it = isDb ? DRAAIBOEK[CPK.key] : null;
+  const ttl = isDb ? `Punt ${CPK.key + 1}: ${it?.t || ''}` : `Animatie: ${zName(CPK.key)}`;
+  const srcs = camSrcs();
+  const tiles = srcs.map(([x, i]) => {
+    const sh = [{ k: -1, n: 'HELE BEELD' }, ...vcShots(i)];
+    return `<div class="cpsrc"><div class="cpnm"><b>${i + 1}</b> ${esc(x.name || '')}${vcShots(i).length ? '' : ' <small>(nog geen virtuele-camera-shots: alleen het hele beeld)</small>'}</div>
+      <div class="cptiles">${sh.map((s) => `<button class="cpt ${c.i === i && c.k === s.k ? 'on' : ''}" data-cpt="${i}:${s.k}" style="--vc:${s.k < 0 ? '#9e9e9e' : VC_COL[s.k] || '#9e9e9e'}"><canvas width="192" height="108" data-cpc="${i}:${s.k}"></canvas><span>${esc(String(s.n).toUpperCase())}</span></button>`).join('')}</div></div>`;
+  }).join('') || '<p class="note">Er zijn nog geen camera\'s ingesteld (Ingangen).</p>';
+  camPkEl().innerHTML = `<div class="cpbox" role="dialog" aria-label="Camera daarna kiezen">
+    <div class="cphead"><b>🎥 ${isDb ? 'Camera bij dit punt' : 'Camera na deze animatie'}</b><span>${esc(ttl)}</span><button data-cpa="close" title="Sluiten">✕</button></div>
+    ${isDb ? `<div class="row"><label>Wanneer</label><button class="sbtn ${c.w !== 'end' ? 'on' : ''}" data-cpw="start">⚡ Meteen bij dit punt</button><button class="sbtn ${c.w === 'end' ? 'on' : ''}" data-cpw="end" ${it?.z ? '' : 'disabled title="Dit punt heeft geen animatie"'}>⏭ Na de animatie${it?.z ? ` (${esc(zName(it.z))}${zMore(it.z) ? ' en wat erna vanzelf komt' : ''})` : ''}</button></div>` : `<p class="note">Zodra <b>${esc(zName(CPK.key))}</b> klaar is (na ${String(zDurOf(CPK.key) > 0 ? zDurOf(CPK.key) : 4).replace('.', ',')} s, zie ⏱), komt deze camera. Dat geldt altijd, ook buiten het draaiboek.</p>`}
+    <div class="row"><label>Hoe</label>${Object.entries(CAM_H).map(([h, l]) => `<button class="sbtn ${c.h === h ? 'on' : ''}" data-cph="${h}">${l}</button>`).join('')}</div>
+    <p class="note">Tik op de positie die je wilt: <b>Mixen</b> = met de overgang naar het programma, <b>Direct</b> = harde wissel, <b>Op preview</b> = alleen klaarzetten, jij drukt zelf op AUTO/CUT. De uitsnede staat al goed voordat hij live gaat.</p>
+    <div class="cplist">${tiles}</div>
+    <div class="row cpfoot"><span class="cpsel">${c.i >= 0 ? `Gekozen: <b>${esc(camDesc(c))}</b>` : 'Nog niets gekozen'}</span><button class="sbtn" data-cpa="try" ${c.i >= 0 ? '' : 'disabled'}>▶ Nu proberen</button><button class="sbtn" data-cpa="none">Geen camera</button><button class="sbtn on" data-cpa="ok">✓ Bewaren</button></div></div>`;
+  camPkThumbs();
+}
+function camPkThumbs() {
+  const el = $('#camPk'); if (!el || el.hidden) return;
+  el.querySelectorAll('canvas[data-cpc]').forEach((cv) => {
+    const [i, k] = cv.dataset.cpc.split(':').map(Number), x = cv.getContext('2d'), p = k < 0 ? Z0() : S.inputs[i]?.ptz?.[k];
+    const keep = live.zoom[i]; live.zoom[i] = p ? { z: Math.max(1, +p.z || 1), x: +p.x, y: +p.y } : Z0();
+    try { drawSrc(x, i, cv.width, cv.height, performance.now(), true); } catch (e) { /* */ }
+    if (keep) live.zoom[i] = keep; else delete live.zoom[i];
+  });
+}
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#camPk') && !$('#camPk').hidden) { e.preventDefault(); e.stopImmediatePropagation(); camPkClose(); } }, true);
+window.__rbCamDbg = () => ({ pgm: S.pgm, pvw: S.pvw, zoom: live.zoom[0] || null, zt: !!live.zt[0], job: live.camJob ? { idx: live.camJob.idx, seen: live.camJob.seen } : null, scene: S.zaal.scene, idx: DB_.idx, follow: DB_.follow });
+function dbCamHtml(i) { const c = DRAAIBOEK[i]?.cam; return `<button class="dbcam ${c ? 'on' : ''}" data-dbcam="${i}" title="Welke camera komt er bij dit punt (of na de animatie)">🎥 ${c ? `${esc(camDesc(c, true))}${c.w === 'end' && DRAAIBOEK[i].z ? ' · na anim.' : ''}` : 'camera'}</button>`; }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-dbcam],[data-zcam]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  if (b.dataset.dbcam != null) camPkOpen('db', +b.dataset.dbcam); else camPkOpen('z', b.dataset.zcam);
+}, true);
 /* ---------- draaiboek aanpassen ---------- */
 const ZLOCS = ['Valkenburg', 'Venlo', 'Sittard', 'Maastricht', 'Baek'], ZLOC_Z = ['kaart', 'act', 'live'];
 /* alles wat per punt bewaard is (eigen woorden, autocue, camera's, showklok) schuift mee: fn(oud) = nieuw of -1 */
@@ -4651,7 +4866,7 @@ function renderDbEd() {
     <textarea data-dbf="n" maxlength="300" rows="1" aria-label="Uitleg" placeholder="Uitleg voor de crew">${esc(x.n || '')}</textarea>
     <select data-dbf="z" aria-label="Animatie"><option value="">— geen animatie —</option>${SC.map(([k, n]) => `<option value="${k}" ${x.z === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
     <select data-dbf="loc" aria-label="Plaats" ${ZLOC_Z.includes(x.z) ? '' : 'disabled'}><option value="-1">${ZLOC_Z.includes(x.z) ? '— plaats —' : '(geen plaats)'}</option>${ZLOCS.map((n, k) => `<option value="${k}" ${x.loc === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
-    <span class="btns"><button data-dbe="up" title="Omhoog" ${i ? '' : 'disabled'}>↑</button><button data-dbe="down" title="Omlaag" ${i < DRAAIBOEK.length - 1 ? '' : 'disabled'}>↓</button><button data-dbe="ins" title="Nieuw punt hieronder">＋</button><button class="x" data-dbe="del" title="Weghalen">✕</button></span></div>`).join('');
+    ${dbCamHtml(i)}<span class="btns"><button data-dbe="up" title="Omhoog" ${i ? '' : 'disabled'}>↑</button><button data-dbe="down" title="Omlaag" ${i < DRAAIBOEK.length - 1 ? '' : 'disabled'}>↓</button><button data-dbe="ins" title="Nieuw punt hieronder">＋</button><button class="x" data-dbe="del" title="Weghalen">✕</button></span></div>`).join('');
 }
 /* ===== tekst-editor: elke tekst op de zaal-tv zelf aanpassen ===== */
 const TXED = { k: '', q: '', cache: {}, raf: 0, t0: 0 };
@@ -4815,7 +5030,7 @@ function dbCard() {
     <div class="row">${live.oefa ? `<button class="sbtn red on" data-dbk="oefa">■ Stop oefenavond</button><button class="sbtn" data-dbk="oefp">${live.oefa.paused ? '▶ Verder' : '⏸ Pauze'}</button>` : `<button class="sbtn" data-dbk="oefa" data-t="12" title="Elk punt minstens 12 seconden">🎭 Oefenavond · snel</button><button class="sbtn" data-dbk="oefa" data-t="30" title="Elk punt minstens 30 seconden">🎭 Oefenavond · rustig</button>`}</div>
     <div class="row"><button class="sbtn" data-dbk="edit" title="Punten toevoegen, weghalen, verschuiven en per punt de animatie kiezen">✎ Draaiboek aanpassen</button><button class="sbtn" data-dbk="print" title="Nette lijst met alle punten, animaties en tijden, om te printen of als PDF te bewaren">🖨 Draaiboek afdrukken / PDF</button></div>
     <div class="row"><button class="sbtn ${DB_.follow ? 'on' : ''}" data-dbk="follow">Zaal-tv loopt mee</button><button class="sbtn ${DB_.listen && live.sr ? 'on' : ''}" data-dbk="mic">🎤 Meeluisteren</button><button class="sbtn ${CUE.on ? 'on' : ''}" data-dbk="cue">Volgende beeld klaarzetten</button></div>
-    <ol class="steps dblist">${DRAAIBOEK.map((x, i) => `<li class="${i === DB_.idx ? 'on' : i < DB_.idx ? 'done' : ''}" data-dbi="${i}"><b>${esc(x.t)}</b><span>${esc(x.n)}</span>${cueHtml(i)}${i ? `<input class="dbw" data-dbw="${i}" type="text" maxlength="200" value="${esc(DB_OWN[i] || '')}" placeholder="Eigen woorden (komma ertussen) · hoort al: ${esc([...x.w, ...(DB_LIMB[x.t] || [])].slice(0, 5).join(', '))}…">` : ''}</li>`).join('')}</ol>
+    <ol class="steps dblist">${DRAAIBOEK.map((x, i) => `<li class="${i === DB_.idx ? 'on' : i < DB_.idx ? 'done' : ''}" data-dbi="${i}"><b>${esc(x.t)}</b><span>${esc(x.n)}</span>${cueHtml(i)}${dbCamHtml(i)}${i ? `<input class="dbw" data-dbw="${i}" type="text" maxlength="200" value="${esc(DB_OWN[i] || '')}" placeholder="Eigen woorden (komma ertussen) · hoort al: ${esc([...x.w, ...(DB_LIMB[x.t] || [])].slice(0, 5).join(', '))}…">` : ''}</li>`).join('')}</ol>
     <p class="note">Tik een onderdeel om erheen te springen. <b>Zaal-tv loopt mee</b> = bij elk onderdeel start de bijpassende animatie (bij een act met de juiste plaats). <b>Meeluisteren</b> = de Mac luistert via de microfoon en springt vanzelf naar het volgende onderdeel als hij een woord hoort zoals de plaatsnaam (Valkenburg, Venlo, …), "flashmob" of "kluis". Hij kijkt alleen vooruit en verstaat ook Limburgs (Mestreech, Zittert, Valkeberg, kluus, aafsjeid, …). Hoort hij een woord niet goed? Kijk wat er bij 🎤 staat en zet dat bij <b>Eigen woorden</b>. <b>Volgende beeld klaarzetten</b> = kies per onderdeel met <b>+ beeld</b> welke beelden je na elkaar gebruikt (bv. 1 CAM › 2 CAM › 3 ZAAL-TV). Na elke CUT of AUTO staat het volgende beeld vanzelf in preview; na het laatste beeld van een onderdeel het eerste van het volgende.</p>
   </div>`;
 }
@@ -6251,6 +6466,7 @@ lastSaved = (() => { try { return (localStorage.getItem('regiebank') || '') + (l
 setInterval(() => autoSave(), 3000);
 setInterval(() => { makeBackup(); if (paneOn('out')) renderBackups(); }, 5 * 60 * 1000);
 setTimeout(() => makeBackup(), 20000);
+setInterval(fbkTick, 60 * 1000); setTimeout(() => { fbkLoad(); fbkTick(); }, 25000);
 setInterval(showSaved, 1500);
 const flushSave = () => { autoSave(true); saveScenes(); };
 window.addEventListener('pagehide', flushSave);
