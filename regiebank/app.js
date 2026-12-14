@@ -3517,7 +3517,7 @@ function zaalCard() {
       <p class="note">Hoe elke animatie in beeld komt. <b>Overvloeien</b> = zacht (standaard), <b>Witte flits</b> = knal, <b>Confetti-veeg</b> = schuine veeg met confetti, <b>Bumper</b> = 2 tellen logo-filmpje met whoosh ertussen (handig tussen acts en intermezzo's), <b>Direct</b> = meteen.</p></details>
     <div class="row"><label>Ansichtkaart → Live vanoet → act</label><button class="sbtn ${z.zhand !== 'auto' ? 'on' : ''}" data-zhandset="">👆 Zelf tikken</button><button class="sbtn ${z.zhand === 'auto' ? 'on' : ''}" data-zhandset="auto">⏭ Vanzelf</button></div><p class="note">Bij <b>Zelf tikken</b> blijft elke animatie staan tot jij op de iPad op <b>▶ VERDER</b> tikt (de grote groene knop). Dan komt de volgende met dezelfde vloeiende overgang. Na de act gaat VOLGENDE weer naar het volgende punt van het draaiboek. Tijdens de oefenavond loopt het altijd vanzelf.</p>
     <details class="ztrbox"${live.zxOpen ? ' open' : ''} data-zx><summary>⏱ Hoe lang elke animatie duurt + wat er daarna vanzelf komt (animatie én 🎥 camera)</summary>
-      <div class="zxlist">${A.SCENES.map(([k, n]) => { const r = zNextOf(k); return `<label><span>${esc(n)}</span><select data-zxn="${k}"><option value="">— niets, blijft staan —</option>${A.SCENES.filter(([q]) => q !== k).map(([q, m]) => `<option value="${q}" ${r?.next === q ? 'selected' : ''}>→ ${esc(m)}</option>`).join('')}</select><input type="number" min="0" max="3600" step="0.5" data-zxs="${k}" value="${zSecRaw(k) ?? ''}" placeholder="${ZNEXT_DEF[k] ?? 6}" title="na hoeveel seconden (leeg = als de animatie klaar is)"><small>s</small><button class="dbcam ${ZCAM[k] ? 'on' : ''}" data-zcam="${k}" title="Welke camera komt er als deze animatie klaar is">🎥 ${ZCAM[k] ? esc(camDesc(ZCAM[k], true)) : 'camera'}</button></label>`; }).join('')}</div>
+      <div class="zxlist">${A.SCENES.map(([k, n]) => { const r = zNextOf(k); return `<label><span>${esc(n)}</span><select data-zxn="${k}"><option value="">— niets, blijft staan —</option>${A.SCENES.filter(([q]) => q !== k).map(([q, m]) => `<option value="${q}" ${r?.next === q ? 'selected' : ''}>→ ${esc(m)}</option>`).join('')}</select><input type="number" min="0" max="3600" step="0.5" data-zxs="${k}" value="${zSecRaw(k) ?? ''}" placeholder="${ZNEXT_DEF[k] ?? 6}" title="na hoeveel seconden (leeg = als de animatie klaar is)"><small>s</small><button class="dbcam ${ZCAM[k] ? 'on' : ''}" data-zcam="${k}" title="Welke camera komt er als deze animatie klaar is">🎥 ${ZCAM[k] ? esc(camDesc(ZCAM[k], true) + ' · ' + camWhen({ w: 'end', ...ZCAM[k] })) : 'camera'}</button></label>`; }).join('')}</div>
       <p class="note"><b>Seconden</b> = hoe lang de animatie in beeld blijft voordat de volgende vanzelf begint (dit staat ook als ⏱ op de iPad, in de oefenavond en op het afgedrukte draaiboek). Leeg = de standaardtijd (grijs). Kies per animatie welke animatie er <b>direct daarna</b> vanzelf begint. Het getal is na hoeveel seconden; leeg = zodra de animatie klaar is (grijze waarde). Bij <b>Aftellen 14.11</b> tellen de seconden vanaf 14.11 uur, bij de <b>prins in eigen tempo</b> vanaf het 11e punt. Zelf een andere animatie kiezen stopt de automatische stap. Op de tegel zie je ⏭ wat er daarna komt.</p></details>
     ${hid.length ? `<details class="ztrbox zdelbox"${live.zdOpen ? ' open' : ''} data-zd><summary>🗑 Verwijderde animaties (${hid.length})</summary>
       <div class="zdlist">${hid.map((k) => `<div class="zdrow"><img src="thumbs/${k}.jpg" alt="" loading="lazy"><span>${esc(zName(k))}</span><button class="sbtn" data-zundel="${k}">↩ Terugzetten</button></div>`).join('')}</div>
@@ -4505,7 +4505,7 @@ function dbMatch(txt, words) {
 }
 /* eigen draaiboek (zelf aangepast in de regie) vervangt het standaard-draaiboek */
 const DB_STD = DRAAIBOEK.map((x) => ({ ...x, w: [...(x.w || [])] }));
-try { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.length) DRAAIBOEK.splice(0, DRAAIBOEK.length, ...e.filter((x) => x && typeof x.t === 'string').map((x) => ({ id: String(x.id || ''), t: x.t.slice(0, 80), n: String(x.n || '').slice(0, 300), z: String(x.z || ''), ...(x.loc >= 0 ? { loc: x.loc | 0 } : {}), ...(x.cam && x.cam.i >= 0 ? { cam: { i: x.cam.i | 0, k: x.cam.k == null ? -1 : x.cam.k | 0, w: x.cam.w === 'end' ? 'end' : 'start', h: ['mix', 'cut', 'pvw'].includes(x.cam.h) ? x.cam.h : 'mix' } } : {}), w: Array.isArray(x.w) ? x.w.map(String).slice(0, 20) : [] }))); } catch (e) { /* */ }
+try { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.length) DRAAIBOEK.splice(0, DRAAIBOEK.length, ...e.filter((x) => x && typeof x.t === 'string').map((x) => ({ id: String(x.id || ''), t: x.t.slice(0, 80), n: String(x.n || '').slice(0, 300), z: String(x.z || ''), ...(x.loc >= 0 ? { loc: x.loc | 0 } : {}), ...(x.cam && x.cam.i >= 0 ? { cam: { i: x.cam.i | 0, k: x.cam.k == null ? -1 : x.cam.k | 0, w: ['end', 'sec'].includes(x.cam.w) ? x.cam.w : 'start', s: clamp(+x.cam.s || 10, 0.5, 600), b: clamp(+x.cam.b || 0, 0, 600), h: ['mix', 'cut', 'pvw'].includes(x.cam.h) ? x.cam.h : 'mix' } } : {}), w: Array.isArray(x.w) ? x.w.map(String).slice(0, 20) : [] }))); } catch (e) { /* */ }
 const DB_ = { idx: 0, follow: true, listen: false };
 try { Object.assign(DB_, JSON.parse(localStorage.getItem('regiebank-draaiboek') || '{}')); } catch (e) { /* */ }
 DB_.idx = clamp(DB_.idx | 0, 0, DRAAIBOEK.length - 1);
@@ -4689,7 +4689,7 @@ function dbPrint() {
     const k = x.z, d = k ? zDurOf(k) : 0; if (d > 0) tot += d;
     const r = k ? zNextOf(k) : null, an = r && SC.get(r.next) ? ` → dan ${esc(SC.get(r.next))}` : '';
     const cues = (CUE.list[i] || []).map((q) => esc(S.inputs[q] ? `${q + 1} ${S.inputs[q].name}` : `In ${q + 1}`)).join(' › ');
-    return `<tr><td class="nr">${i + 1}</td><td class="ok"></td><td><b>${esc(x.t)}</b><div class="n">${esc(x.n || '')}</div>${cues ? `<div class="cue">Beeld: ${cues}</div>` : ''}${x.cam && S.inputs[x.cam.i] ? `<div class="cue">🎥 ${x.cam.w === 'end' && x.z ? 'Na de animatie' : 'Meteen'}: ${esc(camDesc(x.cam))}</div>` : ''}</td>
+    return `<tr><td class="nr">${i + 1}</td><td class="ok"></td><td><b>${esc(x.t)}</b><div class="n">${esc(x.n || '')}</div>${cues ? `<div class="cue">Beeld: ${cues}</div>` : ''}${x.cam && S.inputs[x.cam.i] ? `<div class="cue">🎥 ${esc(camWhen(x.cam, !!x.z))}: ${esc(camDesc(x.cam))}</div>` : ''}</td>
       <td class="z">${k ? `<img src="thumbs/${k}.jpg" alt=""><div><b>${esc(SC.get(k) || k)}</b>${x.loc >= 0 && ZLOC[x.loc] ? `<span>${ZLOC[x.loc]}</span>` : ''}<span class="d">${durT(k) ? '⏱ ' + durT(k) : ''}${an}</span></div>` : '<i>—</i>'}</td></tr>`;
   }).join('');
   const used = new Set(DRAAIBOEK.map((x) => x.z).filter(Boolean));
@@ -4720,6 +4720,9 @@ const zcamSave = () => { try { localStorage.setItem('regiebank-zcam', JSON.strin
 const CAM_H = { mix: '📺 Mixen', cut: '✂ Direct', pvw: '👁 Op preview' };
 const camSrcs = () => S.inputs.map((x, i) => [x, i]).filter(([x]) => x && x.type !== 'none' && x.type !== 'zaal');
 const camShotName = (c) => (c.k == null || c.k < 0 ? 'hele beeld' : (vcShots(c.i).find((s) => s.k === c.k)?.n || VC_NAMES[c.k] || `shot ${c.k + 1}`));
+const fsec = (v) => `${String(Math.round(v * 10) / 10).replace('.', ',')} s`;
+/* wanneer: 'start' = meteen, 'sec' = na c.s seconden (vanaf het begin van de animatie; de animatie loopt op de zaal-tv gewoon door), 'end' = als de animatie klaar is. c.b = na zoveel seconden terug (0 = blijft staan) */
+function camWhen(c, hasZ = true) { const w = c.w === 'sec' ? `na ${fsec(c.s || 10)}` : c.w === 'end' && hasZ ? 'na anim.' : 'meteen'; return c.b > 0 && c.h !== 'pvw' ? `${w} · ${fsec(c.b)} terug` : w; }
 function camDesc(c, short) {
   if (!c || !S.inputs[c.i]) return '';
   const nm = `${c.i + 1} ${S.inputs[c.i].name || ''}`.trim();
@@ -4734,6 +4737,7 @@ function zDoneNow(k, now = Date.now()) {
   else el = (now - z.t0 - (window.ZaalAnim.bumpOf?.(z) ? window.ZaalAnim.BUMP_DELAY : 0)) / 1000;
   return el >= sec;
 }
+const zEl = (now = Date.now()) => { const z = S.zaal; return z.t0 ? (now - z.t0 - (window.ZaalAnim?.bumpOf?.(z) ? window.ZaalAnim.BUMP_DELAY : 0)) / 1000 : 0; };
 /* komt er na animatie k nog vanzelf (of na VERDER) een andere animatie? dan is het punt nog niet klaar */
 function zMore(k) { const r = zNextOf(k); return !!(r && window.ZaalAnim?.SCENES.some(([q]) => q === r.next) && !zIsHidden(r.next)); }
 function camFire(c, why, n = 0) {
@@ -4742,30 +4746,44 @@ function camFire(c, why, n = 0) {
   if (live.pauze) return;
   /* midden in een overgang: even wachten */
   if ((S.prog > 0 || S.auto || S.stingRun) && S.pgm !== c.i && n < 20) { setTimeout(() => camFire(c, why, n + 1), 150); return; }
-  const onAir = S.pgm === c.i;
+  const onAir = S.pgm === c.i, from = S.pgm;
+  clearTimeout(live.camBackT);
+  /* tussendoor: na c.b seconden terug naar wat er ervoor stond (meestal de zaal-tv met de animatie die gewoon doorliep) */
+  if (c.b > 0 && c.h !== 'pvw' && !onAir && from != null) live.camBackT = setTimeout(() => camBack(c, from), c.b * 1000);
   if (c.k != null && (c.k < 0 || inp.ptz?.[c.k])) ptzGo(`${c.i}:${c.k}`, onAir ? undefined : 'cut');
   if (!onAir) { setPvw(c.i); if (c.h === 'cut') cut(); else if (c.h !== 'pvw') auto(); }
   logEv(`Camera daarna (${why}): ${camDesc(c)}`); toast(`🎥 ${camDesc(c, true)}${c.h === 'pvw' ? ' staat klaar op preview' : ''}`);
   sendTally(true);
 }
-/* wacht-taak voor 'na de animatie' van een draaiboekpunt */
+function camBack(c, from, n = 0) {
+  if (S.pgm !== c.i || live.probe || live.pauze) return; // er is intussen zelf gewisseld: niets doen
+  if ((S.prog > 0 || S.auto || S.stingRun) && n < 20) { live.camBackT = setTimeout(() => camBack(c, from, n + 1), 150); return; }
+  setPvw(from); if (c.h === 'cut') cut(); else auto();
+  logEv(`Camera tussendoor klaar: terug naar ${srcName(from)}`); sendTally(true);
+}
+/* wacht-taak voor 'na de animatie' / 'na x seconden' van een draaiboekpunt */
 live.camJob = null;
 function camArm(i) {
   live.camJob = null;
   const it = DRAAIBOEK[i], c = it?.cam; if (!c || live.probe) return;
-  if (c.w !== 'end' || !it.z) { setTimeout(() => camFire(c, `punt ${i + 1}`), 60); return; }
+  if (c.w === 'sec' && !it.z) { live.camJob = { c, idx: i, at: Date.now() + (c.s || 10) * 1000 }; return; }
+  if (c.w !== 'end' && c.w !== 'sec' || !it.z) { setTimeout(() => camFire(c, `punt ${i + 1}`), 60); return; }
   live.camJob = { c, idx: i, start: it.z, seen: false };
 }
 setInterval(() => {
   const now = Date.now(), z = S.zaal, J = live.camJob;
   if (J) {
     if (DB_.idx !== J.idx) live.camJob = null;
+    else if (J.at) { if (now >= J.at) { live.camJob = null; camFire(J.c, `punt ${J.idx + 1} na ${fsec(J.c.s || 10)}`); } }
+    else if (!J.seen) { if (z.scene === J.start && z.t0) { J.seen = true; J.t0 = z.t0; } }
+    /* na x seconden: telt vanaf het begin van de animatie; de animatie loopt op de zaal-tv gewoon door */
+    else if (J.c.w === 'sec') { if (z.t0 !== J.t0 || zEl(now) >= (J.c.s || 10)) { live.camJob = null; live.zcamDone = z.t0; camFire(J.c, `punt ${J.idx + 1} na ${fsec(J.c.s || 10)}`); } }
     else if (!J.seen) { if (z.scene === J.start && z.t0) J.seen = true; }
     else if (z.scene && zDoneNow(z.scene, now) && !zMore(z.scene)) { live.camJob = null; live.zcamDone = z.t0; camFire(J.c, `na de animatie van punt ${J.idx + 1}`); }
   }
   /* per animatie: zodra hij klaar is */
   const zc = ZCAM[z.scene];
-  if (zc && z.t0 && live.zcamDone !== z.t0 && !(live.camJob?.seen) && zDoneNow(z.scene, now)) { live.zcamDone = z.t0; camFire(zc, `na ${zName(z.scene)}`); }
+  if (zc && z.t0 && live.zcamDone !== z.t0 && !(live.camJob?.seen) && (zc.w === 'sec' ? zEl(now) >= (zc.s || 10) : zDoneNow(z.scene, now))) { live.zcamDone = z.t0; camFire(zc, zc.w === 'sec' ? `${zName(z.scene)} na ${fsec(zc.s || 10)}` : `na ${zName(z.scene)}`); }
 }, 200);
 /* ---- kiezer ---- */
 const CPK = { src: '', key: '', c: null, raf: 0 };
@@ -4778,23 +4796,33 @@ function camPkEl() {
     if (b.dataset.cpt) { const [i, k] = b.dataset.cpt.split(':').map(Number); CPK.c = { ...c, i, k }; camPkRender(); return; }
     if (b.dataset.cpw) { CPK.c = { ...c, w: b.dataset.cpw }; camPkRender(); return; }
     if (b.dataset.cph) { CPK.c = { ...c, h: b.dataset.cph }; camPkRender(); return; }
+    if (b.dataset.cpb) { const v = +(el.querySelector('[data-cpbs]')?.value) || 5; CPK.c = { ...c, b: b.dataset.cpb === '1' ? v : 0 }; camPkRender(); return; }
     if (b.dataset.cpa === 'try') { if (c.i >= 0) camFire(c, 'probeer'); return; }
     if (b.dataset.cpa === 'none') { camPkStore(null); camPkClose(); return; }
     if (b.dataset.cpa === 'ok') { if (c.i < 0) { toast('Tik eerst op een camerapositie'); return; } camPkStore(c); camPkClose(); return; }
     if (b.dataset.cpa === 'close') camPkClose();
   });
+  el.addEventListener('input', (e) => {
+    const c = CPK.c, v = clamp(+e.target.value || 0, 0.5, 600);
+    if (e.target.matches('[data-cps]')) CPK.c = { ...c, s: v, w: 'sec' };
+    else if (e.target.matches('[data-cpbs]')) CPK.c = { ...c, b: v };
+    else return;
+    el.querySelectorAll('[data-cpw]').forEach((q) => q.classList.toggle('on', q.dataset.cpw === CPK.c.w));
+    el.querySelectorAll('[data-cpb]').forEach((q) => q.classList.toggle('on', (q.dataset.cpb === '1') === (CPK.c.b > 0)));
+    const sel = el.querySelector('.cpsel'); if (sel && CPK.c.i >= 0) sel.innerHTML = `Gekozen: <b>${esc(camDesc(CPK.c))}</b> · ${esc(camWhen(CPK.c, CPK.src !== 'db' || !!DRAAIBOEK[CPK.key]?.z))}`;
+  });
   return el;
 }
 function camPkOpen(src, key) {
   const cur = src === 'db' ? DRAAIBOEK[key]?.cam : ZCAM[key];
-  CPK.src = src; CPK.key = key; CPK.c = { i: -1, k: -1, w: 'end', h: 'mix', ...(cur || {}) };
+  CPK.src = src; CPK.key = key; CPK.c = { i: -1, k: -1, w: 'end', h: 'mix', s: 10, b: 0, ...(cur || {}) };
   if (src === 'db' && !DRAAIBOEK[key]?.z) CPK.c.w = 'start';
   camPkEl().hidden = false; camPkRender();
   cancelAnimationFrame(CPK.raf); const loop = () => { if (camPkEl().hidden) return; camPkThumbs(); CPK.raf = setTimeout(() => requestAnimationFrame(loop), 500); }; loop();
 }
 function camPkClose() { const el = $('#camPk'); if (el) el.hidden = true; clearTimeout(CPK.raf); }
 function camPkStore(c) {
-  const v = c ? { i: c.i, k: c.k, h: c.h, ...(CPK.src === 'db' ? { w: c.w } : {}) } : null;
+  const v = c ? { i: c.i, k: c.k, h: c.h, w: c.w, s: clamp(+c.s || 10, 0.5, 600), b: c.h === 'pvw' ? 0 : clamp(+c.b || 0, 0, 600) } : null;
   if (CPK.src === 'db') {
     const it = DRAAIBOEK[CPK.key]; if (!it) return;
     if (v) it.cam = v; else delete it.cam;
@@ -4818,11 +4846,13 @@ function camPkRender() {
   }).join('') || '<p class="note">Er zijn nog geen camera\'s ingesteld (Ingangen).</p>';
   camPkEl().innerHTML = `<div class="cpbox" role="dialog" aria-label="Camera daarna kiezen">
     <div class="cphead"><b>🎥 ${isDb ? 'Camera bij dit punt' : 'Camera na deze animatie'}</b><span>${esc(ttl)}</span><button data-cpa="close" title="Sluiten">✕</button></div>
-    ${isDb ? `<div class="row"><label>Wanneer</label><button class="sbtn ${c.w !== 'end' ? 'on' : ''}" data-cpw="start">⚡ Meteen bij dit punt</button><button class="sbtn ${c.w === 'end' ? 'on' : ''}" data-cpw="end" ${it?.z ? '' : 'disabled title="Dit punt heeft geen animatie"'}>⏭ Na de animatie${it?.z ? ` (${esc(zName(it.z))}${zMore(it.z) ? ' en wat erna vanzelf komt' : ''})` : ''}</button></div>` : `<p class="note">Zodra <b>${esc(zName(CPK.key))}</b> klaar is (na ${String(zDurOf(CPK.key) > 0 ? zDurOf(CPK.key) : 4).replace('.', ',')} s, zie ⏱), komt deze camera. Dat geldt altijd, ook buiten het draaiboek.</p>`}
+    <div class="row"><label>Wanneer</label>${isDb ? `<button class="sbtn ${c.w === 'start' || (c.w === 'end' && !it?.z) ? 'on' : ''}" data-cpw="start">⚡ Meteen bij dit punt</button>` : ''}<button class="sbtn ${c.w === 'sec' ? 'on' : ''}" data-cpw="sec">⏱ Na</button><input class="cpnum" type="number" min="0.5" max="600" step="0.5" data-cps value="${c.s || 10}" aria-label="seconden"><small>s ${isDb && !it?.z ? 'na dit punt' : 'vanaf het begin van de animatie'}</small><button class="sbtn ${c.w === 'end' && (!isDb || it?.z) ? 'on' : ''}" data-cpw="end" ${!isDb || it?.z ? '' : 'disabled title="Dit punt heeft geen animatie"'}>⏭ ${isDb ? `Na de animatie${it?.z ? ` (${esc(zName(it.z))}${zMore(it.z) ? ' en wat erna vanzelf komt' : ''})` : ''}` : `Als hij klaar is (${fsec(zDurOf(CPK.key) > 0 ? zDurOf(CPK.key) : 4)})`}</button></div>
+    <div class="row"><label>Daarna</label><button class="sbtn ${!(c.b > 0) || c.h === 'pvw' ? 'on' : ''}" data-cpb="0">📌 Camera blijft staan</button><button class="sbtn ${c.b > 0 && c.h !== 'pvw' ? 'on' : ''}" data-cpb="1" ${c.h === 'pvw' ? 'disabled' : ''}>↩ Terug naar de animatie na</button><input class="cpnum" type="number" min="0.5" max="600" step="0.5" data-cpbs value="${c.b > 0 ? c.b : 5}" aria-label="seconden terug" ${c.h === 'pvw' ? 'disabled' : ''}><small>s</small></div>
+    <p class="note"><b>Tussendoor:</b> de animatie loopt op de zaal-tv altijd gewoon door. Met <b>⏱ Na 10 s</b> zie je eerst 10 seconden de animatie, dan de camera. Met <b>↩ Terug</b> gaat het beeld daarna weer naar de animatie (die nog loopt). Wissel je zelf intussen, dan gaat hij niet terug.${isDb ? '' : ' Dit geldt altijd voor deze animatie, ook buiten het draaiboek.'}</p>
     <div class="row"><label>Hoe</label>${Object.entries(CAM_H).map(([h, l]) => `<button class="sbtn ${c.h === h ? 'on' : ''}" data-cph="${h}">${l}</button>`).join('')}</div>
     <p class="note">Tik op de positie die je wilt: <b>Mixen</b> = met de overgang naar het programma, <b>Direct</b> = harde wissel, <b>Op preview</b> = alleen klaarzetten, jij drukt zelf op AUTO/CUT. De uitsnede staat al goed voordat hij live gaat.</p>
     <div class="cplist">${tiles}</div>
-    <div class="row cpfoot"><span class="cpsel">${c.i >= 0 ? `Gekozen: <b>${esc(camDesc(c))}</b>` : 'Nog niets gekozen'}</span><button class="sbtn" data-cpa="try" ${c.i >= 0 ? '' : 'disabled'}>▶ Nu proberen</button><button class="sbtn" data-cpa="none">Geen camera</button><button class="sbtn on" data-cpa="ok">✓ Bewaren</button></div></div>`;
+    <div class="row cpfoot"><span class="cpsel">${c.i >= 0 ? `Gekozen: <b>${esc(camDesc(c))}</b> · ${esc(camWhen(c, !isDb || !!it?.z))}` : 'Nog niets gekozen'}</span><button class="sbtn" data-cpa="try" ${c.i >= 0 ? '' : 'disabled'}>▶ Nu proberen</button><button class="sbtn" data-cpa="none">Geen camera</button><button class="sbtn on" data-cpa="ok">✓ Bewaren</button></div></div>`;
   camPkThumbs();
 }
 function camPkThumbs() {
@@ -4836,7 +4866,7 @@ function camPkThumbs() {
 }
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#camPk') && !$('#camPk').hidden) { e.preventDefault(); e.stopImmediatePropagation(); camPkClose(); } }, true);
 window.__rbCamDbg = () => ({ pgm: S.pgm, pvw: S.pvw, zoom: live.zoom[0] || null, zt: !!live.zt[0], job: live.camJob ? { idx: live.camJob.idx, seen: live.camJob.seen } : null, scene: S.zaal.scene, idx: DB_.idx, follow: DB_.follow });
-function dbCamHtml(i) { const c = DRAAIBOEK[i]?.cam; return `<button class="dbcam ${c ? 'on' : ''}" data-dbcam="${i}" title="Welke camera komt er bij dit punt (of na de animatie)">🎥 ${c ? `${esc(camDesc(c, true))}${c.w === 'end' && DRAAIBOEK[i].z ? ' · na anim.' : ''}` : 'camera'}</button>`; }
+function dbCamHtml(i) { const c = DRAAIBOEK[i]?.cam; return `<button class="dbcam ${c ? 'on' : ''}" data-dbcam="${i}" title="Welke camera komt er bij dit punt (of na de animatie)">🎥 ${c ? `${esc(camDesc(c, true))} · ${esc(camWhen(c, !!DRAAIBOEK[i].z))}` : 'camera'}</button>`; }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-dbcam],[data-zcam]'); if (!b) return;
   e.preventDefault(); e.stopPropagation();

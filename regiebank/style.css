@@ -630,3 +630,4 @@ body.pauze::after{content:"⏸ PAUZESTAND · logo op alles · alle knoppen op sl
 .cpfoot{border-top:1px solid #333;padding-top:8px}.cpsel{flex:1;font-size:13px;color:#ccc}
 .fbkbox{border:1px solid #333;border-radius:4px;padding:6px 8px;margin:4px 0 8px;background:#141414}
 .fbk{font-size:12px;margin-left:auto}.fbk.on{color:#66bb6a}.fbk.off{color:#888}.fbk.warn{color:#ffb21a}
+.cpnum{width:62px;margin:0 2px 0 -2px;padding:4px;background:#0e0e0e;color:#fff;border:1px solid #444;border-radius:3px;font:inherit}.campk .row small{color:#999;margin-right:8px}
