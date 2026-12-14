@@ -616,7 +616,7 @@ live.offl = [];
 function offBroadcast(m) {
   if (!live.offl.length) return;
   let t = null;
-  for (const o of live.offl) if (o.dc.readyState === 'open') { try { o.dc.send(t || (t = JSON.stringify(m))); } catch (e) { /* */ } }
+  for (const o of live.offl) if (o.dc && o.dc.readyState === 'open') { try { o.dc.send(t || (t = JSON.stringify(m))); } catch (e) { /* */ } }
 }
 const OFF_KINDS = { cam: 'Camera-iPhone', ctl: 'iPad-bediening', mic: 'Microfoon-telefoon', tv: 'Tv-scherm' };
 const OP = { kind: 'cam', slot: 0, run: null };
@@ -629,7 +629,7 @@ function offEl() {
     <div class="offkind" id="offKind"></div>
     <div class="offsteps"><div class="offst"><h4>Stap 1 · scan met het toestel</h4><div id="offQr" class="offqr"></div><p class="note">Open de gewone camera-app van de iPhone of iPad en richt hem op deze code. Tik op de link die verschijnt.</p></div>
     <div class="offst"><h4>Stap 2 · houd het toestel hier voor</h4><video id="offCam" playsinline muted autoplay></video><p class="note" id="offMsg">Het toestel toont daarna een eigen QR-code. Houd dat scherm voor de camera van deze Mac.</p></div></div>
-    <p class="note">Werkt als alle toestellen op hetzelfde wifi-netwerk of dezelfde hotspot zitten, ook zonder internet. Open elke link wel één keer vooraf mét internet, dan staat de pagina op het toestel klaar.</p>
+    <p class="note"><b>Eén keer koppelen is genoeg:</b> daarna verbindt elk toestel vanzelf, ook na herladen, scherm op slot of wifi even weg. Werkt als alle toestellen op hetzelfde wifi-netwerk of dezelfde hotspot zitten, ook zonder internet. Open elke link wel één keer vooraf mét internet, dan staat de pagina op het toestel klaar.</p>
     <div id="offList" class="offlist"></div></div>`;
   document.body.appendChild(o);
   o.querySelector('#offX').addEventListener('click', () => offClose());
@@ -706,34 +706,80 @@ async function offStart() {
     busy = false;
   }, 250);
 }
+/* ---- vaste koppelingen: elk toestel één keer koppelen, daarna verbindt het vanzelf (ook na herladen of als het scherm op slot ging) ---- */
+live.rbk = {};
+let rbkList = [];
+const rbkSave = () => RBSignal.kvSet('rbk-regie', rbkList.map((x) => ({ pid: x.pid, peer: x.peer, spares: x.spares, meta: x.meta })));
+/* bericht van een toestel dat fysiek met deze Mac gekoppeld is: welkom, en door naar de gewone afhandeling */
+function rbkMsg(rec, m) {
+  if (m.type === 'hello' && typeof m.from === 'string' && ['cam', 'ctl', 'tv'].includes(m.kind || 'cam') && !isApproved(m.from, m.kind || 'cam')) {
+    approved = approved.filter((a) => a.id !== m.from); approved.push({ id: m.from, kind: m.kind || 'cam', name: m.name || offLabel(rec.meta.kind, rec.meta.slot), at: Date.now() }); saveApproved();
+  }
+  onSig(m);
+}
+function rbkStart(rec, run) {
+  const label = () => offLabel(rec.meta.kind, rec.meta.slot);
+  let item = null, seen = false;
+  const P = RBSignal.peer(rec, {
+    save: () => rbkSave(),
+    meta: () => ({ kind: rec.meta.kind, slot: rec.meta.slot }),
+    onMsg: (m) => rbkMsg(rec, m),
+    onOpen: () => {
+      if (!item) { item = { get dc() { return P.cur && P.cur.dc; }, pid: rec.pid, kind: rec.meta.kind, slot: rec.meta.slot, label: label(), t: Date.now() }; live.offl.push(item); }
+      if (rec.meta.kind === 'cam') live.sig.send({ type: 'request', slot: rec.meta.slot });
+      sendTally(true); offListRender(); offBtnPaint();
+      if (seen) { toast(`${label()}: weer verbonden (vaste koppeling) ✓`); logEv(`${label()}: vanzelf weer verbonden zonder internet`); }
+      seen = true;
+    },
+    onDown: () => {
+      live.offl = live.offl.filter((x) => x !== item); item = null;
+      toast(`${label()}: verbinding weg, komt vanzelf terug zodra het toestel er weer is`); logEv(`${label()}: verbinding zonder internet weg (vaste koppeling wacht)`);
+      offListRender(); offBtnPaint();
+    },
+  });
+  P.forget = () => rbkForget(rec.pid, true);
+  live.rbk[rec.pid] = P;
+  if (run) P.adopt(run.pc, run.dc);
+  return P;
+}
+function rbkForget(pid, fromDev) {
+  const P = live.rbk[pid]; if (P) { if (!fromDev) P.send({ type: 'rbk-bye' }); P.stop(); delete live.rbk[pid]; }
+  const rec = rbkList.find((x) => x.pid === pid); rbkList = rbkList.filter((x) => x.pid !== pid); rbkSave();
+  live.offl = live.offl.filter((x) => x.pid !== pid);
+  if (rec) logEv(`Vaste koppeling vergeten: ${offLabel(rec.meta.kind, rec.meta.slot)}`);
+  offListRender(); offBtnPaint();
+}
+setTimeout(async () => {
+  if (!window.RBSignal?.peer) return;
+  const L = await RBSignal.kvGet('rbk-regie'); if (!Array.isArray(L)) return;
+  rbkList = L.filter((x) => x && x.pid && x.meta);
+  for (const rec of rbkList) rbkStart(rec);
+  offBtnPaint();
+}, 1500);
 function offLinked(run) {
   run.done = true;
-  const item = { dc: run.dc, pc: run.pc, kind: run.kind, slot: run.slot, label: offLabel(run.kind, run.slot), t: Date.now() };
-  live.offl.push(item);
-  run.dc.onmessage = (ev) => {
-    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-    if (!m || typeof m !== 'object') return;
-    /* wie fysiek de QR-code van deze Mac scande, is welkom */
-    if (m.type === 'hello' && typeof m.from === 'string' && ['cam', 'ctl', 'tv'].includes(m.kind || 'cam') && !isApproved(m.from, m.kind || 'cam')) {
-      approved = approved.filter((a) => a.id !== m.from); approved.push({ id: m.from, kind: m.kind || 'cam', name: m.name || item.label, at: Date.now() }); saveApproved();
-    }
-    if (m.type === 'hello' && m.kind === 'cam' && S.inputs[m.slot]?.type === 'none') { /* lege ingang wordt vanzelf een iPhone-ingang bij het aanbod */ }
-    onSig(m);
-  };
-  run.dc.onclose = () => { live.offl = live.offl.filter((x) => x !== item); toast(`${item.label}: verbinding zonder internet weg`); logEv(`${item.label}: koppeling zonder internet verbroken`); offListRender(); };
-  if (run.kind === 'cam') live.sig.send({ type: 'request', slot: run.slot });
-  sendTally(true);
-  toast(`${item.label} gekoppeld zonder internet ✓`); logEv(`${item.label} gekoppeld zonder internet`);
-  $('#offMsg').textContent = `✓ ${item.label} is gekoppeld. Kies hierboven het volgende toestel.`;
+  /* een nieuwe koppeling voor dezelfde plek vervangt de oude */
+  rbkList.filter((x) => x.meta.kind === run.kind && (x.meta.slot | 0) === (run.slot | 0)).forEach((x) => rbkForget(x.pid));
+  const rec = { pid: RBSignal.rid(10), peer: null, spares: [], meta: { kind: run.kind, slot: run.slot | 0 } };
+  rbkList.push(rec); rbkSave();
+  const lab = offLabel(run.kind, run.slot);
+  rbkStart(rec, run);
+  toast(`${lab} gekoppeld ✓ Vanaf nu verbindt hij vanzelf`); logEv(`${lab} vast gekoppeld zonder internet`);
+  $('#offMsg').textContent = `✓ ${lab} is gekoppeld en onthouden: de volgende keer verbindt hij vanzelf. Kies hierboven het volgende toestel.`;
   $('#offQr').innerHTML = '<div class="offok">✓</div>';
   clearInterval(OP.scanT); OP.scanT = null;
   offListRender();
 }
+function offBtnPaint() { const b = document.getElementById('offBtn'); if (!b) return; const on = live.offl.length, n = rbkList.length; b.textContent = n ? `📶 ${on}/${n}` : '📶'; b.classList.toggle('warn', n > 0 && on < n); }
 (() => { const cb = document.getElementById('chkBtn'); if (!cb || document.getElementById('offBtn')) return; const b = document.createElement('button'); b.id = 'offBtn'; b.className = 'tbtn'; b.textContent = '📶'; b.title = 'Koppelen zonder internet: iPhones, iPad, microfoon-telefoon en tv via QR-codes'; b.addEventListener('click', () => offOpen()); cb.before(b); })();
 function offListRender() {
   const el = document.getElementById('offList'); if (!el) return;
-  el.innerHTML = live.offl.length ? `<b>Zonder internet verbonden:</b> ${live.offl.map((x) => esc(offLabel(x.kind, x.slot))).join(' · ')}` : '';
+  el.innerHTML = rbkList.length ? `<b>Vaste koppelingen</b> <span class="note">(één keer gekoppeld, verbinden vanzelf)</span>${rbkList.map((x) => { const st = live.rbk[x.pid]?.state() || 'wacht';
+    return `<div class="offrow"><span class="dot ${st}"></span><b>${esc(offLabel(x.meta.kind, x.meta.slot))}</b><span class="note">${st === 'open' ? 'verbonden' : st === 'zoekt' ? 'zoekt het toestel…' : 'wacht tot het toestel er is'}</span><button class="sbtn" data-offforget="${esc(x.pid)}">Vergeten</button></div>`; }).join('')}
+    <p class="note">Komt een toestel niet vanzelf terug? Dan zijn de regie en dat toestel allebei dicht geweest: koppel het hierboven nog één keer.</p>` : '';
 }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-offforget]'); if (!b) return; const rec = rbkList.find((x) => x.pid === b.dataset.offforget); if (rec && confirm(`Vaste koppeling met ${offLabel(rec.meta.kind, rec.meta.slot)} vergeten? Dan moet je dat toestel opnieuw koppelen.`)) rbkForget(rec.pid); });
+setInterval(() => { const o = document.getElementById('offPair'); if (o && !o.hidden) offListRender(); }, 2000);
 let netLast = 'connecting';
 function netShow(st) {
   netLast = st = st || netLast;
