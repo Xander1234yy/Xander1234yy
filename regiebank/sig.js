@@ -19,12 +19,27 @@ window.RBSignal = (() => {
   })();
   const b64u = (u8) => { let t = ''; for (let i = 0; i < u8.length; i += 8192) t += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = (s) => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+  /* korte code: alleen wat écht nodig is (ice-naam/wachtwoord, vingerafdruk, adressen). De rest van de verbinding
+     is altijd hetzelfde en wordt aan de andere kant weer aangevuld. Zo wordt de QR-code veel minder dicht en scant hij makkelijk. */
   async function pack(sdp) {
+    const g = (re) => (sdp.match(re) || [])[1], u = g(/a=ice-ufrag:(\S+)/), p = g(/a=ice-pwd:(\S+)/), fp = g(/a=fingerprint:sha-256 ([0-9A-Fa-f:]+)/);
+    if (u && p && fp && /^[A-Za-z0-9+/]+$/.test(u + p) && /m=application [^\r\n]*webrtc-datachannel/.test(sdp)) {
+      const cs = [];
+      sdp.split(/\r?\n/).forEach((l) => { const m = l.match(/^a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ (host|srflx)/i); if (m && cs.length < 6 && !cs.includes(m[1] + '@' + m[2])) cs.push(m[1] + '@' + m[2]); });
+      return ['2', u, p, b64u(new Uint8Array(fp.split(':').map((h) => parseInt(h, 16)))), cs.join(';')].join(',');
+    }
     const lines = sdp.split(/\r?\n/).filter((l) => l && !/^a=(extmap|ssrc|rtcp-rsize|extmap-allow-mixed|ice-options|rtcp-xr)/.test(l)).join('\n');
     const cs = new CompressionStream('deflate-raw'), w = cs.writable.getWriter(); w.write(new TextEncoder().encode(lines)); w.close();
     return b64u(new Uint8Array(await new Response(cs.readable).arrayBuffer()));
   }
-  async function unpack(code) {
+  async function unpack(code, type) {
+    code = String(code).trim(); try { code = decodeURIComponent(code); } catch (e) { /* */ }
+    if (/^2,/.test(code)) {
+      const [, u, p, f, c] = code.split(','), fp = [...unb64u(f)].map((b) => b.toString(16).padStart(2, '0').toUpperCase()).join(':');
+      let s = 'v=0\r\no=- 4611731400430051336 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=msid-semantic: WMS\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 0.0.0.0\r\n';
+      (c || '').split(';').filter(Boolean).forEach((x, i) => { const k = x.lastIndexOf('@'); s += `a=candidate:${i + 1} 1 udp ${2122260223 - i} ${x.slice(0, k)} ${x.slice(k + 1)} typ host generation 0\r\n`; });
+      return s + `a=ice-ufrag:${u}\r\na=ice-pwd:${p}\r\na=fingerprint:sha-256 ${fp}\r\na=setup:${type === 'answer' ? 'active' : 'actpass'}\r\na=mid:0\r\na=sctp-port:5000\r\na=max-message-size:262144\r\n`;
+    }
     const ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(unb64u(code)); w.close();
     return (await new Response(ds.readable).text()).split('\n').join('\r\n') + '\r\n';
   }
@@ -211,31 +226,65 @@ window.RBSignal = (() => {
     let o = document.getElementById('rbScan'); if (o) return;
     o = document.createElement('div'); o.id = 'rbScan';
     o.style.cssText = 'position:fixed;inset:0;z-index:100001;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:8px;padding:10px;overflow:auto;text-align:center;font:500 15px -apple-system,system-ui,sans-serif';
-    o.innerHTML = '<b style="font-size:18px">Koppelen zonder internet</b><div>Kies op de Mac <b>📶</b> en dit toestel. Richt deze camera op de QR-code van <b>Stap 1</b>.</div><video playsinline muted autoplay style="width:min(92vw,620px);height:min(52vh,46vw);border-radius:8px;background:#222;object-fit:contain;flex:none"></video><div id="rbScanMsg" style="color:#ffb21a">Camera starten…</div><button type="button" style="font:600 15px system-ui;padding:10px 18px;border-radius:20px;border:0">Annuleren</button>';
+    o.innerHTML = '<b style="font-size:18px">Koppelen zonder internet</b><div>Kies op de Mac <b>📶</b> en dit toestel. Richt deze camera op de QR-code van <b>Stap 1</b>.</div><video playsinline muted autoplay style="width:min(92vw,620px);height:min(52vh,46vw);border-radius:8px;background:#222;object-fit:contain;flex:none"></video><div id="rbScanMsg" style="color:#ffb21a">Camera starten…</div><div style="font-size:13px;color:#aaa">Houd het toestel zo dat de QR-code ongeveer de helft van het beeld vult. Lukt het niet? Maak een foto.</div><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><label id="rbScanFoto" style="font:600 15px system-ui;padding:10px 18px;border-radius:20px;background:#ffb21a;color:#111;cursor:pointer">📷 Foto maken<input type="file" accept="image/*" capture="environment" style="display:none"></label><button type="button" id="rbScanStop" style="font:600 15px system-ui;padding:10px 18px;border-radius:20px;border:0">Annuleren</button></div>';
     document.body.appendChild(o);
     const v = o.querySelector('video'), msg = (t) => { const m = document.getElementById('rbScanMsg'); if (m) m.textContent = t; };
     let stream = null, T = 0, done = false;
     const stop = () => { done = true; clearInterval(T); if (stream) stream.getTracks().forEach((t) => t.stop()); o.remove(); pairBtnPaint(); };
-    o.querySelector('button').addEventListener('click', stop);
+    o.querySelector('#rbScanStop').addEventListener('click', stop);
+    found = (t) => {
+      if (done || !t) return false;
+      if (/^RB1:/.test(t)) { msg('Dit is de code van een toestel: scan de code op de Mac (Stap 1).'); return false; }
+      if (pairGo(t)) { msg('Gelezen ✓ Koppelen…'); done = true; return true; }
+      msg('Dit is geen koppelcode van de regiebank.'); return false;
+    };
+    o.querySelector('#rbScanFoto input').addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+      msg('Foto lezen…');
+      if (!(await loadJsQR())) { msg('De QR-lezer is niet geladen. Open deze app één keer mét internet.'); return; }
+      try {
+        const im = await createImageBitmap(f), r = qrReadAll(im, im.width, im.height);
+        if (r) { if (found(r) && stream) stream.getTracks().forEach((t) => t.stop()); }
+        else msg('Geen QR-code gevonden op de foto. Probeer nog eens: recht ervoor, scherp, de QR-code groot in beeld.');
+      } catch (err) { msg('Foto lezen lukt niet.'); }
+    });
     window.__rbScanFeed = (t) => { if (!done && pairGo(t)) { msg('Gelezen ✓'); done = true; } };
     if (!(await loadJsQR())) { msg('De QR-lezer is niet geladen. Open deze app één keer mét internet, dan werkt het daarna ook zonder.'); return; }
     try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
     catch (e) { msg('De camera mag niet: sta de camera toe voor deze app (Instellingen).'); return; }
     if (done) { stream.getTracks().forEach((t) => t.stop()); return; }
-    v.srcObject = stream; msg('Zoeken naar de QR-code…');
-    const cv = document.createElement('canvas'), x = cv.getContext('2d', { willReadFrequently: true });
-    let busy = false;
+    v.srcObject = stream; v.play().catch(() => {}); msg('Zoeken naar de QR-code…');
+    try { const tr = stream.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {}; if ((cap.focusMode || []).includes('continuous')) tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); } catch (e) { /* */ }
+    let busy = false, n = 0;
     T = setInterval(() => {
       if (busy || done || !v.videoWidth) return; busy = true;
-      try {
-        const w = Math.min(1920, v.videoWidth); cv.width = w; cv.height = Math.round(w * v.videoHeight / v.videoWidth);
-        x.drawImage(v, 0, 0, cv.width, cv.height);
-        const d = x.getImageData(0, 0, cv.width, cv.height), r = window.jsQR(d.data, d.width, d.height, { inversionAttempts: 'attemptBoth' });
-        if (r && r.data) { if (/^RB1:/.test(r.data)) msg('Dit is de code van een toestel: scan de code op de Mac (Stap 1).'); else if (pairGo(r.data)) { msg('Gelezen ✓ Koppelen…'); clearInterval(T); stream.getTracks().forEach((t) => t.stop()); done = true; } else msg('Dit is geen koppelcode van de regiebank.'); }
-      } catch (e) { /* */ }
+      const r = qrRead(v, v.videoWidth, v.videoHeight, n++);
+      if (r && found(r)) { clearInterval(T); stream.getTracks().forEach((t) => t.stop()); }
       busy = false;
-    }, 350);
+    }, 250);
   }
+  /* één beeld op verschillende manieren proberen: heel, kleiner (minder ruis), en het midden ingezoomd */
+  const qrCv = document.createElement('canvas'), qrX = qrCv.getContext('2d', { willReadFrequently: true });
+  function qrTry(src, sx, sy, sw, sh, w) {
+    const h = Math.round(w * sh / sw); qrCv.width = w; qrCv.height = h;
+    qrX.imageSmoothingEnabled = true; qrX.imageSmoothingQuality = 'high';
+    qrX.drawImage(src, sx, sy, sw, sh, 0, 0, w, h);
+    const d = qrX.getImageData(0, 0, w, h), r = window.jsQR(d.data, w, h, { inversionAttempts: 'dontInvert' });
+    return r && r.data ? r.data : '';
+  }
+  function qrRead(src, W, H, i) {
+    const m = Math.min(W, H), plans = [
+      () => qrTry(src, 0, 0, W, H, Math.min(W, 1280)),
+      () => qrTry(src, (W - m * 0.75) / 2, (H - m * 0.75) / 2, m * 0.75, m * 0.75, Math.min(Math.round(m * 0.75), 1100)),
+      () => qrTry(src, 0, 0, W, H, Math.min(W, 1920)),
+      () => qrTry(src, 0, 0, W, H, Math.min(W, 800)),
+      () => qrTry(src, (W - m) / 2, (H - m) / 2, m, m, Math.min(m, 1400)),
+    ];
+    try { return plans[i % plans.length](); } catch (e) { return ''; }
+  }
+  /* een gemaakte foto (scherper dan het live beeld): alle manieren achter elkaar */
+  function qrReadAll(src, W, H) { for (let i = 0; i < 5; i++) { const r = qrRead(src, W, H, i); if (r) return r; } return ''; }
+  let found = () => false;
   /* het scherm op het toestel met de antwoord-QR */
   function offUi(state, code) {
     let o = document.getElementById('rbOff');
@@ -266,7 +315,7 @@ window.RBSignal = (() => {
     };
     (async () => {
       offUi('busy'); onStatus && onStatus('connecting');
-      const offer = await unpack(OFF);
+      const offer = await unpack(OFF, 'offer');
       await unlockIce();
       pc = new RTCPeerConnection({ iceServers: [] });
       pc.ondatachannel = (e) => {
@@ -297,7 +346,7 @@ window.RBSignal = (() => {
     const dc = pc.createDataChannel('rb');
     await pc.setLocalDescription(await pc.createOffer());
     await gather(pc, 2500);
-    return { pc, dc, code: await pack(pc.localDescription.sdp), answer: async (txt) => { await pc.setRemoteDescription({ type: 'answer', sdp: await unpack(String(txt).replace(/^RB1:/, '')) }); } };
+    return { pc, dc, code: await pack(pc.localDescription.sdp), answer: async (txt) => { await pc.setRemoteDescription({ type: 'answer', sdp: await unpack(String(txt).replace(/^RB1:/, ''), 'answer') }); } };
   }
   function connect(room, onMsg, onStatus0) {
     const onStatus = (s) => { setOnline(s); if (onStatus0) onStatus0(s); };

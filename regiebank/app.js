@@ -684,7 +684,7 @@ async function offStart() {
   if (OP.run !== run) { try { o.pc.close(); } catch (e) { /* */ } return; }
   Object.assign(run, o);
   const url = `${offLink(run.kind, run.slot)}~x=${o.code}`;
-  $('#offQr').innerHTML = qrSvg(url) || '<p class="note">QR-bibliotheek niet geladen</p>';
+  $('#offQr').innerHTML = qrSvg(url, 'L') || '<p class="note">QR-bibliotheek niet geladen</p>';
   window.__rbOffUrl = url;
   msg(`Voor ${offLabel(run.kind, run.slot)}. Het toestel toont daarna een eigen QR-code: houd dat scherm voor de camera van deze Mac.`);
   o.dc.onopen = () => offLinked(run);
@@ -1119,9 +1119,9 @@ setInterval(() => { if (S.count.running || S.inputs.some((x, i) => (x.type === '
 const baseUrl = () => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}`;
 const camLink = (i) => `${baseUrl()}camera.html#${room}-${i + 1}`;
 const ctlLink = () => `${baseUrl()}remote.html#${room}`;
-function qrSvg(text) {
+function qrSvg(text, lvl) {
   if (!window.qrcode) return '';
-  const q = window.qrcode(0, 'M'); q.addData(text); q.make();
+  const q = window.qrcode(0, lvl || 'M'); q.addData(text); q.make();
   return q.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
 }
 
