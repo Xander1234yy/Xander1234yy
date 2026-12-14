@@ -627,7 +627,7 @@ function offEl() {
   o = document.createElement('div'); o.id = 'offPair'; o.className = 'offpair'; o.hidden = true;
   o.innerHTML = `<div class="offbox"><div class="offhd"><b>KOPPELEN ZONDER INTERNET</b><button class="sbtn" id="offX">Sluiten</button></div>
     <div class="offkind" id="offKind"></div>
-    <div class="offsteps"><div class="offst"><h4>Stap 1 · scan met het toestel</h4><div id="offQr" class="offqr"></div><p class="note">Open de gewone camera-app van de iPhone of iPad en richt hem op deze code. Tik op de link die verschijnt.</p></div>
+    <div class="offsteps"><div class="offst"><h4>Stap 1 · scan met het toestel</h4><div id="offQr" class="offqr"></div><p class="note">Open de gewone camera-app van de iPhone of iPad en richt hem op deze code. Tik op de link die verschijnt. <b>Gebruik je de regiebank als app op het beginscherm?</b> Open dan die app en tik linksonder op <b>📶 Koppelen zonder internet</b>: de app scant deze code zelf (iOS houdt apps op het beginscherm los van Safari).</p></div>
     <div class="offst"><h4>Stap 2 · houd het toestel hier voor</h4><video id="offCam" playsinline muted autoplay></video><p class="note" id="offMsg">Het toestel toont daarna een eigen QR-code. Houd dat scherm voor de camera van deze Mac.</p></div></div>
     <p class="note"><b>Eén keer koppelen is genoeg:</b> daarna verbindt elk toestel vanzelf, ook na herladen, scherm op slot of wifi even weg. Werkt als alle toestellen op hetzelfde wifi-netwerk of dezelfde hotspot zitten, ook zonder internet. Open elke link wel één keer vooraf mét internet, dan staat de pagina op het toestel klaar.</p>
     <div id="offList" class="offlist"></div></div>`;

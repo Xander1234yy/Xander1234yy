@@ -13,7 +13,7 @@ window.RBSignal = (() => {
     try {
       const h = location.hash, k = h.indexOf('~x=');
       if (k < 0) return null;
-      history.replaceState(null, '', location.pathname + location.search + h.slice(0, k));
+      history.replaceState(null, '', location.pathname + location.search.replace(/[?&]k=\d+/, '').replace(/^&/, '?') + h.slice(0, k));
       return h.slice(k + 3);
     } catch (e) { return null; }
   })();
@@ -75,7 +75,7 @@ window.RBSignal = (() => {
       const m = await me(), old = P.mine; P.mine = [];
       old.forEach((s) => { if (!s.used) try { s.pc.close(); } catch (e) { /* */ } });
       const list = [];
-      for (let n = 0; n < 3; n++) {
+      await Promise.all([0, 1, 2].map(async () => {
         try {
           const pc = new RTCPeerConnection({ certificates: [m.cert] }), dc = pc.createDataChannel('rbk', { negotiated: true, id: 1 }), s = { id: rnd(10), pc, dc };
           await pc.setLocalDescription(await pc.createOffer()); await gather(pc, 2500);
@@ -83,7 +83,7 @@ window.RBSignal = (() => {
           dc.onopen = () => { s.used = true; P.mine = P.mine.filter((x) => x !== s); attach(pc, dc, s.id); };
           P.mine.push(s); list.push({ id: s.id, sdp: s.sdp });
         } catch (e) { /* */ }
-      }
+      }));
       if (P.cur) send(P.cur, { type: 'rbk-spares', list });
     }
     function attach(pc, dc, id) {
@@ -175,6 +175,67 @@ window.RBSignal = (() => {
     }
     return api;
   }
+  /* ---------- koppelen vanuit een webapp op het beginscherm ----------
+     iOS geeft een webapp op het beginscherm een eigen opslag, los van Safari. Een QR-link die je met de camera-app opent,
+     gaat naar Safari en de koppeling komt dus niet in de webapp. Daarom kan het toestel de QR-code van de Mac ook zelf scannen. */
+  const DEV_PAGE = /(camera|remote|mic|tv)\.html$/.test(location.pathname);
+  const standalone = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+  let rbOnline = false;
+  function pairBtnPaint() {
+    if (!DEV_PAGE || !document.body) return;
+    let b = document.getElementById('rbPairBtn');
+    if (!b) {
+      b = document.createElement('button'); b.id = 'rbPairBtn'; b.type = 'button';
+      b.style.cssText = 'position:fixed;left:calc(10px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom));z-index:99990;font:600 14px -apple-system,system-ui,sans-serif;padding:10px 14px;border-radius:22px;border:1px solid #ffb21a;background:rgba(20,20,20,.88);color:#ffb21a;box-shadow:0 2px 10px #0008';
+      b.textContent = '📶 Koppelen zonder internet';
+      b.title = 'Scan de QR-code op de Mac (📶 › Stap 1). Nodig als je de regiebank als app op je beginscherm gebruikt.';
+      b.addEventListener('click', () => scanPair());
+      document.body.appendChild(b);
+    }
+    b.hidden = rbOnline || !!document.getElementById('rbOff');
+  }
+  if (DEV_PAGE) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pairBtnPaint); else setTimeout(pairBtnPaint, 0); }
+  const setOnline = (s) => { rbOnline = s === 'online'; pairBtnPaint(); };
+  function loadJsQR() {
+    if (window.jsQR) return Promise.resolve(true);
+    return new Promise((res) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'; sc.onload = () => res(!!window.jsQR); sc.onerror = () => res(false); document.head.appendChild(sc); });
+  }
+  /* QR gelezen: naar dezelfde pagina met de koppelcode (blijft binnen de webapp) */
+  function pairGo(txt) {
+    let u; try { u = new window.URL(String(txt).trim(), location.href); } catch (e) { return false; }
+    if (!/~x=/.test(u.hash) || !/(camera|remote|mic|tv)\.html$/.test(u.pathname)) return false;
+    location.replace(u.pathname.replace(/^.*\//, '') + '?k=' + Date.now() + u.hash);
+    return true;
+  }
+  async function scanPair() {
+    let o = document.getElementById('rbScan'); if (o) return;
+    o = document.createElement('div'); o.id = 'rbScan';
+    o.style.cssText = 'position:fixed;inset:0;z-index:100001;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:8px;padding:10px;overflow:auto;text-align:center;font:500 15px -apple-system,system-ui,sans-serif';
+    o.innerHTML = '<b style="font-size:18px">Koppelen zonder internet</b><div>Kies op de Mac <b>📶</b> en dit toestel. Richt deze camera op de QR-code van <b>Stap 1</b>.</div><video playsinline muted autoplay style="width:min(92vw,620px);height:min(52vh,46vw);border-radius:8px;background:#222;object-fit:contain;flex:none"></video><div id="rbScanMsg" style="color:#ffb21a">Camera starten…</div><button type="button" style="font:600 15px system-ui;padding:10px 18px;border-radius:20px;border:0">Annuleren</button>';
+    document.body.appendChild(o);
+    const v = o.querySelector('video'), msg = (t) => { const m = document.getElementById('rbScanMsg'); if (m) m.textContent = t; };
+    let stream = null, T = 0, done = false;
+    const stop = () => { done = true; clearInterval(T); if (stream) stream.getTracks().forEach((t) => t.stop()); o.remove(); pairBtnPaint(); };
+    o.querySelector('button').addEventListener('click', stop);
+    window.__rbScanFeed = (t) => { if (!done && pairGo(t)) { msg('Gelezen ✓'); done = true; } };
+    if (!(await loadJsQR())) { msg('De QR-lezer is niet geladen. Open deze app één keer mét internet, dan werkt het daarna ook zonder.'); return; }
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
+    catch (e) { msg('De camera mag niet: sta de camera toe voor deze app (Instellingen).'); return; }
+    if (done) { stream.getTracks().forEach((t) => t.stop()); return; }
+    v.srcObject = stream; msg('Zoeken naar de QR-code…');
+    const cv = document.createElement('canvas'), x = cv.getContext('2d', { willReadFrequently: true });
+    let busy = false;
+    T = setInterval(() => {
+      if (busy || done || !v.videoWidth) return; busy = true;
+      try {
+        const w = Math.min(1920, v.videoWidth); cv.width = w; cv.height = Math.round(w * v.videoHeight / v.videoWidth);
+        x.drawImage(v, 0, 0, cv.width, cv.height);
+        const d = x.getImageData(0, 0, cv.width, cv.height), r = window.jsQR(d.data, d.width, d.height, { inversionAttempts: 'attemptBoth' });
+        if (r && r.data) { if (/^RB1:/.test(r.data)) msg('Dit is de code van een toestel: scan de code op de Mac (Stap 1).'); else if (pairGo(r.data)) { msg('Gelezen ✓ Koppelen…'); clearInterval(T); stream.getTracks().forEach((t) => t.stop()); done = true; } else msg('Dit is geen koppelcode van de regiebank.'); }
+      } catch (e) { /* */ }
+      busy = false;
+    }, 350);
+  }
   /* het scherm op het toestel met de antwoord-QR */
   function offUi(state, code) {
     let o = document.getElementById('rbOff');
@@ -183,6 +244,7 @@ window.RBSignal = (() => {
       o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#fff;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center;font:500 16px -apple-system,system-ui,sans-serif';
       document.body.appendChild(o);
     }
+    setTimeout(pairBtnPaint, 0);
     if (state === 'off') { o.remove(); return; }
     if (state === 'qr') {
       let svg = '';
@@ -190,7 +252,7 @@ window.RBSignal = (() => {
       o.innerHTML = `<b style="font-size:20px">Stap 2 van 2</b><div style="width:min(78vmin,420px);aspect-ratio:1">${svg}</div><div>Houd dit scherm voor de camera van de Mac.<br>Schermhelderheid hoog, stil houden.</div>`;
       const sv = o.querySelector('svg'); if (sv) { sv.style.width = '100%'; sv.style.height = '100%'; }
     } else if (state === 'busy') o.innerHTML = '<b style="font-size:20px">Koppelen zonder internet…</b><div>Even geduld</div>';
-    else if (state === 'lost') o.innerHTML = '<b style="font-size:20px">Verbinding met de regie weg</b><div>Kies op de Mac opnieuw <i>Koppelen zonder internet</i> en scan de nieuwe QR-code.</div>';
+    else if (state === 'lost') o.innerHTML = '<b style="font-size:20px">Verbinding met de regie weg</b><div>Kies op de Mac opnieuw <i>Koppelen zonder internet</i> en scan de nieuwe QR-code (in een app op het beginscherm: tik hier linksonder op 📶).</div>';
     else o.innerHTML = `<b style="font-size:20px">Koppelen mislukt</b><div>${state}</div>`;
   }
   function connectOffline(onMsg, onStatus) {
@@ -237,7 +299,8 @@ window.RBSignal = (() => {
     await gather(pc, 2500);
     return { pc, dc, code: await pack(pc.localDescription.sdp), answer: async (txt) => { await pc.setRemoteDescription({ type: 'answer', sdp: await unpack(String(txt).replace(/^RB1:/, '')) }); } };
   }
-  function connect(room, onMsg, onStatus) {
+  function connect(room, onMsg, onStatus0) {
+    const onStatus = (s) => { setOnline(s); if (onStatus0) onStatus0(s); };
     if (OFF) return connectOffline(onMsg, onStatus);
     if (devHas()) return connectRemembered(room, onMsg, onStatus);
     return connectNet(room, onMsg, onStatus);
@@ -294,5 +357,5 @@ window.RBSignal = (() => {
       if (h.length) tr.setCodecPreferences([...h, ...caps.codecs.filter((c) => !isH(c))]);
     } catch (e) { /* standaardvolgorde */ }
   }
-  return { connect, offerOffline, peer, kvGet, kvSet, kvDel, me, devHas, devForget, isOffline: () => !!OFF, ICE, rid, unlockIce, ipUnlocked, webkit, count, countSdp, fmt, preferH264 };
+  return { connect, scanPair, offerOffline, peer, kvGet, kvSet, kvDel, me, devHas, devForget, isOffline: () => !!OFF, ICE, rid, unlockIce, ipUnlocked, webkit, count, countSdp, fmt, preferH264 };
 })();
