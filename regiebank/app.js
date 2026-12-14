@@ -2517,10 +2517,16 @@ function bwLost(i) {
   const el = srcReady(i); if (!el) return 'geen beeld';
   const ve = inp.type === 'vak' ? srcReady(inp.from) || el : el, tr = ve.srcObject?.getVideoTracks?.()[0];
   if (tr && tr.readyState === 'ended') return 'de camera is losgekoppeld (kabel of stick los?)';
-  const f = stFrames(inp.type === 'vak' ? srcReady(inp.from) || el : el), now = Date.now();
-  if (f == null) return '';
-  if (BW.fr !== f || BW.frSrc !== i) { BW.fr = f; BW.frSrc = i; BW.frT = now; return ''; }
-  return now - BW.frT > 1200 ? 'er komt geen beeld meer binnen (kabel of stick los?)' : '';
+  /* nieuw beeld = één van de tellers loopt nog: elk nieuw videoframe (requestVideoFrameCallback) of de afspeelteller van de browser.
+     Safari (en Chrome bij een video die niet zichtbaar op de pagina staat) houdt die afspeelteller soms stil terwijl er gewoon beeld binnenkomt:
+     alleen als álle tellers stilstaan is het beeld echt weg. */
+  if (ve.tagName === 'VIDEO') frameVer(ve);
+  const tf = stFrames(ve), rv = ve.__rbvf ? ve.__rbv : null, now = Date.now();
+  if (tf == null && rv == null) return '';
+  const f = `${rv}|${tf}`;
+  if (BW.frSrc !== i) { BW.fr = f; BW.frSrc = i; BW.frT = now; BW.rv = rv; BW.tf = tf; return ''; }
+  if ((rv != null && rv !== BW.rv) || (tf != null && tf !== BW.tf)) { BW.rv = rv; BW.tf = tf; BW.frT = now; return ''; }
+  return now - BW.frT > 2500 ? 'er komt geen beeld meer binnen (kabel of stick los?)' : '';
 }
 function bwShow(h) { let el = $('#bwAlarm'); if (!el) { el = document.createElement('div'); el.id = 'bwAlarm'; document.body.appendChild(el); el.addEventListener('click', (e) => { const a = e.target.closest('[data-bw]')?.dataset.bw; if (a === 'now') bwSwitch(); else if (a === 'no') { BW.cancel = true; bwShow(''); toast('Oké: je blijft op deze camera'); } }); } el.hidden = !h; if (h && el.__h !== h) { el.innerHTML = h; el.__h = h; } }
 function bwSwitch() {
