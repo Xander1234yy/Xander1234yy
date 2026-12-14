@@ -1913,35 +1913,39 @@
       x.textAlign = 'right'; x.fillStyle = '#aab3c5'; x.fillText(tt, cw / 2 - 150 * s, -ch / 2 + 46 * s);
       x.fillStyle = '#e53935'; x.globalAlpha = Math.sin(sec * 5) > -0.3 ? 1 : 0.3; x.beginPath(); x.arc(cw / 2 - 110 * s, -ch / 2 + 46 * s, 10 * s, 0, 7); x.fill(); x.globalAlpha = 1; x.fillStyle = '#e8edf5'; x.font = `700 ${26 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'left'; x.fillText('REC', cw / 2 - 92 * s, -ch / 2 + 47 * s);
       for (let i = 0; i < 4; i++) { x.fillStyle = i < 3 + (Math.sin(sec) > 0 ? 1 : 0) ? '#7ad3a0' : '#445'; x.fillRect(-cw / 2 + cw * 0.55 + i * 12 * s, -ch / 2 + 56 * s - i * 7 * s, 8 * s, 8 * s + i * 7 * s); }
-      x.save(); rrect(x, vx, vy, vw, vh, 20 * s); x.clip();
+      /* indeling: klein venster rechtsonder voor de burgemeester, of naast elkaar (even groot); groottes instelbaar */
+      const nx = st.vbLay === 'naast', gap = 12 * s, cs = clamp(+st.vbCs || 1, 0.4, 2), bs = clamp(+st.vbBs || 1, 0.4, 2);
+      const mx = vx, mw = nx ? (vw - gap) / 2 : vw;
+      x.save(); rrect(x, mx, vy, mw, vh, 20 * s); x.clip();
       const feed = window.ZaalAnim && window.ZaalAnim.feed ? window.ZaalAnim.feed() : null;
       const stillPic = feed && !feed.videoWidth && feed.naturalWidth, inDoll = stillPic && st.callFace !== 'heel';
       if (feed && (feed.videoWidth || feed.naturalWidth) && !inDoll) {
         const fw = feed.videoWidth || feed.naturalWidth, fh = feed.videoHeight || feed.naturalHeight;
-        if (feed.videoWidth) { const r = Math.max(vw / fw, vh / fh); x.drawImage(feed, vx + (vw - fw * r) / 2, vy + (vh - fh * r) / 2, fw * r, fh * r); }
+        if (feed.videoWidth) { const r = Math.max(mw / fw, vh / fh) * cs; x.drawImage(feed, mx + (mw - fw * r) / 2, vy + (vh - fh * r) / 2, fw * r, fh * r); }
         else {
           /* foto: vage versie als achtergrond, de hele foto erop; beweegt licht mee alsof ze echt belt */
-          const rb = Math.max(vw / fw, vh / fh) * 1.1; x.save(); x.filter = 'blur(18px) brightness(.7)'; x.drawImage(feed, vx + (vw - fw * rb) / 2, vy + (vh - fh * rb) / 2, fw * rb, fh * rb); x.restore();
-          const z = 1.04 + 0.015 * Math.sin(sec * 0.9), r = Math.min(vh / fh * z, vw / fw), dx = Math.sin(sec * 0.7) * 5 * s, dy = Math.sin(sec * 1.3) * 4 * s;
-          x.drawImage(feed, vx + (vw - fw * r) / 2 + dx, vy + (vh - fh * r) * 0.5 + dy, fw * r, fh * r);
+          const rb = Math.max(mw / fw, vh / fh) * 1.1; x.save(); x.filter = 'blur(18px) brightness(.7)'; x.drawImage(feed, mx + (mw - fw * rb) / 2, vy + (vh - fh * rb) / 2, fw * rb, fh * rb); x.restore();
+          const z = 1.04 + 0.015 * Math.sin(sec * 0.9), r = Math.min(vh / fh * z, mw / fw) * cs, dx = Math.sin(sec * 0.7) * 5 * s, dy = Math.sin(sec * 1.3) * 4 * s;
+          x.drawImage(feed, mx + (mw - fw * r) / 2 + dx, vy + (vh - fh * r) * 0.5 + dy, fw * r, fh * r);
         }
       }
       else {
-        const g = x.createLinearGradient(0, vy, 0, vy + vh); g.addColorStop(0, '#d9e2ec'); g.addColorStop(1, '#b9c6d6'); x.fillStyle = g; x.fillRect(vx, vy, vw, vh);
-        x.save(); x.translate(vx, vy); x.globalAlpha = 0.5; sil2(x, vw, vh, 'denhaag', '#33506e', 1, 0, false); x.restore();
-        vbDoll(x, 0, vy + vh, Math.min(125 * s, vh * 0.36), vy, sec, 0, mouth(0), aH * (spk === 0 ? 1 : 0), inDoll ? feed : null, { fx: st.cfx, fy: st.cfy, fz: st.cfz, my: st.cmy, mp: inDoll && !(+st.callIn) ? vbMouth(st.cmouth, st.callImg) : null }, MIN_LOOK);
+        const g = x.createLinearGradient(0, vy, 0, vy + vh); g.addColorStop(0, '#d9e2ec'); g.addColorStop(1, '#b9c6d6'); x.fillStyle = g; x.fillRect(mx, vy, mw, vh);
+        x.save(); x.translate(mx, vy); x.globalAlpha = 0.5; sil2(x, mw, vh, 'denhaag', '#33506e', 1, 0, false); x.restore();
+        vbDoll(x, mx + mw / 2, vy + vh, Math.min(125 * s, vh * 0.36) * cs, vy, sec, 0, mouth(0), aH * (spk === 0 ? 1 : 0), inDoll ? feed : null, { fx: st.cfx, fy: st.cfy, fz: st.cfz, my: st.cmy, mp: inDoll && !(+st.callIn) ? vbMouth(st.cmouth, st.callImg) : null }, MIN_LOOK);
       }
-      if (spk === 0 && a > 0) { x.save(); x.globalAlpha = a; x.strokeStyle = '#7ad3a0'; x.lineWidth = 6 * s; rrect(x, vx + 3 * s, vy + 3 * s, vw - 6 * s, vh - 6 * s, 18 * s); x.stroke(); x.restore(); }
+      if (spk === 0 && a > 0) { x.save(); x.globalAlpha = a; x.strokeStyle = '#7ad3a0'; x.lineWidth = 6 * s; rrect(x, mx + 3 * s, vy + 3 * s, mw - 6 * s, vh - 6 * s, 18 * s); x.stroke(); x.restore(); }
       /* rijkslogo linksboven in beeld */
-      { const LH = 150 * s, lw0 = rijk(x, 0, 0, LH, INK, undefined, true); x.fillStyle = 'rgba(255,255,255,.92)'; rrect(x, vx + 24 * s, vy, lw0 + 44 * s, LH + 18 * s, 10 * s); x.fill(); rijk(x, vx + 46 * s, vy, LH, INK); }
-      /* eigen beeld rechtsonder: burgemeester van Baek, ook als poppetje */
-      const pw = vw * 0.3, ph = pw * 9 / 16, px = vx + vw - pw - 20 * s, py = vy + vh - ph - 20 * s;
+      { const LH = (nx ? 110 : 150) * s, lw0 = rijk(x, 0, 0, LH, INK, undefined, true); x.fillStyle = 'rgba(255,255,255,.92)'; rrect(x, mx + 24 * s, vy, lw0 + 44 * s, LH + 18 * s, 10 * s); x.fill(); rijk(x, mx + 46 * s, vy, LH, INK); }
+      if (nx) { x.restore(); x.save(); }
+      /* burgemeester van Baek, ook als poppetje: klein venster rechtsonder, of even groot ernaast */
+      const pwF = clamp(+st.vbW || 0.3, 0.15, 0.6), pw = nx ? mw : vw * pwF, ph = nx ? vh : pw * 9 / 16, px = nx ? vx + vw - pw : vx + vw - pw - 20 * s, py = nx ? vy : vy + vh - ph - 20 * s, pr = (nx ? 20 : 12) * s;
       const bm = window.ZaalAnim && window.ZaalAnim.feed2 ? window.ZaalAnim.feed2() : null;
-      x.fillStyle = '#f3e7c4'; rrect(x, px, py, pw, ph, 12 * s); x.fill(); x.save(); x.beginPath(); rrect(x, px, py, pw, ph, 12 * s); x.clip(); x.translate(px, py); sil2(x, pw, ph, 4, '#24492e', 0.6, 0, false); x.restore();
-      x.save(); x.beginPath(); rrect(x, px, py, pw, ph, 12 * s); x.clip();
-      vbDoll(x, px + pw / 2, py + ph, ph * 0.26, py, sec, 2.1, mouth(1), aH * (spk === 1 ? 1 : 0), bm && bm.naturalWidth ? bm : null, { fx: st.bfx, fy: st.bfy, fz: st.bfz, my: st.bmy, mp: vbMouth(st.bmouth, st.bmImg) }, BM_LOOK);
+      x.fillStyle = '#f3e7c4'; rrect(x, px, py, pw, ph, pr); x.fill(); x.save(); x.beginPath(); rrect(x, px, py, pw, ph, pr); x.clip(); x.translate(px, py); sil2(x, pw, ph, 4, '#24492e', 0.6, 0, false); x.restore();
+      x.save(); x.beginPath(); rrect(x, px, py, pw, ph, pr); x.clip();
+      vbDoll(x, px + pw / 2, py + ph, (nx ? Math.min(125 * s, ph * 0.36) : ph * 0.26) * bs, py, sec, 2.1, mouth(1), aH * (spk === 1 ? 1 : 0), bm && bm.naturalWidth ? bm : null, { fx: st.bfx, fy: st.bfy, fz: st.bfz, my: st.bmy, mp: vbMouth(st.bmouth, st.bmImg) }, BM_LOOK);
       x.restore();
-      if (spk === 1 && a > 0) { x.save(); x.globalAlpha = a; x.strokeStyle = '#7ad3a0'; x.lineWidth = 5 * s; rrect(x, px, py, pw, ph, 12 * s); x.stroke(); x.restore(); }
+      if (spk === 1 && a > 0) { x.save(); x.globalAlpha = a; x.strokeStyle = '#7ad3a0'; x.lineWidth = 5 * s; rrect(x, px, py, pw, ph, pr); x.stroke(); x.restore(); }
       x.font = `700 ${22 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'left'; x.textBaseline = 'middle';
       const bl = st.bmName || 'Burgemeister · Baek', blw = x.measureText(bl).width; x.fillStyle = 'rgba(0,0,0,.55)'; rrect(x, px + 8 * s, py + ph - 38 * s, blw + 20 * s, 30 * s, 8 * s); x.fill(); x.fillStyle = '#fff'; x.fillText(bl, px + 18 * s, py + ph - 23 * s);
       x.restore();
