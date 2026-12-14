@@ -61,6 +61,7 @@ button.on{background:#f08c00;color:#1a1000}
   <button id="lens" hidden>1×</button>
   <button id="mic" class="on">Mic</button>
   <button id="hq" class="on">4K</button>
+  <button id="pair" data-rbpair>📶 Wifi</button>
   <button id="ui">Verberg</button>
   <button id="dk">Zwart</button>
 </div>
@@ -71,6 +72,7 @@ button.on{background:#f08c00;color:#1a1000}
   <b>REGIEBANK · CAMERA</b>
   <button id="go">Start camera</button>
   <button id="share" class="alt2" hidden>Deel scherm</button>
+  <button id="pair0" data-rbpair class="alt2">📶 Koppelen met wifi</button>
   <p id="info"></p>
 </div></div>
 
@@ -277,6 +279,9 @@ button.on{background:#f08c00;color:#1a1000}
   $('#v').addEventListener('resize', resShow); $('#v').addEventListener('loadedmetadata', resShow);
   $('#mic').addEventListener('click', (e) => { const on = e.target.classList.toggle('on'); stream?.getAudioTracks().forEach((t) => { t.enabled = on; }); });
   $('#ui').addEventListener('click', () => document.body.classList.add('hide-ui'));
+  /* koppelen met wifi (zonder internet): de camera stopt even om de QR-code te scannen */
+  $('#pair0').addEventListener('click', () => RBSignal.scanPair());
+  $('#pair').addEventListener('click', () => { if (!confirm('Koppelen met wifi: de camera stopt even om de QR-code op de Mac (📶 › Stap 1) te scannen. Doorgaan?')) return; try { if (stream) stream.getTracks().forEach((t) => t.stop()); } catch (e) {} RBSignal.scanPair({ onClose: () => location.reload() }); });
   document.addEventListener('click', (e) => { if (document.body.classList.contains('hide-ui') && e.target.id !== 'ui') document.body.classList.remove('hide-ui'); });
 }
 </script>

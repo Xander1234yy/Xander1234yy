@@ -207,8 +207,11 @@ window.RBSignal = (() => {
       b.addEventListener('click', () => scanPair());
       document.body.appendChild(b);
     }
-    b.hidden = rbOnline || !!document.getElementById('rbOff');
+    /* staat er op het scherm al een eigen wifi-knop (instellingen, startscherm), dan is deze zwevende knop niet nodig */
+    const own = [...document.querySelectorAll('[data-rbpair]')].some((e) => e.offsetParent !== null);
+    b.hidden = rbOnline || own || !!document.getElementById('rbOff');
   }
+  if (DEV_PAGE) setInterval(pairBtnPaint, 1000);
   if (DEV_PAGE) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pairBtnPaint); else setTimeout(pairBtnPaint, 0); }
   const setOnline = (s) => { rbOnline = s === 'online'; pairBtnPaint(); };
   function loadJsQR() {
@@ -222,7 +225,8 @@ window.RBSignal = (() => {
     location.replace(u.pathname.replace(/^.*\//, '') + '?k=' + Date.now() + u.hash);
     return true;
   }
-  async function scanPair() {
+  async function scanPair(opts) {
+    opts = opts || {};
     let o = document.getElementById('rbScan'); if (o) return;
     o = document.createElement('div'); o.id = 'rbScan';
     o.style.cssText = 'position:fixed;inset:0;z-index:100001;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:8px;padding:10px;overflow:auto;text-align:center;font:500 15px -apple-system,system-ui,sans-serif';
@@ -230,7 +234,7 @@ window.RBSignal = (() => {
     document.body.appendChild(o);
     const v = o.querySelector('video'), msg = (t) => { const m = document.getElementById('rbScanMsg'); if (m) m.textContent = t; };
     let stream = null, T = 0, done = false;
-    const stop = () => { done = true; clearInterval(T); if (stream) stream.getTracks().forEach((t) => t.stop()); o.remove(); pairBtnPaint(); };
+    const stop = () => { const was = done; done = true; clearInterval(T); if (stream) stream.getTracks().forEach((t) => t.stop()); o.remove(); pairBtnPaint(); if (!was && opts.onClose) opts.onClose(); };
     o.querySelector('#rbScanStop').addEventListener('click', stop);
     found = (t) => {
       if (done || !t) return false;
@@ -406,5 +410,7 @@ window.RBSignal = (() => {
       if (h.length) tr.setCodecPreferences([...h, ...caps.codecs.filter((c) => !isH(c))]);
     } catch (e) { /* standaardvolgorde */ }
   }
-  return { connect, scanPair, offerOffline, peer, kvGet, kvSet, kvDel, me, devHas, devForget, isOffline: () => !!OFF, ICE, rid, unlockIce, ipUnlocked, webkit, count, countSdp, fmt, preferH264 };
+  /* stand voor een instellingenscherm: vaste koppeling bewaard? nu verbonden? */
+  const pairState = () => ({ remembered: devHas(), online: rbOnline });
+  return { connect, scanPair, pairState, offerOffline, peer, kvGet, kvSet, kvDel, me, devHas, devForget, isOffline: () => !!OFF, ICE, rid, unlockIce, ipUnlocked, webkit, count, countSdp, fmt, preferH264 };
 })();

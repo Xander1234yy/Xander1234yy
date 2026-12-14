@@ -253,6 +253,11 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
 </div>
 <div id="vSet" class="set" hidden>
   <div>
+    <div class="card"><h2>VERBINDING</h2>
+      <div class="f"><label>Stand</label><span id="pairSt" class="hint" style="margin:0">…</span></div>
+      <div class="f"><label>Wifi</label><button id="pairWifi" data-rbpair>📶 Koppelen met wifi (zonder internet)</button></div>
+      <div class="f"><label>Vergeten</label><button id="pairForget">Koppeling vergeten</button></div>
+      <p class="hint">Koppelen met wifi: kies op de Mac 📶 › iPad-bediening en scan de QR-code van Stap 1. Dat hoeft maar één keer; daarna verbindt de iPad vanzelf, ook zonder internet.</p></div>
     <div class="card"><h2>PRESENTATOREN</h2><div id="sPeople"></div>
       <div class="f"><button id="pAdd">+ PRESENTATOR</button></div>
       <div class="f"><label>Plaats</label><button data-set="pos" data-val="left">Links</button><button data-set="pos" data-val="center">Midden</button><button data-set="pos" data-val="right">Rechts</button></div>
@@ -366,6 +371,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
 <div id="wait" class="wait"><div>
   <b>REGIEBANK · BEDIENINGSPANEEL</b>
   <button id="go">Verbinden</button>
+  <button id="pairWifi0" data-rbpair style="margin-top:10px">📶 Koppelen met wifi (zonder internet)</button>
   <p id="info"></p>
 </div></div>
 
@@ -632,6 +638,11 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
   $('#testBtn').addEventListener('click', () => send('test'));
   $('#tCtl').addEventListener('click', () => view(false));
   $('#tSet').addEventListener('click', () => view(true));
+  const pairPaint = () => { const s = RBSignal.pairState(), e = $('#pairSt'); if (e) e.textContent = (s.online ? 'verbonden' : 'niet verbonden') + ' · ' + (s.remembered ? 'vaste wifi-koppeling bewaard' : 'nog geen vaste wifi-koppeling'); };
+  setInterval(() => { if (!$('#vSet').hidden) pairPaint(); }, 1500); pairPaint();
+  $('#pairWifi').addEventListener('click', () => RBSignal.scanPair());
+  $('#pairWifi0').addEventListener('click', () => RBSignal.scanPair());
+  $('#pairForget').addEventListener('click', async () => { if (!confirm('De vaste wifi-koppeling met de regie vergeten? Daarna moet je opnieuw koppelen.')) return; await RBSignal.devForget(); location.reload(); });
   /* autocue: positie lokaal doorrekenen, alleen bijsturen als de regie flink anders zegt */
   let prV = null, prO = null, prB = { pos: 0, t: 0, run: false, wpm: 140, txt: '', i: -1 }, prQuiet = 0, prDrag = null;
   const prCur = () => Math.min(prB.txt.length, prB.pos + (prB.run ? RBPrompt.cps(prB.wpm) * (Date.now() - prB.t) / 1000 : 0));

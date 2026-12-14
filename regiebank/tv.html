@@ -38,6 +38,7 @@ body.live{cursor:none}
   <label for="name">NAAM VAN DIT SCHERM</label>
   <input id="name" class="name" maxlength="30" placeholder="Tv zaal">
   <div class="row"><button type="submit" data-view="pgm">Programma</button><button type="submit" class="alt" data-view="mv">Multiview</button></div>
+  <div class="row"><button type="button" class="alt" id="pair" data-rbpair>📶 Koppelen met wifi (zonder internet)</button></div>
   <p id="info">De regiecode staat in de regie onder Uitvoer › Tv's via netwerk. Programma = wat live gaat, Multiview = alle ingangen tegelijk.</p>
 </form></div>
 
@@ -48,6 +49,7 @@ body.live{cursor:none}
 <script>
 {
   const $ = (s) => document.querySelector(s);
+  $('#pair').addEventListener('click', () => RBSignal.scanPair());
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) { return ''; } };
   const [hRoom, hView] = decodeURIComponent(location.hash.slice(1)).split('-');
   let cid = ls('regiebank-cid'); if (!cid) { cid = RBSignal.rid(10); ls('regiebank-cid', cid); }
