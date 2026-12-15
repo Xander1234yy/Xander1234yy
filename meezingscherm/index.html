@@ -138,6 +138,13 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
    <h2>Setlist</h2>
    <ol id="list"></ol>
    <div class="row"><button id="add">+ Nummer toevoegen</button><button id="prog">Concept programma 23-01-2027 laden</button></div>
+   <details id="bulkBox">
+    <summary>Alle teksten in één keer plakken</summary>
+    <p class="hint">Plak één document met per nummer de titel op een eigen regel en daaronder de tekst. De titel moet lijken op de titel in de setlist; je mag er ook <code>#</code> voor zetten. Regels met <code>*</code> worden refrein.</p>
+    <textarea id="bulk" style="min-height:180px" placeholder="# Pottentaote&#10;eerste regel&#10;* refreinregel&#10;&#10;# Mie Limburgs Land&#10;..."></textarea>
+    <div class="row" style="margin-top:8px"><button id="bulkGo">Teksten verdelen over de setlist</button></div>
+    <p class="hint" id="bulkMsg" style="margin:6px 0 0"></p>
+   </details>
    <p class="hint" style="margin:0">Drie voorbeeldnummers met verzonnen teksten staan er al in; vervang ze door jullie eigen nummers.</p>
   </section>
 
@@ -420,6 +427,29 @@ $('prog').onclick=()=>{
  S.songs=PROG.map(([title,artist,d])=>{const [m,x]=d.split(':');return {id:uid(),title,artist,spl:4,len:+m*60+ +x,lyrics:''}});
  sel=S.songs[0].id;save();all();
  toast('Programma geladen: 20 nummers',()=>{S.songs=JSON.parse(prev);sel=psel;save();all()});
+};
+
+const norm=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\(.*?\)/g,' ').replace(/^\s*(#+|=+|\d+[.)])\s*/,'').replace(/[^a-z0-9]+/g,'');
+function findSong(line){
+ const n=norm(line);if(n.length<4)return null;
+ return S.songs.find(s=>norm(s.title)===n)||S.songs.find(s=>{const t=norm(s.title);return t.length>=6&&n.length>=6&&(t.includes(n)||n.includes(t))&&line.trim().length<60})||null;
+}
+$('bulkGo').onclick=()=>{
+ const lines=$('bulk').value.split('\n'),blocks=new Map(),miss=[];let curS=null;
+ lines.forEach((raw,k)=>{
+  const isHead=/^\s*(#|==)/.test(raw),prevBlank=k===0||!lines[k-1].trim();
+  const hit=(isHead||(prevBlank&&raw.trim().length<60))?findSong(raw):null;
+  if(hit){curS=hit;blocks.set(hit,[]);return}
+  if(isHead){miss.push(raw.replace(/^\s*(#+|=+)\s*/,'').trim());curS=null;return}
+  if(curS)blocks.get(curS).push(raw);
+ });
+ if(!blocks.size){$('bulkMsg').textContent='Geen enkele titel herkend. Zet de titels op een eigen regel, eventueel met # ervoor.';return}
+ const prev=JSON.stringify(S.songs);
+ for(const [song,ls] of blocks)song.lyrics=ls.join('\n').replace(/^\s*\n+|\n+\s*$/g,'');
+ save();all();
+ const names=[...blocks.keys()].map(s=>s.title);
+ $('bulkMsg').textContent=`Tekst geplaatst bij ${names.length} nummers: ${names.join(', ')}.`+(miss.length?` Niet gevonden in de setlist: ${miss.join(', ')}.`:'');
+ toast(`Teksten geplaatst bij ${names.length} nummers`,()=>{S.songs=JSON.parse(prev);sel=S.songs[0]?.id;save();all();$('bulkMsg').textContent='Ongedaan gemaakt'});
 };
 
 let undoFn=null,toastTm;
