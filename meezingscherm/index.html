@@ -89,7 +89,10 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
 .hdr i{font-style:normal;opacity:.6}
 .ly{display:grid;align-content:center;gap:3cqh;padding:0 5cqw;text-align:center}
 .cur{margin:0;font:900 min(6.6cqw,13cqh)/1.12 Nunito,sans-serif}
-.cur span{display:inline-block;background:linear-gradient(90deg,var(--hi,#ffd400) var(--p,0%),#fff var(--p,0%));-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+.cur span{display:inline-block}
+.cur i{font-style:normal;color:#fff;transition:color .12s,transform .12s;display:inline-block}
+.cur i.on{color:var(--hi,#ffd400)}
+.cur i.now{transform:scale(1.06)}
 .cur.ref{--hi:#4ee08a}
 .nx.ref{color:#4ee08aa6}
 .rf{justify-self:center;background:var(--g);color:#fff;font:900 max(2cqw,11px)/1 Nunito,sans-serif;padding:1.2cqh 2.4cqw;border-radius:99px}
@@ -335,7 +338,7 @@ function paint(scr,v,P,extra){
   key=L.some(l=>l.x)?'s'+g.i+'.'+v.i:'q';
   if(!L.some(l=>l.x))html=quiet(lg);
   else html=`<div class="hdr"><div>${lg}<b>${esc(g.s.title||'')}</b>${g.s.artist?`<span>${esc(g.s.artist)}</span>`:''}</div><i>${g.i+1} / ${P.n}</i></div>
-<div class="ly"><div class="rf${c&&c.ref&&c.x?'':' off'}">Refrein, iedereen mee!</div><p class="cur${c&&c.ref?' ref':''}"><span>${c&&c.x?esc(c.x):'♪'}</span></p><p class="nx${nx&&nx.ref?' ref':''}">${nx&&nx.x?esc(nx.x):''}</p></div><div class="pb"><b></b></div>`;
+<div class="ly"><div class="rf${c&&c.ref&&c.x?'':' off'}">Refrein, iedereen mee!</div><p class="cur${c&&c.ref?' ref':''}"><span>${c&&c.x?c.x.split(/\s+/).filter(Boolean).map(w=>`<i>${esc(w)}</i>`).join(' '):'♪'}</span></p><p class="nx${nx&&nx.ref?' ref':''}">${nx&&nx.x?esc(nx.x):''}</p></div><div class="pb"><b></b></div>`;
  }else{
   key='e';html=`<div class="mid">${lg}<h2>Bedankt voor het meezingen!</h2><small>Tot volgend jaar</small></div>`;
  }
@@ -345,7 +348,13 @@ function paint(scr,v,P,extra){
  if(v.k==='song'){
   const g=v.g,c=g.L[v.i],nx=g.L[v.i+1];
   let p=0;if(c){const end=nx?nx.t:g.end-g.ss;p=Math.min(1,(v.st-c.t)/Math.max(.3,(end-c.t)*.85))}
-  scr.style.setProperty('--p',(p*100).toFixed(1)+'%');
+  if(c&&c.x){
+   const W=inn.querySelectorAll('.cur i'),wt=[...W].map(e=>Math.max(1,(e.textContent.match(/[aeiouyäöüéèëàáóòâêîôû]+/gi)||[]).length));
+   const tot=wt.reduce((a,b)=>a+b,0);let n=0,acc=0;
+   if(p>0)for(const x of wt){if(acc/tot<=p+1e-9)n++;else break;acc+=x}
+   if(v.sung&&v.sung.i===v.i)n=Math.max(n,v.sung.k+1);
+   if(scr._n!==key+n){scr._n=key+n;W.forEach((e,k)=>{e.classList.toggle('on',k<n);e.classList.toggle('now',k===n-1)})}
+  }
   scr.style.setProperty('--w',(Math.min(1,v.st/(g.end-g.ss))*100).toFixed(2)+'%');
  }
 }
@@ -833,7 +842,7 @@ function meter(){
 
 /* ---------- meelezen met de zang ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const sr={r:null,on:false,lang:'',fin:'',tw:[],ts:[],cut:0,at:0,dead:'',jumps:0,heardTxt:''};
+const sr={word:null,r:null,on:false,lang:'',fin:'',tw:[],ts:[],cut:0,at:0,dead:'',jumps:0,heardTxt:''};
 const nw=t=>String(t).toLowerCase().replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);
 function langOf(s){
  if(s.lang)return s.lang;
@@ -874,7 +883,16 @@ function txtHear(f,it){
  let tw=nw(sr.fin+' '+it),k=0;while(k<tw.length&&k<sr.tw.length&&tw[k]===sr.tw[k])k++;
  let ts=sr.ts.slice(0,k).concat(tw.slice(k).map(()=>now));
  if(tw.length>60){const d=tw.length-30;tw=tw.slice(d);ts=ts.slice(d);sr.fin=nw(sr.fin).slice(d).join(' ')}
- sr.tw=tw;sr.ts=ts;sr.heardTxt=tw.slice(-8).join(' ');txtMatch();
+ sr.tw=tw;sr.ts=ts;sr.heardTxt=tw.slice(-8).join(' ');txtMatch();txtWord();
+}
+function txtWord(){
+ if(!pl||pl.ph!=='song')return;const s=S.songs[pl.i];if(!s)return;
+ const L=parse(s).L;let cur=-1;for(let j=0;j<L.length;j++)if(L[j].t<=pl.st)cur=j;if(cur<0||!L[cur].x)return;
+ const now=performance.now(),age=(pl.st-L[cur].t)/(pl.rate||1)*1000;
+ const heard=sr.tw.filter((w,k)=>sr.ts[k]>Math.max(now-age-500,sr.cut-500,now-4000));
+ const words=L[cur].x.split(/\s+/).filter(Boolean);let k=sr.word&&sr.word.song===pl.i&&sr.word.i===cur?sr.word.k:-1;
+ for(let q=k+1;q<words.length&&q<=k+3;q++){const w=nw(words[q])[0];if(w&&w.length>=3&&heard.some(h=>near(w,h)))k=q}
+ sr.word={song:pl.i,i:cur,k};
 }
 function txtMatch(){
  if(!pl||!live)return;
@@ -943,7 +961,7 @@ function plView(){
  if(pl.ph==='end'||!g)return {k:'end'};
  if(pl.ph==='gap')return {k:'gap',g,left:listening()?null:gapLen(pl.i)-pl.gt};
  let i=-1;for(let j=0;j<g.L.length;j++)if(g.L[j].t<=pl.st)i=j;
- return {k:'song',g,st:pl.st,i};
+ return {k:'song',g,st:pl.st,i,sung:sr.word&&sr.word.song===pl.i?sr.word:null};
 }
 function persist(){S.live={...pl,wall:Date.now()};save()}
 
