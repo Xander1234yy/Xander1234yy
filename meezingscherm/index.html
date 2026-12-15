@@ -67,6 +67,8 @@ header a{color:#fff;font-weight:800;display:inline-block;margin-top:10px}
 .meter i{position:absolute;top:0;bottom:0;width:3px;background:var(--r)}
 input[type=range]{padding:0;border:0;background:none;accent-color:var(--r)}
 #earBox{display:grid;gap:12px}
+.mid.q .nt{font-size:min(22cqw,34cqh);line-height:1;opacity:.35}
+.mid.q small{opacity:.6}
 details summary{cursor:pointer;font-weight:800}
 code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overflow-wrap:anywhere}
 
@@ -167,11 +169,14 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
    <label class="chk"><input type="checkbox" id="sLoop"> Na het laatste nummer opnieuw beginnen</label>
    <label class="chk"><input type="checkbox" id="sEar"> Luister naar de band via de microfoon</label>
    <div id="earBox">
-    <p class="hint" style="margin:0">De tekst gaat mee met het tempo van de band, en tussen de nummers wacht het scherm tot de band weer inzet. Werkt via de Vercel-link; in het Claude-voorbeeld blokkeert de browser de microfoon.</p>
+    <p class="hint" style="margin:0">De tekst gaat mee met het tempo van de band, tussen de nummers wacht het scherm tot de band weer inzet, en nummers zonder tekst krijgen een rustig scherm. Werkt via de Vercel-link; in het Claude-voorbeeld blokkeert de browser de microfoon.</p>
     <div class="row"><button id="earTest">Microfoon aanzetten</button><span class="hint" id="earMsg"></span></div>
     <div class="meter" aria-hidden="true"><b id="mLvl"></b><i id="mThr"></i></div>
     <div class="hint" id="mTxt">Microfoon staat uit</div>
     <label>Gevoeligheid <small>de band moet boven de rode streep uitkomen, het geroezemoes van de zaal eronder</small><input type="range" id="sSens" min="-70" max="-10" step="1"></label>
+    <label class="chk"><input type="checkbox" id="sTxt"> Ook meelezen met de zang</label>
+    <p class="hint" style="margin:0">Spraakherkenning: springt naar de regel die gezongen wordt. Alleen in Google Chrome, met internet.</p>
+    <div class="hint" id="txtSt"></div>
     <label>Maximaal wachten op de band <small>seconden; daarna begint het volgende nummer toch</small><input type="number" id="sMax" min="10" step="5" inputmode="numeric"></label>
    </div>
    <div class="sum" id="sum"></div>
@@ -210,10 +215,11 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
   <div class="row">
    <label style="width:200px">Seconden per regel <small>zonder tijdcode</small><input type="number" id="fSpl" min="1" step="0.5" inputmode="decimal"></label>
    <label style="width:200px">Duur <small>min:sec, als er (nog) geen tekst is</small><input id="fLen" placeholder="3:30" inputmode="numeric" autocomplete="off"></label>
-   <label style="width:200px">Tempo <small>BPM, wordt gemeten bij opnemen</small><input type="number" id="fBpm" min="40" max="240" step="1" inputmode="numeric"></label>
+   <label style="width:200px">Taal van de zang <small>voor het meelezen</small><select id="fLang"><option value="">Automatisch</option><option value="nl-NL">Nederlands / Limburgs</option><option value="de-DE">Duits</option><option value="en-US">Engels</option></select></label>
+   <label style="width:200px">Tempo <small id="bpmHint">BPM, wordt gemeten bij opnemen</small><input type="number" id="fBpm" min="40" max="240" step="1" inputmode="numeric"></label>
    <div style="display:grid;gap:4px;flex:1 1 260px">
     <button id="tapOpen" style="justify-self:start">Timing opnemen tijdens repetitie</button>
-    <span class="hint">Speel het nummer, tik bij elke nieuwe regel. De tijdcodes en (met de microfoon aan) het tempo worden daarna automatisch ingevuld.</span>
+    <span class="hint">Speel het nummer, tik bij elke nieuwe regel. De tijdcodes en (met de microfoon aan) het tempo per regel worden daarna automatisch ingevuld, zodat ook tempowissels in een medley meegaan.</span>
    </div>
   </div>
  </section>
@@ -244,7 +250,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
 
-const demo={intro:10,gap:15,mode:'time',at:'20:11',loop:false,ear:false,sens:-45,maxw:120,songs:[
+const demo={intro:10,gap:15,mode:'time',at:'20:11',loop:false,ear:true,txt:true,sens:-45,maxw:120,songs:[
  {id:'a1',title:'Hou me vast',artist:'De Toeters',spl:4,bpm:126,lyrics:
 `[00:00.0]
 [00:04.0] Het is weer elf-elf, de stad loopt uit
@@ -275,7 +281,7 @@ Niemand zingt zo vals als wij`}
 let S=null;
 try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 if(!S||!Array.isArray(S.songs))S=JSON.parse(JSON.stringify(demo));
-for(const k of ['ear','sens','maxw'])if(S[k]==null)S[k]=demo[k];
+for(const k of ['ear','txt','sens','maxw'])if(S[k]==null)S[k]=demo[k];
 let sel=S.songs[0]?.id;
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 
@@ -312,6 +318,8 @@ function at(P,e){
 }
 
 /* ---------- tekenen ---------- */
+const hasTxt=s=>parse(s).L.some(l=>l.x);
+const quiet=lg=>`<div class="mid q">${lg||'<div class="nt">♪</div>'}<small>Carnavalsconcert</small></div>`;
 function paint(scr,v,P,extra){
  const inn=scr.firstElementChild;let key,html;
  const lg=S.logo?`<img class="lg" src="${esc(S.logo)}" alt="">`:'',lk=S.logo?S.logo.length:0;
@@ -320,11 +328,12 @@ function paint(scr,v,P,extra){
   html=`<div class="mid">${lg}<small>Meezingen bij het carnavalsconcert</small><h2>We beginnen om ${esc(v.at)}</h2><div class="cd">${v.left<3600?mmss(v.left):esc(clock(new Date()))}</div><em>${v.left<3600?'nog even geduld':'het is nu'}</em></div>`;
  }else if(v.k==='gap'){
   const s=v.g.s,lis=v.left==null;key='g'+v.g.i+(lis?'L':Math.ceil(v.left));
+  if(!hasTxt(s)){key='q';html=quiet(lg)}else
   html=`<div class="mid">${lg}<small>${v.g.i?'Volgende nummer':'We beginnen met'}</small><h2>${esc(s.title||'Zonder titel')}</h2>${s.artist?`<em>${esc(s.artist)}</em>`:''}${lis?'<div class="cd" style="font-size:min(5cqw,9cqh)">Zodra de band inzet</div>':`<div class="cd">${Math.ceil(v.left)}</div>`}</div>`;
  }else if(v.k==='song'){
   const g=v.g,L=g.L,c=L[v.i],nx=L[v.i+1];
-  key='s'+g.i+'.'+v.i;
-  if(!L.length)html=`<div class="mid">${lg}<small>Nu</small><h2>${esc(g.s.title||'Zonder titel')}</h2>${g.s.artist?`<em>${esc(g.s.artist)}</em>`:''}</div><div class="pb" style="grid-row:3"><b></b></div>`;
+  key=L.some(l=>l.x)?'s'+g.i+'.'+v.i:'q';
+  if(!L.some(l=>l.x))html=quiet(lg);
   else html=`<div class="hdr"><div>${lg}<b>${esc(g.s.title||'')}</b>${g.s.artist?`<span>${esc(g.s.artist)}</span>`:''}</div><i>${g.i+1} / ${P.n}</i></div>
 <div class="ly"><div class="rf${c&&c.ref&&c.x?'':' off'}">Refrein, iedereen mee!</div><p class="cur${c&&c.ref?' ref':''}"><span>${c&&c.x?esc(c.x):'♪'}</span></p><p class="nx${nx&&nx.ref?' ref':''}">${nx&&nx.x?esc(nx.x):''}</p></div><div class="pb"><b></b></div>`;
  }else{
@@ -357,12 +366,12 @@ function drawList(){
 }
 function fillEd(){
  const s=cur();const on=!!s;
- for(const id of ['fTitle','fArt','fLy','fSpl','fBpm','fLen','tapOpen'])$(id).disabled=!on;
+ for(const id of ['fTitle','fArt','fLy','fSpl','fBpm','fLen','fLang','tapOpen'])$(id).disabled=!on;
  $('edTitle').textContent=on?(s.title||'Zonder titel'):'Voeg een nummer toe';
- $('fTitle').value=on?s.title:'';$('fArt').value=on?s.artist:'';$('fLy').value=on?s.lyrics:'';$('fSpl').value=on?s.spl:'';$('fBpm').value=on&&s.bpm?s.bpm:'';$('fLen').value=on&&s.len?mmss(s.len):'';
+ $('fTitle').value=on?s.title:'';$('fArt').value=on?s.artist:'';$('fLy').value=on?s.lyrics:'';$('fSpl').value=on?s.spl:'';$('fBpm').value=on&&s.bpm?s.bpm:'';$('bpmHint').textContent=on&&s.tmap?.length?`tempo per regel opgenomen (${Math.min(...s.tmap.map(x=>x[1]))}–${Math.max(...s.tmap.map(x=>x[1]))} BPM)`:'BPM, wordt gemeten bij opnemen';$('fLen').value=on&&s.len?mmss(s.len):'';$('fLang').value=on&&s.lang||'';
  pv0=performance.now();
 }
-function fillShow(){$('sMode').value=S.mode;$('sAt').value=S.at;$('sIntro').value=S.intro;$('sGap').value=S.gap;$('sLoop').checked=!!S.loop;$('sEar').checked=!!S.ear;$('sSens').value=S.sens;$('sMax').value=S.maxw;$('earBox').hidden=!S.ear;meter();$('atWrap').hidden=S.mode!=='time'}
+function fillShow(){$('sMode').value=S.mode;$('sAt').value=S.at;$('sIntro').value=S.intro;$('sGap').value=S.gap;$('sLoop').checked=!!S.loop;$('sEar').checked=!!S.ear;$('sTxt').checked=!!S.txt;$('sSens').value=S.sens;$('sMax').value=S.maxw;$('earBox').hidden=!S.ear;meter();$('atWrap').hidden=S.mode!=='time'}
 function all(){drawList();fillEd();fillShow();rebuild();drawLogo()}
 
 $('list').addEventListener('click',e=>{
@@ -377,9 +386,11 @@ $('list').addEventListener('click',e=>{
 $('add').onclick=()=>{const s={id:uid(),title:'Nieuw nummer',artist:'',spl:4,lyrics:''};S.songs.push(s);sel=s.id;save();all();$('fTitle').select()};
 const bind=(id,k,num)=>$(id).addEventListener('input',e=>{const s=cur();if(!s)return;s[k]=num?+e.target.value:e.target.value;save();if(k==='title')$('edTitle').textContent=s.title||'Zonder titel';drawList();rebuild()});
 bind('fTitle','title');bind('fArt','artist');bind('fLy','lyrics');bind('fSpl','spl',1);bind('fBpm','bpm',1);
+$('fLang').addEventListener('change',e=>{const s=cur();if(!s)return;if(e.target.value)s.lang=e.target.value;else delete s.lang;save()});
+$('fBpm').addEventListener('change',()=>{const s=cur();if(s&&s.tmap){delete s.tmap;save();fillEd()}});
 $('fLen').addEventListener('change',e=>{const s=cur();if(!s)return;const m=e.target.value.trim().match(/^(\d+)(?:[:.,](\d{1,2}))?$/);s.len=m?(m[2]!=null?+m[1]*60+ +m[2]:+m[1]*60):0;e.target.value=s.len?mmss(s.len):'';save();drawList();rebuild()});
 const bindS=(id,k,f)=>$(id).addEventListener('input',e=>{S[k]=f(e.target);save();fillShow();rebuild()});
-bindS('sMode','mode',t=>t.value);bindS('sAt','at',t=>t.value);bindS('sIntro','intro',t=>Math.max(0,+t.value||0));bindS('sGap','gap',t=>Math.max(0,+t.value||0));bindS('sLoop','loop',t=>t.checked);bindS('sEar','ear',t=>t.checked);bindS('sSens','sens',t=>+t.value);bindS('sMax','maxw',t=>Math.max(10,+t.value||120));
+bindS('sMode','mode',t=>t.value);bindS('sAt','at',t=>t.value);bindS('sIntro','intro',t=>Math.max(0,+t.value||0));bindS('sGap','gap',t=>Math.max(0,+t.value||0));bindS('sLoop','loop',t=>t.checked);bindS('sEar','ear',t=>t.checked);bindS('sTxt','txt',t=>t.checked);bindS('sSens','sens',t=>+t.value);bindS('sMax','maxw',t=>Math.max(10,+t.value||120));
 $('sEar').addEventListener('change',e=>{if(e.target.checked)earStart()});
 $('earTest').onclick=()=>earStart();
 
@@ -488,6 +499,7 @@ function tempo(x,fs,exp){
  }
  const a=A[bl-1]??A[bl],c=A[bl+1]??A[bl],d=a-2*A[bl]+c,off=d<0?.5*(a-c)/d:0;
  let bpm=60*fs/(bl+off);
+ if(!exp){while(bpm<85)bpm*=2;while(bpm>175)bpm/=2}
  if(exp){let bb=bpm;for(const f of [.5,2,2/3,1.5])if(Math.abs(Math.log2(bpm*f/exp))<Math.abs(Math.log2(bb/exp)))bb=bpm*f;bpm=bb}
  return {bpm,conf:Math.max(0,Math.min(1,A[bl]))};
 }
@@ -523,7 +535,12 @@ async function earStart(){
   return false;
  }
 }
-function expected(){if(!pl)return 0;const ref=+S.songs[pl.i]?.bpm||0;return pl.ph==='song'?ref*(pl.rate||1):ref}
+function refAt(s,st){
+ if(!s)return 0;const m=s.tmap;
+ if(Array.isArray(m)&&m.length){let b=m[0][1];for(const [t,v] of m){if(t<=st)b=v;else break}return b}
+ return +s.bpm||0;
+}
+function expected(){if(!pl)return 0;const s=S.songs[pl.i];return pl.ph==='song'?refAt(s,pl.st)*(pl.rate||1):refAt(s,0)}
 function analyse(){
  if(!ear.run)return;
  const now=performance.now(),N=Math.min(ear.n,Math.round(ear.fs*6),ear.ring.length);
@@ -536,10 +553,10 @@ function analyse(){
  ear.mus=mus;
  if(pl&&pl.ph==='song'&&listening()&&mus){
   pl.heard=true;
-  const ref=+S.songs[pl.i]?.bpm;
+  const ref=refAt(S.songs[pl.i],pl.st);
   if(ref){const tg=Math.min(1.25,Math.max(.8,r.bpm/ref));pl.rate+=(tg-pl.rate)*.25}
  }
- if(T&&T.t0!=null&&mus&&r.bpm)T.bpms.push(r.bpm);
+ if(T&&T.t0!=null&&mus&&r.bpm){T.bpms.push(r.bpm);T.raw.push([(now-T.t0)/1000,r.bpm])}
  meter();
 }
 setInterval(analyse,250);
@@ -551,6 +568,70 @@ function meter(){
  const t=!ear.run?'Microfoon staat uit':ear.ctx.state!=='running'?'Microfoon gepauzeerd door de browser: klik ergens op de pagina':ear.mus?`Muziek gehoord · tempo ${Math.round(ear.bpm)} BPM`:'Geen muziek met een duidelijke beat';
  $('mTxt').textContent=t;
  $('earSt').textContent=S.ear?'Microfoon: '+t.charAt(0).toLowerCase()+t.slice(1):'';
+}
+
+/* ---------- meelezen met de zang ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const sr={r:null,on:false,lang:'',fin:'',tw:[],ts:[],cut:0,at:0,dead:'',jumps:0,heardTxt:''};
+const nw=t=>String(t).toLowerCase().replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);
+function langOf(s){
+ if(s.lang)return s.lang;
+ const w=nw(parse(s).L.map(l=>l.x).join(' '));let de=0,nl=0;
+ const D=new Set('und nicht ist mein dein sie wir auch noch nur wenn wie mir dir uns euch der das ein eine sind kein liebe herz zeit heute immer wieder schon'.split(' '));
+ const N=new Set('en het een niet is mijn mie dien zien vaan vanne van de oet zjus get neet waal good zoe dat wat veer geer'.split(' '));
+ for(const x of w){if(D.has(x))de++;if(N.has(x))nl++}
+ return de>nl*1.3&&de>=3?'de-DE':'nl-NL';
+}
+const near=(a,b)=>{if(a===b)return true;if(a.length<4||b.length<4)return false;if(a.slice(0,4)===b.slice(0,4)&&Math.abs(a.length-b.length)<=2)return true;
+ if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return d+(a.length-i)+(b.length-j)<=1};
+function lineScore(line,heard){
+ const w=[...new Set(nw(line).filter(x=>x.length>=3))];if(w.length<2)return [0,-1];
+ let k=0,pos=-1;for(const x of w){let q=-1;for(let n=heard.length-1;n>=0;n--)if(near(x,heard[n])){q=n;break}if(q>=0){k++;pos=Math.max(pos,q)}}
+ return [k>=2?k/Math.min(w.length,4):0,pos];
+}
+function txtWanted(){
+ if(!SR||!S.txt||!live||!pl||!listening()||pl.paused||sr.dead)return '';
+ if(pl.ph!=='song'&&pl.ph!=='gap')return '';
+ const s=S.songs[pl.i];return s&&hasTxt(s)?langOf(s):'';
+}
+function txtTick(){
+ const want=txtWanted(),now=performance.now();
+ if(sr.on&&sr.lang!==want){try{sr.r.abort()}catch(e){}sr.on=false}
+ if(!sr.on&&want&&now-sr.at>800){
+  sr.at=now;sr.lang=want;sr.fin='';
+  const r=new SR();r.lang=want;r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
+  r.onresult=e=>{let f='',it='';for(let k=e.resultIndex;k<e.results.length;k++){const x=e.results[k][0].transcript;if(e.results[k].isFinal)f+=' '+x;else it+=' '+x}txtHear(f,it)};
+  r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')sr.dead='De browser staat spraakherkenning niet toe';else if(e.error==='network')sr.net=now};
+  r.onend=()=>{if(sr.r===r)sr.on=false};
+  sr.r=r;sr.on=true;try{r.start()}catch(e){sr.on=false}
+ }
+ const t=!SR?'Meelezen werkt alleen in Google Chrome':!S.txt?'':sr.dead?sr.dead:sr.net&&now-sr.net<10000?'Meelezen: geen verbinding met de spraakherkenning (internet nodig)':sr.on?`Meelezen aan (${sr.lang==='de-DE'?'Duits':sr.lang==='en-US'?'Engels':'Nederlands'})${sr.heardTxt?' · gehoord: “'+sr.heardTxt.split(' ').slice(-6).join(' ')+'”':''}${sr.jumps?' · '+sr.jumps+'× bijgestuurd':''}`:'Meelezen wacht op een nummer met tekst';
+ if($('txtSt').textContent!==t)$('txtSt').textContent=t;
+}
+function txtHear(f,it){
+ const now=performance.now();sr.fin+=' '+f;
+ let tw=nw(sr.fin+' '+it),k=0;while(k<tw.length&&k<sr.tw.length&&tw[k]===sr.tw[k])k++;
+ let ts=sr.ts.slice(0,k).concat(tw.slice(k).map(()=>now));
+ if(tw.length>60){const d=tw.length-30;tw=tw.slice(d);ts=ts.slice(d);sr.fin=nw(sr.fin).slice(d).join(' ')}
+ sr.tw=tw;sr.ts=ts;sr.heardTxt=tw.slice(-8).join(' ');txtMatch();
+}
+function txtMatch(){
+ if(!pl||!live)return;
+ const now=performance.now(),since=t=>sr.tw.filter((w,k)=>sr.ts[k]>Math.max(t,sr.cut));
+ const heard=since(now-5000);if(heard.length<2)return;
+ const s=S.songs[pl.i];if(!s)return;
+ const L=parse(s).L,idx=[];for(let j=0;j<L.length;j++)if(L[j].x)idx.push(j);
+ let cur=-1;if(pl.ph==='song')for(let j=0;j<L.length;j++)if(L[j].t<=pl.st)cur=j;
+ const lo=pl.ph==='gap'?0:cur-1,hi=pl.ph==='gap'?3:cur+4;
+ let best=-1,bp=-1e9;
+ const back=cur>=0&&pl.ph==='song'?since(now-(pl.st-L[cur].t)/(pl.rate||1)*1000+1500):[];
+ for(const j of idx){if(j<lo||j>hi)continue;const H=j<cur?back:heard,[sc,ps]=lineScore(L[j].x,H),pos=ps-H.length;if(sc<.6)continue;if(pos>bp||(pos===bp&&Math.abs(j-cur)<Math.abs(best-cur))){bp=pos;best=j}}
+ if(best<0||best===cur)return;
+ if(pl.ph==='gap'){toSong(pl.i,L[best].t+.8);pl.heard=true}
+ else if(best>cur)pl.st=Math.max(pl.st,L[best].t+.8);
+ else if(best===cur-1&&pl.st-L[cur].t<4)pl.st=L[best].t+(L[cur].t-L[best].t)*.6;
+ else return;
+ sr.jumps++;sr.cut=now;persist();
 }
 
 /* ---------- speler ---------- */
@@ -648,10 +729,15 @@ function stageKey(k){
 
 /* ---------- tikmodus ---------- */
 let T=null;
+function tmapOf(st,raw){
+ const m=[];
+ for(const t of st){const v=raw.filter(x=>x[0]>=t-1&&x[0]<=t+5).map(x=>x[1]);if(v.length<4)continue;const b=Math.round(median(v));if(!m.length||Math.abs(m[m.length-1][1]-b)>=3)m.push([Math.round(t*10)/10,b])}
+ return m;
+}
 const median=a=>{const b=[...a].sort((x,y)=>x-y);return b.length?b[b.length>>1]:0};
 function openTap(){
  const s=cur();if(!s)return;
- T={lines:parse(s).L.filter(l=>l.x).map(l=>(l.ref?'* ':'')+l.x),st:[],t0:null,bpms:[]};
+ T={lines:parse(s).L.filter(l=>l.x).map(l=>(l.ref?'* ':'')+l.x),st:[],t0:null,bpms:[],raw:[]};
  $('tapT').textContent='Timing opnemen: '+(s.title||'Zonder titel');$('tap').hidden=false;drawTap();$('tapZone').focus();
  if(S.ear)earStart();
 }
@@ -667,17 +753,18 @@ function drawTap(){
  $('tapZone').innerHTML=`<div class="st">${esc(st)}</div><div class="now">${esc(now)}</div><div class="nxt">${esc(nxt)}</div>`;
  $('tapSave').disabled=!(n&&k>=n);
 }
-function tapHit(){if(!T||!T.lines.length)return;const t=performance.now();if(T.t0==null){T.t0=t;T.bpms=[]}else if(T.st.length<=T.lines.length)T.st.push((t-T.t0)/1000);drawTap()}
+function tapHit(){if(!T||!T.lines.length)return;const t=performance.now();if(T.t0==null){T.t0=t;T.bpms=[];T.raw=[]}else if(T.st.length<=T.lines.length){const sec=(t-T.t0)/1000;T.st.push(sec);}drawTap()}
 $('tapZone').addEventListener('pointerdown',e=>{e.preventDefault();tapHit()});
 $('tapUndo').onclick=()=>{if(T.st.length)T.st.pop();else T.t0=null;drawTap()};
-$('tapReset').onclick=()=>{T.st=[];T.t0=null;T.bpms=[];drawTap()};
+$('tapReset').onclick=()=>{T.st=[];T.t0=null;T.bpms=[];T.raw=[];drawTap()};
 $('tapClose').onclick=()=>{T=null;$('tap').hidden=true};
 $('tapSave').onclick=()=>{
- const s=cur(),old=s.lyrics,oldB=s.bpm;
+ const s=cur(),old=s.lyrics,oldB=s.bpm,oldM=s.tmap;
  s.lyrics=T.lines.map((x,i)=>`[${lrcT(T.st[i])}] ${x}`).join('\n')+(T.st.length>T.lines.length?`\n[${lrcT(T.st[T.lines.length])}]`:'');
  if(T.bpms.length>=4)s.bpm=Math.round(median(T.bpms));
+ const m=tmapOf(T.st,T.raw);if(m.length>=2)s.tmap=m;else if(m.length)delete s.tmap;
  save();T=null;$('tap').hidden=true;fillEd();drawList();rebuild();
- toast('Tijdcodes opgeslagen'+(s.bpm!==oldB?` · tempo ${s.bpm} BPM`:''),()=>{s.lyrics=old;s.bpm=oldB;save();fillEd();drawList();rebuild()});
+ toast('Tijdcodes opgeslagen'+(s.tmap&&s.tmap!==oldM?' · tempo per regel onthouden':s.bpm!==oldB?` · tempo ${s.bpm} BPM`:''),()=>{s.lyrics=old;s.bpm=oldB;if(oldM)s.tmap=oldM;else delete s.tmap;save();fillEd();drawList();rebuild()});
 };
 $('tapOpen').onclick=openTap;
 setInterval(()=>{if(T&&T.t0!=null&&T.st.length<T.lines.length)drawTap()},200);
@@ -698,7 +785,7 @@ function frame(){
  else paint($('pv'),{k:'end'},{n:0});
  if(live&&pl){
   const now=performance.now(),dt=Math.min(86400,(now-lastF)/1000);lastF=now;
-  step(dt,listening());
+  step(dt,listening());txtTick();
   paint($('sc'),plView(),full,pl.paused?'Gepauzeerd':'');
   if(now-lastSave>1000){lastSave=now;persist()}
  }
