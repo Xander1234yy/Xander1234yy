@@ -432,10 +432,12 @@ const PROG=[
  ['Griechischer Wein','zang van Noëlle Hendrix en dirigent','4:10'],
  ['DJ Ötzi Medley','zang van Noëlle Hendrix en koor','6:00'],
  ['Played Alive','met drumband','3:30'],
- ['Duitse Medley (Sevenum)','zang van Noëlle Hendrix en koor','5:00']];
+ ['Duitse Medley (Sevenum)','zang van Noëlle Hendrix en koor','8:08',{lang:'de-DE',bpm:128,tmap:[[0,128],[145,116],[234,128],[324,142]]}]];
+/* tempo's en lengte uit de partituur; ook voor een eerder geladen programma */
+for(const s of S.songs){const p=PROG.find(x=>x[3]&&x[0]===s.title);if(p&&!s.tmap){Object.assign(s,JSON.parse(JSON.stringify(p[3])));const [m,x]=p[2].split(':');if(!s.len||s.len===300)s.len=+m*60+ +x;save()}}
 $('prog').onclick=()=>{
  const prev=JSON.stringify(S.songs),psel=sel;
- S.songs=PROG.map(([title,artist,d])=>{const [m,x]=d.split(':');return {id:uid(),title,artist,spl:4,len:+m*60+ +x,lyrics:''}});
+ S.songs=PROG.map(([title,artist,d,ex])=>{const [m,x]=d.split(':');return {id:uid(),title,artist,spl:4,len:+m*60+ +x,lyrics:'',...JSON.parse(JSON.stringify(ex||{}))}});
  sel=S.songs[0].id;save();all();
  toast('Programma geladen: 20 nummers',()=>{S.songs=JSON.parse(prev);sel=psel;save();all()});
 };
