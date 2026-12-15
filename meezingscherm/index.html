@@ -60,7 +60,10 @@ ol li .t small{color:var(--mut);font-weight:600}
 .toast button{background:var(--y);color:#1d1210;border:0}
 .filebtn{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:12px;background:var(--bg);border:2px solid var(--line);font-weight:800;font-size:16px;cursor:pointer}
 .filebtn:hover{border-color:var(--r)}.filebtn:focus-within{outline:3px solid var(--y);outline-offset:2px}
-#logoPv{max-width:200px;max-height:120px;object-fit:contain;background:#140a0c;border-radius:12px;padding:10px}
+#spList img{width:110px;height:70px;object-fit:contain;background:#fff;border-radius:10px;padding:6px}
+#spList figure{margin:0;display:grid;gap:4px;justify-items:center}
+#spList button{min-height:32px;padding:2px 10px;font-size:14px}
+#logoPv{max-width:200px;max-height:120px;object-fit:contain;background:#0b1d4a;border-radius:12px;padding:10px}
 header a{color:#fff;font-weight:800;display:inline-block;margin-top:10px}
 .meter{height:16px;background:var(--bg);border:2px solid var(--line);border-radius:99px;position:relative;overflow:hidden}
 .meter b{display:block;height:100%;width:0;background:var(--mut);transition:width .1s}
@@ -73,15 +76,17 @@ details summary{cursor:pointer;font-weight:800}
 code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overflow-wrap:anywhere}
 
 /* scherm */
-.scr{container-type:size;aspect-ratio:16/9;width:100%;background:#140a0c;color:#fff}
+.scr{container-type:size;aspect-ratio:16/9;width:100%;background:radial-gradient(ellipse at 50% 115%,#1b3f8f 0,#0b1d4a 45%,#050d26 100%);color:#fff;position:relative;overflow:hidden}
+.sn{position:absolute;inset:0;width:100%;height:100%;display:block}
 #stage .scr{position:fixed;inset:0;aspect-ratio:auto;height:100%;z-index:20}
 .in{position:absolute;inset:0;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden;
- background:
-  radial-gradient(circle,#ffd400 0 .35cqw,transparent .4cqw) 0 0/13cqw 17cqh,
-  radial-gradient(circle,#c8102e 0 .3cqw,transparent .35cqw) 6cqw 9cqh/17cqw 21cqh,
-  radial-gradient(circle,#00984a 0 .3cqw,transparent .35cqw) 3cqw 4cqh/11cqw 26cqh,
-  radial-gradient(ellipse at 50% 120%,#5a0d18 0,#140a0c 65%);}
-.in::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 70% 60% at 50% 50%,#140a0cf2 30%,#140a0c00 100%)}
+ z-index:1}
+.in::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 62% 48% at 50% 50%,#071434c4 25%,#07143400 100%)}
+.in:has(.sp) .mid{padding-bottom:20cqh}
+.sp{position:absolute;left:0;right:0;bottom:4cqh;display:grid;justify-items:center;gap:1cqh}
+.sp small{font-size:max(1.5cqw,10px);opacity:.65;font-weight:800}
+.sp img{max-height:12cqh;max-width:30cqw;object-fit:contain;background:#fff;border-radius:1.2cqw;padding:1cqh 1.4cqw}
+.mid .big{max-height:38cqh;max-width:56cqw;object-fit:contain;justify-self:center;background:#fff;border-radius:2cqw;padding:2.5cqh 3cqw}
 .in>*{position:relative}
 .hdr{display:flex;justify-content:space-between;gap:2cqw;padding:3cqh 4cqw;font-size:max(2.2cqw,11px);line-height:1.2}
 .hdr b{font-family:"Lilita One";font-weight:400;color:var(--y)}
@@ -193,6 +198,13 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
   </section>
 
   <section class="box">
+   <h2>Sponsors</h2>
+   <p class="hint" style="margin:0">De logo's wisselen elkaar af: groot bij nummers zonder tekst, en klein onderaan op het wachtscherm, tussen de nummers en aan het eind. Niet tijdens het zingen.</p>
+   <div class="row" id="spList"></div>
+   <div class="row"><label class="filebtn">Logo's toevoegen<input type="file" id="spIn" accept="image/*" multiple hidden></label><span class="hint" id="spMsg"></span></div>
+  </section>
+
+  <section class="box">
    <details>
     <summary>Back-up en overzetten</summary>
     <p class="hint">Alles wordt in deze browser bewaard. Om het naar de showlaptop te krijgen: kopieer hier, plak op de andere computer en klik op laden.</p>
@@ -204,7 +216,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
  </div>
 
  <section class="ed">
-  <div class="pv"><span class="tag">Voorbeeld van het scherm</span><div class="scr" id="pv"><div class="in"></div></div></div>
+  <div class="pv"><span class="tag">Voorbeeld van het scherm</span><div class="scr" id="pv"><canvas class="sn" aria-hidden="true"></canvas><div class="in"></div></div></div>
 
   <h2 id="edTitle">Nummer</h2>
   <div class="g2">
@@ -223,13 +235,15 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
    <div style="display:grid;gap:4px;flex:1 1 260px">
     <button id="tapOpen" style="justify-self:start">Timing opnemen tijdens repetitie</button>
     <span class="hint">Speel het nummer, tik bij elke nieuwe regel. De tijdcodes en (met de microfoon aan) het tempo per regel worden daarna automatisch ingevuld, zodat ook tempowissels in een medley meegaan.</span>
+    <div id="learnBox" hidden style="display:grid;gap:6px;margin-top:6px;padding:10px 12px;border:2px dashed var(--g);border-radius:12px"><span class="hint" id="learnTxt"></span><div class="row"><button id="learnUse">Geleerde timing overnemen</button><button id="learnDel">Negeren</button></div></div>
+    <span class="hint">Zonder tikken kan ook: draai de show tijdens de repetitie met microfoon en meelezen aan. Het scherm onthoudt wanneer elke regel gezongen werd; daarna verschijnt hier een knop om dat over te nemen.</span>
    </div>
   </div>
  </section>
 </main>
 
 <div id="stage" hidden>
- <div class="scr" id="sc"><div class="in"></div></div>
+ <div class="scr" id="sc"><canvas class="sn" aria-hidden="true"></canvas><div class="in"></div></div>
  <div class="bar" id="bar">
   <span class="hint" id="earSt"></span>
   <span class="hint">Bijsturen kan, hoeft niet: ← → regel, ↑ ↓ nummer, spatie pauze</span>
@@ -322,9 +336,11 @@ function at(P,e){
 
 /* ---------- tekenen ---------- */
 const hasTxt=s=>parse(s).L.some(l=>l.x);
-const quiet=lg=>`<div class="mid q">${lg||'<div class="nt">♪</div>'}<small>Carnavalsconcert</small></div>`;
+const spNow=()=>{const a=S.sponsors||[];return a.length?a[Math.floor(Date.now()/7000)%a.length]:''};
+const spStrip=()=>{const x=spNow();return x?`<div class="sp"><small>Met dank aan</small><img src="${esc(x)}" alt=""></div>`:''};
+const quiet=lg=>{const x=spNow();return x?`<div class="mid q"><small>Met dank aan onze sponsors</small><img class="big" src="${esc(x)}" alt=""></div>`:`<div class="mid q">${lg||'<div class="nt">♪</div>'}<small>Carnavalsconcert</small></div>`};
 function paint(scr,v,P,extra){
- const inn=scr.firstElementChild;let key,html;
+ const inn=scr.querySelector('.in');let key,html;
  const lg=S.logo?`<img class="lg" src="${esc(S.logo)}" alt="">`:'',lk=S.logo?S.logo.length:0;
  if(v.k==='wait'){
   key='w'+Math.ceil(v.left)+v.at;
@@ -342,6 +358,8 @@ function paint(scr,v,P,extra){
  }else{
   key='e';html=`<div class="mid">${lg}<h2>Bedankt voor het meezingen!</h2><small>Tot volgend jaar</small></div>`;
  }
+ if(v.k!=='song'||key==='q')key+='|'+spNow().length+(S.sponsors||[]).indexOf(spNow());
+ if(v.k!=='song'&&key!=='q')html+=spStrip();
  key+='|'+lk;
  if(extra)key+=extra,html+=`<div class="pz">${esc(extra)}</div>`;
  if(scr._k!==key){scr._k=key;inn.innerHTML=html}
@@ -377,11 +395,11 @@ function fillEd(){
  const s=cur();const on=!!s;
  for(const id of ['fTitle','fArt','fLy','fSpl','fBpm','fLen','fLang','tapOpen'])$(id).disabled=!on;
  $('edTitle').textContent=on?(s.title||'Zonder titel'):'Voeg een nummer toe';
- $('fTitle').value=on?s.title:'';$('fArt').value=on?s.artist:'';$('fLy').value=on?s.lyrics:'';$('fSpl').value=on?s.spl:'';$('fBpm').value=on&&s.bpm?s.bpm:'';$('bpmHint').textContent=on&&s.tmap?.length?`tempo per regel opgenomen (${Math.min(...s.tmap.map(x=>x[1]))}–${Math.max(...s.tmap.map(x=>x[1]))} BPM)`:'BPM, wordt gemeten bij opnemen';$('fLen').value=on&&s.len?mmss(s.len):'';$('fLang').value=on&&s.lang||'';
+ $('fTitle').value=on?s.title:'';$('fArt').value=on?s.artist:'';$('fLy').value=on?s.lyrics:'';$('fSpl').value=on?s.spl:'';$('fBpm').value=on&&s.bpm?s.bpm:'';$('bpmHint').textContent=on&&s.tmap?.length?`tempo per regel opgenomen (${Math.min(...s.tmap.map(x=>x[1]))}–${Math.max(...s.tmap.map(x=>x[1]))} BPM)`:'BPM, wordt gemeten bij opnemen';$('fLen').value=on&&s.len?mmss(s.len):'';drawLearn(s);$('fLang').value=on&&s.lang||'';
  pv0=performance.now();
 }
 function fillShow(){$('sMode').value=S.mode;$('sAt').value=S.at;$('sIntro').value=S.intro;$('sGap').value=S.gap;$('sLoop').checked=!!S.loop;$('sEar').checked=!!S.ear;$('sTxt').checked=!!S.txt;$('sSens').value=S.sens;$('sMax').value=S.maxw;$('earBox').hidden=!S.ear;meter();$('atWrap').hidden=S.mode!=='time'}
-function all(){drawList();fillEd();fillShow();rebuild();drawLogo()}
+function all(){drawList();fillEd();fillShow();rebuild();drawLogo();drawSp()}
 
 $('list').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -403,6 +421,38 @@ bindS('sMode','mode',t=>t.value);bindS('sAt','at',t=>t.value);bindS('sIntro','in
 $('sEar').addEventListener('change',e=>{if(e.target.checked)earStart()});
 $('earTest').onclick=()=>earStart();
 
+function drawSp(){
+ const a=S.sponsors||[];
+ $('spList').innerHTML=a.map((x,k)=>`<figure><img src="${esc(x)}" alt="Sponsor ${k+1}"><button data-k="${k}">Weghalen</button></figure>`).join('')||'<span class="hint">Nog geen sponsors</span>';
+}
+$('spList').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;const old=[...S.sponsors];S.sponsors.splice(+b.dataset.k,1);save();drawSp();toast('Sponsor weggehaald',()=>{S.sponsors=old;save();drawSp()})});
+const shrink=(f,max)=>new Promise((ok,no)=>{const img=new Image(),url=URL.createObjectURL(f);img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);let d=c.toDataURL('image/webp',.85);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/png');ok(d)};img.onerror=()=>{URL.revokeObjectURL(url);no()};img.src=url});
+$('spIn').addEventListener('change',async e=>{
+ const fs=[...e.target.files];e.target.value='';let bad=0,full=0;
+ for(const f of fs){let d;try{d=await shrink(f,480)}catch(err){bad++;continue}
+  S.sponsors=S.sponsors||[];S.sponsors.push(d);try{localStorage.setItem(K,JSON.stringify(S))}catch(err){S.sponsors.pop();full++}}
+ $('spMsg').textContent=(bad?bad+' bestand(en) zijn geen afbeelding. ':'')+(full?full+' logo(s) passen niet meer in het geheugen van de browser.':'');
+ drawSp();
+});
+function drawLearn(s){
+ const b=$('learnBox'),l=s&&s.learned;b.hidden=!l;if(!l)return;
+ const n=Object.keys(l.t).length,N=parse(s).L.filter(x=>x.x).length,d=new Date(l.at);
+ $('learnTxt').textContent=`Geleerd tijdens het spelen op ${d.toLocaleDateString('nl-NL',{day:'numeric',month:'long'})} om ${clock(d)}: ${n} van de ${N} regels herkend in de zang. De rest wordt ertussen verdeeld.`;
+}
+function learnApply(s){
+ const L=parse(s).L,k=Object.keys(s.learned.t).map(Number).filter(j=>j<L.length).sort((a,b)=>a-b);
+ const K=[];for(const j of k){const t=s.learned.t[j];if(!K.length||t>K[K.length-1][1])K.push([j,t])}
+ if(!K.length)return null;
+ const T=L.map((l,j)=>{if(s.learned.t[j]!=null&&K.some(x=>x[0]===j))return s.learned.t[j];
+  let a=null,b=null;for(const x of K){if(x[0]<j)a=x;else if(x[0]>j&&!b)b=x}
+  if(a&&b&&L[b[0]].t>L[a[0]].t)return a[1]+(l.t-L[a[0]].t)*(b[1]-a[1])/(L[b[0]].t-L[a[0]].t);
+  const r=a||b;return l.t+(r[1]-L[r[0]].t)});
+ for(let j=1;j<T.length;j++)if(T[j]<T[j-1])T[j]=T[j-1];
+ const end=Math.max(s.learned.end||0,T[T.length-1]+1);
+ return L.map((l,j)=>`[${lrcT(Math.max(0,T[j]))}]${l.x?' '+(l.ref?'* ':'')+l.x:''}`).join('\n')+`\n[${lrcT(end)}]`;
+}
+$('learnUse').onclick=()=>{const s=cur();if(!s||!s.learned)return;const old=s.lyrics,oldL=s.learned,t=learnApply(s);if(!t)return;s.lyrics=t;delete s.learned;save();fillEd();drawList();rebuild();toast('Geleerde timing overgenomen',()=>{s.lyrics=old;s.learned=oldL;save();fillEd();drawList();rebuild()})};
+$('learnDel').onclick=()=>{const s=cur();if(!s)return;const old=s.learned;delete s.learned;save();fillEd();toast('Geleerde timing genegeerd',()=>{s.learned=old;save();fillEd()})};
 function drawLogo(){$('logoPv').hidden=!S.logo;$('logoDel').hidden=!S.logo;if(S.logo)$('logoPv').src=S.logo;else $('logoPv').removeAttribute('src')}
 $('logoIn').addEventListener('change',e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -855,9 +905,9 @@ function langOf(s){
 const near=(a,b)=>{if(a===b)return true;if(a.length<4||b.length<4)return false;if(a.slice(0,4)===b.slice(0,4)&&Math.abs(a.length-b.length)<=2)return true;
  if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return d+(a.length-i)+(b.length-j)<=1};
 function lineScore(line,heard){
- const w=[...new Set(nw(line).filter(x=>x.length>=3))];if(w.length<2)return [0,-1];
- let k=0,pos=-1;for(const x of w){let q=-1;for(let n=heard.length-1;n>=0;n--)if(near(x,heard[n])){q=n;break}if(q>=0){k++;pos=Math.max(pos,q)}}
- return [k>=2?k/Math.min(w.length,4):0,pos];
+ const w=[...new Set(nw(line).filter(x=>x.length>=3))];if(w.length<2)return [0,-1,-1];
+ let k=0,pos=-1,first=1e9;for(const x of w){let q=-1;for(let n=heard.length-1;n>=0;n--)if(near(x,heard[n])){q=n;break}if(q>=0){k++;pos=Math.max(pos,q);first=Math.min(first,q)}}
+ return [k>=2?k/Math.min(w.length,4):0,pos,first];
 }
 function txtWanted(){
  if(!SR||!S.txt||!live||!pl||!listening()||pl.paused||sr.dead)return '';
@@ -896,16 +946,18 @@ function txtWord(){
 }
 function txtMatch(){
  if(!pl||!live)return;
- const now=performance.now(),since=t=>sr.tw.filter((w,k)=>sr.ts[k]>Math.max(t,sr.cut));
+ const now=performance.now(),since=t=>{const w=[],ts=[];sr.tw.forEach((x,k)=>{if(sr.ts[k]>Math.max(t,sr.cut)){w.push(x);ts.push(sr.ts[k])}});w.ts=ts;return w};
  const heard=since(now-5000);if(heard.length<2)return;
  const s=S.songs[pl.i];if(!s)return;
  const L=parse(s).L,idx=[];for(let j=0;j<L.length;j++)if(L[j].x)idx.push(j);
  let cur=-1;if(pl.ph==='song')for(let j=0;j<L.length;j++)if(L[j].t<=pl.st)cur=j;
  const lo=pl.ph==='gap'?0:cur-1,hi=pl.ph==='gap'?3:cur+4;
- let best=-1,bp=-1e9;
+ let best=-1,bp=-1e9,bH=null,bf=0;
  const back=cur>=0&&pl.ph==='song'?since(now-(pl.st-L[cur].t)/(pl.rate||1)*1000+1500):[];
- for(const j of idx){if(j<lo||j>hi)continue;const H=j<cur?back:heard,[sc,ps]=lineScore(L[j].x,H),pos=ps-H.length;if(sc<.6)continue;if(pos>bp||(pos===bp&&Math.abs(j-cur)<Math.abs(best-cur))){bp=pos;best=j}}
- if(best<0||best===cur)return;
+ for(const j of idx){if(j<lo||j>hi)continue;const H=j<cur?back:heard,[sc,ps]=lineScore(L[j].x,H),pos=ps-H.length;if(sc<.6)continue;if(pos>bp||(pos===bp&&Math.abs(j-cur)<Math.abs(best-cur))){bp=pos;best=j;bH=H;bf=lineScore(L[j].x,H)[2]}}
+ if(best<0)return;
+ if(pl.ph==='song'&&bH&&bH.ts[bf]){pl.learn=pl.learn||{};if(pl.learn[best]==null)pl.learn[best]=Math.round(Math.max(0,(pl.wt??pl.st)-(now-bH.ts[bf]+1000)/1000*(pl.rate||1))*10)/10}
+ if(best===cur)return;
  if(pl.ph==='gap'){toSong(pl.i,L[best].t+.8);pl.heard=true}
  else if(best>cur)pl.st=Math.max(pl.st,L[best].t+.8);
  else if(best===cur-1&&pl.st-L[cur].t<4)pl.st=L[best].t+(L[cur].t-L[best].t)*.6;
@@ -917,8 +969,9 @@ function txtMatch(){
 let pl=null,live=false,wake=null,idleTm,lastF=0,lastSave=0;
 const segOf=i=>full.segs[i];
 const gapLen=i=>Math.max(0,+(i?S.gap:S.intro)||0);
-function toSong(i,st){Object.assign(pl,{ph:'song',i,st,rate:1,heard:false})}
+function toSong(i,st){Object.assign(pl,{ph:'song',i,st,rate:1,heard:false,learn:{},wt:st})}
 function toGap(i){
+ if(pl.ph==='song'&&pl.learn){const s=S.songs[pl.i],n=Object.keys(pl.learn).length;if(s&&n>=2){s.learned={t:pl.learn,end:Math.round((pl.wt??pl.st)*10)/10,at:Date.now()};save()}pl.learn={}}
  if(i>=full.n){if(S.loop&&full.n)i=0;else{pl.ph='end';return}}
  Object.assign(pl,{ph:'gap',i,gt:0,arm:false});
 }
@@ -948,10 +1001,10 @@ function step(dt,lis){
    const now=performance.now(),lastT=g.L.length?g.L[g.L.length-1].t:0;
    if(pl.heard&&pl.st>=lastT&&!ear.mus&&now-ear.nonSince>2500){toGap(pl.i+1);return}
    if(pl.st>=dur&&!(ear.mus&&pl.st<dur+30)){toGap(pl.i+1);return}
-   pl.st+=dt*r;return;
+   pl.st+=dt*r,pl.wt=(pl.wt||0)+dt*r;return;
   }
   const need=(dur-pl.st)/r;
-  if(dt<need){pl.st+=dt*r;return}
+  if(dt<need){pl.st+=dt*r,pl.wt=(pl.wt||0)+dt*r;return}
   dt-=Math.max(0,need);toGap(pl.i+1);
  }
 }
@@ -1058,8 +1111,25 @@ document.addEventListener('keydown',e=>{
  if(live){wakeBar();if(stageKey(e.key))e.preventDefault()}
 });
 
+/* ---------- dwarrelende bolletjes ---------- */
+function snow(cv){
+ const P=[],C=['#e8243c','#ffd400','#18b85e'];let w=0,h=0;
+ const mk=top=>{const r=.0018+Math.random()*.0042;return {x:Math.random(),y:top?-r*w*2:Math.random()*h,r,v:.025+r*9,ph:Math.random()*7,f:.4+Math.random()*.8,a:.006+Math.random()*.018,c:C[Math.random()*3|0],o:.5+Math.random()*.45}};
+ return dt=>{
+  const b=cv.getBoundingClientRect();if(!b.width)return;
+  const d=Math.min(2,devicePixelRatio||1),W=Math.round(b.width*d),H=Math.round(b.height*d);
+  if(W!==w||H!==h){cv.width=w=W;cv.height=h=H;P.length=0;const n=Math.round(Math.min(150,35+b.width*b.height/9000));for(let k=0;k<n;k++)P.push(mk(false))}
+  const x=cv.getContext('2d');x.clearRect(0,0,w,h);
+  for(let k=0;k<P.length;k++){let p=P[k];p.y+=p.v*dt*h;p.ph+=dt*p.f;if(p.y>h+p.r*w*2)p=P[k]=mk(true);
+   x.globalAlpha=p.o;x.fillStyle=p.c;x.beginPath();x.arc((p.x+Math.sin(p.ph)*p.a)*w,p.y,p.r*w,0,6.3);x.fill()}
+  x.globalAlpha=1;
+ };
+}
+const snPv=snow($('pv').querySelector('.sn')),snSc=snow($('sc').querySelector('.sn'));let snT=performance.now();
+
 /* ---------- lus ---------- */
 function frame(){
+ {const n=performance.now(),dt=Math.min(.1,(n-snT)/1000);snT=n;if(live)snSc(dt);else snPv(dt)}
  if(pvPlan&&pvPlan.total>0){const e=((performance.now()-pv0)/1000)%pvPlan.total;paint($('pv'),at(pvPlan,e),pvPlan)}
  else paint($('pv'),{k:'end'},{n:0});
  if(live&&pl){
@@ -1079,6 +1149,7 @@ if(S.live&&S.live.ph){
 }else delete S.live;
 requestAnimationFrame(frame);
 }
+if('serviceWorker' in navigator&&(location.protocol==='https:'&&!/claude/.test(location.hostname)||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
