@@ -137,7 +137,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
   <section class="box">
    <h2>Setlist</h2>
    <ol id="list"></ol>
-   <button id="add">+ Nummer toevoegen</button>
+   <div class="row"><button id="add">+ Nummer toevoegen</button><button id="prog">Concept programma 23-01-2027 laden</button></div>
    <p class="hint" style="margin:0">Drie voorbeeldnummers met verzonnen teksten staan er al in; vervang ze door jullie eigen nummers.</p>
   </section>
 
@@ -202,6 +202,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
   </label>
   <div class="row">
    <label style="width:200px">Seconden per regel <small>zonder tijdcode</small><input type="number" id="fSpl" min="1" step="0.5" inputmode="decimal"></label>
+   <label style="width:200px">Duur <small>min:sec, als er (nog) geen tekst is</small><input id="fLen" placeholder="3:30" inputmode="numeric" autocomplete="off"></label>
    <label style="width:200px">Tempo <small>BPM, wordt gemeten bij opnemen</small><input type="number" id="fBpm" min="40" max="240" step="1" inputmode="numeric"></label>
    <div style="display:grid;gap:4px;flex:1 1 260px">
     <button id="tapOpen" style="justify-self:start">Timing opnemen tijdens repetitie</button>
@@ -287,7 +288,7 @@ function parse(s){
  }
  for(let i=1;i<L.length;i++)if(L[i].t<L[i-1].t)L[i].t=L[i-1].t;
  const last=L[L.length-1];
- const dur=!last?spl:(last.fix&&!last.x?last.t:last.t+spl);
+ const dur=Math.max(!last?spl:(last.fix&&!last.x?last.t:last.t+spl),+s.len||0);
  if(last&&last.fix&&!last.x)L.pop();
  return {L,dur};
 }
@@ -316,7 +317,8 @@ function paint(scr,v,P,extra){
  }else if(v.k==='song'){
   const g=v.g,L=g.L,c=L[v.i],nx=L[v.i+1];
   key='s'+g.i+'.'+v.i;
-  html=`<div class="hdr"><div>${lg}<b>${esc(g.s.title||'')}</b>${g.s.artist?`<span>${esc(g.s.artist)}</span>`:''}</div><i>${g.i+1} / ${P.n}</i></div>
+  if(!L.length)html=`<div class="mid">${lg}<small>Nu</small><h2>${esc(g.s.title||'Zonder titel')}</h2>${g.s.artist?`<em>${esc(g.s.artist)}</em>`:''}</div><div class="pb" style="grid-row:3"><b></b></div>`;
+  else html=`<div class="hdr"><div>${lg}<b>${esc(g.s.title||'')}</b>${g.s.artist?`<span>${esc(g.s.artist)}</span>`:''}</div><i>${g.i+1} / ${P.n}</i></div>
 <div class="ly"><div class="rf${c&&c.ref&&c.x?'':' off'}">Refrein, iedereen mee!</div><p class="cur${c&&c.ref?' ref':''}"><span>${c&&c.x?esc(c.x):'♪'}</span></p><p class="nx${nx&&nx.ref?' ref':''}">${nx&&nx.x?esc(nx.x):''}</p></div><div class="pb"><b></b></div>`;
  }else{
   key='e';html=`<div class="mid">${lg}<h2>Bedankt voor het meezingen!</h2><small>Tot volgend jaar</small></div>`;
@@ -348,9 +350,9 @@ function drawList(){
 }
 function fillEd(){
  const s=cur();const on=!!s;
- for(const id of ['fTitle','fArt','fLy','fSpl','fBpm','tapOpen'])$(id).disabled=!on;
+ for(const id of ['fTitle','fArt','fLy','fSpl','fBpm','fLen','tapOpen'])$(id).disabled=!on;
  $('edTitle').textContent=on?(s.title||'Zonder titel'):'Voeg een nummer toe';
- $('fTitle').value=on?s.title:'';$('fArt').value=on?s.artist:'';$('fLy').value=on?s.lyrics:'';$('fSpl').value=on?s.spl:'';$('fBpm').value=on&&s.bpm?s.bpm:'';
+ $('fTitle').value=on?s.title:'';$('fArt').value=on?s.artist:'';$('fLy').value=on?s.lyrics:'';$('fSpl').value=on?s.spl:'';$('fBpm').value=on&&s.bpm?s.bpm:'';$('fLen').value=on&&s.len?mmss(s.len):'';
  pv0=performance.now();
 }
 function fillShow(){$('sMode').value=S.mode;$('sAt').value=S.at;$('sIntro').value=S.intro;$('sGap').value=S.gap;$('sLoop').checked=!!S.loop;$('sEar').checked=!!S.ear;$('sSens').value=S.sens;$('sMax').value=S.maxw;$('earBox').hidden=!S.ear;meter();$('atWrap').hidden=S.mode!=='time'}
@@ -368,6 +370,7 @@ $('list').addEventListener('click',e=>{
 $('add').onclick=()=>{const s={id:uid(),title:'Nieuw nummer',artist:'',spl:4,lyrics:''};S.songs.push(s);sel=s.id;save();all();$('fTitle').select()};
 const bind=(id,k,num)=>$(id).addEventListener('input',e=>{const s=cur();if(!s)return;s[k]=num?+e.target.value:e.target.value;save();if(k==='title')$('edTitle').textContent=s.title||'Zonder titel';drawList();rebuild()});
 bind('fTitle','title');bind('fArt','artist');bind('fLy','lyrics');bind('fSpl','spl',1);bind('fBpm','bpm',1);
+$('fLen').addEventListener('change',e=>{const s=cur();if(!s)return;const m=e.target.value.trim().match(/^(\d+)(?:[:.,](\d{1,2}))?$/);s.len=m?(m[2]!=null?+m[1]*60+ +m[2]:+m[1]*60):0;e.target.value=s.len?mmss(s.len):'';save();drawList();rebuild()});
 const bindS=(id,k,f)=>$(id).addEventListener('input',e=>{S[k]=f(e.target);save();fillShow();rebuild()});
 bindS('sMode','mode',t=>t.value);bindS('sAt','at',t=>t.value);bindS('sIntro','intro',t=>Math.max(0,+t.value||0));bindS('sGap','gap',t=>Math.max(0,+t.value||0));bindS('sLoop','loop',t=>t.checked);bindS('sEar','ear',t=>t.checked);bindS('sSens','sens',t=>+t.value);bindS('sMax','maxw',t=>Math.max(10,+t.value||120));
 $('sEar').addEventListener('change',e=>{if(e.target.checked)earStart()});
@@ -390,6 +393,34 @@ $('logoIn').addEventListener('change',e=>{
  img.src=url;
 });
 $('logoDel').onclick=()=>{const old=S.logo;delete S.logo;save();drawLogo();toast('Logo weggehaald',()=>{S.logo=old;save();drawLogo()})};
+
+const PROG=[
+ ['Vaan Eijsde tot de Mookerhei','zang van koor','3:30'],
+ ['Pottentaote','zang van koor','5:00'],
+ ['Carnaval de Paris','','4:00'],
+ ['Laot de zon in dien hart','zang van Noëlle Hendrix en koor','3:30'],
+ ['Heer späölde accordeon','zang van Noëlle Hendrix en koor','3:30'],
+ ['Der Alte Dessauer','Jean-Pierre en Xander','7:30'],
+ ['Wackel Contact','drumband','3:00'],
+ ['Baila, Baila','drumband','3:00'],
+ ['Wiellie Wiellie','De Knöppele · zang en harmonie','4:00'],
+ ['Duitse Les','De Knöppele','20:00'],
+ ['Dreij Batse','De Knöppele · zang en harmonie','3:00'],
+ ['Ich kann nicht schlafen','met drumband','3:00'],
+ ['Böhmische Liebe','zang van Roy Mullens en koor','5:00'],
+ ['Mie Limburgs Land','zang van Roy Mullens en koor','5:00'],
+ ['Frans Theunisz Medley','','5:00'],
+ ['Alte Kameraden','met de Raad van Elf','5:00'],
+ ['Griechischer Wein','zang van Noëlle Hendrix en dirigent','4:10'],
+ ['DJ Ötzi Medley','zang van Noëlle Hendrix en koor','6:00'],
+ ['Played Alive','met drumband','3:30'],
+ ['Duitse Medley (Sevenum)','zang van Noëlle Hendrix en koor','5:00']];
+$('prog').onclick=()=>{
+ const prev=JSON.stringify(S.songs),psel=sel;
+ S.songs=PROG.map(([title,artist,d])=>{const [m,x]=d.split(':');return {id:uid(),title,artist,spl:4,len:+m*60+ +x,lyrics:''}});
+ sel=S.songs[0].id;save();all();
+ toast('Programma geladen: 20 nummers',()=>{S.songs=JSON.parse(prev);sel=psel;save();all()});
+};
 
 let undoFn=null,toastTm;
 function toast(t,fn){$('toastT').textContent=t;undoFn=fn;$('toast').hidden=false;clearTimeout(toastTm);toastTm=setTimeout(()=>$('toast').hidden=true,7000)}
