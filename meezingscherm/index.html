@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carnaval meezingscherm</title>
+<meta name="claude:search" content="Een meezingscherm voor een carnavalsconcert dat vanzelf loopt: je zet een setlist met songteksten erin, kiest een starttijd, en het scherm toont regel voor regel de tekst op tijd, met aftellen tussen de nummers. Werkt als karaoke- of lyricsbeamer zonder bediening, met LRC-tijdcodes en een tikmodus om de timing tijdens de repetitie op te nemen. Rood, geel en groen met confetti op een donker podiumscherm.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#150d0b);--ink:light-dark(#1d1210,#f6eee9);--pan:light-dark(#fff3d1,#241815);--line:light-dark(#ecd9a8,#3a2a24);--mut:light-dark(#6b5a50,#bba79c);--r:#c8102e;--y:#ffd400;--g:#00984a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:600 16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:8px 16px;background:var(--pan);border:2px solid var(--line);font-weight:800}
+button:hover{border-color:var(--r)}
+:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+input,select,textarea{background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:9px 11px;min-height:44px;width:100%}
+textarea{font:600 16px/1.6 ui-monospace,Menlo,Consolas,monospace;min-height:300px;resize:vertical}
+label{display:grid;gap:4px;font-weight:800;font-size:14px}
+label small,.hint{font-weight:600;color:var(--mut);font-size:14px}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+header{background:var(--r);color:#fff;position:relative}
+header::after{content:"";position:absolute;left:0;right:0;bottom:-18px;height:18px;background:linear-gradient(var(--y) 0 50%,var(--g) 50%)}
+.hd-in{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(38px,6vw,56px)}
+header p{margin:8px 0 0;max-width:60ch;font-size:17px}
+.go{background:var(--y);color:#1d1210;border-color:var(--y);font-size:20px;padding:12px 28px;min-height:56px;border-radius:16px;box-shadow:0 5px 0 #a88a00}
+.go:hover{border-color:#fff}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 #a88a00}
+main{max-width:1240px;margin:auto;padding:48px max(5vw,16px) 64px;display:grid;gap:28px;grid-template-columns:minmax(0,340px) minmax(0,1fr)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.side{order:2}}
+.side{display:grid;gap:24px;align-content:start}
+.box{background:var(--pan);border-radius:18px;padding:18px;display:grid;gap:14px}
+.box h2{font-size:26px}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ol li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:4px 4px 4px 12px}
+ol li.on{border-color:var(--r);box-shadow:inset 5px 0 0 var(--r)}
+ol li .n{font-family:"Lilita One";font-size:22px;color:var(--r);width:1.4em}
+ol li .t{background:none;border:0;text-align:left;padding:6px 0;display:grid;line-height:1.25}
+ol li .t small{color:var(--mut);font-weight:600}
+.ic{display:flex}
+.ic button{background:none;border:0;min-width:40px;padding:0;font-size:18px;color:var(--mut)}
+.ic button:hover{color:var(--r)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.chk{display:flex;align-items:center;gap:10px;font-weight:800}
+.chk input{width:24px;min-height:24px;height:24px;accent-color:var(--r)}
+.sum{font-size:15px;line-height:1.4}
+.sum b{font-family:"Lilita One";font-weight:400;font-size:30px;color:var(--r);display:block}
+.ed{display:grid;gap:18px;align-content:start}
+.ed h2{font-size:clamp(28px,4vw,40px)}
+.pv{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 18px 40px -20px #000a}
+.pv .tag{position:absolute;right:12px;bottom:16px;background:#0008;color:#fff;font-size:13px;padding:3px 10px;border-radius:99px;z-index:2}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d1210;color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;z-index:30}
+.toast button{background:var(--y);color:#1d1210;border:0}
+details summary{cursor:pointer;font-weight:800}
+code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overflow-wrap:anywhere}
+
+/* scherm */
+.scr{container-type:size;aspect-ratio:16/9;width:100%;background:#140a0c;color:#fff}
+#stage .scr{position:fixed;inset:0;aspect-ratio:auto;height:100%;z-index:20}
+.in{position:absolute;inset:0;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden;
+ background:
+  radial-gradient(circle,#ffd400 0 .35cqw,transparent .4cqw) 0 0/13cqw 17cqh,
+  radial-gradient(circle,#c8102e 0 .3cqw,transparent .35cqw) 6cqw 9cqh/17cqw 21cqh,
+  radial-gradient(circle,#00984a 0 .3cqw,transparent .35cqw) 3cqw 4cqh/11cqw 26cqh,
+  radial-gradient(ellipse at 50% 120%,#5a0d18 0,#140a0c 65%);}
+.in::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 70% 60% at 50% 50%,#140a0cf2 30%,#140a0c00 100%)}
+.in>*{position:relative}
+.hdr{display:flex;justify-content:space-between;gap:2cqw;padding:3cqh 4cqw;font-size:max(2.2cqw,11px);line-height:1.2}
+.hdr b{font-family:"Lilita One";font-weight:400;color:var(--y)}
+.hdr span{opacity:.75;margin-left:1cqw}
+.hdr i{font-style:normal;opacity:.6}
+.ly{display:grid;align-content:center;gap:3cqh;padding:0 5cqw;text-align:center}
+.cur{margin:0;font:900 min(6.6cqw,13cqh)/1.12 Nunito,sans-serif}
+.cur span{display:inline-block;background:linear-gradient(90deg,var(--y) var(--p,0%),#fff var(--p,0%));-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+.nx{margin:0;font:800 min(3.8cqw,7.5cqh)/1.2 Nunito,sans-serif;color:#ffffff8c;min-height:1.2em}
+.pb{height:1.1cqh;background:#ffffff1f}
+.pb b{display:block;height:100%;width:var(--w,0%);background:linear-gradient(90deg,var(--r),var(--y),var(--g))}
+.mid{display:grid;place-content:center;text-align:center;gap:2cqh;padding:0 6cqw;grid-row:1/-1}
+.mid small{font-size:max(2.6cqw,12px);opacity:.8;font-weight:800}
+.mid h2{font-size:min(8cqw,15cqh);color:var(--y)}
+.mid em{font-style:normal;font-size:max(2.8cqw,12px);opacity:.8}
+.cd{font:400 min(13cqw,24cqh)/1 "Lilita One",sans-serif;color:#fff}
+.pz{position:absolute;top:3cqh;left:50%;transform:translateX(-50%);background:var(--r);padding:.5cqh 2cqw;border-radius:99px;font-weight:900;font-size:max(1.8cqw,11px)}
+#stage.idle{cursor:none}
+.bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:25;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;background:#000c;color:#fff;padding:8px;border-radius:16px;max-width:calc(100% - 32px)}
+.bar button{background:#ffffff14;border-color:#ffffff33;color:#fff}
+.bar .hint{color:#ddd;align-self:center;padding:0 8px}
+
+/* tikmodus */
+#tap{position:fixed;inset:0;z-index:40;background:#140a0c;color:#fff;display:grid;grid-template-rows:auto 1fr auto;gap:12px;padding:20px max(5vw,16px)}
+#tap h3{font-size:28px;color:var(--y)}
+#tapZone{background:#ffffff0d;border:3px dashed #ffffff40;border-radius:24px;display:grid;place-content:center;text-align:center;gap:14px;padding:16px;color:#fff;-webkit-user-select:none;user-select:none}
+#tapZone .now{font:900 clamp(28px,5vw,56px)/1.15 Nunito,sans-serif}
+#tapZone .nxt{font-size:clamp(18px,2.5vw,26px);opacity:.6}
+#tapZone .st{font-size:17px;color:var(--y)}
+#tap .row button{background:#ffffff14;border-color:#ffffff33;color:#fff}
+#tap .row .go{background:var(--y);color:#1d1210}
+@media(prefers-reduced-motion:reduce){.go:active{transform:none}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="hd-in">
+  <div>
+   <h1>Meezingscherm</h1>
+   <p>Zet de setlist en teksten erin, kies hoe laat het begint en druk op start. Daarna loopt het scherm het hele concert vanzelf mee, regel voor regel.</p>
+  </div>
+  <button class="go" id="start">Start de show</button>
+ </div>
+</header>
+
+<main>
+ <div class="side">
+  <section class="box">
+   <h2>Setlist</h2>
+   <ol id="list"></ol>
+   <button id="add">+ Nummer toevoegen</button>
+   <p class="hint" style="margin:0">Drie voorbeeldnummers met verzonnen teksten staan er al in; vervang ze door jullie eigen nummers.</p>
+  </section>
+
+  <section class="box">
+   <h2>Show</h2>
+   <label>Hoe start het scherm?
+    <select id="sMode">
+     <option value="time">Automatisch op een vast tijdstip</option>
+     <option value="now">Meteen als ik op start druk</option>
+    </select>
+   </label>
+   <label id="atWrap">Begintijd concert
+    <input type="time" id="sAt">
+    <small>Je kunt het scherm al uren vooraf starten: tot dan staat er een wachtscherm. Valt de laptop uit, start dan opnieuw en hij springt naar de juiste plek.</small>
+   </label>
+   <div class="g2">
+    <label>Aftellen eerste nummer <small>seconden</small><input type="number" id="sIntro" min="0" step="1" inputmode="numeric"></label>
+    <label>Pauze tussen nummers <small>seconden</small><input type="number" id="sGap" min="0" step="1" inputmode="numeric"></label>
+   </div>
+   <label class="chk"><input type="checkbox" id="sLoop"> Na het laatste nummer opnieuw beginnen</label>
+   <div class="sum" id="sum"></div>
+  </section>
+
+  <section class="box">
+   <details>
+    <summary>Back-up en overzetten</summary>
+    <p class="hint">Alles wordt in deze browser bewaard. Om het naar de showlaptop te krijgen: kopieer hier, plak op de andere computer en klik op laden.</p>
+    <div class="row"><button id="copy">Kopieer setlist</button><span class="hint" id="copied"></span></div>
+    <label style="margin-top:12px">Setlist plakken<textarea id="imp" style="min-height:100px"></textarea></label>
+    <div class="row" style="margin-top:8px"><button id="load">Laden</button><span class="hint" id="impMsg"></span></div>
+   </details>
+  </section>
+ </div>
+
+ <section class="ed">
+  <div class="pv"><span class="tag">Voorbeeld van het scherm</span><div class="scr" id="pv"><div class="in"></div></div></div>
+
+  <h2 id="edTitle">Nummer</h2>
+  <div class="g2">
+   <label>Titel<input id="fTitle" autocomplete="off"></label>
+   <label>Artiest <small>mag leeg</small><input id="fArt" autocomplete="off"></label>
+  </div>
+  <label>Tekst
+   <textarea id="fLy" spellcheck="false"></textarea>
+   <small>Eén regel per keer op het scherm. Lege regels worden overgeslagen. Met tijdcodes zoals <code>[01:23.5] tekst</code> (LRC) staat elke regel precies op zijn moment; zonder tijdcode krijgt een regel de vaste duur hieronder. Een regel met alleen een tijdcode toont een muzieknoot (intro, solo, einde).</small>
+  </label>
+  <div class="row">
+   <label style="width:200px">Seconden per regel <small>zonder tijdcode</small><input type="number" id="fSpl" min="1" step="0.5" inputmode="decimal"></label>
+   <div style="display:grid;gap:4px;flex:1 1 260px">
+    <button id="tapOpen" style="justify-self:start">Timing opnemen tijdens repetitie</button>
+    <span class="hint">Speel het nummer, tik bij elke nieuwe regel. De tijdcodes worden daarna automatisch in de tekst gezet.</span>
+   </div>
+  </div>
+ </section>
+</main>
+
+<div id="stage" hidden>
+ <div class="scr" id="sc"><div class="in"></div></div>
+ <div class="bar" id="bar">
+  <span class="hint">Bijsturen kan, hoeft niet: ← → regel, ↑ ↓ nummer, spatie pauze</span>
+  <button id="fs">Volledig scherm</button>
+  <button id="stop">Stop show</button>
+ </div>
+</div>
+
+<div id="tap" hidden>
+ <div><h3 id="tapT">Timing opnemen</h3><p class="hint" style="color:#ccc;margin:4px 0 0">Tik op het vlak (of druk spatie) op de eerste tel van het nummer, daarna bij het begin van elke regel, en één keer als het nummer afgelopen is. Backspace = laatste tik weg.</p></div>
+ <div id="tapZone" role="button" tabindex="0"></div>
+ <div class="row"><button class="go" id="tapSave" disabled>Opslaan in tekst</button><button id="tapUndo">Laatste tik weg</button><button id="tapReset">Opnieuw</button><button id="tapClose">Annuleren</button></div>
+</div>
+
+<div class="toast" id="toast" hidden><span id="toastT"></span><button id="toastB">Ongedaan maken</button></div>
+
+<script>
+{
+const K='meezingscherm-v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+
+const demo={intro:10,gap:15,mode:'time',at:'20:11',loop:false,songs:[
+ {id:'a1',title:'Hou me vast',artist:'De Toeters',spl:4,lyrics:
+`[00:00.0]
+[00:04.0] Het is weer elf-elf, de stad loopt uit
+[00:08.0] Met toeters en een trom en rood-geel-groen geluid
+[00:12.0] We hossen door de straat de hele nacht
+[00:16.0] Hier hebben we het hele jaar op gewacht
+[00:20.0] Hé hé, hou me vast!
+[00:23.0] Iedereen in de rij, niemand die nog past
+[00:27.0] Hé hé, hou me vast!
+[00:30.0] Tot de zon weer opkomt boven het plein
+[00:34.0]`},
+ {id:'a2',title:'Nog één rondje',artist:'Kapel Blaos Mer',spl:4,lyrics:
+`Nog één rondje, nog één lied
+Zingen tot je niks meer ziet
+De kapel speelt nog een keer
+En wij willen meer, meer, meer!
+Nog één rondje, nog één lied
+Wie er stilstaat telt niet mee
+Iedereen de armen in elkaar
+Zo gaan we door tot volgend jaar`},
+ {id:'a3',title:'Schunkelwals',artist:'',spl:5,lyrics:
+`Arm in arm en heen en weer
+Links en rechts en nog een keer
+Een, twee, drie, een, twee, drie
+Niemand zingt zo vals als wij`}
+]};
+
+let S=null;
+try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!S||!Array.isArray(S.songs))S=JSON.parse(JSON.stringify(demo));
+let sel=S.songs[0]?.id;
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+
+/* ---------- tijd ---------- */
+const mmss=s=>{s=Math.max(0,Math.ceil(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const lrcT=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+(s%60).toFixed(1).padStart(4,'0');
+const clock=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+
+/* ---------- tekst naar regels met tijden ---------- */
+function parse(s){
+ const spl=Math.max(.5,+s.spl||4),L=[];
+ for(const raw of String(s.lyrics||'').split('\n')){
+  const m=raw.match(/^\s*\[(\d+):(\d+(?:[.,]\d+)?)\]\s*(.*)$/);
+  if(m)L.push({t:+m[1]*60+parseFloat(m[2].replace(',','.')),x:m[3].trim(),fix:1});
+  else if(raw.trim())L.push({t:L.length?L[L.length-1].t+spl:0,x:raw.trim()});
+ }
+ for(let i=1;i<L.length;i++)if(L[i].t<L[i-1].t)L[i].t=L[i-1].t;
+ const last=L[L.length-1];
+ const dur=!last?spl:(last.fix&&!last.x?last.t:last.t+spl);
+ if(last&&last.fix&&!last.x)L.pop();
+ return {L,dur};
+}
+function plan(songs,intro,gap){
+ let t=0;const segs=songs.map((s,i)=>{const p=parse(s),g=Math.max(0,+(i?gap:intro)||0);const seg={s,i,L:p.L,gs:t,ss:t+g,end:t+g+p.dur};t=seg.end;return seg});
+ return {segs,total:t,n:songs.length};
+}
+function at(P,e){
+ for(const g of P.segs){
+  if(e<g.ss)return {k:'gap',g,left:g.ss-e};
+  if(e<g.end){const st=e-g.ss;let i=-1;for(let j=0;j<g.L.length;j++)if(g.L[j].t<=st)i=j;return {k:'song',g,st,i}}
+ }
+ return {k:'end'};
+}
+
+/* ---------- tekenen ---------- */
+function paint(scr,v,P,extra){
+ const inn=scr.firstElementChild;let key,html;
+ if(v.k==='wait'){
+  key='w'+Math.ceil(v.left)+v.at;
+  html=`<div class="mid"><small>Meezingen bij het carnavalsconcert</small><h2>We beginnen om ${esc(v.at)}</h2><div class="cd">${v.left<3600?mmss(v.left):esc(clock(new Date()))}</div><em>${v.left<3600?'nog even geduld':'het is nu'}</em></div>`;
+ }else if(v.k==='gap'){
+  const s=v.g.s;key='g'+v.g.i+Math.ceil(v.left);
+  html=`<div class="mid"><small>${v.g.i?'Volgende nummer':'We beginnen met'}</small><h2>${esc(s.title||'Zonder titel')}</h2>${s.artist?`<em>${esc(s.artist)}</em>`:''}<div class="cd">${Math.ceil(v.left)}</div></div>`;
+ }else if(v.k==='song'){
+  const g=v.g,L=g.L,c=L[v.i],nx=L[v.i+1];
+  key='s'+g.i+'.'+v.i;
+  html=`<div class="hdr"><div><b>${esc(g.s.title||'')}</b>${g.s.artist?`<span>${esc(g.s.artist)}</span>`:''}</div><i>${g.i+1} / ${P.n}</i></div>
+<div class="ly"><p class="cur"><span>${c&&c.x?esc(c.x):'♪'}</span></p><p class="nx">${nx&&nx.x?esc(nx.x):''}</p></div><div class="pb"><b></b></div>`;
+ }else{
+  key='e';html=`<div class="mid"><h2>Bedankt voor het meezingen!</h2><small>Tot volgend jaar</small></div>`;
+ }
+ if(extra)key+=extra,html+=`<div class="pz">${esc(extra)}</div>`;
+ if(scr._k!==key){scr._k=key;inn.innerHTML=html}
+ if(v.k==='song'){
+  const g=v.g,c=g.L[v.i],nx=g.L[v.i+1];
+  let p=0;if(c){const end=nx?nx.t:g.end-g.ss;p=Math.min(1,(v.st-c.t)/Math.max(.3,(end-c.t)*.85))}
+  scr.style.setProperty('--p',(p*100).toFixed(1)+'%');
+  scr.style.setProperty('--w',(Math.min(1,v.st/(g.end-g.ss))*100).toFixed(2)+'%');
+ }
+}
+
+/* ---------- editor ---------- */
+const cur=()=>S.songs.find(s=>s.id===sel)||S.songs[0];
+let pvPlan,pv0=performance.now(),full;
+function rebuild(){
+ full=plan(S.songs,S.intro,S.gap);
+ const s=cur();pvPlan=s?plan([s],3,0):null;
+ const sum=$('sum'),T=full.total;
+ let end='';
+ if(S.mode==='time'&&S.at){const d=startDate();d.setSeconds(d.getSeconds()+T);end=` · klaar rond ${clock(d)}`}
+ sum.innerHTML=`<b>${mmss(T)}</b>${S.songs.length} nummers, inclusief aftellen en pauzes${esc(end)}`;
+}
+function drawList(){
+ $('list').innerHTML=S.songs.map((s,i)=>`<li class="${s.id===sel?'on':''}" data-id="${esc(s.id)}"><span class="n">${i+1}</span><button class="t" data-a="sel">${esc(s.title||'Zonder titel')}<small>${mmss(parse(s).dur)}${s.artist?' · '+esc(s.artist):''}</small></button><span class="ic"><button data-a="up" aria-label="Omhoog" title="Omhoog">↑</button><button data-a="dn" aria-label="Omlaag" title="Omlaag">↓</button><button data-a="del" aria-label="Verwijderen" title="Verwijderen">✕</button></span></li>`).join('');
+}
+function fillEd(){
+ const s=cur();const on=!!s;
+ for(const id of ['fTitle','fArt','fLy','fSpl','tapOpen'])$(id).disabled=!on;
+ $('edTitle').textContent=on?(s.title||'Zonder titel'):'Voeg een nummer toe';
+ $('fTitle').value=on?s.title:'';$('fArt').value=on?s.artist:'';$('fLy').value=on?s.lyrics:'';$('fSpl').value=on?s.spl:'';
+ pv0=performance.now();
+}
+function fillShow(){$('sMode').value=S.mode;$('sAt').value=S.at;$('sIntro').value=S.intro;$('sGap').value=S.gap;$('sLoop').checked=!!S.loop;$('atWrap').hidden=S.mode!=='time'}
+function all(){drawList();fillEd();fillShow();rebuild()}
+
+$('list').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const id=b.closest('li').dataset.id,i=S.songs.findIndex(s=>s.id===id),a=b.dataset.a;
+ if(a==='sel'){sel=id;drawList();fillEd();rebuild();return}
+ if(a==='up'&&i>0)[S.songs[i-1],S.songs[i]]=[S.songs[i],S.songs[i-1]];
+ if(a==='dn'&&i<S.songs.length-1)[S.songs[i+1],S.songs[i]]=[S.songs[i],S.songs[i+1]];
+ if(a==='del'){const [gone]=S.songs.splice(i,1);toast(`“${gone.title||'Zonder titel'}” verwijderd`,()=>{S.songs.splice(i,0,gone);sel=gone.id;save();all()});if(sel===id)sel=S.songs[Math.min(i,S.songs.length-1)]?.id;fillEd()}
+ save();drawList();rebuild();
+});
+$('add').onclick=()=>{const s={id:uid(),title:'Nieuw nummer',artist:'',spl:4,lyrics:''};S.songs.push(s);sel=s.id;save();all();$('fTitle').select()};
+const bind=(id,k,num)=>$(id).addEventListener('input',e=>{const s=cur();if(!s)return;s[k]=num?+e.target.value:e.target.value;save();if(k==='title')$('edTitle').textContent=s.title||'Zonder titel';drawList();rebuild()});
+bind('fTitle','title');bind('fArt','artist');bind('fLy','lyrics');bind('fSpl','spl',1);
+const bindS=(id,k,f)=>$(id).addEventListener('input',e=>{S[k]=f(e.target);save();fillShow();rebuild()});
+bindS('sMode','mode',t=>t.value);bindS('sAt','at',t=>t.value);bindS('sIntro','intro',t=>Math.max(0,+t.value||0));bindS('sGap','gap',t=>Math.max(0,+t.value||0));bindS('sLoop','loop',t=>t.checked);
+
+let undoFn=null,toastTm;
+function toast(t,fn){$('toastT').textContent=t;undoFn=fn;$('toast').hidden=false;clearTimeout(toastTm);toastTm=setTimeout(()=>$('toast').hidden=true,7000)}
+$('toastB').onclick=()=>{$('toast').hidden=true;undoFn&&undoFn();undoFn=null};
+
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));$('copied').textContent='Gekopieerd'}catch(e){$('imp').value=JSON.stringify(S);$('copied').textContent='Kopiëren lukte niet; de tekst staat hieronder, kopieer die zelf'}};
+$('load').onclick=()=>{try{const d=JSON.parse($('imp').value);if(!Array.isArray(d.songs))throw 0;const prev=JSON.stringify(S);S=Object.assign({},demo,d);sel=S.songs[0]?.id;save();all();$('impMsg').textContent=`${S.songs.length} nummers geladen`;toast('Setlist geladen',()=>{S=JSON.parse(prev);sel=S.songs[0]?.id;save();all()})}catch(e){$('impMsg').textContent='Dit is geen geldige setlist'}};
+
+/* ---------- show ---------- */
+function startDate(){
+ const [h,m]=(S.at||'20:00').split(':').map(Number);const d=new Date();d.setHours(h||0,m||0,0,0);
+ if(d.getTime()<Date.now()-12*3600e3)d.setDate(d.getDate()+1);
+ return d;
+}
+let live=null,wake=null,idleTm;
+async function lock(){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(live&&document.visibilityState==='visible')lock()});
+function elapsed(){if(!live)return 0;return live.pause!=null?live.pause:(Date.now()-live.t0)/1000+live.off}
+function goLive(L){
+ live=L;S.live=L;save();rebuild();
+ $('stage').hidden=false;document.body.style.overflow='hidden';lock();wakeBar();
+}
+$('start').onclick=()=>{
+ if(!S.songs.length){$('add').focus();return}
+ const t0=S.mode==='time'?startDate().getTime():Date.now();
+ goLive({t0,off:0,pause:null});goFs();
+};
+function goFs(){try{const p=$('stage').requestFullscreen?.();p&&p.catch(()=>{})}catch(e){}}
+$('fs').onclick=goFs;
+$('stop').onclick=()=>{live=null;delete S.live;save();$('stage').hidden=true;document.body.style.overflow='';try{wake?.release()}catch(e){};if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
+function wakeBar(){$('bar').hidden=false;$('stage').classList.remove('idle');clearTimeout(idleTm);idleTm=setTimeout(()=>{$('bar').hidden=true;$('stage').classList.add('idle')},4000)}
+$('stage').addEventListener('pointermove',wakeBar);
+function jump(to){const e=elapsed();if(live.pause!=null)live.pause=to;else live.off+=to-e;S.live=live;save()}
+function stageKey(k){
+ const e=elapsed(),P=full;let marks=[];
+ const lineMarks=()=>P.segs.flatMap(g=>[g.gs,...g.L.map(l=>g.ss+l.t)]);
+ if(k==='ArrowRight'){marks=lineMarks().filter(t=>t>e+.05);if(marks.length)jump(marks[0])}
+ else if(k==='ArrowLeft'){marks=lineMarks().filter(t=>t<e-1);if(marks.length)jump(marks[marks.length-1])}
+ else if(k==='ArrowDown'||k==='PageDown'){marks=P.segs.map(g=>g.ss).filter(t=>t>e+.05);if(marks.length)jump(marks[0])}
+ else if(k==='ArrowUp'||k==='PageUp'){marks=P.segs.map(g=>g.ss).filter(t=>t<e-2);jump(marks.length?marks[marks.length-1]:0)}
+ else if(k===' '){if(live.pause!=null){live.off=live.pause-(Date.now()-live.t0)/1000;live.pause=null}else live.pause=e;S.live=live;save()}
+ else return false;
+ return true;
+}
+
+/* ---------- tikmodus ---------- */
+let T=null;
+function openTap(){const s=cur();if(!s)return;T={lines:parse({...s,lyrics:s.lyrics}).L.map(l=>l.x).filter(Boolean),st:[],t0:null};$('tapT').textContent='Timing opnemen: '+(s.title||'Zonder titel');$('tap').hidden=false;drawTap();$('tapZone').focus()}
+function drawTap(){
+ const n=T.lines.length,k=T.st.length;let now,nxt,st;
+ if(!n){now='Dit nummer heeft nog geen tekst';nxt='';st='Typ eerst de regels in het tekstvak'}
+ else if(T.t0==null){now='Tik op de eerste tel van het nummer';nxt='Eerste regel: '+T.lines[0];st='Klaar om op te nemen'}
+ else if(k<n){now=T.lines[k];nxt=T.lines[k+1]?'daarna: '+T.lines[k+1]:'daarna: einde van het nummer';st=`Tik als deze regel begint · ${k} van ${n} · ${lrcT((performance.now()-T.t0)/1000)}`}
+ else if(k===n){now='Tik als het nummer afgelopen is';nxt='';st='Of sla nu op; dan krijgt de laatste regel de vaste duur'}
+ else{now='Klaar!';nxt='';st='Sla op om de tijdcodes in de tekst te zetten'}
+ $('tapZone').innerHTML=`<div class="st">${esc(st)}</div><div class="now">${esc(now)}</div><div class="nxt">${esc(nxt)}</div>`;
+ $('tapSave').disabled=!(n&&k>=n);
+}
+function tapHit(){if(!T||!T.lines.length)return;const t=performance.now();if(T.t0==null)T.t0=t;else if(T.st.length<=T.lines.length)T.st.push((t-T.t0)/1000);drawTap()}
+$('tapZone').addEventListener('pointerdown',e=>{e.preventDefault();tapHit()});
+$('tapUndo').onclick=()=>{if(T.st.length)T.st.pop();else T.t0=null;drawTap()};
+$('tapReset').onclick=()=>{T.st=[];T.t0=null;drawTap()};
+$('tapClose').onclick=()=>{T=null;$('tap').hidden=true};
+$('tapSave').onclick=()=>{
+ const s=cur(),old=s.lyrics;
+ s.lyrics=T.lines.map((x,i)=>`[${lrcT(T.st[i])}] ${x}`).join('\n')+(T.st.length>T.lines.length?`\n[${lrcT(T.st[T.lines.length])}]`:'');
+ save();T=null;$('tap').hidden=true;fillEd();drawList();rebuild();
+ toast('Tijdcodes opgeslagen',()=>{s.lyrics=old;save();fillEd();drawList();rebuild()});
+};
+$('tapOpen').onclick=openTap;
+setInterval(()=>{if(T&&T.t0!=null&&T.st.length<T.lines.length)drawTap()},200);
+
+document.addEventListener('keydown',e=>{
+ if(T){
+  if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)tapHit()}
+  else if(e.key==='Backspace'){e.preventDefault();$('tapUndo').click()}
+  else if(e.key==='Escape')$('tapClose').click();
+  return;
+ }
+ if(live){wakeBar();if(stageKey(e.key))e.preventDefault()}
+});
+
+/* ---------- lus ---------- */
+function frame(){
+ if(pvPlan&&pvPlan.total>0){const e=((performance.now()-pv0)/1000)%pvPlan.total;paint($('pv'),at(pvPlan,e),pvPlan)}
+ else paint($('pv'),{k:'end'},{n:0});
+ if(live){
+  let e=elapsed();const P=full;let v;
+  if(e<0)v={k:'wait',left:-e,at:clock(new Date(live.t0))};
+  else{if(S.loop&&P.total>0)e%=P.total;v=at(P,e)}
+  paint($('sc'),v,P,live.pause!=null?'Gepauzeerd':'');
+ }
+ requestAnimationFrame(frame);
+}
+
+all();
+if(S.live&&S.live.t0)goLive(S.live);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
