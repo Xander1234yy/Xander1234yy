@@ -240,7 +240,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
    <label style="width:200px">Seconden per regel <small>zonder tijdcode</small><input type="number" id="fSpl" min="1" step="0.5" inputmode="decimal"></label>
    <label style="width:200px">Duur <small>min:sec, als er (nog) geen tekst is</small><input id="fLen" placeholder="3:30" inputmode="numeric" autocomplete="off"></label>
    <label style="width:200px">Taal van de zang <small>voor het meelezen</small><select id="fLang"><option value="">Automatisch</option><option value="nl-NL">Nederlands / Limburgs</option><option value="de-DE">Duits</option><option value="en-US">Engels</option></select></label>
-   <label style="width:200px">Tempo <small id="bpmHint">BPM, wordt gemeten bij opnemen</small><input type="number" id="fBpm" min="40" max="240" step="1" inputmode="numeric"></label>
+   <label style="width:200px">Tempo <small id="bpmHint">BPM, wordt gemeten bij opnemen</small><input type="number" id="fBpm" min="40" max="240" step="1" inputmode="numeric"><button id="tempoMeas" type="button" style="margin-top:6px;min-height:36px;padding:4px 12px;font-size:14px">Tempo meten</button></label>
    <div style="display:grid;gap:4px;flex:1 1 260px">
     <button id="tapOpen" style="justify-self:start">Timing opnemen tijdens repetitie</button>
     <span class="hint">Speel het nummer, tik bij elke nieuwe regel. De tijdcodes en (met de microfoon aan) het tempo per regel worden daarna automatisch ingevuld, zodat ook tempowissels in een medley meegaan.</span>
@@ -447,6 +447,21 @@ $('spIn').addEventListener('change',async e=>{
  $('spMsg').textContent=(bad?bad+' bestand(en) zijn geen afbeelding. ':'')+(full?full+' logo(s) passen niet meer in het geheugen van de browser.':'');
  drawSp();
 });
+/* tempo meten: speel het nummer af (bijv. van YouTube) en de microfoon luistert 20 seconden */
+let MS=null;
+$('tempoMeas').onclick=async()=>{
+ const s=cur();if(!s||MS)return;
+ if(!await earStart()){$('bpmHint').textContent='De microfoon staat niet aan';return}
+ MS={s,v:[],t0:performance.now()};const b=$('tempoMeas');b.disabled=true;
+ const tick=setInterval(()=>{
+  const left=20-Math.floor((performance.now()-MS.t0)/1000);
+  if(left>0){$('bpmHint').textContent=`Speel het nummer af… nog ${left} s`+(MS.v.length?` · nu ${Math.round(ear.bpm)} BPM`:'');return}
+  clearInterval(tick);const m=MS;MS=null;b.disabled=false;
+  if(m.v.length<10){fillEd();$('bpmHint').textContent='Geen duidelijke beat gehoord; zet het geluid harder en probeer opnieuw';return}
+  const old=m.s.bpm,oldM=m.s.tmap;m.s.bpm=Math.round(median(m.v));delete m.s.tmap;save();fillEd();
+  toast(`Tempo gemeten: ${m.s.bpm} BPM`,()=>{m.s.bpm=old;if(oldM)m.s.tmap=oldM;save();fillEd()});
+ },250);
+};
 function drawLearn(s){
  const b=$('learnBox'),l=s&&s.learned;b.hidden=!l;if(!l)return;
  const n=Object.keys(l.t).length,N=parse(s).L.filter(x=>x.x).length,d=new Date(l.at);
@@ -891,6 +906,7 @@ function analyse(){
   const ref=refAt(S.songs[pl.i],pl.st);
   if(ref){const tg=Math.min(1.25,Math.max(.8,r.bpm/ref));pl.rate+=(tg-pl.rate)*.25}
  }
+ if(MS&&mus&&r.bpm&&r.conf>.45)MS.v.push(r.bpm);
  if(T&&T.t0!=null&&mus&&r.bpm){T.bpms.push(r.bpm);T.raw.push([(now-T.t0)/1000,r.bpm])}
  meter();
 }
