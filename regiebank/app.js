@@ -42,7 +42,7 @@ const S = {
   count: { on: false, a: 0, label: 'We beginnen over', mins: 5, remain: 300, end: 0, running: false },
   brb: { on: false, a: 0, title: 'Zo terug', sub: 'De uitzending gaat zo verder', bg: '#101010' },
   zaal: { on: false, a: 0, scene: 'logo', t0: 0, prev: '', prevT0: 0, loc: 0, act: '', rep: 'Freddy Flits & Sofie Sensatie', brief: 'Vastelaovend wurd aafgesjaf!',
-    nieuws: 'Breef oet Den Haag: Vastelaovend in gevaar!', tl: 'Efkes later…', num: '11', pman: '', ptap: [], ptitle: 'Jeugprins', pname: '', aword: 'APPLAUS!', applaus: '', text: 'Bedank alle vriewilligers van de jeugzitting', tsty: '', gfx: 'badum', gtxt: '',
+    nieuws: 'Breef oet Den Haag: Vastelaovend in gevaar!', tl: 'Efkes later…', num: '11', pman: '', ptap: [], ptitle: 'Jeugprins', pname: '', aword: 'APPLAUS!', applaus: '', text: 'Bedank alle vriewilligers van de jeugzitting', my: [], myA: null, myc: '',
     tgt: '14:11', wtime: '', wmsg: 'Zet diene telefoon op stil|Pak get te drinke en gaot zitte|Allewiel!', post: 'En ’t bès verkleide kindj is…', mtitle: 'Klappemeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie Vastelaoves Zaake · Den Haag', callIn: 0, callImg: '', callFace: '', cfx: '0.5', cfy: '0.4', cfz: '0.55', cmy: '0.52', bmImg: '', bfx: '0.5', bfy: '0.4', bfz: '0.55', bmy: '0.52', talkw: '', vbLay: '', vbW: '0.3', vbCs: '1', vbBs: '1', credits: '' },
   audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
   macros: defMacros(),
@@ -54,7 +54,7 @@ const S = {
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
-const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tsty', 'gfx', 'gtxt', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide', 'zhand', 'rek', 'rekp', 'rekd', 'akk', 'akkok', 'akh', 'akl', 'akl0'];
+const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'myA', 'myc', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide', 'zhand', 'rek', 'rekp', 'rekd', 'akk', 'akkok', 'akh', 'akl', 'akl0'];
 const zLen = (k) => (k === 'credits' ? 3000 : k === 'ztr' || k === 'znext' ? 800 : k === 'zhide' ? 400 : k === 'wmsg' ? 300 : 120);
 const live = { tvs: {}, zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
 let room = '';
@@ -75,7 +75,7 @@ function snapshot() {
     ss: S.ss,
     dsk1: keep(S.dsk1, ['name', 'sub', 'accent', 'pos', 'people', 'cur', 'cur2']), dsk2: keep(S.dsk2, ['corner', 'size', 'opacity', 'mediaId']),
     ticker: keep(S.ticker, ['text', 'speed', 'bg']), pres: keep(S.pres, ['mode', 'idx', 'name', 'src']),
-    count: keep(S.count, ['label', 'mins']), brb: keep(S.brb, ['title', 'sub', 'bg']), zaal: { ...keep(S.zaal, ZAAL_KEYS), acts: S.zaal.acts || {}, txo: S.zaal.txo || {} },
+    count: keep(S.count, ['label', 'mins']), brb: keep(S.brb, ['title', 'sub', 'bg']), zaal: { ...keep(S.zaal, ZAAL_KEYS), acts: S.zaal.acts || {}, txo: S.zaal.txo || {}, my: S.zaal.my || [] },
     onAir: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
     audio: { master: S.audio.master, monitor: S.audio.monitor, limiter: S.audio.limiter, mic: { ...S.audio.mic, on: false }, ch: S.audio.ch },
   }));
@@ -83,6 +83,7 @@ function snapshot() {
 function assignSnap(d) {
   ['trans', 'sting', 'key', 'ss', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'].forEach((k) => { if (d[k]) Object.assign(S[k], d[k]); });
   if (!S.zaal.txo || typeof S.zaal.txo !== 'object' || Array.isArray(S.zaal.txo)) S.zaal.txo = {};
+  if (!Array.isArray(S.zaal.my)) S.zaal.my = [];
   if (!S.zaal.acts || typeof S.zaal.acts !== 'object') S.zaal.acts = S.zaal.act ? { [S.zaal.loc | 0]: S.zaal.act } : {};
   if (d.audio) {
     S.audio.master = d.audio.master ?? 0; S.audio.monitor = d.audio.monitor ?? true; S.audio.limiter = d.audio.limiter ?? true;
@@ -93,7 +94,7 @@ function assignSnap(d) {
   if (d.pvw !== undefined) S.pvw = d.pvw;
 }
 let saveT;
-const miscObj = () => ({ iso: S.iso, stream: S.stream, turn: S.turn, res: S.res, gpu: S.gpu, fps: S.fps, lite: S.lite, macCam: S.macCam, replay: S.replay, autodir: S.autodir });
+const miscObj = () => ({ actClip: S.actClip !== false, iso: S.iso, stream: S.stream, turn: S.turn, res: S.res, gpu: S.gpu, fps: S.fps, lite: S.lite, macCam: S.macCam, replay: S.replay, autodir: S.autodir });
 /* automatisch opslaan: bij elke wijziging, elke 3 seconden als controle, en bij sluiten of wegklikken van de pagina */
 let lastSaved = '', saveOk = true, savedAt = 0;
 function autoSave(force) {
@@ -298,7 +299,7 @@ function load() {
     const m = JSON.parse(localStorage.getItem('regiebank-macros') || 'null');
     if (Array.isArray(m)) m.forEach((x, i) => { if (S.macros[i]) S.macros[i] = { name: x.name, steps: x.steps || [] }; });
     const misc = JSON.parse(localStorage.getItem('regiebank-misc') || 'null');
-    if (misc) { S.iso = !!misc.iso; Object.assign(S.stream, misc.stream); Object.assign(S.turn, misc.turn); S.res = misc.res || '720'; S.gpu = misc.gpu !== false; S.fps = [25, 30, 60].includes(misc.fps) ? misc.fps : 30; S.lite = !!misc.lite; S.macCam = !!misc.macCam; Object.assign(S.replay, misc.replay); Object.assign(S.autodir, misc.autodir); }
+    if (misc) { S.actClip = misc.actClip !== false; S.iso = !!misc.iso; Object.assign(S.stream, misc.stream); Object.assign(S.turn, misc.turn); S.res = misc.res || '720'; S.gpu = misc.gpu !== false; S.fps = [25, 30, 60].includes(misc.fps) ? misc.fps : 30; S.lite = !!misc.lite; S.macCam = !!misc.macCam; Object.assign(S.replay, misc.replay); Object.assign(S.autodir, misc.autodir); }
   } catch (e) { /* negeren */ }
 }
 
@@ -995,7 +996,7 @@ function remoteSet(k, v) {
   else if (k === 'master') S.audio.master = Math.round(num(-60, 10));
   else if (k === 'backup') { makeBackup(true); toast('Back-up gemaakt (via iPad)'); }
   else if (typeof k === 'string' && k.startsWith('z.') && zTextKey(k.slice(2))) { zaalText(k.slice(2), v); if (paneOn('keys')) renderKeysPane(); return; }
-  else if (typeof k === 'string' && k.startsWith('z.') && ZAAL_KEYS.includes(k.slice(2)) && k !== 'z.scene' && k !== 'z.zhide') { const zk = k.slice(2); S.zaal[zk] = zk === 'loc' ? clamp(+v | 0, 0, 4) : zk === 'callIn' ? clamp(+v | 0, 0, N) : String(v ?? '').slice(0, zLen(zk)); if (zk === 'loc') zActSync(); else if (zk === 'act') zActStore(); }
+  else if (typeof k === 'string' && k.startsWith('z.') && ZAAL_KEYS.includes(k.slice(2)) && k !== 'z.scene' && k !== 'z.zhide' && k !== 'z.myA') { const zk = k.slice(2); S.zaal[zk] = zk === 'loc' ? clamp(+v | 0, 0, 4) : zk === 'callIn' ? clamp(+v | 0, 0, N) : String(v ?? '').slice(0, zLen(zk)); if (zk === 'loc') zActSync(); else if (zk === 'act') zActStore(); }
   else if (k === 'res' && RES[v]) { if (live.recorder || live.whip) toast('Stop eerst opname/stream'); else setRes(v); }
   else if (k === 'fps' && [25, 30, 60].includes(+v)) { if (!(live.recorder || live.whip)) { S.fps = +v; perfWarned = false; } }
   else if (k === 'lite') { S.lite = !!v; perfWarned = true; }
@@ -1067,7 +1068,7 @@ function handleCtl(m) {
   else if (a === 'zverder') zVerder();
   else if (a === 'db') { if (v === 'go') dbVolgende(); else if (v === 'next') dbGo(DB_.idx + 1); else if (v === 'prev') dbGo(DB_.idx - 1); else if (v === 'mic') dbListen(!(DB_.listen && live.sr)); else if (v === 'probe') probeer(); else if (v === 'oefa' || v === 'oefa30') oefAvond(v === 'oefa30' ? 30 : 12); else if (v === 'oefp') oefPause(); else if (v === 'probeinf') probeer(true); else if (v === 'follow') { DB_.follow = !DB_.follow; dbSave(); sendTally(true); } else if (typeof v === 'number') dbGo(v, 'force'); }
   else if (a === 'zaalset' && Array.isArray(v) && zTextKey(v[0])) { zaalText(v[0], v[1]); if (paneOn('keys')) renderKeysPane(); }
-  else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene' && v[0] !== 'zhide') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : v[0] === 'callIn' ? clamp(+v[1] | 0, 0, N) : String(v[1] ?? '').slice(0, zLen(v[0])); if (v[0] === 'loc') zActSync(); else if (v[0] === 'act') zActStore(); if (paneOn('keys')) renderKeysPane(); save(); }
+  else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene' && v[0] !== 'zhide' && v[0] !== 'myA') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : v[0] === 'callIn' ? clamp(+v[1] | 0, 0, N) : String(v[1] ?? '').slice(0, zLen(v[0])); if (v[0] === 'loc') zActSync(); else if (v[0] === 'act') zActStore(); if (paneOn('keys')) renderKeysPane(); save(); }
   else if (a === 'vid' && Array.isArray(v) && S.inputs[v[0]]) {
     const i = v[0], el = live.src[i]?.el;
     if (v[1] === 'play') el?.play?.().catch(() => {}); else if (v[1] === 'pause') el?.pause?.(); else if (v[1] === 'rewind' && el) el.currentTime = 0;
@@ -1093,7 +1094,7 @@ function sendTally(force) {
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(curP() * 100) / 100, pt: !!live.pt, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
-    zn: ZN, zaal: { ...zDurTally(), act: String(S.zaal.act || window.ZaalAnim?.LOCS?.[S.zaal.loc | 0]?.act || '').slice(0, 60), scene: S.zaal.scene, oefen: !!S.zaal.oefen, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length },
+    zn: ZN, zaal: { ...zDurTally(), myl: (S.zaal.my || []).map((a) => [a.id, String(a.n || 'Eigen animatie').slice(0, 40)]), myc: S.zaal.myc || '', act: String(S.zaal.act || window.ZaalAnim?.LOCS?.[S.zaal.loc | 0]?.act || '').slice(0, 60), scene: S.zaal.scene, oefen: !!S.zaal.oefen, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length },
     vids: S.inputs.map((x, i) => {
       if (x.type !== 'video' && x.type !== 'playlist') return null;
       const el = live.src[i]?.el, d = el && isFinite(el.duration) ? el.duration : 0;
@@ -2044,6 +2045,7 @@ function zUndel(k) {
 }
 function zaalGo(scene) {
   if (live.pauze) { pauzeWarn(); return; }
+  if (typeof scene === 'string' && scene.startsWith('eigen:')) { const a = myGet(scene.slice(6)); if (!a) { toast('Deze eigen animatie bestaat niet meer'); return; } S.zaal.myA = myClean(a); S.zaal.myc = a.id; scene = 'eigen'; logEv(`Zaal-tv: eigen animatie "${a.n || ''}"`); }
   if (!window.ZaalAnim?.SCENES.some(([k]) => k === scene)) return;
   if (zIsHidden(scene)) { toast('Deze animatie is verwijderd. Zet hem eerst terug (met code).'); return; }
   const z = S.zaal; z.prev = z.scene; z.prevT0 = z.t0; z.scene = scene; z.t0 = Date.now(); live.zedit = null;
@@ -2053,7 +2055,7 @@ function zaalGo(scene) {
 }
 /* ---- daarna automatisch een andere animatie ---- */
 /* standaardduur: het moment dat de animatie 'klaar' is (seconden na de start) */
-const ZNEXT_DEF = { kaart: 7.5, welkom: 10, intro: 7, logo: 6, draailogo: 8, ident: 17, allewiel: 5, brief: 6, nieuws: 4.5, live: 4.5, act: 7, opkomst: 6, timelapse: 4.5, loterij: 7, prins: 9, applaus: 5, tekst: 5, grap: 5, elfelf: 4, brievenbus: 4.5, onthul: 9, meter: 15, videobel: 20, raket: 16, slot: 10 };
+const ZNEXT_DEF = { kaart: 7.5, welkom: 10, intro: 7, logo: 6, draailogo: 8, ident: 17, allewiel: 5, brief: 6, nieuws: 4.5, live: 4.5, act: 7, opkomst: 6, timelapse: 4.5, loterij: 7, prins: 9, applaus: 5, tekst: 5, eigen: 6, elfelf: 4, brievenbus: 4.5, onthul: 9, meter: 15, videobel: 20, raket: 16, slot: 10 };
 /* eigen duur (seconden) van een animatie, ook als er daarna niets vanzelf komt: 'scene:volgende:seconden' of 'scene::seconden' */
 function zSecRaw(k) { const p = String(S.zaal.znext || '').split(';').find((q) => q.split(':')[0] === k); if (!p) return null; const v = p.split(':')[2]; return v === '' || v == null || !isFinite(+v) ? null : +v; }
 function zNextOf(k) {
@@ -2073,7 +2075,7 @@ function zVerder() {
   save(); sendTally(true); return true;
 }
 /* hoe lang een animatie duurt (seconden), voor de knoppen op de iPad */
-const zDurOf = (k) => { const s0 = zSecRaw(k); return k === 'elfelf' && s0 == null ? -1 : k === 'prins' && S.zaal.pman ? -2 : +(s0 != null ? s0 : ZNEXT_DEF[k] ?? 0) || 0; };
+const zDurOf = (k) => { const s0 = zSecRaw(k); return k === 'elfelf' && s0 == null ? -1 : k === 'prins' && S.zaal.pman ? -2 : +(s0 != null ? s0 : k === 'eigen' ? clamp(+S.zaal.myA?.d || 6, 2, 60) : ZNEXT_DEF[k] ?? 0) || 0; };
 function zDurTally() {
   const z = S.zaal, zd = {}; for (const k of Object.keys(ZNEXT_DEF)) zd[k] = zDurOf(k);
   const r = zNextOf(z.scene), bd = window.ZaalAnim?.bumpOf?.(z) ? window.ZaalAnim.BUMP_DELAY : 0;
@@ -2755,13 +2757,13 @@ async function refreshRecs() {
   live.recs = [...live.memRecs, ...list.sort((a, b) => b.at - a.at)];
   renderOut();
 }
-function startRecorder(stream, label, bps, onDone) {
+function startRecorder(stream, label, bps, onDone, extra) {
   const mime = pickMime();
   let rec;
   try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: bps } : {}); } catch (e) { return null; }
   const type = (mime || 'video/webm').split(';')[0];
   const id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const meta = { id, name: `regiebank-${label}-${stamp()}.${type.includes('mp4') ? 'mp4' : 'webm'}`, type, at: Date.now(), dur: 0, size: 0, done: false };
+  const meta = { id, name: `regiebank-${label}-${stamp()}.${type.includes('mp4') ? 'mp4' : 'webm'}`, type, at: Date.now(), dur: 0, size: 0, done: false, ...(extra || {}) };
   let seq = 0, chain = DB.put('recs', meta).catch(() => { meta.mem = true; });
   const mem = [];
   rec.ondataavailable = (e) => {
@@ -2782,7 +2784,7 @@ function startRecorder(stream, label, bps, onDone) {
         await DB.del('recs', id).catch(() => {}); await DB.delChunks(id).catch(() => {});
       } else await DB.put('recs', { ...meta }).catch(() => {});
       await refreshRecs();
-      onDone && onDone();
+      onDone && onDone(meta);
     });
   };
   rec.start(1000);
@@ -2807,14 +2809,28 @@ function programStream() {
   live.nodes.master?.dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
   return stream;
 }
+/* filmpje per act: naast de hele opname loopt een tweede, lichtere opname die bij elk nieuw draaiboekpunt een nieuw bestand begint */
+const actSlug = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'punt';
+function actRecStop() { const r = live.actRec; live.actRec = null; if (r && r.state !== 'inactive') try { r.stop(); } catch (e) { /* */ } }
+function actRecStart(i) {
+  actRecStop();
+  if (!live.recorder || S.actClip === false) return;
+  const it = DRAAIBOEK[i]; if (!it) return;
+  const r = startRecorder(programStream(), `${pad2(i + 1)}-${actSlug(it.t)}`, H >= 1080 ? 5e6 : 3.5e6, (m) => {
+    /* te korte stukjes (snel doorgeklikt) niet bewaren */
+    if (m && m.dur < 8) { const x = live.recs.find((q) => q.id === m.id) || (m.blob ? m : null); if (x) deleteRec(x); else { DB.del('recs', m.id).catch(() => {}); DB.delChunks(m.id).catch(() => {}); } }
+  }, { act: it.t, ai: i });
+  live.actRec = r;
+}
 function toggleRec() {
-  if (live.recorder) { live.recorder.stop(); live.isoRecs.forEach((r) => r.stop()); live.isoRecs = []; return; }
+  if (live.recorder) { actRecStop(); live.recorder.stop(); live.isoRecs.forEach((r) => r.stop()); live.isoRecs = []; return; }
   if (!window.MediaRecorder || !pgmC.captureStream) { toast('Opnemen niet ondersteund'); return; }
   ensureAudio();
   const rec = startRecorder(programStream(), 'pgm', H >= 4320 ? 100e6 : H >= 2160 ? 45e6 : H >= 1080 ? 12e6 : 6e6, () => toast('Opname opgeslagen'));
   if (!rec) { toast(H > 1080 ? `Opnemen in ${resName(S.res)} lukt niet in deze browser: zet de resolutie lager` : 'Opname kon niet starten'); return; }
   rec.addEventListener('stop', () => { logEv('Opname gestopt'); live.recorder = null; $('#recBtn').classList.remove('on'); $('#recTime').textContent = 'REC'; sendTally(true); });
   live.recorder = rec; live.recStart = Date.now(); live.lastRecStart = live.recStart; logEv('Opname gestart'); live.lastLogged = null; logPgm();
+  actRecStart(DB_.idx);
   $('#recBtn').classList.add('on');
   if (S.iso) {
     for (let i = 0; i < N; i++) {
@@ -2839,6 +2855,15 @@ async function downloadRec(r) {
   const a = Object.assign(document.createElement('a'), { href: url, download: r.name });
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+const actRecs = () => live.recs.filter((r) => r.act && r.done).sort((a, b) => a.at - b.at);
+async function actShare() {
+  const L = actRecs(); if (!L.length) return;
+  try {
+    const files = []; for (const r of L) { const b = await recBlob(r); files.push(new File([b], r.name, { type: b.type })); }
+    if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: 'Filmpjes per act' }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  toast('Delen van meerdere filmpjes kan hier niet: ze worden gedownload'); for (const r of L) { await downloadRec(r); await new Promise((ok) => setTimeout(ok, 700)); }
 }
 async function deleteRec(r) {
   if (r.blob) live.memRecs = live.memRecs.filter((x) => x !== r);
@@ -3480,6 +3505,7 @@ function renderKeysPane() {
     <div class="row"><button class="sbtn ${ct.running ? 'on' : ''}" data-ct="start">Start</button><button class="sbtn" data-ct="pause">Pauze</button><button class="sbtn" data-ct="reset">Reset</button><span class="val mono" id="ctView" style="width:auto;margin-left:auto"></span></div>
   </div>
   ${zaalCard()}
+  ${myCard()}
   <div class="card" data-g="brb"><h3>Pauzescherm ${onBtn('brb')}</h3>
     ${txt('title', 'Titel', bb.title, 40)}${txt('sub', 'Ondertitel', bb.sub, 80)}
     <div class="row"><label>Achtergrond</label><input type="color" data-f="bg" value="${esc(bb.bg)}"></div>
@@ -3501,10 +3527,11 @@ function renderKeysPane() {
     <div class="row"><button class="sbtn ${live.pt ? 'on pt' : ''}" data-ptk>PREV TRANS</button><span class="note">Overgang eerst op het previewscherm proberen; er gaat niets live.</span></div>
     <p class="note">Sneltoetsen: zie het tabblad Toetsen.</p>
   </div>`;
+  myKick();
 }
 const keyForm = $('#keyForm');
 const zaalIn = () => S.inputs.findIndex((x) => x.type === 'zaal');
-const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'tsty', 'gfx', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'znext', 'zhide', 'rek', 'rekp', 'rekd', 'zhand', 'akk', 'akkok', 'akh', 'akl', 'akl0'].includes(k);
+const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'myA', 'myc', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'znext', 'zhide', 'rek', 'rekp', 'rekd', 'zhand', 'akk', 'akkok', 'akh', 'akl', 'akl0'].includes(k);
 function zPendMark(el, k) {
   const same = el.value === String(S.zaal[k] ?? '');
   el.classList.toggle('zpend', !same);
@@ -3540,6 +3567,116 @@ keyForm.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (el.tagName !== 'TEXTAREA' || e.metaKey || e.ctrlKey)) { e.preventDefault(); zApplyEl(el); }
   else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); el.value = String(S.zaal[el.dataset.f] ?? ''); zPendMark(el, el.dataset.f); }
 });
+/* ===== eigen animaties: zelf in elkaar zetten (tekstregels, achtergrond, effecten, geluid) ===== */
+const MYID = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const myGet = (id) => (S.zaal.my || []).find((a) => a && a.id === id);
+function myClean(a) {
+  const M = window.ZaalAnim?.MY || { FX: [], COL: [], SIZE: [], BG: [], X: [], SND: [] }, has = (L, v) => L.some(([k]) => k === v);
+  return {
+    id: String(a.id || MYID()), n: String(a.n || 'Eigen animatie').slice(0, 40),
+    bg: has(M.BG, a.bg) ? a.bg : 'papier', bgc: /^#[0-9a-f]{6}$/i.test(a.bgc || '') ? a.bgc : '#1d3557',
+    L: (Array.isArray(a.L) ? a.L : []).slice(0, 4).map((l) => ({ t: String(l.t || '').slice(0, 90), fx: has(M.FX, l.fx) ? l.fx : 'pop', c: has(M.COL, l.c) ? l.c : 'rood', z: has(M.SIZE, l.z) ? l.z : 'm', at: clamp(Math.round((+l.at || 0) * 2) / 2, 0, 30) })),
+    x: Object.fromEntries(M.X.map(([k]) => [k, !!(a.x && a.x[k])]).filter(([, v]) => v)),
+    snd: has(M.SND, a.snd) ? a.snd : '', ls: a.ls !== false, d: clamp(+a.d || 6, 2, 60),
+  };
+}
+function myNew() {
+  const n = (S.zaal.my || []).length + 1;
+  return myClean({ n: `Mijn animatie ${n}`, bg: 'stralen', L: [{ t: 'Typ hier je tekst', fx: 'klap', c: 'rood', z: 'l', at: 0 }], x: { confetti: true }, snd: '', d: 6 });
+}
+const MYTH = new Map();
+function myThumb(a) {
+  const key = JSON.stringify(a); if (MYTH.has(key)) return MYTH.get(key);
+  let url = 'thumbs/eigen.jpg';
+  try {
+    const c = document.createElement('canvas'); c.width = 320; c.height = 180; const ZA = window.ZaalAnim, L = ZA.myLines(a);
+    const end = L.length ? Math.max(...L.map((l) => (+l.at || 0) + ZA.myInDur(l))) : 0.5, t0 = 1e9;
+    ZA.preview(c.getContext('2d'), 320, 180, t0 + Math.min(end + 0.7, a.d || 6) * 1000, { ...S.zaal, scene: 'eigen', myA: a, t0 });
+    url = c.toDataURL('image/jpeg', 0.7);
+  } catch (e) { /* */ }
+  if (MYTH.size > 60) MYTH.clear(); MYTH.set(key, url); return url;
+}
+function myTiles() {
+  const z = S.zaal;
+  return (z.my || []).map((a) => `<button class="sbtn zt ${z.scene === 'eigen' && z.myc === a.id ? 'on' : ''}" data-zs="eigen:${esc(a.id)}"><img src="${myThumb(a)}" alt="" decoding="async"><span>🎬 ${esc(a.n)}</span><b class="zgear" data-myed="${esc(a.id)}" title="Deze animatie aanpassen">✏️</b></button>`).join('');
+}
+function myCard() {
+  const M = window.ZaalAnim?.MY; if (!M) return '';
+  const list = S.zaal.my || [], a = myGet(live.myEd) || null;
+  const sel = (L, v, attr) => `<select ${attr}>${L.map(([k, n]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+  let h = `<div class="card" data-g="my"><h3>🎬 Eigen animaties <span class="note" style="margin-left:auto">zelf maken, ze komen als tegel bij de zaal-tv</span></h3>
+    <div class="row">${list.map((q) => `<button class="sbtn ${a && a.id === q.id ? 'on' : ''}" data-myed="${esc(q.id)}">✏️ ${esc(q.n)}</button>`).join('')}<button class="sbtn" data-mya="new">＋ Nieuwe animatie</button></div>`;
+  if (!a) return h + `<p class="note">${list.length ? 'Kies een animatie om aan te passen, of maak een nieuwe.' : 'Nog geen eigen animaties. Tik op <b>＋ Nieuwe animatie</b>: typ je tekst, kies hoe hij binnenkomt, een achtergrond, effecten en een geluid.'}</p></div>`;
+  const isLive = S.zaal.scene === 'eigen' && S.zaal.myc === a.id, changed = isLive && JSON.stringify(myClean(a)) !== JSON.stringify(S.zaal.myA);
+  h += `<div class="mywrap"><div class="myform">
+    <div class="row"><label>Naam</label><input type="text" data-myf="n" maxlength="40" value="${esc(a.n)}"></div>
+    <p class="note" style="margin:6px 0 2px"><b>Tekstregels</b> (max. 4). "Na" = hoeveel seconden na de start de regel komt.</p>
+    ${a.L.map((l, i) => `<div class="myl"><input type="text" data-myl="${i}" data-k="t" maxlength="90" value="${esc(l.t)}" placeholder="Typ je tekst">
+      <div class="row">${sel(M.FX, l.fx, `data-myl="${i}" data-k="fx" title="Hoe komt hij binnen"`)}${sel(M.COL.map(([k]) => [k, k]), l.c, `data-myl="${i}" data-k="c" title="Kleur"`)}${sel(M.SIZE, l.z, `data-myl="${i}" data-k="z" title="Grootte"`)}<label class="myat">na <input type="number" min="0" max="30" step="0.5" data-myl="${i}" data-k="at" value="${l.at}"> s</label>
+      <button class="sbtn" data-myup="${i}" ${i ? '' : 'disabled'} title="Omhoog">↑</button><button class="sbtn x" data-mydel="${i}" title="Regel weg">✕</button></div></div>`).join('')}
+    ${a.L.length < 4 ? '<div class="row"><button class="sbtn" data-mya="line">＋ Regel</button></div>' : ''}
+    <div class="row"><label>Achtergrond</label>${M.BG.map(([k, n]) => `<button class="sbtn ${a.bg === k ? 'on' : ''}" data-mybg="${k}">${esc(n)}</button>`).join('')}${a.bg === 'kleur' ? `<input type="color" data-myf="bgc" value="${esc(a.bgc)}">` : ''}</div>
+    <div class="row"><label>Effecten</label>${M.X.map(([k, n]) => `<button class="sbtn ${a.x[k] ? 'on' : ''}" data-myx="${k}">${esc(n)}</button>`).join('')}</div>
+    <div class="row"><label>Geluid</label>${sel(M.SND, a.snd, 'data-myf="snd"')}<label><input type="checkbox" data-myf="ls" ${a.ls ? 'checked' : ''}> geluidjes bij elke regel</label></div>
+    <div class="row"><label>Duur</label><input type="number" min="2" max="60" step="0.5" data-myf="d" value="${a.d}" style="width:70px"> s <span class="note">daarna kan hij vanzelf door (Daarna-instelling van "Eigen animatie")</span></div>
+    </div><div class="myprev"><canvas id="myPrev" width="640" height="360"></canvas><small class="note">Voorbeeld (alleen hier, niet in de zaal)</small></div></div>
+    <div class="row"><button class="sbtn" data-mya="try">↻ Voorbeeld opnieuw</button><button class="sbtn" data-mya="snd">🔊 Proberen met geluid</button><button class="sbtn ${isLive ? 'on' : ''} red" data-mya="live">📺 ${isLive ? (changed ? 'Wijzigingen live zetten' : 'Opnieuw live') : 'Zet live'}</button><button class="sbtn" data-mya="copy">⧉ Kopiëren</button><button class="sbtn x" data-mya="del">🗑 Weggooien</button><button class="sbtn" data-mya="close">Klaar</button></div>
+    ${changed ? '<p class="note warn">Deze animatie staat nu op de zaal-tv. Je wijzigingen zie je pas in de zaal als je op <b>Wijzigingen live zetten</b> tikt.</p>' : ''}
+    <p class="note">🔊 Proberen speelt het geluid af op deze laptop: hangt die aan de zaalboxen, dan hoort de zaal het ook.</p></div>`;
+  return h;
+}
+const mySave = () => { clearTimeout(live.mySaveT); live.mySaveT = setTimeout(() => { save(); sendTally(true); }, 300); };
+function myLoop() {
+  const c = document.getElementById('myPrev'), a = myGet(live.myEd);
+  if (!c || !a || !paneOn('keys')) { live.myRaf = 0; return; }
+  const now = Date.now(); if (!live.myT0 || now - live.myT0 > (a.d + 1) * 1000) live.myT0 = now;
+  try { window.ZaalAnim.preview(c.getContext('2d'), c.width, c.height, now, { ...S.zaal, scene: 'eigen', myA: myClean(a), t0: live.myT0 }); } catch (e) { /* */ }
+  live.myRaf = requestAnimationFrame(myLoop);
+}
+function myKick() { if (!live.myRaf && document.getElementById('myPrev')) live.myRaf = requestAnimationFrame(myLoop); }
+async function mySound(a) {
+  try {
+    const buf = await window.RegieSfx.renderScore('eigen', { myA: myClean(a) }, Math.min(a.d + 2, 20));
+    live.myAc = live.myAc || new (window.AudioContext || window.webkitAudioContext)(); if (live.myAc.state === 'suspended') await live.myAc.resume();
+    try { live.mySrc?.stop(); } catch (e) { /* */ }
+    const src = live.myAc.createBufferSource(); src.buffer = buf; src.connect(live.myAc.destination); src.start(); live.mySrc = src; live.myT0 = Date.now();
+  } catch (e) { toast('Geluid proberen lukt niet in deze browser'); live.myT0 = Date.now(); }
+}
+keyForm.addEventListener('click', (e) => {
+  const g = e.target.closest('[data-myed]'); if (!g) return;
+  e.preventDefault(); e.stopImmediatePropagation(); if (document.activeElement?.closest?.('#keyForm')) document.activeElement.blur();
+  live.myEd = live.myEd === g.dataset.myed && g.tagName === 'BUTTON' ? null : g.dataset.myed; live.myT0 = 0; renderKeysPane();
+  if (live.myEd) keyForm.querySelector('[data-g="my"]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}, true);
+keyForm.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || !b.closest('[data-g="my"]')) return;
+  if (document.activeElement?.closest?.('[data-g="my"]') && document.activeElement !== b) document.activeElement.blur(); /* anders wacht het scherm tot je klaar bent met typen */
+  const ds = b.dataset, a = myGet(live.myEd);
+  if (ds.mya === 'new') { const n = myNew(); S.zaal.my = [...(S.zaal.my || []), n]; live.myEd = n.id; live.myT0 = 0; mySave(); renderKeysPane(); setTimeout(() => keyForm.querySelector('[data-myl="0"][data-k="t"]')?.select(), 50); return; }
+  if (!a) return;
+  if (ds.mya === 'line') { if (a.L.length < 4) { const last = a.L[a.L.length - 1]; a.L.push({ t: '', fx: 'pop', c: last ? (last.c === 'rood' ? 'oranje' : 'rood') : 'rood', z: 'm', at: last ? Math.min(30, (+last.at || 0) + 1) : 0 }); } }
+  else if (ds.mydel !== undefined) a.L.splice(+ds.mydel, 1);
+  else if (ds.myup !== undefined) { const i = +ds.myup; if (i > 0) [a.L[i - 1], a.L[i]] = [a.L[i], a.L[i - 1]]; }
+  else if (ds.mybg) a.bg = ds.mybg;
+  else if (ds.myx) a.x = { ...a.x, [ds.myx]: !a.x[ds.myx] };
+  else if (ds.mya === 'try') { live.myT0 = Date.now(); return; }
+  else if (ds.mya === 'snd') { mySound(a); return; }
+  else if (ds.mya === 'live') { zaalGo('eigen:' + a.id); save(); sendTally(true); return; }
+  else if (ds.mya === 'copy') { const c = myClean({ ...JSON.parse(JSON.stringify(a)), id: MYID(), n: `${a.n} (kopie)`.slice(0, 40) }); S.zaal.my = [...S.zaal.my, c]; live.myEd = c.id; }
+  else if (ds.mya === 'del') { if (!confirm(`"${a.n}" weggooien?`)) return; S.zaal.my = S.zaal.my.filter((q) => q.id !== a.id); live.myEd = null; if (S.zaal.scene === 'eigen' && S.zaal.myc === a.id) zaalGo('logo'); }
+  else if (ds.mya === 'close') live.myEd = null;
+  else return;
+  Object.assign(a, myClean(a)); live.myT0 = 0; mySave(); renderKeysPane();
+});
+function myField(e) {
+  const el = e.target, a = myGet(live.myEd); if (!a || !el.closest?.('[data-g="my"]')) return false;
+  if (el.dataset.myl !== undefined) { const l = a.L[+el.dataset.myl]; if (!l) return true; const k = el.dataset.k; l[k] = k === 'at' ? clamp(+el.value || 0, 0, 30) : el.value; }
+  else if (el.dataset.myf) { const k = el.dataset.myf; a[k] = k === 'ls' ? el.checked : k === 'd' ? clamp(+el.value || 6, 2, 60) : el.value; }
+  else return false;
+  live.myT0 = 0; mySave(); return true;
+}
+keyForm.addEventListener('input', (e) => { myField(e); });
+keyForm.addEventListener('change', (e) => { if (myField(e) && e.target.tagName !== 'INPUT') renderKeysPane(); else if (e.target.closest?.('[data-g="my"]') && e.target.dataset.myf === 'n') renderKeysPane(); });
 function zaalCard() {
   const z = S.zaal, A0 = window.ZaalAnim; if (!A0) return '';
   const hid = zHidden(), A = { ...A0, SCENES: A0.SCENES.filter(([k]) => !hid.includes(k)) };
@@ -3551,8 +3688,7 @@ function zaalCard() {
     opkomst: `<p class="note">De Baeker Pottentaote (Opgerig) galoppeert van links binnen, de Baeker Hofkapel marcheert op de maat van rechts. In het midden komen ze samen, met een flits, een gouden &amp;, confetti en applaus.</p>`,
     act: `<div class="row"><label>Act</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zaloc="${i}">${esc(((z.acts || {})[i] || l.act).split('·').pop().trim())}</button>`).join('')}</div><p class="note">Eigen animatie per act: auw wieve (Valkenburg), boerebroelof (Venlo), appelsienen (Sittard), zaate hermenie (Maastricht), leechsjtoet (Baek). Gebruikt dezelfde act-tekst als Live vanoet.</p><div class="row"><button class="sbtn" data-zkloc="${z.loc | 0}">✉ Ansichtkaart van ${esc(A.LOCS[z.loc | 0]?.n || '')}</button></div>`,
     brief: f('brief', 'Tekst brief', 90), nieuws: f('nieuws', 'Breakend-nuuts-balk', 120), timelapse: f('tl', 'Tekst', 40),
-    loterij: f('num', 'Nummer', 6), applaus: `${f('aword', 'Grote tekst', 24)}${f('applaus', 'Onderregel', 60)}<p class="note">Grote tekst leeg = APPLAUS!. Bv. BRAVO!, MERCI!, ALLEWIEL! of een naam. Onderregel = kleine regel eronder.</p>`, tekst: `${f('text', 'Tekst', 90)}<div class="row"><label>Stijl</label>${(A0.TSTY || []).map(([v, l]) => `<button class="sbtn ${(z.tsty || '') === v ? 'on' : ''}" data-ztsty="${v}">${esc(l)}</button>`).join('')}</div><p class="note">Typ je eigen tekst en kies hoe hij binnenkomt. Een stijl kiezen speelt hem meteen opnieuw af (als Eigen tekst nu op de zaal-tv staat).</p>`,
-    grap: `<div class="row"><label>Effect</label>${(A0.GFX || []).map(([v, l]) => `<button class="sbtn ${(z.gfx || 'badum') === v ? 'on' : ''}" data-zgfx="${v}">${esc(l)}</button>`).join('')}</div>${f('gtxt', 'Onderschrift', 60)}<p class="note">Tik op een effect: hij speelt meteen af op de zaal-tv. Onderschrift leeg = standaard. Nep-storing eindigt altijd met GRAPJE!, zodat niemand echt schrikt.</p>`,
+    loterij: f('num', 'Nummer', 6), applaus: `${f('aword', 'Grote tekst', 24)}${f('applaus', 'Onderregel', 60)}<p class="note">Grote tekst leeg = APPLAUS!. Bv. BRAVO!, MERCI!, ALLEWIEL! of een naam. Onderregel = kleine regel eronder.</p>`, tekst: f('text', 'Tekst', 90),
     elfelf: `${f('tgt', 'Aftrap om', 5)}<p class="note">Telt af tot deze tijd (bv. 14:11). De laatste 11 seconden groot in beeld, daarna knal + ALLEWIEL!</p>${rekBtns()}`,
     brievenbus: f('post', 'Tekst brief', 90),
     onthul: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}<p class="note"><b>Jeugprins</b> komt uit de <b>Pottentaot</b> (het beeld splijt open), <b>Adjudant</b> uit de <b>kluis</b> (kluisdeur zwaait open). Daarna komt de naam letter voor letter. Vul de naam pas vlak voor het moment in.</p>`,
@@ -3578,7 +3714,7 @@ function zaalCard() {
     <div class="row"><label class="zsnd"><input type="checkbox" data-sfxmute="${ed}" ${sfxM ? '' : 'checked'}> ${sfxM ? '🔇' : '🔊'} Geluid bij ${esc(edName)}${film ? ' (filmgeluid)' : ''}</label></div>
     ${per[ed] || ''}</div>`;
   return `<div class="card" data-g="zaal"><h3>Zaal-tv <span class="note" style="margin-left:auto">staat altijd aan op ingang ${zaalIn() + 1 || '–'}</span></h3>
-    <div class="zgrid">${A.SCENES.map(([k, n]) => `<button class="sbtn zt ${z.scene === k ? 'on' : ''}" data-zs="${k}"><img src="thumbs/${k}.jpg" alt="" loading="lazy" decoding="async"><span>${esc(n)}</span>${ZN[k] ? `<em>📝 ${esc(ZN[k])}</em>` : ''}${window.RegieSfx?.isMuted?.(k) ? '<b class="zmute" title="Geluid uit">🔇</b>' : ''}<b class="zgear" data-zedit-k="${k}" title="Instellingen van deze animatie (zonder te starten)">⚙</b>${k === 'logo' ? '' : `<b class="zdel" data-zdel-k="${k}" title="Animatie verwijderen (met code)">🗑</b>`}${zNextOf(k) ? `<i class="znx">⏭ ${esc((A.SCENES.find(([q]) => q === zNextOf(k).next) || [, ''])[1])}</i>` : ''}</button>`).join('')}</div>
+    <div class="zgrid">${A.SCENES.filter(([k]) => k !== 'eigen').map(([k, n]) => `<button class="sbtn zt ${z.scene === k ? 'on' : ''}" data-zs="${k}"><img src="thumbs/${k}.jpg" alt="" loading="lazy" decoding="async"><span>${esc(n)}</span>${ZN[k] ? `<em>📝 ${esc(ZN[k])}</em>` : ''}${window.RegieSfx?.isMuted?.(k) ? '<b class="zmute" title="Geluid uit">🔇</b>' : ''}<b class="zgear" data-zedit-k="${k}" title="Instellingen van deze animatie (zonder te starten)">⚙</b>${k === 'logo' ? '' : `<b class="zdel" data-zdel-k="${k}" title="Animatie verwijderen (met code)">🗑</b>`}${zNextOf(k) ? `<i class="znx">⏭ ${esc((A.SCENES.find(([q]) => q === zNextOf(k).next) || [, ''])[1])}</i>` : ''}</button>`).join('')}${myTiles()}</div>
     ${edBlock}
     <div class="row"><button class="sbtn" data-zgo>↻ Opnieuw</button><button class="sbtn" data-zwin>Zaal-tv venster</button><button class="sbtn ${z.oefen ? 'red on' : ''}" data-zoefen>${z.oefen ? '● Oefenmodus aan' : 'Oefenmodus'}</button></div>
     ${(() => { const sc = window.RegieSfx?.cfg || { on: true, vol: 0.8 }; return `<div class="row sfxrow"><label><input type="checkbox" data-sfxon ${sc.on ? 'checked' : ''}> 🔊 Geluid bij animaties</label><label class="sfxvol">volume <input type="range" min="0" max="100" value="${Math.round(sc.vol * 100)}" data-sfxvol><output>${Math.round(sc.vol * 100)}%</output></label><button class="sbtn" data-sfxtest>Test</button></div>`; })()}
@@ -3701,8 +3837,6 @@ keyForm.addEventListener('click', (e) => {
   else if (ds.zcf !== undefined) S.zaal.callFace = ds.zcf;
   else if (ds.ztw !== undefined) S.zaal.talkw = ds.ztw;
   else if (ds.zvl !== undefined) S.zaal.vbLay = ds.zvl;
-  else if (ds.ztsty !== undefined) { S.zaal.tsty = ds.ztsty; if (!zEditOff() && S.zaal.scene === 'tekst') zaalGo('tekst'); save(); sendTally(true); renderKeysPane(); return; }
-  else if (ds.zgfx !== undefined) { S.zaal.gfx = ds.zgfx; zaalGo('grap'); save(); sendTally(true); renderKeysPane(); return; }
   else if (ds.zmouth) { mouthPick(ds.zmouth); return; }
   else if (ds.zmouthx) { S.zaal[ds.zmouthx === 'c' ? 'cmouth' : 'bmouth'] = ''; save(); renderKeysPane(); return; }
   else if (ds.zpm !== undefined) { S.zaal.pman = ds.zpm; zaalGo('prins'); save(); sendTally(true); return; }
@@ -3922,6 +4056,8 @@ function renderOut() {
   </div>
   <div class="card"><h3>Opnemen</h3>
     <div class="row"><button class="sbtn red ${live.recorder ? 'on' : ''}" data-o="rec">${live.recorder ? 'Stop opname' : 'Start opname'}</button><span class="note">${mime ? esc(mime.split(';')[0]) + `, ${resName(S.res)}` : 'Niet ondersteund'}</span></div>
+    <div class="row"><button class="sbtn ${S.actClip !== false ? 'on' : ''}" data-o="actclip">🎬 Filmpje per act</button><span class="note">Tijdens de opname komt er per draaiboekpunt ook een los filmpje (lichter, makkelijk te versturen). Stukjes korter dan 8 s worden niet bewaard.</span></div>
+    ${(() => { const A = live.recs.filter((r) => r.act && r.done); return A.length ? `<div class="row"><button class="sbtn on" data-o="actshare">📤 Act-filmpjes delen (${A.length})</button><button class="sbtn" data-o="actdl">⬇ Alle act-filmpjes downloaden</button><span class="note">Delen opent het deelmenu (bv. WhatsApp-groep). ${mb(A.reduce((n, r) => n + (r.size || r.blob?.size || 0), 0))} in totaal.</span></div>` : ''; })()}
     <div class="row"><button class="sbtn ${S.iso ? 'on' : ''}" data-o="iso">ISO per camera</button><span class="note">Neemt camera's ook los op</span></div>
     <p class="note">Wordt elke seconde opgeslagen. Valt de iPad uit, dan blijft de opname tot dat moment bewaard. ${esc(storageTxt)}</p>
     <div class="recs">${live.recs.map((r, k) => `<div class="row rec-row"><span class="note" style="flex:1 1 100%">${esc(r.name)} · ${r.dur ? Math.round(r.dur) + ' s' : '—'} · ${mb(r.size || r.blob?.size || 0)}${r.done ? '' : ' · <span class="warn">bezig</span>'}</span>${r.done ? `<button class="sbtn" data-share="${k}">Bewaar / deel</button><button class="sbtn" data-dl="${k}">Download</button><button class="sbtn x" data-delrec="${k}">Verwijder</button>` : ''}</div>`).join('') || '<p class="note">Nog geen opnames.</p>'}</div>
@@ -4007,6 +4143,9 @@ $('#outForm').addEventListener('click', async (e) => {
   const o = b.dataset.o;
   if (o === 'rec') { act('rec'); setTimeout(renderOut, 50); }
   if (o === 'iso') { S.iso = !S.iso; save(); renderOut(); }
+  if (o === 'actclip') { S.actClip = S.actClip === false; save(); if (live.recorder) { if (S.actClip) actRecStart(DB_.idx); else actRecStop(); } renderOut(); }
+  if (o === 'actshare') actShare();
+  if (o === 'actdl') { (async () => { for (const r of actRecs()) { await downloadRec(r); await new Promise((ok) => setTimeout(ok, 700)); } })(); }
   if (o === 'gpu') { S.gpu = !S.gpu; initGL(); save(); renderOut(); }
   if (o === 'stream') { if (live.whip) stopStream(); else startStream(); }
   if (o === 'fs') openFs();
@@ -4656,6 +4795,7 @@ function dbGo(i, why) {
   if (DB_.follow && it.z) { if (it.loc != null) { S.zaal.loc = it.loc; zActSync(); } zaalGo(it.z); }
   camArm(i);
   logEv(`Draaiboek: ${it.t}${why === 'gehoord' ? ' (gehoord)' : ''}`);
+  if (live.recorder) actRecStart(i);
   if (why === 'gehoord') toast(`Draaiboek → ${it.t} (gehoord: "${live.heard}")`);
   renderDb(); if (paneOn('keys')) renderKeysPane(); sendTally(true); save();
 }

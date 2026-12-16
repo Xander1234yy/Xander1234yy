@@ -637,3 +637,10 @@ body.pauze::after{content:"⏸ PAUZESTAND · logo op alles · alle knoppen op sl
 .offrow{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #2a2a2a}.offrow .note{flex:1}
 .offrow .dot{width:10px;height:10px;border-radius:50%;background:#777;flex:none}.offrow .dot.open{background:#43a047}.offrow .dot.zoekt{background:#ffb21a;animation:blink 1s infinite}
 #offBtn.warn{color:#ffb21a}
+/* eigen animaties maken (smalle kolom: voorbeeld bovenaan, alles onder elkaar) */
+.mywrap{display:flex;flex-direction:column-reverse;gap:8px;margin-top:6px}
+.myform{display:flex;flex-direction:column;gap:2px}.myform .row{flex-wrap:wrap}
+.myform>.row>input[type=text]{flex:1 1 140px;min-width:0}
+.myprev{position:sticky;top:0;z-index:2;background:var(--panel,#111);padding-bottom:4px}.myprev canvas{width:100%;aspect-ratio:16/9;display:block;border-radius:8px;border:2px solid var(--edge);background:#000}
+.myl{border:1px solid var(--edge);border-radius:8px;padding:6px;margin:4px 0}.myl>input[type=text]{width:100%;font-size:15px;margin-bottom:4px;box-sizing:border-box}
+.myl .row{display:grid;grid-template-columns:1fr 1fr;gap:4px}.myl select{width:100%;min-width:0}.myat{display:flex;align-items:center;gap:4px;white-space:nowrap}.myat input{width:56px}

@@ -174,24 +174,38 @@
       E(0.714, ARR + 0.8, (t, k) => { S.kick(t, 0.35); S.snare(t + 0.357, 0.12); if (k % 4 === 0) S.crash(t, 0.06, 0.6); }, ARR + 0.8, ARR + 10);
       P(ARR + 1, (t) => S.applause(t, 6, 0.2));
     },
-    tekst: (P, st) => {
-      const y = st.tsty || '', n = String(st.text || 'Merci!').replace(/\s/g, '').length, dt = Math.min(0.09, 2.2 / Math.max(1, n));
-      if (y === 'bam') { P(0.2, (t) => S.whoosh(t, 0.35, 0.22, false)); P(0.5, (t) => { S.kick(t, 0.8); S.thud(t, 0.6); S.crash(t, 0.22, 1.2); S.stab(t, [55, 62, 67], 0.12, 0.4); }); }
-      else if (y === 'typ') { for (let i = 0; i < n; i++) P(0.6 + i * dt, (t) => S.click(t, 0.3)); P(0.6 + n * dt + 0.25, (t) => S.bell(t, 2093, 0.18, 1.2)); }
-      else if (y === 'stuiter') { for (let i = 0; i < Math.min(n, 16); i++) { const at = 0.2 + i * dt * 1.2 * Math.max(1, n / 16) + 0.35; P(at, (t) => S.boing(t, 160 + (i % 5) * 40, 0.16)); } }
-      else if (y === 'neon') { P(0.4, (t) => { tone(t, 120, 3.5, { vol: 0.03, type: 'sawtooth', a: 0.05, filt: [400, 800] }); S.crackle(t, 0.7, 0.1, 14); }); P(1.2, (t) => S.chord(t, [57, 64, 69], 2.2, 0.04, 'sine')); }
-      else if (y === 'wind') { P(0, (t) => noise(t, 2.6, { vol: 0.12, f: 400, f2: 1500, q: 1.2, a: 0.8 })); P(0.15 + n * dt + 0.6, (t) => S.bell(t, 1046, 0.1)); }
-      else if (y === 'feest') { for (let i = 0; i < Math.min(n, 20); i++) P(0.3 + i * dt * Math.max(1, n / 20), (t) => S.pop(t, 500 + (i % 6) * 120, 0.18)); P(0.3 + n * dt + 0.2, (t) => { S.popper(t, 0.4); S.popper(t + 0.05, 0.35); S.fanfare(t + 0.1, [[0, 67, 0.15], [0.15, 72, 0.15], [0.3, 76, 0.5]], 0.12); }); }
-      else { P(0.1, (t) => S.whoosh(t, 0.5, 0.18)); P(0.55, (t) => { S.pop(t, 650, 0.25); S.bell(t + 0.05, 1046, 0.12); }); }
+    /* eigen animatie: geluidjes per regel (passend bij hoe hij binnenkomt) + één gekozen geluid */
+    eigen: (P, st) => {
+      const A = st.myA || {}, ZA = window.ZaalAnim, L = ZA && ZA.myLines ? ZA.myLines(A) : [], at = (l) => Math.max(0, +l.at || 0);
+      const ends = L.map((l) => at(l) + ZA.myInDur(l)), end = ends.length ? Math.max(...ends) : 0.5, first = L.length ? Math.min(...L.map(at)) : 0;
+      if (A.ls !== false) L.forEach((l) => {
+        const t0 = at(l), n = String(l.t).replace(/\s/g, '').length, dt = Math.min(0.09, 2.2 / Math.max(1, n));
+        if (l.fx === 'klap') { P(t0, (t) => S.whoosh(t, 0.25, 0.18, false)); P(t0 + 0.25, (t) => { S.kick(t, 0.7); S.thud(t, 0.5); }); }
+        else if (l.fx === 'typ') { for (let i = 0; i < n; i++) P(t0 + i * dt, (t) => S.click(t, 0.28)); P(t0 + n * dt + 0.15, (t) => S.bell(t, 2093, 0.15, 1)); }
+        else if (l.fx === 'letter') for (let i = 0; i < Math.min(n, 20); i++) P(t0 + i * dt * Math.max(1, n / 20), (t) => S.pop(t, 500 + (i % 6) * 120, 0.16));
+        else if (l.fx === 'stuiter') for (let i = 0; i < Math.min(n, 14); i++) P(t0 + 0.35 + i * dt * 1.2 * Math.max(1, n / 14), (t) => S.boing(t, 160 + (i % 5) * 40, 0.14));
+        else if (l.fx === 'wind') P(t0, (t) => noise(t, Math.min(2.5, n * dt + 0.8), { vol: 0.12, f: 400, f2: 1500, q: 1.2, a: 0.5 }));
+        else if (l.fx === 'val') { P(t0, (t) => S.whoosh(t, 0.3, 0.16, false)); P(t0 + 0.32, (t) => S.thud(t, 0.45)); }
+        else if (l.fx === 'neon') P(t0, (t) => { S.crackle(t, 0.7, 0.1, 14); tone(t + 0.6, 120, 1.5, { vol: 0.025, type: 'sawtooth', a: 0.05, filt: [400, 800] }); });
+        else if (l.fx === 'zoom') P(t0, (t) => S.whoosh(t, 0.8, 0.18));
+        else if (l.fx === 'zak') P(t0 + 0.9, (t) => tone(t, 300, 1.4, { vol: 0.12, type: 'triangle', f2: 140, a: 0.05 }));
+        else { P(Math.max(0, t0 - 0.1), (t) => S.whoosh(t, 0.4, 0.15)); P(t0 + 0.3, (t) => S.pop(t, 650, 0.22)); }
+      });
+      const X = A.x || {};
+      if (X.confetti) P(end + 0.1, (t) => { S.popper(t, 0.4); S.popper(t + 0.06, 0.35); });
+      if (X.vuurwerk) { P(end, (t) => S.firework(t, 0.4)); P(end + 1.1, (t) => S.firework(t, 0.35)); }
+      const g = A.snd || '';
+      if (g === 'klap') P(end, (t) => { S.kick(t, 0.8); S.crash(t, 0.3, 1.6); });
+      else if (g === 'badum') { P(end, (t) => S.snare(t, 0.4)); P(end + 0.3, (t) => { tone(t, 140, 0.3, { vol: 0.45, f2: 90 }); S.kick(t, 0.5); }); P(end + 0.6, (t) => { S.kick(t, 0.6); S.crash(t, 0.32, 1.8); }); }
+      else if (g === 'trombone') [[0, 58, 0.4], [0.45, 57, 0.4], [0.9, 56, 0.4], [1.35, 55, 1.4]].forEach(([d0, m, d]) => P(end + d0, (t) => { const f = mtof(m); [-6, 6].forEach((dt) => { const o = tone(t, f, d, { type: 'sawtooth', vol: 0.15, a: 0.04, detune: dt, filt: [400, 1600] }); if (d > 1) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 6; lg.gain.value = f * 0.025; l.connect(lg); lg.connect(o.frequency); l.start(t + 0.2); l.stop(t + d + 0.1); } }); }));
+      else if (g === 'drama') [[0, [50, 53, 57]], [0.6, [49, 52, 56]], [1.2, [38, 45, 50, 53]]].forEach(([d0, ms], i) => P(Math.max(0, first + d0), (t) => { S.stab(t, ms, 0.14, i === 2 ? 1.6 : 0.45); S.thud(t, 0.5); if (i === 2) S.boom(t, 0.5); }));
+      else if (g === 'fanfare') P(end, (t) => S.fanfare(t, [[0, 67, 0.15], [0.15, 72, 0.15], [0.3, 76, 0.15], [0.45, 79, 0.7]], 0.15));
+      else if (g === 'roffel') { P(0, (t) => S.drumroll(t, Math.max(0.6, end - 0.05), 0.22)); P(end, (t) => { S.kick(t, 0.7); S.crash(t, 0.3, 1.6); }); }
+      else if (g === 'applaus') P(end, (t) => S.applause(t, 4, 0.22));
+      else if (g === 'krekels') [0.8, 1.7, 2.6, 3.4].forEach((d0) => P(d0, (t) => { for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) tone(t + i * 0.35 + j * 0.035, 4300, 0.025, { vol: 0.06 }); }));
+      else if (g === 'tada') P(end, (t) => { S.stab(t, [60, 64, 67], 0.12, 0.15); S.stab(t + 0.18, [65, 69, 72, 77], 0.14, 0.9); S.sparkle(t + 0.2, 0.06); });
     },
-    grap: (P, st) => {
-      const g = st.gfx || 'badum';
-      if (g === 'badum') { P(0.45, (t) => S.snare(t, 0.4)); P(0.75, (t) => { tone(t, 140, 0.3, { vol: 0.45, f2: 90 }); S.kick(t, 0.5); }); P(1.05, (t) => { S.kick(t, 0.6); S.crash(t, 0.32, 1.8); }); }
-      else if (g === 'stilte') { P(0, (t) => noise(t, 4.5, { vol: 0.05, f: 500, f2: 900, q: 1, a: 1 })); [0.8, 1.7, 2.6, 3.4].forEach((at) => P(at, (t) => { for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) tone(t + i * 0.35 + j * 0.035, 4300, 0.025, { vol: 0.06 }); })); }
-      else if (g === 'trombone') { [[0.3, 58, 0.4], [0.75, 57, 0.4], [1.2, 56, 0.4], [1.65, 55, 1.4]].forEach(([at, m, d]) => P(at, (t) => { const f = mtof(m); [-6, 6].forEach((dt) => { const o = tone(t, f, d, { type: 'sawtooth', vol: 0.15, a: 0.04, detune: dt, filt: [400, 1600] }); if (d > 1 && o) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 6; lg.gain.value = f * 0.025; l.connect(lg); lg.connect(o.frequency); l.start(t + 0.2); l.stop(t + d + 0.1); } }); })); }
-      else if (g === 'drama') { [[0.3, [50, 53, 57]], [0.9, [49, 52, 56]], [1.5, [38, 45, 50, 53]]].forEach(([at, ms], i) => P(at, (t) => { S.stab(t, ms, 0.14, i === 2 ? 1.6 : 0.45); S.thud(t, 0.5); if (i === 2) { S.boom(t, 0.5); S.rumble(t, 2, 0.25); } })); }
-      else if (g === 'storing') { P(0, (t) => { noise(t, 0.4, { vol: 0.2, type: 'highpass', f: 1500 }); tone(t + 0.4, 1000, 2.9, { vol: 0.07 }); }); P(1.6, (t) => noise(t, 0.3, { vol: 0.18, type: 'highpass', f: 1500 })); P(3.0, (t) => noise(t, 0.4, { vol: 0.18, type: 'highpass', f: 1500 })); P(3.4, (t) => tone(t, 900, 0.35, { vol: 0.2, f2: 60 })); P(4.0, (t) => { S.popper(t, 0.4); S.fanfare(t + 0.05, [[0, 72, 0.12], [0.12, 76, 0.12], [0.24, 79, 0.4]], 0.13); }); }
-    },
+    tekst: (P) => { P(0.1, (t) => S.whoosh(t, 0.5, 0.18)); P(0.55, (t) => { S.pop(t, 650, 0.25); S.bell(t + 0.05, 1046, 0.12); }); },
     elfelf: (P, st, R, E, X) => {
       P(0, (t) => S.whoosh(t, 0.7, 0.18)); P(0.3, (t) => S.bell(t, 880, 0.12));
       /* op de wandklok: de laatste 11 tellen piepen, op 14.11 de knal */
