@@ -42,7 +42,7 @@ const S = {
   count: { on: false, a: 0, label: 'We beginnen over', mins: 5, remain: 300, end: 0, running: false },
   brb: { on: false, a: 0, title: 'Zo terug', sub: 'De uitzending gaat zo verder', bg: '#101010' },
   zaal: { on: false, a: 0, scene: 'logo', t0: 0, prev: '', prevT0: 0, loc: 0, act: '', rep: 'Freddy Flits & Sofie Sensatie', brief: 'Vastelaovend wurd aafgesjaf!',
-    nieuws: 'Breef oet Den Haag: Vastelaovend in gevaar!', tl: 'Efkes later…', num: '11', pman: '', ptap: [], ptitle: 'Jeugprins', pname: '', aword: 'APPLAUS!', applaus: '', text: 'Bedank alle vriewilligers van de jeugzitting',
+    nieuws: 'Breef oet Den Haag: Vastelaovend in gevaar!', tl: 'Efkes later…', num: '11', pman: '', ptap: [], ptitle: 'Jeugprins', pname: '', aword: 'APPLAUS!', applaus: '', text: 'Bedank alle vriewilligers van de jeugzitting', tsty: '', gfx: 'badum', gtxt: '',
     tgt: '14:11', wtime: '', wmsg: 'Zet diene telefoon op stil|Pak get te drinke en gaot zitte|Allewiel!', post: 'En ’t bès verkleide kindj is…', mtitle: 'Klappemeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie Vastelaoves Zaake · Den Haag', callIn: 0, callImg: '', callFace: '', cfx: '0.5', cfy: '0.4', cfz: '0.55', cmy: '0.52', bmImg: '', bfx: '0.5', bfy: '0.4', bfz: '0.55', bmy: '0.52', talkw: '', vbLay: '', vbW: '0.3', vbCs: '1', vbBs: '1', credits: '' },
   audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
   macros: defMacros(),
@@ -54,7 +54,7 @@ const S = {
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
-const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide', 'zhand', 'rek', 'rekp', 'rekd', 'akk', 'akkok', 'akh', 'akl', 'akl0'];
+const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'tsty', 'gfx', 'gtxt', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide', 'zhand', 'rek', 'rekp', 'rekd', 'akk', 'akkok', 'akh', 'akl', 'akl0'];
 const zLen = (k) => (k === 'credits' ? 3000 : k === 'ztr' || k === 'znext' ? 800 : k === 'zhide' ? 400 : k === 'wmsg' ? 300 : 120);
 const live = { tvs: {}, zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
 let room = '';
@@ -2053,7 +2053,7 @@ function zaalGo(scene) {
 }
 /* ---- daarna automatisch een andere animatie ---- */
 /* standaardduur: het moment dat de animatie 'klaar' is (seconden na de start) */
-const ZNEXT_DEF = { kaart: 7.5, welkom: 10, intro: 7, logo: 6, draailogo: 8, ident: 17, allewiel: 5, brief: 6, nieuws: 4.5, live: 4.5, act: 7, opkomst: 6, timelapse: 4.5, loterij: 7, prins: 9, applaus: 5, tekst: 5, elfelf: 4, brievenbus: 4.5, onthul: 9, meter: 15, videobel: 20, raket: 16, slot: 10 };
+const ZNEXT_DEF = { kaart: 7.5, welkom: 10, intro: 7, logo: 6, draailogo: 8, ident: 17, allewiel: 5, brief: 6, nieuws: 4.5, live: 4.5, act: 7, opkomst: 6, timelapse: 4.5, loterij: 7, prins: 9, applaus: 5, tekst: 5, grap: 5, elfelf: 4, brievenbus: 4.5, onthul: 9, meter: 15, videobel: 20, raket: 16, slot: 10 };
 /* eigen duur (seconden) van een animatie, ook als er daarna niets vanzelf komt: 'scene:volgende:seconden' of 'scene::seconden' */
 function zSecRaw(k) { const p = String(S.zaal.znext || '').split(';').find((q) => q.split(':')[0] === k); if (!p) return null; const v = p.split(':')[2]; return v === '' || v == null || !isFinite(+v) ? null : +v; }
 function zNextOf(k) {
@@ -3504,7 +3504,7 @@ function renderKeysPane() {
 }
 const keyForm = $('#keyForm');
 const zaalIn = () => S.inputs.findIndex((x) => x.type === 'zaal');
-const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'znext', 'zhide', 'rek', 'rekp', 'rekd', 'zhand', 'akk', 'akkok', 'akh', 'akl', 'akl0'].includes(k);
+const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'tsty', 'gfx', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'znext', 'zhide', 'rek', 'rekp', 'rekd', 'zhand', 'akk', 'akkok', 'akh', 'akl', 'akl0'].includes(k);
 function zPendMark(el, k) {
   const same = el.value === String(S.zaal[k] ?? '');
   el.classList.toggle('zpend', !same);
@@ -3551,7 +3551,8 @@ function zaalCard() {
     opkomst: `<p class="note">De Baeker Pottentaote (Opgerig) galoppeert van links binnen, de Baeker Hofkapel marcheert op de maat van rechts. In het midden komen ze samen, met een flits, een gouden &amp;, confetti en applaus.</p>`,
     act: `<div class="row"><label>Act</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zaloc="${i}">${esc(((z.acts || {})[i] || l.act).split('·').pop().trim())}</button>`).join('')}</div><p class="note">Eigen animatie per act: auw wieve (Valkenburg), boerebroelof (Venlo), appelsienen (Sittard), zaate hermenie (Maastricht), leechsjtoet (Baek). Gebruikt dezelfde act-tekst als Live vanoet.</p><div class="row"><button class="sbtn" data-zkloc="${z.loc | 0}">✉ Ansichtkaart van ${esc(A.LOCS[z.loc | 0]?.n || '')}</button></div>`,
     brief: f('brief', 'Tekst brief', 90), nieuws: f('nieuws', 'Breakend-nuuts-balk', 120), timelapse: f('tl', 'Tekst', 40),
-    loterij: f('num', 'Nummer', 6), applaus: `${f('aword', 'Grote tekst', 24)}${f('applaus', 'Onderregel', 60)}<p class="note">Grote tekst leeg = APPLAUS!. Bv. BRAVO!, MERCI!, ALLEWIEL! of een naam. Onderregel = kleine regel eronder.</p>`, tekst: f('text', 'Tekst', 90),
+    loterij: f('num', 'Nummer', 6), applaus: `${f('aword', 'Grote tekst', 24)}${f('applaus', 'Onderregel', 60)}<p class="note">Grote tekst leeg = APPLAUS!. Bv. BRAVO!, MERCI!, ALLEWIEL! of een naam. Onderregel = kleine regel eronder.</p>`, tekst: `${f('text', 'Tekst', 90)}<div class="row"><label>Stijl</label>${(A0.TSTY || []).map(([v, l]) => `<button class="sbtn ${(z.tsty || '') === v ? 'on' : ''}" data-ztsty="${v}">${esc(l)}</button>`).join('')}</div><p class="note">Typ je eigen tekst en kies hoe hij binnenkomt. Een stijl kiezen speelt hem meteen opnieuw af (als Eigen tekst nu op de zaal-tv staat).</p>`,
+    grap: `<div class="row"><label>Effect</label>${(A0.GFX || []).map(([v, l]) => `<button class="sbtn ${(z.gfx || 'badum') === v ? 'on' : ''}" data-zgfx="${v}">${esc(l)}</button>`).join('')}</div>${f('gtxt', 'Onderschrift', 60)}<p class="note">Tik op een effect: hij speelt meteen af op de zaal-tv. Onderschrift leeg = standaard. Nep-storing eindigt altijd met GRAPJE!, zodat niemand echt schrikt.</p>`,
     elfelf: `${f('tgt', 'Aftrap om', 5)}<p class="note">Telt af tot deze tijd (bv. 14:11). De laatste 11 seconden groot in beeld, daarna knal + ALLEWIEL!</p>${rekBtns()}`,
     brievenbus: f('post', 'Tekst brief', 90),
     onthul: `<div class="row"><label>Titel</label>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${z.ptitle === v ? 'on' : ''}" data-zpt="${v}">${v}</button>`).join('')}</div>${f('pname', 'Naam', 40)}<p class="note"><b>Jeugprins</b> komt uit de <b>Pottentaot</b> (het beeld splijt open), <b>Adjudant</b> uit de <b>kluis</b> (kluisdeur zwaait open). Daarna komt de naam letter voor letter. Vul de naam pas vlak voor het moment in.</p>`,
@@ -3700,6 +3701,8 @@ keyForm.addEventListener('click', (e) => {
   else if (ds.zcf !== undefined) S.zaal.callFace = ds.zcf;
   else if (ds.ztw !== undefined) S.zaal.talkw = ds.ztw;
   else if (ds.zvl !== undefined) S.zaal.vbLay = ds.zvl;
+  else if (ds.ztsty !== undefined) { S.zaal.tsty = ds.ztsty; if (!zEditOff() && S.zaal.scene === 'tekst') zaalGo('tekst'); save(); sendTally(true); renderKeysPane(); return; }
+  else if (ds.zgfx !== undefined) { S.zaal.gfx = ds.zgfx; zaalGo('grap'); save(); sendTally(true); renderKeysPane(); return; }
   else if (ds.zmouth) { mouthPick(ds.zmouth); return; }
   else if (ds.zmouthx) { S.zaal[ds.zmouthx === 'c' ? 'cmouth' : 'bmouth'] = ''; save(); renderKeysPane(); return; }
   else if (ds.zpm !== undefined) { S.zaal.pman = ds.zpm; zaalGo('prins'); save(); sendTally(true); return; }

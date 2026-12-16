@@ -275,6 +275,9 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
       <div class="f"><label>Applaus groot</label><input type="text" data-sk="z.aword" maxlength="24" placeholder="APPLAUS!"></div>
       <div class="f"><label>Applaus voor</label><input type="text" data-sk="z.applaus" maxlength="60"></div>
       <div class="f"><label>Eigen tekst</label><input type="text" data-sk="z.text" maxlength="90"></div>
+      <div class="f"><label>Tekststijl</label><button data-set="z.tsty" data-val="">Klassiek</button><button data-set="z.tsty" data-val="bam">BAM!</button><button data-set="z.tsty" data-val="typ">Typemachine</button><button data-set="z.tsty" data-val="stuiter">Stuiter</button><button data-set="z.tsty" data-val="neon">Neon</button><button data-set="z.tsty" data-val="wind">Wind</button><button data-set="z.tsty" data-val="feest">Feest</button></div>
+      <div class="f"><label>Grap-effect</label><button data-set="z.gfx" data-val="badum">Ba-dum-tss</button><button data-set="z.gfx" data-val="stilte">Krekels</button><button data-set="z.gfx" data-val="trombone">Trombone</button><button data-set="z.gfx" data-val="drama">Dun dun</button><button data-set="z.gfx" data-val="storing">Nep-storing</button></div>
+      <div class="f"><label>Grap-onderschrift</label><input type="text" data-sk="z.gtxt" maxlength="60" placeholder="leeg = standaard"></div>
       <div class="f"><label>Aftrap om</label><input type="text" data-sk="z.tgt" maxlength="5" placeholder="14:11"></div>
       <div class="f"><label>Brievenbus</label><input type="text" data-sk="z.post" maxlength="90"></div>
       <div class="f"><label>Applausmeter</label><input type="text" data-sk="z.mtitle" maxlength="40"></div>
@@ -401,7 +404,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
   /* breed scherm (iPad liggend): de eerste 15 tegels rechts, de rest links onder de overgang */
   const ZWIDE = matchMedia('(min-width:900px)'), ZSPLIT = 15; ZWIDE.addEventListener?.('change', () => { try { render(); } catch (e) {} });
   const setH = (el, h) => { if (el && el.__h !== h) { el.innerHTML = h; el.__h = h; } }; /* alleen opnieuw tekenen als er echt iets veranderd is: geen knipperen, geen gemiste tikken */
-  const ZS = [['welkom', 'WACHTSCHERM'], ['intro', 'INTRO-FILM'], ['logo', 'LOGO'], ['draailogo', 'DRAAIEND LOGO'], ['ident', 'EBU-INTRO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['live', 'LIVE VANOET'], ['kaart', 'ANSICHTKAART'], ['act', 'ACT-ANIMATIE'], ['opkomst', 'OPKOMST'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'POTTENTAOT/KLUIS'], ['applaus', 'APPLAUS'], ['tekst', 'TEKST'], ['elfelf', 'AFTELLEN 14.11'], ['brievenbus', 'BRIEVENBUS'], ['onthul', 'ONTHULLING'], ['meter', 'APPLAUSMETER'], ['videobel', 'VIDEOBEL'], ['raket', 'RAKET'], ['slot', 'SLOTBEELD']];
+  const ZS = [['welkom', 'WACHTSCHERM'], ['intro', 'INTRO-FILM'], ['logo', 'LOGO'], ['draailogo', 'DRAAIEND LOGO'], ['ident', 'EBU-INTRO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['live', 'LIVE VANOET'], ['kaart', 'ANSICHTKAART'], ['act', 'ACT-ANIMATIE'], ['opkomst', 'OPKOMST'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'POTTENTAOT/KLUIS'], ['applaus', 'APPLAUS'], ['tekst', 'TEKST'], ['grap', 'GRAP'], ['elfelf', 'AFTELLEN 14.11'], ['brievenbus', 'BRIEVENBUS'], ['onthul', 'ONTHULLING'], ['meter', 'APPLAUSMETER'], ['videobel', 'VIDEOBEL'], ['raket', 'RAKET'], ['slot', 'SLOTBEELD']];
   const ZL = ['Valkenburg', 'Venlo', 'Sittard', 'Maastricht', 'Baek'];
   $('#info').textContent = room ? `Regie ${room}. De regie krijgt de vraag om deze telefoon toe te staan.` : 'Ongeldige link. Scan de QR-code in de regie (Uitvoer) opnieuw.';
 

@@ -174,7 +174,24 @@
       E(0.714, ARR + 0.8, (t, k) => { S.kick(t, 0.35); S.snare(t + 0.357, 0.12); if (k % 4 === 0) S.crash(t, 0.06, 0.6); }, ARR + 0.8, ARR + 10);
       P(ARR + 1, (t) => S.applause(t, 6, 0.2));
     },
-    tekst: (P) => { P(0.1, (t) => S.whoosh(t, 0.5, 0.18)); P(0.55, (t) => { S.pop(t, 650, 0.25); S.bell(t + 0.05, 1046, 0.12); }); },
+    tekst: (P, st) => {
+      const y = st.tsty || '', n = String(st.text || 'Merci!').replace(/\s/g, '').length, dt = Math.min(0.09, 2.2 / Math.max(1, n));
+      if (y === 'bam') { P(0.2, (t) => S.whoosh(t, 0.35, 0.22, false)); P(0.5, (t) => { S.kick(t, 0.8); S.thud(t, 0.6); S.crash(t, 0.22, 1.2); S.stab(t, [55, 62, 67], 0.12, 0.4); }); }
+      else if (y === 'typ') { for (let i = 0; i < n; i++) P(0.6 + i * dt, (t) => S.click(t, 0.3)); P(0.6 + n * dt + 0.25, (t) => S.bell(t, 2093, 0.18, 1.2)); }
+      else if (y === 'stuiter') { for (let i = 0; i < Math.min(n, 16); i++) { const at = 0.2 + i * dt * 1.2 * Math.max(1, n / 16) + 0.35; P(at, (t) => S.boing(t, 160 + (i % 5) * 40, 0.16)); } }
+      else if (y === 'neon') { P(0.4, (t) => { tone(t, 120, 3.5, { vol: 0.03, type: 'sawtooth', a: 0.05, filt: [400, 800] }); S.crackle(t, 0.7, 0.1, 14); }); P(1.2, (t) => S.chord(t, [57, 64, 69], 2.2, 0.04, 'sine')); }
+      else if (y === 'wind') { P(0, (t) => noise(t, 2.6, { vol: 0.12, f: 400, f2: 1500, q: 1.2, a: 0.8 })); P(0.15 + n * dt + 0.6, (t) => S.bell(t, 1046, 0.1)); }
+      else if (y === 'feest') { for (let i = 0; i < Math.min(n, 20); i++) P(0.3 + i * dt * Math.max(1, n / 20), (t) => S.pop(t, 500 + (i % 6) * 120, 0.18)); P(0.3 + n * dt + 0.2, (t) => { S.popper(t, 0.4); S.popper(t + 0.05, 0.35); S.fanfare(t + 0.1, [[0, 67, 0.15], [0.15, 72, 0.15], [0.3, 76, 0.5]], 0.12); }); }
+      else { P(0.1, (t) => S.whoosh(t, 0.5, 0.18)); P(0.55, (t) => { S.pop(t, 650, 0.25); S.bell(t + 0.05, 1046, 0.12); }); }
+    },
+    grap: (P, st) => {
+      const g = st.gfx || 'badum';
+      if (g === 'badum') { P(0.45, (t) => S.snare(t, 0.4)); P(0.75, (t) => { tone(t, 140, 0.3, { vol: 0.45, f2: 90 }); S.kick(t, 0.5); }); P(1.05, (t) => { S.kick(t, 0.6); S.crash(t, 0.32, 1.8); }); }
+      else if (g === 'stilte') { P(0, (t) => noise(t, 4.5, { vol: 0.05, f: 500, f2: 900, q: 1, a: 1 })); [0.8, 1.7, 2.6, 3.4].forEach((at) => P(at, (t) => { for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) tone(t + i * 0.35 + j * 0.035, 4300, 0.025, { vol: 0.06 }); })); }
+      else if (g === 'trombone') { [[0.3, 58, 0.4], [0.75, 57, 0.4], [1.2, 56, 0.4], [1.65, 55, 1.4]].forEach(([at, m, d]) => P(at, (t) => { const f = mtof(m); [-6, 6].forEach((dt) => { const o = tone(t, f, d, { type: 'sawtooth', vol: 0.15, a: 0.04, detune: dt, filt: [400, 1600] }); if (d > 1 && o) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 6; lg.gain.value = f * 0.025; l.connect(lg); lg.connect(o.frequency); l.start(t + 0.2); l.stop(t + d + 0.1); } }); })); }
+      else if (g === 'drama') { [[0.3, [50, 53, 57]], [0.9, [49, 52, 56]], [1.5, [38, 45, 50, 53]]].forEach(([at, ms], i) => P(at, (t) => { S.stab(t, ms, 0.14, i === 2 ? 1.6 : 0.45); S.thud(t, 0.5); if (i === 2) { S.boom(t, 0.5); S.rumble(t, 2, 0.25); } })); }
+      else if (g === 'storing') { P(0, (t) => { noise(t, 0.4, { vol: 0.2, type: 'highpass', f: 1500 }); tone(t + 0.4, 1000, 2.9, { vol: 0.07 }); }); P(1.6, (t) => noise(t, 0.3, { vol: 0.18, type: 'highpass', f: 1500 })); P(3.0, (t) => noise(t, 0.4, { vol: 0.18, type: 'highpass', f: 1500 })); P(3.4, (t) => tone(t, 900, 0.35, { vol: 0.2, f2: 60 })); P(4.0, (t) => { S.popper(t, 0.4); S.fanfare(t + 0.05, [[0, 72, 0.12], [0.12, 76, 0.12], [0.24, 79, 0.4]], 0.13); }); }
+    },
     elfelf: (P, st, R, E, X) => {
       P(0, (t) => S.whoosh(t, 0.7, 0.18)); P(0.3, (t) => S.bell(t, 880, 0.12));
       /* op de wandklok: de laatste 11 tellen piepen, op 14.11 de knal */
