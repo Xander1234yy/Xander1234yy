@@ -83,6 +83,8 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
  z-index:1}
 .in::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 62% 48% at 50% 50%,#071434c4 25%,#07143400 100%)}
 .in:has(.sp) .mid{padding-bottom:20cqh}
+.in:has(.sp) .mid .lg{max-height:18cqh}
+.mid:has(.lg) h2{font-size:min(7cqw,12cqh)}
 .sp{position:absolute;left:0;right:0;bottom:4cqh;display:grid;justify-items:center;gap:1cqh}
 .sp small{font-size:max(1.5cqw,10px);opacity:.65;font-weight:800}
 .sp img{max-height:12cqh;max-width:30cqw;object-fit:contain;background:#fff;border-radius:1.2cqw;padding:1cqh 1.4cqw}
@@ -102,8 +104,8 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
 .nx.ref{color:#4ee08aa6}
 .rf{justify-self:center;background:var(--g);color:#fff;font:900 max(2cqw,11px)/1 Nunito,sans-serif;padding:1.2cqh 2.4cqw;border-radius:99px}
 .rf.off{visibility:hidden}
-.mid .lg{max-height:26cqh;max-width:40cqw;object-fit:contain;justify-self:center}
-.hdr .lg{height:max(4.5cqh,14px);width:auto;vertical-align:middle;margin-right:1.2cqw}
+.mid .lg{max-height:24cqh;max-width:40cqw;object-fit:contain;justify-self:center}
+.hdr .lg{height:max(9cqh,24px);margin-top:-2cqh;margin-bottom:-2cqh;width:auto;vertical-align:middle;margin-right:1.2cqw}
 .nx{margin:0;font:800 min(3.8cqw,7.5cqh)/1.2 Nunito,sans-serif;color:#ffffff8c;min-height:1.2em}
 .pb{height:1.1cqh;background:#ffffff1f}
 .pb b{display:block;height:100%;width:var(--w,0%);background:linear-gradient(90deg,var(--r),var(--y),var(--g))}
@@ -299,6 +301,7 @@ let S=null;
 try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 const fresh=!S||!Array.isArray(S.songs);if(fresh)S=JSON.parse(JSON.stringify(demo));
 for(const k of ['ear','txt','sens','maxw'])if(S[k]==null)S[k]=demo[k];
+if(S.logo===undefined)S.logo='logo-caecilia.png';
 let sel=S.songs[0]?.id;
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 
@@ -469,7 +472,7 @@ $('logoIn').addEventListener('change',e=>{
  img.onerror=()=>{URL.revokeObjectURL(url);$('logoMsg').textContent='Dit bestand kan ik niet als afbeelding openen'};
  img.src=url;
 });
-$('logoDel').onclick=()=>{const old=S.logo;delete S.logo;save();drawLogo();toast('Logo weggehaald',()=>{S.logo=old;save();drawLogo()})};
+$('logoDel').onclick=()=>{const old=S.logo;S.logo='';save();drawLogo();toast('Logo weggehaald',()=>{S.logo=old;save();drawLogo()})};
 
 const PROG=[
  ['Vaan Eijsde tot de Mookerhei','zang van koor','3:30'],
