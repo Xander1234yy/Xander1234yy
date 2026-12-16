@@ -500,7 +500,7 @@ $('logoIn').addEventListener('change',e=>{
 $('logoDel').onclick=()=>{const old=S.logo;S.logo='';save();drawLogo();toast('Logo weggehaald',()=>{S.logo=old;save();drawLogo()})};
 
 const PROG=[
- ['Vaan Eijsde tot de Mookerhei','gezóng vaan ’t koor','3:30'],
+ ['Vaan Eijsde tot de Mookerhei','gezóng vaan ’t koor','3:28',{bpm:108}],
  ['Pottentaote','gezóng vaan ’t koor','5:00'],
  ['Carnaval de Paris','','4:00'],
  ['Laot de zon in dien hart','gezóng vaan Noëlle Hendrix en ’t koor','3:30'],
@@ -523,7 +523,7 @@ const PROG=[
 /* oude Nederlandse omschrijvingen omzetten naar het Limburgs */
 {const LB={"zang van koor": "gezóng vaan ’t koor", "zang van Noëlle Hendrix en koor": "gezóng vaan Noëlle Hendrix en ’t koor", "zang van Roy Mullens en koor": "gezóng vaan Roy Mullens en ’t koor", "zang van Noëlle Hendrix en dirigent": "gezóng vaan Noëlle Hendrix en de dirigent", "De Knöppele · zang en harmonie": "De Knöppele · gezóng en harmonie", "met drumband": "mèt de drumband", "met de Raad van Elf": "mèt de Raod vaan Elf"};let ch=0;for(const s of S.songs)if(LB[s.artist]){s.artist=LB[s.artist];ch=1}if(ch)save()}
 /* tempo's en lengte uit de partituur; ook voor een eerder geladen programma */
-for(const s of S.songs){const p=PROG.find(x=>x[3]&&x[0]===s.title);if(p&&!s.tmap){Object.assign(s,JSON.parse(JSON.stringify(p[3])));const [m,x]=p[2].split(':');if(!s.len||s.len===300)s.len=+m*60+ +x;save()}}
+for(const s of S.songs){const p=PROG.find(x=>x[3]&&x[0]===s.title);if(p&&!s.tmap&&!(s.bpm&&!p[3].tmap)){Object.assign(s,JSON.parse(JSON.stringify(p[3])));const [m,x]=p[2].split(':');if(!s.len||s.len===300)s.len=+m*60+ +x;save()}}
 $('prog').onclick=()=>{
  const prev=JSON.stringify(S.songs),psel=sel;
  S.songs=progSongs();
@@ -538,27 +538,36 @@ function findSong(line){
 }
 /* ---------- teksten van het concert (aangeleverd door de organisatie) ---------- */
 const TEKSTEN=`# Vaan Eijsde tot de Mookerhei
-Gans Limburg is 'nnen dolle boel, 't sjónkelt op en neer.
-De zies nörreges gei water mie, de Maos zelfs ruuk noa beer.
-D'n optoch trek door eder dörp, joa Limburg is noe ein.
-En erm in erm trek eder mèt, want geine steit allein.
-* Vaan Eysde tot de Mokerhei, löp ederein te zinge.
-* Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
-* 't Is vasteloavend hiij, komt allemoal debiij.
-* Want luij, hiij is get oet, vaan Eysde tot in Mook.
+[00:15.2] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
+[00:24.3] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
+[00:33.7] * 't Is vasteloavend hiij, komt allemoal debiij.
+[00:43.0] * Want luij, hiij is get oet, vaan Eysde tot in Mook.
 
-Pestoer löp in e duuvelskleid, de börger es aajd wief.
-en dee preutse vaan d'n hook mèt e bloet bovelief.
-En ederein löp oet de maot, hermeniekes euveral.
-Konfetti dwarrelt door de straot, jao dat is carnaval.
-* Vaan Eysde tot de Mokerhei, löp ederein te zinge.
-* Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
-* 't Is vasteloavend hiij, komt allemoal debiij.
-* Want luij, hiij is get oet, vaan Eysde tot in Mook.
-* Vaan Eysde tot de Mokerhei, löp ederein te zinge.
-* Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
-* 't Is vasteloavend hiij, komt allemoal debiij.
-* Want luij, hiij is get oet, vaan Eysde tot in Mook.
+[00:51.8] Gans Limburg is 'nnen dolle boel, 't sjónkelt op en neer.
+[00:56.4] De zies nörreges gei water mie, de Maos zelfs ruuk noa beer.
+[01:01.0] D'n optoch trek door eder dörp, joa Limburg is noe ein.
+[01:05.4] En erm in erm trek eder mèt, want geine steit allein.
+
+[01:10.6] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
+[01:19.3] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
+[01:28.7] * 't Is vasteloavend hiij, komt allemoal debiij.
+[01:37.6] * Want luij, hiij is get oet, vaan Eysde tot in Mook.
+
+[01:46.4] Pestoer löp in e duuvelskleid, de börger es aajd wief.
+[01:51.5] en dee preutse vaan d'n hook mèt e bloet bovelief.
+[01:55.9] En ederein löp oet de maot, hermeniekes euveral.
+[02:00.3] Konfetti dwarrelt door de straot, jao dat is carnaval.
+
+[02:04.8] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
+[02:14.9] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
+[02:23.3] * 't Is vasteloavend hiij, komt allemoal debiij.
+[02:32.4] * Want luij, hiij is get oet, vaan Eysde tot in Mook.
+[02:42.0] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
+[02:51.2] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
+[03:00.2] * 't Is vasteloavend hiij, komt allemoal debiij.
+[03:08.0] * Want luij, hiij is get oet, vaan Eysde tot in Mook.
+[03:17.6] * Vaan Eysde tot in Mook!
+[03:23.5]
 
 # Pottentaote
 * De Pottentaote zin weer hie, me zuut ze euveral.
@@ -793,7 +802,7 @@ const TX=new Map();{let t=null;for(const l of TEKSTEN.split('\n')){const m=l.mat
 const txOf=title=>TX.get(norm(title))||'';
 function progSongs(){return PROG.map(([title,artist,d,ex])=>{const [m,x]=d.split(':');return {id:uid(),title,artist,spl:4,len:+m*60+ +x,lyrics:txOf(title),...JSON.parse(JSON.stringify(ex||{}))}})}
 if(fresh){S.songs=progSongs();sel=S.songs[0].id;save()}
-else{let ch=0;for(const s of S.songs){const t=txOf(s.title);if(t&&(!String(s.lyrics||'').trim()||(s.tmap&&!/\[\d/.test(s.lyrics)&&/\[\d/.test(t)))){s.lyrics=t;ch=1}}if(ch)save()}
+else{let ch=0;for(const s of S.songs){const t=txOf(s.title);if(t&&(!String(s.lyrics||'').trim()||(!/\[\d/.test(s.lyrics)&&/\[\d/.test(t)))){s.lyrics=t;delete s.learned;ch=1}}if(ch)save()}
 
 $('bulkGo').onclick=()=>{
  const lines=$('bulk').value.split('\n'),blocks=new Map(),miss=[];let curS=null;
