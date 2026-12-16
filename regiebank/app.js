@@ -2829,7 +2829,7 @@ function toggleRec() {
   const rec = startRecorder(programStream(), 'pgm', H >= 4320 ? 100e6 : H >= 2160 ? 45e6 : H >= 1080 ? 12e6 : 6e6, () => toast('Opname opgeslagen'));
   if (!rec) { toast(H > 1080 ? `Opnemen in ${resName(S.res)} lukt niet in deze browser: zet de resolutie lager` : 'Opname kon niet starten'); return; }
   rec.addEventListener('stop', () => { logEv('Opname gestopt'); live.recorder = null; $('#recBtn').classList.remove('on'); $('#recTime').textContent = 'REC'; sendTally(true); });
-  live.recorder = rec; live.recStart = Date.now(); live.lastRecStart = live.recStart; logEv('Opname gestart'); live.lastLogged = null; logPgm();
+  live.recorder = rec; live.storeWarn = {}; updateStorage(); live.recStart = Date.now(); live.lastRecStart = live.recStart; logEv('Opname gestart'); live.lastLogged = null; logPgm();
   actRecStart(DB_.idx);
   $('#recBtn').classList.add('on');
   if (S.iso) {
@@ -4027,12 +4027,29 @@ function adSet(v) { const a = S.autodir; if (v === 'uit') a.on = false; else { a
 
 /* ================= UI: output pane ================= */
 let storageTxt = '';
+/* opslag-voorspelling: hoeveel opname past er nog, met de huidige instellingen (bitrates zijn de bovengrens, dus eerder te zuinig dan te ruim) */
+const recBps = () => {
+  const pgm = H >= 4320 ? 100e6 : H >= 2160 ? 45e6 : H >= 1080 ? 12e6 : 6e6, act = S.actClip !== false ? (H >= 1080 ? 5e6 : 3.5e6) : 0;
+  const iso = S.iso ? S.inputs.filter((x, i) => (x.type === 'camera' || x.type === 'remote') && live.src[i]?.stream).length * 5e6 : 0;
+  return pgm + act + iso + 3 * 128e3;
+};
+const durTxt = (sec) => { const m = Math.floor(sec / 60); return m >= 60 ? `${Math.floor(m / 60)} u ${pad2(m % 60)} min` : `${m} min`; };
+live.store = null;
 async function updateStorage() {
   try {
     const e = await navigator.storage?.estimate?.();
-    if (e) storageTxt = `Opslag: ${mb(e.usage || 0)} gebruikt, ${mb(Math.max(0, (e.quota || 0) - (e.usage || 0)))} vrij`;
+    if (e) {
+      const free = Math.max(0, (e.quota || 0) - (e.usage || 0)), sec = free / (recBps() / 8);
+      live.store = { free, sec, t: Date.now() };
+      storageTxt = `Opslag: ${mb(e.usage || 0)} gebruikt, ${mb(free)} vrij · ruimte voor nog ongeveer ${durTxt(sec)} opname`;
+      /* tijdens de opname: op tijd waarschuwen */
+      if (live.recorder) for (const [lim, msg] of [[20 * 60, 'nog maar ±20 min'], [5 * 60, 'nog maar ±5 min! Stop overbodige opnames of maak ruimte']]) {
+        if (sec < lim && !(live.storeWarn || {})[lim]) { live.storeWarn = { ...(live.storeWarn || {}), [lim]: 1 }; toast(`⚠️ Opslag bijna vol: ${msg} opname`); logEv(`Opslag bijna vol (${durTxt(sec)} over)`); }
+      }
+    }
   } catch (err) { storageTxt = ''; }
 }
+setInterval(() => { updateStorage(); }, 30000);
 function renderBackups() {
   const el = document.getElementById('bkList'); if (!el) return;
   const list = backups();
@@ -4413,7 +4430,8 @@ function frame2(now) {
   const cv = $('#ctView'); if (cv) cv.textContent = mmss(countRemain());
   const d = new Date(), tc = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
   if (clockEl.textContent !== tc) { clockEl.textContent = tc; showTick(); }
-  if (live.recorder) { const s = Math.floor((Date.now() - live.recStart) / 1000); $('#recTime').textContent = `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`; }
+  if (live.recorder) { const s = Math.floor((Date.now() - live.recStart) / 1000), st = live.store, left = st ? st.sec - (Date.now() - st.t) / 1000 : null, rt = $('#recTime');
+    rt.textContent = `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}${left != null ? ` · nog ${durTxt(Math.max(0, left))}` : ''}`; rt.classList.toggle('lowst', left != null && left < 20 * 60); }
 }
 
 /* ================= applausmeter: microfoon van de Mac meet het geklap ================= */
@@ -4722,6 +4740,12 @@ try { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null');
 const DB_ = { idx: 0, follow: true, listen: false };
 try { Object.assign(DB_, JSON.parse(localStorage.getItem('regiebank-draaiboek') || '{}')); } catch (e) { /* */ }
 DB_.idx = clamp(DB_.idx | 0, 0, DRAAIBOEK.length - 1);
+/* kleur per draaiboekpunt (op id, zodat hij meeverhuist als je punten verschuift) */
+const DBCOLS = [['', 'geen'], ['#e53935', 'rood'], ['#fb8c00', 'oranje'], ['#fdd835', 'geel'], ['#43a047', 'groen'], ['#1e88e5', 'blauw'], ['#8e24aa', 'paars'], ['#ec407a', 'roze']];
+let DBCOL = {}; try { DBCOL = JSON.parse(localStorage.getItem('regiebank-dbkleur') || '{}') || {}; } catch (e) { DBCOL = {}; }
+const dbKey = (x) => String(x?.id || x?.t || '');
+const dbColOf = (i) => { const c = DBCOL[dbKey(DRAAIBOEK[i])]; return DBCOLS.some(([k]) => k && k === c) ? c : ''; };
+function dbColNext(i) { const k = dbKey(DRAAIBOEK[i]); if (!k) return; const cur = DBCOLS.findIndex(([q]) => q === dbColOf(i)), nx = DBCOLS[(cur + 1) % DBCOLS.length][0]; if (nx) DBCOL[k] = nx; else delete DBCOL[k]; try { localStorage.setItem('regiebank-dbkleur', JSON.stringify(DBCOL)); } catch (e) { /* */ } }
 const dbSave = () => { try { localStorage.setItem('regiebank-draaiboek', JSON.stringify({ idx: DB_.idx, follow: DB_.follow, listen: DB_.listen })); } catch (e) { /* */ } };
 live.heard = ''; live.heardT = 0;
 /* ================= showklok ================= */
@@ -4877,14 +4901,14 @@ function dbAuto(it) {
   const ss = String(sec).replace('.', ',');
   return `${zName(it.z)} → ${zName(r.next)} ${from ? `${ss} s${from}` : `na ${ss} s`}${r.sec == null ? ' (als hij klaar is)' : ''}`;
 }
-function dbTally() { const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1]; return { probe: live.probe ? `${live.probe.inf ? '∞ ' + cdFmt(Date.now() - live.probe.t0) : Math.round((Date.now() - live.probe.t0) / 1000) + ' s'} · ${live.probe.step}` : '', probeInf: !!live.probe?.inf, probeBad: live.probeRep && !live.probe ? live.probeRep.rep.filter((r) => !r[0]).map((r) => r[1]) : null, idx: DB_.idx, n: DRAAIBOEK.length, t: it.t, note: it.n, nz: nx ? [nx.z || '', nx.loc ?? -1, (window.ZaalAnim?.SCENES.find(([q]) => q === nx.z) || [, ''])[1]] : null, auto: dbAuto(it), autoH: !!(it && it.z && zHandOf(it.z)), next: nx ? nx.t : '', sk: showText(true), follow: DB_.follow, listen: !!(DB_.listen && live.sr), can: !!SR, heard: Date.now() - live.heardT < 8000 ? live.heard : '', list: DRAAIBOEK.map((x) => x.t), zl: DRAAIBOEK.map((x) => [x.z || '', x.loc ?? -1]), cue: (() => { const c = cueNext(); return c ? `${c.i + 1} ${c.name}${c.later ? ` (${c.item})` : ''}` : ''; })(), cueOn: !!(CUE && CUE.on), oefa: live.oefa ? { left: oefLeft(), paused: live.oefa.paused } : null }; }
+function dbTally() { const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1]; return { probe: live.probe ? `${live.probe.inf ? '∞ ' + cdFmt(Date.now() - live.probe.t0) : Math.round((Date.now() - live.probe.t0) / 1000) + ' s'} · ${live.probe.step}` : '', probeInf: !!live.probe?.inf, probeBad: live.probeRep && !live.probe ? live.probeRep.rep.filter((r) => !r[0]).map((r) => r[1]) : null, idx: DB_.idx, n: DRAAIBOEK.length, t: it.t, note: it.n, nz: nx ? [nx.z || '', nx.loc ?? -1, (window.ZaalAnim?.SCENES.find(([q]) => q === nx.z) || [, ''])[1]] : null, auto: dbAuto(it), autoH: !!(it && it.z && zHandOf(it.z)), next: nx ? nx.t : '', sk: showText(true), follow: DB_.follow, listen: !!(DB_.listen && live.sr), can: !!SR, heard: Date.now() - live.heardT < 8000 ? live.heard : '', list: DRAAIBOEK.map((x) => x.t), cols: DRAAIBOEK.map((x, i) => dbColOf(i)), zl: DRAAIBOEK.map((x) => [x.z || '', x.loc ?? -1]), cue: (() => { const c = cueNext(); return c ? `${c.i + 1} ${c.name}${c.later ? ` (${c.item})` : ''}` : ''; })(), cueOn: !!(CUE && CUE.on), oefa: live.oefa ? { left: oefLeft(), paused: live.oefa.paused } : null }; }
 /* klein balkje bovenin de regie */
 function renderDb() {
   const el = $('#dbBar'); if (!el) return;
   const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1];
   if (live.probe) { el.innerHTML = `<span class="dbnow probe"><b>${live.probe.inf ? '∞ PROBEER ' + cdFmt(Date.now() - live.probe.t0) : 'PROBEER ' + Math.round((Date.now() - live.probe.t0) / 1000) + ' s'}</b> ${esc(live.probe.step)}</span><button data-db="probe" title="Stop de probeermodus">■</button>`; return; }
   const oe = live.oefa ? `<span class="dboef" title="Oefenavond loopt">🎭 ${live.oefa.paused ? 'pauze' : oefLeft() + ' s'}</span><button data-db="oefp" title="${live.oefa.paused ? 'Verder' : 'Pauze'}">${live.oefa.paused ? '▶' : '⏸'}</button><button data-db="oefa" title="Stop de oefenavond">■</button>` : '';
-  el.innerHTML = oe + `<button data-db="prev" title="Vorige onderdeel">‹</button><span class="dbnow" title="${esc(it.n)}${dbAuto(it) ? ' · ⏭ ' + esc(dbAuto(it)) : ''}${nx ? ' · Hierna: ' + esc(nx.t) : ''}"><b>${DB_.idx + 1}/${DRAAIBOEK.length}</b> ${esc(it.t)}${dbAuto(it) ? `<em class="dbauto"> ⏭ ${esc(dbAuto(it).split(' → ')[1])}</em>` : ''}${nx ? `<i> → ${esc(nx.t)}</i>` : ''}</span><button data-db="next" title="Volgende onderdeel">›</button>${(() => { const c = cueNext(); return c ? `<span class="dbcue" title="Staat vanzelf klaar in preview${c.later ? ` (voor ${esc(c.item)})` : ''}">PVW ▸ ${esc(`${c.i + 1} ${c.name}`)}</span>` : ''; })()}<button data-db="mic" class="dbmic ${DB_.listen && live.sr ? 'on' : ''}" title="Meeluisteren: springt vanzelf door als hij een woord uit het draaiboek hoort">🎤</button><span class="dbheard" id="dbHeard"></span>`;
+  el.innerHTML = oe + `<button data-db="prev" title="Vorige onderdeel">‹</button><span class="dbnow${dbColOf(DB_.idx) ? ' hasc' : ''}" style="${dbColOf(DB_.idx) ? `--dbc:${dbColOf(DB_.idx)}` : ''}" title="${esc(it.n)}${dbAuto(it) ? ' · ⏭ ' + esc(dbAuto(it)) : ''}${nx ? ' · Hierna: ' + esc(nx.t) : ''}"><b>${DB_.idx + 1}/${DRAAIBOEK.length}</b> ${esc(it.t)}${dbAuto(it) ? `<em class="dbauto"> ⏭ ${esc(dbAuto(it).split(' → ')[1])}</em>` : ''}${nx ? `<i> → ${esc(nx.t)}</i>` : ''}</span><button data-db="next" title="Volgende onderdeel">›</button>${(() => { const c = cueNext(); return c ? `<span class="dbcue" title="Staat vanzelf klaar in preview${c.later ? ` (voor ${esc(c.item)})` : ''}">PVW ▸ ${esc(`${c.i + 1} ${c.name}`)}</span>` : ''; })()}<button data-db="mic" class="dbmic ${DB_.listen && live.sr ? 'on' : ''}" title="Meeluisteren: springt vanzelf door als hij een woord uit het draaiboek hoort">🎤</button><span class="dbheard" id="dbHeard"></span>`;
   renderDbHeard();
 }
 function renderDbHeard() { const h = $('#dbHeard'); if (h) h.textContent = DB_.listen && live.sr && Date.now() - live.heardT < 6000 ? `“${live.heard.slice(-28)}”` : ''; }
@@ -4903,7 +4927,7 @@ function dbPrint() {
     const k = x.z, d = k ? zDurOf(k) : 0; if (d > 0) tot += d;
     const r = k ? zNextOf(k) : null, an = r && SC.get(r.next) ? ` → dan ${esc(SC.get(r.next))}` : '';
     const cues = (CUE.list[i] || []).map((q) => esc(S.inputs[q] ? `${q + 1} ${S.inputs[q].name}` : `In ${q + 1}`)).join(' › ');
-    return `<tr><td class="nr">${i + 1}</td><td class="ok"></td><td><b>${esc(x.t)}</b><div class="n">${esc(x.n || '')}</div>${cues ? `<div class="cue">Beeld: ${cues}</div>` : ''}${x.cam && S.inputs[x.cam.i] ? `<div class="cue">🎥 ${esc(camWhen(x.cam, !!x.z))}: ${esc(camDesc(x.cam))}</div>` : ''}</td>
+    return `<tr><td class="nr"${dbColOf(i) ? ` style="border-left:8px solid ${dbColOf(i)}"` : ''}>${i + 1}</td><td class="ok"></td><td><b>${esc(x.t)}</b><div class="n">${esc(x.n || '')}</div>${cues ? `<div class="cue">Beeld: ${cues}</div>` : ''}${x.cam && S.inputs[x.cam.i] ? `<div class="cue">🎥 ${esc(camWhen(x.cam, !!x.z))}: ${esc(camDesc(x.cam))}</div>` : ''}</td>
       <td class="z">${k ? `<img src="thumbs/${k}.jpg" alt=""><div><b>${esc(SC.get(k) || k)}</b>${x.loc >= 0 && ZLOC[x.loc] ? `<span>${ZLOC[x.loc]}</span>` : ''}<span class="d">${durT(k) ? '⏱ ' + durT(k) : ''}${an}</span></div>` : '<i>—</i>'}</td></tr>`;
   }).join('');
   const used = new Set(DRAAIBOEK.map((x) => x.z).filter(Boolean));
@@ -5276,12 +5300,13 @@ function dbCard() {
     <div class="row">${live.oefa ? `<button class="sbtn red on" data-dbk="oefa">■ Stop oefenavond</button><button class="sbtn" data-dbk="oefp">${live.oefa.paused ? '▶ Verder' : '⏸ Pauze'}</button>` : `<button class="sbtn" data-dbk="oefa" data-t="12" title="Elk punt minstens 12 seconden">🎭 Oefenavond · snel</button><button class="sbtn" data-dbk="oefa" data-t="30" title="Elk punt minstens 30 seconden">🎭 Oefenavond · rustig</button>`}</div>
     <div class="row"><button class="sbtn" data-dbk="edit" title="Punten toevoegen, weghalen, verschuiven en per punt de animatie kiezen">✎ Draaiboek aanpassen</button><button class="sbtn" data-dbk="print" title="Nette lijst met alle punten, animaties en tijden, om te printen of als PDF te bewaren">🖨 Draaiboek afdrukken / PDF</button></div>
     <div class="row"><button class="sbtn ${DB_.follow ? 'on' : ''}" data-dbk="follow">Zaal-tv loopt mee</button><button class="sbtn ${DB_.listen && live.sr ? 'on' : ''}" data-dbk="mic">🎤 Meeluisteren</button><button class="sbtn ${CUE.on ? 'on' : ''}" data-dbk="cue">Volgende beeld klaarzetten</button></div>
-    <ol class="steps dblist">${DRAAIBOEK.map((x, i) => `<li class="${i === DB_.idx ? 'on' : i < DB_.idx ? 'done' : ''}" data-dbi="${i}"><b>${esc(x.t)}</b><span>${esc(x.n)}</span>${cueHtml(i)}${dbCamHtml(i)}${i ? `<input class="dbw" data-dbw="${i}" type="text" maxlength="200" value="${esc(DB_OWN[i] || '')}" placeholder="Eigen woorden (komma ertussen) · hoort al: ${esc([...x.w, ...(DB_LIMB[x.t] || [])].slice(0, 5).join(', '))}…">` : ''}</li>`).join('')}</ol>
+    <ol class="steps dblist">${DRAAIBOEK.map((x, i) => `<li class="${i === DB_.idx ? 'on' : i < DB_.idx ? 'done' : ''}${dbColOf(i) ? ' hasc' : ''}" data-dbi="${i}"${dbColOf(i) ? ` style="--dbc:${dbColOf(i)}"` : ''}><b><button class="dbcol" data-dbcol="${i}" title="Kleur van dit punt (tik om te wisselen)" style="${dbColOf(i) ? `background:${dbColOf(i)}` : ''}"></button>${esc(x.t)}</b><span>${esc(x.n)}</span>${cueHtml(i)}${dbCamHtml(i)}${i ? `<input class="dbw" data-dbw="${i}" type="text" maxlength="200" value="${esc(DB_OWN[i] || '')}" placeholder="Eigen woorden (komma ertussen) · hoort al: ${esc([...x.w, ...(DB_LIMB[x.t] || [])].slice(0, 5).join(', '))}…">` : ''}</li>`).join('')}</ol>
     <p class="note">Tik een onderdeel om erheen te springen. <b>Zaal-tv loopt mee</b> = bij elk onderdeel start de bijpassende animatie (bij een act met de juiste plaats). <b>Meeluisteren</b> = de Mac luistert via de microfoon en springt vanzelf naar het volgende onderdeel als hij een woord hoort zoals de plaatsnaam (Valkenburg, Venlo, …), "flashmob" of "kluis". Hij kijkt alleen vooruit en verstaat ook Limburgs (Mestreech, Zittert, Valkeberg, kluus, aafsjeid, …). Hoort hij een woord niet goed? Kijk wat er bij 🎤 staat en zet dat bij <b>Eigen woorden</b>. <b>Volgende beeld klaarzetten</b> = kies per onderdeel met <b>+ beeld</b> welke beelden je na elkaar gebruikt (bv. 1 CAM › 2 CAM › 3 ZAAL-TV). Na elke CUT of AUTO staat het volgende beeld vanzelf in preview; na het laatste beeld van een onderdeel het eerste van het volgende.</p>
   </div>`;
 }
 $('#keyForm').addEventListener('click', (e) => {
   if (e.target.closest('select,input.dbw')) return;
+  const dc = e.target.closest('[data-dbcol]'); if (dc) { e.stopPropagation(); dbColNext(+dc.dataset.dbcol); renderKeysPane(); renderDb(); sendTally(true); return; }
   const rm = e.target.closest('[data-cuerm]');
   if (rm) { const [i, k] = rm.dataset.cuerm.split(':').map(Number); (CUE.list[i] || []).splice(k, 1); if (!(CUE.list[i] || []).length) delete CUE.list[i]; cueSave(); cueFrom(DB_.idx); renderKeysPane(); renderDb(); sendTally(true); return; }
   const t = e.target.closest('[data-dbk],[data-dbi]'); if (!t) return;
@@ -5747,6 +5772,7 @@ function checks() {
   add(zi >= 0 ? 'ok' : 'bad', 'Zaal-tv', zi >= 0 ? `Op ingang ${zi + 1} (${S.zaal.scene})` : 'Geen zaal-tv-ingang', zi >= 0 ? null : ['Ingangen', 'inputs']);
   const mic = S.audio.mic;
   add(mic.on && !mic.mute ? 'ok' : 'warn', 'Microfoon', mic.on ? (mic.mute ? 'Staat aan maar is gedempt' : 'Aan') : 'Staat uit', mic.on && !mic.mute ? null : ['Audio', 'audio']);
+  if (live.store) add(live.store.sec < 45 * 60 ? 'bad' : live.store.sec < 3 * 3600 ? 'warn' : 'ok', 'Opslag', `Ruimte voor nog ongeveer ${durTxt(live.store.sec)} opname${live.store.sec < 3 * 3600 ? ': ruim oude opnames op (Uitvoer) voor een lange show' : ''}`);
   add(live.recorder ? 'ok' : window.MediaRecorder ? 'ok' : 'bad', 'Opnemen', live.recorder ? 'Opname loopt' : window.MediaRecorder ? 'Klaar: druk op REC (of R) bij de start' : 'Opnemen kan niet in deze browser');
   if (live.store != null) { const gb = live.store / 1e9; add(gb > 10 ? 'ok' : gb > 3 ? 'warn' : 'bad', 'Opslagruimte', `± ${gb >= 10 ? Math.round(gb) : gb.toFixed(1)} GB vrij voor opnames`); }
   const pad = Date.now() - (live.ctlLast || 0) < 15000;

@@ -604,7 +604,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
   function renderMore() {
     if (!T || $('#vMore').hidden) return;
     const D = T.db;
-    if (D && D.list) { const h = D.list.map((t, k) => `<button data-dbj="${k}" class="${k === D.idx ? 'cur' : k < D.idx ? 'done' : ''}">${k + 1}. ${esc(t.split(" · ").join(" › "))}</button>`).join(''); const el = $('#dbl'); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; el.querySelector('.cur')?.scrollIntoView({ block: 'nearest' }); } }
+    if (D && D.list) { const h = D.list.map((t, k) => `<button data-dbj="${k}" class="${k === D.idx ? 'cur' : k < D.idx ? 'done' : ''}"${D.cols && D.cols[k] ? ` style="border-left:8px solid ${esc(D.cols[k])}"` : ''}>${k + 1}. ${esc(t.split(" · ").join(" › "))}</button>`).join(''); const el = $('#dbl'); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; el.querySelector('.cur')?.scrollIntoView({ block: 'nearest' }); } }
     const C = T.chk;
     if (C) { const s2 = $('#chkS'); s2.textContent = C.txt; s2.className = 'chks ' + C.st; $('#chkL').innerHTML = C.items.length ? C.items.map(([st, t, d]) => `<li class="${st}"><b>${st === 'bad' ? '✗' : '!'} ${esc(t)}</b><span>${esc(d)}</span></li>`).join('') : '<li class="ok"><span>Alles staat klaar.</span></li>'; }
     const A = T.aud || [];

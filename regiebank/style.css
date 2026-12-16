@@ -644,3 +644,9 @@ body.pauze::after{content:"⏸ PAUZESTAND · logo op alles · alle knoppen op sl
 .myprev{position:sticky;top:0;z-index:2;background:var(--panel,#111);padding-bottom:4px}.myprev canvas{width:100%;aspect-ratio:16/9;display:block;border-radius:8px;border:2px solid var(--edge);background:#000}
 .myl{border:1px solid var(--edge);border-radius:8px;padding:6px;margin:4px 0}.myl>input[type=text]{width:100%;font-size:15px;margin-bottom:4px;box-sizing:border-box}
 .myl .row{display:grid;grid-template-columns:1fr 1fr;gap:4px}.myl select{width:100%;min-width:0}.myat{display:flex;align-items:center;gap:4px;white-space:nowrap}.myat input{width:56px}
+/* kleur per draaiboekpunt */
+.dblist li.hasc{border-left:6px solid var(--dbc);padding-left:6px}
+.dblist .dbcol{width:16px;height:16px;min-width:16px;padding:0;margin:0 6px 0 0;border-radius:50%;border:2px dashed #666;background:transparent;vertical-align:-2px;cursor:pointer}
+.dblist li.hasc .dbcol{border:2px solid rgba(255,255,255,.7)}
+.dbbar .dbnow.hasc{border-left:5px solid var(--dbc);padding-left:5px}
+#recTime.lowst{color:#ffb4a8}
