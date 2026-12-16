@@ -104,6 +104,13 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
 .nx.ref{color:#4ee08aa6}
 .rf{justify-self:center;background:var(--g);color:#fff;font:900 max(2cqw,11px)/1 Nunito,sans-serif;padding:1.2cqh 2.4cqw;border-radius:99px}
 .rf.off{visibility:hidden}
+.mid.w{gap:1.2cqh}
+.in:has(.sp) .mid.w{padding-bottom:16cqh}
+.mid.w small{line-height:1.2}
+.mid.w h2{font-size:min(6cqw,10cqh)}
+.mid.w .cd{font-size:min(12cqw,17cqh)}
+.mid.w .og{max-height:13cqh;margin-bottom:1cqh}
+.mid .og{max-width:min(70cqw,120cqh);max-height:16cqh;object-fit:contain;justify-self:center}
 .mid .lg{max-height:24cqh;max-width:40cqw;object-fit:contain;justify-self:center}
 .hdr .lg{height:max(9cqh,24px);margin-top:-2cqh;margin-bottom:-2cqh;width:auto;vertical-align:middle;margin-right:1.2cqw}
 .nx{margin:0;font:800 min(3.8cqw,7.5cqh)/1.2 Nunito,sans-serif;color:#ffffff8c;min-height:1.2em}
@@ -269,7 +276,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
 
-const demo={intro:10,gap:15,mode:'time',at:'20:11',loop:false,ear:true,txt:true,sens:-45,maxw:120,songs:[
+const demo={intro:10,gap:15,mode:'time',at:'20:30',loop:false,ear:true,txt:true,sens:-45,maxw:120,songs:[
  {id:'a1',title:'Hou me vast',artist:'De Toeters',spl:4,bpm:126,lyrics:
 `[00:00.0]
 [00:04.0] Het is weer elf-elf, de stad loopt uit
@@ -302,6 +309,9 @@ try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 const fresh=!S||!Array.isArray(S.songs);if(fresh)S=JSON.parse(JSON.stringify(demo));
 for(const k of ['ear','txt','sens','maxw'])if(S[k]==null)S[k]=demo[k];
 if(S.logo===undefined)S.logo='logo-caecilia.png';
+if(S.at==='20:11')S.at='20:30';
+if(S.sponsors===undefined)S.sponsors=['geruba','cultuurfonds','feron','provincie','beeklevend'].map(n=>'sponsors/'+n+'.png');
+if(S.org===undefined)S.org='organisatoren.png';
 let sel=S.songs[0]?.id;
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 
@@ -341,13 +351,13 @@ function at(P,e){
 const hasTxt=s=>parse(s).L.some(l=>l.x);
 const spNow=()=>{const a=S.sponsors||[];return a.length?a[Math.floor(Date.now()/7000)%a.length]:''};
 const spStrip=()=>{const x=spNow();return x?`<div class="sp"><small>Mèt dank aan</small><img src="${esc(x)}" alt=""></div>`:''};
-const quiet=lg=>{const x=spNow();return x?`<div class="mid q"><small>Mèt dank aan oos sponsors</small><img class="big" src="${esc(x)}" alt=""></div>`:`<div class="mid q">${lg||'<div class="nt">♪</div>'}<small>Vastelaovendsconcert</small></div>`};
+const quiet=lg=>{const x=spNow();return x?`<div class="mid q"><small>Mèt dank aan oos sponsors</small><img class="big" src="${esc(x)}" alt=""></div>`:`<div class="mid q">${lg||'<div class="nt">♪</div>'}<small>Groat Baeker Vastelaoveskonzaer</small></div>`};
 function paint(scr,v,P,extra){
  const inn=scr.querySelector('.in');let key,html;
- const lg=S.logo?`<img class="lg" src="${esc(S.logo)}" alt="">`:'',lk=S.logo?S.logo.length:0;
+ const og=S.org?`<img class="og" src="${esc(S.org)}" alt="Baeker Pottentaote, Koninklijke Harmonie St. Caecilia Beek en Cosi Cantare">`:'',lg=S.logo?`<img class="lg" src="${esc(S.logo)}" alt="">`:'',lk=S.logo?S.logo.length:0;
  if(v.k==='wait'){
   key='w'+Math.ceil(v.left)+v.at;
-  html=`<div class="mid">${lg}<small>Mitzinge bie ’t vastelaovendsconcert</small><h2>Veer beginne om ${esc(v.at)}</h2><div class="cd">${v.left<3600?mmss(v.left):esc(clock(new Date()))}</div><em>${v.left<3600?'nog effe gedöld':'’t is noe'}</em></div>`;
+  html=`<div class="mid w">${og||lg}<small>Mitzinge bie ’t Groat Baeker Vastelaoveskonzaer</small><h2>Veer beginne om ${esc(v.at.replace(':','.'))} oer</h2><div class="cd">${v.left<3600?mmss(v.left):esc(clock(new Date()))}</div><em>${v.left<3600?'Asta Theater Baek · nog effe gedöld':'’t is noe'}</em></div>`;
  }else if(v.k==='gap'){
   const s=v.g.s,lis=v.left==null;key='g'+v.g.i+(lis?'L':Math.ceil(v.left));
   if(!hasTxt(s)){key='q';html=quiet(lg)}else
@@ -359,7 +369,7 @@ function paint(scr,v,P,extra){
   else html=`<div class="hdr"><div>${lg}<b>${esc(g.s.title||'')}</b>${g.s.artist?`<span>${esc(g.s.artist)}</span>`:''}</div><i>${g.i+1} / ${P.n}</i></div>
 <div class="ly"><div class="rf${c&&c.ref&&c.x?'':' off'}">Refrein, ederein mèt!</div><p class="cur${c&&c.ref?' ref':''}"><span>${c&&c.x?c.x.split(/\s+/).filter(Boolean).map(w=>`<i>${esc(w)}</i>`).join(' '):'♪'}</span></p><p class="nx${nx&&nx.ref?' ref':''}">${nx&&nx.x?esc(nx.x):''}</p></div><div class="pb"><b></b></div>`;
  }else{
-  key='e';html=`<div class="mid">${lg}<h2>Bedank veur ’t mitzinge!</h2><small>Tot volgend jaor!</small></div>`;
+  key='e';html=`<div class="mid">${og||lg}<h2>Bedank veur ’t mitzinge!</h2><small>Tot volgend jaor!</small></div>`;
  }
  if(v.k!=='song'||key==='q')key+='|'+spNow().length+(S.sponsors||[]).indexOf(spNow());
  if(v.k!=='song'&&key!=='q')html+=spStrip();

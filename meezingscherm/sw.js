@@ -1,8 +1,8 @@
 /* Meezingscherm: blijft werken zonder internet.
    Eigen pagina's: eerst het netwerk (zodat updates doorkomen), anders de bewaarde versie.
    Lettertypes: de bewaarde versie. */
-const C='meezing-v2';
-const CORE=['./','index.html','help.html','logo-caecilia.png'];
+const C='meezing-v3';
+const CORE=['./','index.html','help.html','logo-caecilia.png','organisatoren.png',...['geruba','cultuurfonds','feron','provincie','beeklevend'].map(n=>'sponsors/'+n+'.png')];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
