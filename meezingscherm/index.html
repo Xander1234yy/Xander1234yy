@@ -541,7 +541,7 @@ const TEKSTEN=`# Vaan Eijsde tot de Mookerhei
 [00:15.2] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
 [00:24.3] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
 [00:33.7] * 't Is vasteloavend hiij, komt allemoal debiij.
-[00:43.0] * Want luij, hiij is get oet, vaan Eysde tot in Mook.
+[00:42.6] * Hé, hé! Want luij, hiij is get oet, vaan Eysde tot in Mook.
 
 [00:51.8] Gans Limburg is 'nnen dolle boel, 't sjónkelt op en neer.
 [00:56.4] De zies nörreges gei water mie, de Maos zelfs ruuk noa beer.
@@ -551,7 +551,7 @@ const TEKSTEN=`# Vaan Eijsde tot de Mookerhei
 [01:10.6] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
 [01:19.3] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
 [01:28.7] * 't Is vasteloavend hiij, komt allemoal debiij.
-[01:37.6] * Want luij, hiij is get oet, vaan Eysde tot in Mook.
+[01:36.9] * Hé, hé! Want luij, hiij is get oet, vaan Eysde tot in Mook.
 
 [01:46.4] Pestoer löp in e duuvelskleid, de börger es aajd wief.
 [01:51.5] en dee preutse vaan d'n hook mèt e bloet bovelief.
@@ -561,11 +561,11 @@ const TEKSTEN=`# Vaan Eijsde tot de Mookerhei
 [02:04.8] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
 [02:14.9] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
 [02:23.3] * 't Is vasteloavend hiij, komt allemoal debiij.
-[02:32.4] * Want luij, hiij is get oet, vaan Eysde tot in Mook.
+[02:31.9] * Hé, hé! Want luij, hiij is get oet, vaan Eysde tot in Mook.
 [02:42.0] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
 [02:51.2] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
 [03:00.2] * 't Is vasteloavend hiij, komt allemoal debiij.
-[03:08.0] * Want luij, hiij is get oet, vaan Eysde tot in Mook.
+[03:07.7] * Hé, hé! Want luij, hiij is get oet, vaan Eysde tot in Mook.
 [03:17.6] * Vaan Eysde tot in Mook!
 [03:23.5]
 
@@ -802,7 +802,7 @@ const TX=new Map();{let t=null;for(const l of TEKSTEN.split('\n')){const m=l.mat
 const txOf=title=>TX.get(norm(title))||'';
 function progSongs(){return PROG.map(([title,artist,d,ex])=>{const [m,x]=d.split(':');return {id:uid(),title,artist,spl:4,len:+m*60+ +x,lyrics:txOf(title),...JSON.parse(JSON.stringify(ex||{}))}})}
 if(fresh){S.songs=progSongs();sel=S.songs[0].id;save()}
-else{let ch=0;for(const s of S.songs){const t=txOf(s.title);if(t&&(!String(s.lyrics||'').trim()||(!/\[\d/.test(s.lyrics)&&/\[\d/.test(t)))){s.lyrics=t;delete s.learned;ch=1}}if(ch)save()}
+else{let ch=0;for(const s of S.songs){const t=txOf(s.title);if(t&&(!String(s.lyrics||'').trim()||(!/\[\d/.test(s.lyrics)&&/\[\d/.test(t))||(/Mookerhei/.test(s.title)&&/\[00:15\.2\]/.test(s.lyrics)&&!/Hé, hé/.test(s.lyrics)))){s.lyrics=t;delete s.learned;ch=1}}if(ch)save()}
 
 $('bulkGo').onclick=()=>{
  const lines=$('bulk').value.split('\n'),blocks=new Map(),miss=[];let curS=null;
