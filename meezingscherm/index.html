@@ -537,7 +537,104 @@ function findSong(line){
  return S.songs.find(s=>norm(s.title)===n)||S.songs.find(s=>{const t=norm(s.title);return t.length>=6&&n.length>=6&&(t.includes(n)||n.includes(t))&&line.trim().length<60})||null;
 }
 /* ---------- teksten van het concert (aangeleverd door de organisatie) ---------- */
-const TEKSTEN=`# Vaan Eijsde tot de Mookerhei
+const TEKSTEN=`# Wiellie Wiellie
+[00:08.2] * Jao dao is Wielie Wielie mit ziene wielie wielie
+[00:13.0] * Wat is dae Wielie braaf
+[00:16.9] * Jao dao is Wielie Wielie mit ziene wielie wielie
+[00:21.4] * En hae vurt alein de sjtraot mèr op en aaf
+
+[00:33.9] D’r Wielie dae waor jäörig hae woort al zeve jaor
+[00:38.0] En midde in de kamer sjtônge de kedootjes klaor
+[00:42.4] Daobiej sjtông auch ei fietske mit wielkes aan de zie
+[00:46.6] En es ich dan nao boete keek kaom Wielie weer veurbiej
+
+[00:52.9] * Jao dao is Wielie Wielie mit ziene wielie wielie
+[00:58.2] * Wat is dae Wielie braaf
+[01:01.9] * Jao dao is Wielie Wielie mit ziene wielie wielie
+[01:06.6] * En hae vurt alein de sjtraot mèr op en aaf
+[01:10.7] * Jao dao is Wielie Wielie mit ziene wielie wielie
+[01:15.0] * Wat is dae Wielie braaf
+[01:18.8] * Jao dao is Wielie Wielie mit ziene wielie wielie
+[01:23.5] * En hae vurt alein de sjtraot mèr op en aaf
+
+[01:36.0] D’r Wielie waor al achtjèn hae waor nog ummer braaf
+[01:40.6] En toen zag ziene pap noe gaon die wielkes de van aaf
+[01:44.7] D’r Wielie kôs waal bäöke waor jellemaol neet bliej
+[01:48.9] Mèh es ich dan nao boete keek kaom Wielie weer veurbiej
+
+[01:55.7] * Jao dao is Wielie Wielie mit ziene wielie wielie
+[02:00.2] * Wat is dae Wielie braaf
+[02:04.3] * Jao dao is Wielie Wielie mit ziene wielie wielie
+[02:08.8] * En hae vurt alein de sjtraot mèr op en aaf
+[02:12.6] * Jao dao is Wielie Wielie mit ziene wielie wielie
+[02:17.1] * Wat is dae Wielie braaf
+[02:21.0] * Jao dao is Wielie Wielie mit ziene wielie wielie
+[02:25.6] * En hae vurt alein de sjtraot mèr op en aaf
+
+[02:38.0] D’r Wielie woort al tachtig ’t ging neet mjè zwa good
+[02:42.3] Hae kôs neet mjè good fietse en môs al dèk tevoot
+[02:46.6] Toen kreeg hae eine rolsjtool dae leep op batterie
+[02:50.8] En es ich dan nao boete keek kaom Wielie weer veurbiej
+
+[02:57.5] * Jao dao is Wielie Wielie mit ziene wielie wielie
+[03:01.8] * Wat is dae Wielie braaf
+[03:06.4] * Jao dao is Wielie Wielie mit ziene wielie wielie
+[03:10.2] * En hae vurt alein de sjtraot mèr op en aaf
+[03:16.6] * Jao dao is Wielie Wielie mit ziene wielie wielie
+[03:24.9] * Wat is dae Wielie braaf
+[03:28.5] * Jao dao is Wielie Wielie mit ziene wielie wielie
+[03:33.4] * En hae vurt alein de sjtraot mèr op en aaf
+[03:37.6] * En hae vurt alein de sjtraot mèr op en aaf
+[03:42.0]
+
+# Dreij Batse
+[00:08.2] Ich kaom ins oet de grand bazaar
+[00:11.7] Mit frische greunte en gèt waar
+[00:16.9] Dao sjtông ein vrouw de sjtôp te kaere
+[00:20.2] Mit ein prachtige derière
+[00:25.2] Ich zag miene leeve gooie God
+[00:29.7] Drie batse is ôngerhauve vot
+
+[00:34.7] * Ich bèn kepot bèn zwa kepot
+[00:39.2] * Van ein lekker vrouwluujvot
+[00:43.4] * Jao geer veink ’t messjien waal ein bitje dom
+[00:46.5] * Es ein veurbiej kump kiek ich altied effe om
+[00:50.6] * Ich bèn kepot bèn zwa kepot
+[00:54.8] * Van ein lekker vrouwluujvot
+[00:58.6]
+
+[01:04.4] Ich waor ins op en ruuterpaad
+[01:07.3] Dao leep ein paerd dat leek waal zaat
+[01:12.6] En op de rök ein amazone
+[01:15.9] Mit ein prachtige sjwan kanone
+[01:20.7] Ich zag miene leeve gooie God
+[01:24.5] Drie batse is ôngerhauve vot
+
+[01:30.2] * Ich bèn kepot bèn zwa kepot
+[01:34.7] * Van ein lekker vrouwluujvot
+[01:39.0] * Jao geer veink ’t messjien waal ein bitje dom
+[01:42.7] * Es ein veurbiej kump kiek ich altied effe om
+[01:46.7] * Ich bèn kepot bèn zwa kepot
+[01:50.8] * Van ein lekker vrouwluujvot
+
+[01:55.4] Ich zaot ins in de boemeltrein
+[01:59.3] Dao zaot ein vrouw die waor neet klein
+[02:03.9] Dao kôs ich absuluut neet naeve
+[02:07.6] Zie môs twjè plaatbewieze gaeve
+[02:12.2] Ich zag miene leeve gooie God
+[02:15.7] Drie batse is ôngerhauve vot
+
+[02:21.3] * Ich bèn kepot bèn zwa kepot
+[02:25.8] * Van ein lekker vrouwluujvot
+[02:29.9] * Jao geer veink ’t messjien waal ein bitje dom
+[02:33.7] * Es ein veurbiej kump kiek ich altied effe om
+[02:37.3] * Ich bèn kepot bèn zwa kepot
+[02:41.8] * Van ein lekker vrouwluujvot
+[02:45.8] * Van ein lekker vrouwluujvot
+[02:52.3] * Van ein lekker vrouwluujvot
+[02:55.5]
+
+# Vaan Eijsde tot de Mookerhei
 [00:15.2] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
 [00:24.3] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
 [00:33.7] * 't Is vasteloavend hiij, komt allemoal debiij.
