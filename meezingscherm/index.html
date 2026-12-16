@@ -227,7 +227,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
   </div>
   <label>Tekst
    <textarea id="fLy" spellcheck="false"></textarea>
-   <small>Eén regel per keer op het scherm. Lege regels worden overgeslagen. Met tijdcodes zoals <code>[01:23.5] tekst</code> (LRC) staat elke regel precies op zijn moment; zonder tijdcode krijgt een regel de vaste duur hieronder. Een regel met alleen een tijdcode toont een muzieknoot (intro, solo, einde). Zet een <code>*</code> voor de regels van het refrein, bijvoorbeeld <code>* Hé hé, hou me vast!</code> of <code>[00:20.0] * Hé hé, hou me vast!</code>; die worden groen met "Refrein, iedereen mee!" erboven.</small>
+   <small>Eén regel per keer op het scherm. Lege regels worden overgeslagen. Met tijdcodes zoals <code>[01:23.5] tekst</code> (LRC) staat elke regel precies op zijn moment; zonder tijdcode krijgt een regel de vaste duur hieronder. Een regel met alleen een tijdcode toont een muzieknoot (intro, solo, einde). Zet een <code>*</code> voor de regels van het refrein, bijvoorbeeld <code>* Hé hé, hou me vast!</code> of <code>[00:20.0] * Hé hé, hou me vast!</code>; die worden groen met "Refrein, ederein mèt!" erboven.</small>
   </label>
   <div class="row">
    <label style="width:200px">Seconden per regel <small>zonder tijdcode</small><input type="number" id="fSpl" min="1" step="0.5" inputmode="decimal"></label>
@@ -340,26 +340,26 @@ function at(P,e){
 /* ---------- tekenen ---------- */
 const hasTxt=s=>parse(s).L.some(l=>l.x);
 const spNow=()=>{const a=S.sponsors||[];return a.length?a[Math.floor(Date.now()/7000)%a.length]:''};
-const spStrip=()=>{const x=spNow();return x?`<div class="sp"><small>Met dank aan</small><img src="${esc(x)}" alt=""></div>`:''};
-const quiet=lg=>{const x=spNow();return x?`<div class="mid q"><small>Met dank aan onze sponsors</small><img class="big" src="${esc(x)}" alt=""></div>`:`<div class="mid q">${lg||'<div class="nt">♪</div>'}<small>Carnavalsconcert</small></div>`};
+const spStrip=()=>{const x=spNow();return x?`<div class="sp"><small>Mèt dank aan</small><img src="${esc(x)}" alt=""></div>`:''};
+const quiet=lg=>{const x=spNow();return x?`<div class="mid q"><small>Mèt dank aan oos sponsors</small><img class="big" src="${esc(x)}" alt=""></div>`:`<div class="mid q">${lg||'<div class="nt">♪</div>'}<small>Vastelaovendsconcert</small></div>`};
 function paint(scr,v,P,extra){
  const inn=scr.querySelector('.in');let key,html;
  const lg=S.logo?`<img class="lg" src="${esc(S.logo)}" alt="">`:'',lk=S.logo?S.logo.length:0;
  if(v.k==='wait'){
   key='w'+Math.ceil(v.left)+v.at;
-  html=`<div class="mid">${lg}<small>Meezingen bij het carnavalsconcert</small><h2>We beginnen om ${esc(v.at)}</h2><div class="cd">${v.left<3600?mmss(v.left):esc(clock(new Date()))}</div><em>${v.left<3600?'nog even geduld':'het is nu'}</em></div>`;
+  html=`<div class="mid">${lg}<small>Mitzinge bie ’t vastelaovendsconcert</small><h2>Veer beginne om ${esc(v.at)}</h2><div class="cd">${v.left<3600?mmss(v.left):esc(clock(new Date()))}</div><em>${v.left<3600?'nog effe gedöld':'’t is noe'}</em></div>`;
  }else if(v.k==='gap'){
   const s=v.g.s,lis=v.left==null;key='g'+v.g.i+(lis?'L':Math.ceil(v.left));
   if(!hasTxt(s)){key='q';html=quiet(lg)}else
-  html=`<div class="mid">${lg}<small>${v.g.i?'Volgende nummer':'We beginnen met'}</small><h2>${esc(s.title||'Zonder titel')}</h2>${s.artist?`<em>${esc(s.artist)}</em>`:''}${lis?'<div class="cd" style="font-size:min(5cqw,9cqh)">Zodra de band inzet</div>':`<div class="cd">${Math.ceil(v.left)}</div>`}</div>`;
+  html=`<div class="mid">${lg}<small>${v.g.i?'Volgend nómmer':'Veer beginne mèt'}</small><h2>${esc(s.title||'Zonder titel')}</h2>${s.artist?`<em>${esc(s.artist)}</em>`:''}${lis?'<div class="cd" style="font-size:min(5cqw,9cqh)">Wen de muziek inzèt</div>':`<div class="cd">${Math.ceil(v.left)}</div>`}</div>`;
  }else if(v.k==='song'){
   const g=v.g,L=g.L,c=L[v.i],nx=L[v.i+1];
   key=L.some(l=>l.x)?'s'+g.i+'.'+v.i:'q';
   if(!L.some(l=>l.x))html=quiet(lg);
   else html=`<div class="hdr"><div>${lg}<b>${esc(g.s.title||'')}</b>${g.s.artist?`<span>${esc(g.s.artist)}</span>`:''}</div><i>${g.i+1} / ${P.n}</i></div>
-<div class="ly"><div class="rf${c&&c.ref&&c.x?'':' off'}">Refrein, iedereen mee!</div><p class="cur${c&&c.ref?' ref':''}"><span>${c&&c.x?c.x.split(/\s+/).filter(Boolean).map(w=>`<i>${esc(w)}</i>`).join(' '):'♪'}</span></p><p class="nx${nx&&nx.ref?' ref':''}">${nx&&nx.x?esc(nx.x):''}</p></div><div class="pb"><b></b></div>`;
+<div class="ly"><div class="rf${c&&c.ref&&c.x?'':' off'}">Refrein, ederein mèt!</div><p class="cur${c&&c.ref?' ref':''}"><span>${c&&c.x?c.x.split(/\s+/).filter(Boolean).map(w=>`<i>${esc(w)}</i>`).join(' '):'♪'}</span></p><p class="nx${nx&&nx.ref?' ref':''}">${nx&&nx.x?esc(nx.x):''}</p></div><div class="pb"><b></b></div>`;
  }else{
-  key='e';html=`<div class="mid">${lg}<h2>Bedankt voor het meezingen!</h2><small>Tot volgend jaar</small></div>`;
+  key='e';html=`<div class="mid">${lg}<h2>Bedank veur ’t mitzinge!</h2><small>Tot volgend jaor!</small></div>`;
  }
  if(v.k!=='song'||key==='q')key+='|'+spNow().length+(S.sponsors||[]).indexOf(spNow());
  if(v.k!=='song'&&key!=='q')html+=spStrip();
@@ -475,26 +475,28 @@ $('logoIn').addEventListener('change',e=>{
 $('logoDel').onclick=()=>{const old=S.logo;S.logo='';save();drawLogo();toast('Logo weggehaald',()=>{S.logo=old;save();drawLogo()})};
 
 const PROG=[
- ['Vaan Eijsde tot de Mookerhei','zang van koor','3:30'],
- ['Pottentaote','zang van koor','5:00'],
+ ['Vaan Eijsde tot de Mookerhei','gezóng vaan ’t koor','3:30'],
+ ['Pottentaote','gezóng vaan ’t koor','5:00'],
  ['Carnaval de Paris','','4:00'],
- ['Laot de zon in dien hart','zang van Noëlle Hendrix en koor','3:30'],
- ['Heer späölde accordeon','zang van Noëlle Hendrix en koor','3:30'],
+ ['Laot de zon in dien hart','gezóng vaan Noëlle Hendrix en ’t koor','3:30'],
+ ['Heer späölde accordeon','gezóng vaan Noëlle Hendrix en ’t koor','3:30'],
  ['Der Alte Dessauer','Jean-Pierre en Xander','7:30'],
  ['Wackel Contact','drumband','3:00'],
  ['Baila, Baila','drumband','3:00'],
- ['Wiellie Wiellie','De Knöppele · zang en harmonie','4:00'],
+ ['Wiellie Wiellie','De Knöppele · gezóng en harmonie','4:00'],
  ['Duitse Les','De Knöppele','20:00'],
- ['Dreij Batse','De Knöppele · zang en harmonie','3:00'],
- ['Ich kann nicht schlafen','met drumband','3:00'],
- ['Böhmische Liebe','zang van Roy Mullens en koor','5:00'],
- ['Mie Limburgs Land','zang van Roy Mullens en koor','5:00'],
+ ['Dreij Batse','De Knöppele · gezóng en harmonie','3:00'],
+ ['Ich kann nicht schlafen','mèt de drumband','3:00'],
+ ['Böhmische Liebe','gezóng vaan Roy Mullens en ’t koor','5:00'],
+ ['Mie Limburgs Land','gezóng vaan Roy Mullens en ’t koor','5:00'],
  ['Frans Theunisz Medley','','5:00'],
- ['Alte Kameraden','met de Raad van Elf','5:00'],
- ['Griechischer Wein','zang van Noëlle Hendrix en dirigent','4:10'],
- ['DJ Ötzi Medley','zang van Noëlle Hendrix en koor','6:00'],
- ['Played Alive','met drumband','3:30'],
- ['Duitse Medley (Sevenum)','zang van Noëlle Hendrix en koor','8:08',{lang:'de-DE',bpm:128,tmap:[[0,128],[145,116],[234,128],[324,142]]}]];
+ ['Alte Kameraden','mèt de Raod vaan Elf','5:00'],
+ ['Griechischer Wein','gezóng vaan Noëlle Hendrix en de dirigent','4:10'],
+ ['DJ Ötzi Medley','gezóng vaan Noëlle Hendrix en ’t koor','6:00'],
+ ['Played Alive','mèt de drumband','3:30'],
+ ['Duitse Medley (Sevenum)','gezóng vaan Noëlle Hendrix en ’t koor','8:08',{lang:'de-DE',bpm:128,tmap:[[0,128],[145,116],[234,128],[324,142]]}]];
+/* oude Nederlandse omschrijvingen omzetten naar het Limburgs */
+{const LB={"zang van koor": "gezóng vaan ’t koor", "zang van Noëlle Hendrix en koor": "gezóng vaan Noëlle Hendrix en ’t koor", "zang van Roy Mullens en koor": "gezóng vaan Roy Mullens en ’t koor", "zang van Noëlle Hendrix en dirigent": "gezóng vaan Noëlle Hendrix en de dirigent", "De Knöppele · zang en harmonie": "De Knöppele · gezóng en harmonie", "met drumband": "mèt de drumband", "met de Raad van Elf": "mèt de Raod vaan Elf"};let ch=0;for(const s of S.songs)if(LB[s.artist]){s.artist=LB[s.artist];ch=1}if(ch)save()}
 /* tempo's en lengte uit de partituur; ook voor een eerder geladen programma */
 for(const s of S.songs){const p=PROG.find(x=>x[3]&&x[0]===s.title);if(p&&!s.tmap){Object.assign(s,JSON.parse(JSON.stringify(p[3])));const [m,x]=p[2].split(':');if(!s.len||s.len===300)s.len=+m*60+ +x;save()}}
 $('prog').onclick=()=>{
@@ -1138,7 +1140,7 @@ function frame(){
  if(live&&pl){
   const now=performance.now(),dt=Math.min(86400,(now-lastF)/1000);lastF=now;
   step(dt,listening());txtTick();
-  paint($('sc'),plView(),full,pl.paused?'Gepauzeerd':'');
+  paint($('sc'),plView(),full,pl.paused?'Effe pauze':'');
   if(now-lastSave>1000){lastSave=now;persist()}
  }
  requestAnimationFrame(frame);
