@@ -508,9 +508,9 @@ const PROG=[
  ['Der Alte Dessauer','Jean-Pierre en Xander','7:30'],
  ['Wackel Contact','drumband','3:00'],
  ['Baila, Baila','drumband','3:00'],
- ['Wiellie Wiellie','De Knöppele · gezóng en harmonie','4:00'],
+ ['Wiellie Wiellie','De Knöppele · gezóng en harmonie','3:44',{bpm:112}],
  ['Duitse Les','De Knöppele','20:00'],
- ['Dreij Batse','De Knöppele · gezóng en harmonie','3:00'],
+ ['Dreij Batse','De Knöppele · gezóng en harmonie','2:55',{bpm:117}],
  ['Ich kann nicht schlafen','mèt de drumband','3:00'],
  ['Böhmische Liebe','gezóng vaan Roy Mullens en ’t koor','5:00'],
  ['Mie Limburgs Land','gezóng vaan Roy Mullens en ’t koor','4:47',{bpm:152}],
@@ -523,7 +523,7 @@ const PROG=[
 /* oude Nederlandse omschrijvingen omzetten naar het Limburgs */
 {const LB={"zang van koor": "gezóng vaan ’t koor", "zang van Noëlle Hendrix en koor": "gezóng vaan Noëlle Hendrix en ’t koor", "zang van Roy Mullens en koor": "gezóng vaan Roy Mullens en ’t koor", "zang van Noëlle Hendrix en dirigent": "gezóng vaan Noëlle Hendrix en de dirigent", "De Knöppele · zang en harmonie": "De Knöppele · gezóng en harmonie", "met drumband": "mèt de drumband", "met de Raad van Elf": "mèt de Raod vaan Elf"};let ch=0;for(const s of S.songs)if(LB[s.artist]){s.artist=LB[s.artist];ch=1}if(ch)save()}
 /* tempo's en lengte uit de partituur; ook voor een eerder geladen programma */
-for(const s of S.songs){const p=PROG.find(x=>x[3]&&x[0]===s.title);if(p&&!s.tmap&&!(s.bpm&&!p[3].tmap)){Object.assign(s,JSON.parse(JSON.stringify(p[3])));const [m,x]=p[2].split(':');if(!s.len||s.len===300)s.len=+m*60+ +x;save()}}
+for(const s of S.songs){const p=PROG.find(x=>x[3]&&x[0]===s.title);if(p&&!s.tmap&&!(s.bpm&&!p[3].tmap)){Object.assign(s,JSON.parse(JSON.stringify(p[3])));const [m,x]=p[2].split(':');const OLD={'Vaan Eijsde tot de Mookerhei':210,'Heer späölde accordeon':210,'Wiellie Wiellie':240,'Dreij Batse':180};if(!s.len||s.len===300||s.len===OLD[s.title])s.len=+m*60+ +x;save()}}
 $('prog').onclick=()=>{
  const prev=JSON.stringify(S.songs),psel=sel;
  S.songs=progSongs();
