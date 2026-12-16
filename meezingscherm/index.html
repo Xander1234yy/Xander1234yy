@@ -450,7 +450,7 @@ $('spIn').addEventListener('change',async e=>{
 function drawLearn(s){
  const b=$('learnBox'),l=s&&s.learned;b.hidden=!l;if(!l)return;
  const n=Object.keys(l.t).length,N=parse(s).L.filter(x=>x.x).length,d=new Date(l.at);
- $('learnTxt').textContent=`Geleerd tijdens het spelen op ${d.toLocaleDateString('nl-NL',{day:'numeric',month:'long'})} om ${clock(d)}: ${n} van de ${N} regels herkend in de zang. De rest wordt ertussen verdeeld.`;
+ $('learnTxt').textContent=`Geleerd tijdens het spelen op ${d.toLocaleDateString('nl-NL',{day:'numeric',month:'long'})} om ${clock(d)}: `+(n?`${n} van de ${N} regels herkend in de zang, de rest wordt ertussen verdeeld`:'geen regels herkend')+(l.bpm?`; tempo van de band ${l.bpm} BPM`:'')+'.';
 }
 function learnApply(s){
  const L=parse(s).L,k=Object.keys(s.learned.t).map(Number).filter(j=>j<L.length).sort((a,b)=>a-b);
@@ -464,7 +464,7 @@ function learnApply(s){
  const end=Math.max(s.learned.end||0,T[T.length-1]+1);
  return L.map((l,j)=>`[${lrcT(Math.max(0,T[j]))}]${l.x?' '+(l.ref?'* ':'')+l.x:''}`).join('\n')+`\n[${lrcT(end)}]`;
 }
-$('learnUse').onclick=()=>{const s=cur();if(!s||!s.learned)return;const old=s.lyrics,oldL=s.learned,t=learnApply(s);if(!t)return;s.lyrics=t;delete s.learned;save();fillEd();drawList();rebuild();toast('Geleerde timing overgenomen',()=>{s.lyrics=old;s.learned=oldL;save();fillEd();drawList();rebuild()})};
+$('learnUse').onclick=()=>{const s=cur();if(!s||!s.learned)return;const old=s.lyrics,oldL=s.learned,oldB=s.bpm,oldM=s.tmap,t=Object.keys(s.learned.t).length?learnApply(s):null;if(!t&&!s.learned.bpm)return;if(t)s.lyrics=t;if(s.learned.bpm&&!s.tmap)s.bpm=s.learned.bpm;delete s.learned;save();fillEd();drawList();rebuild();toast('Geleerde timing overgenomen',()=>{s.lyrics=old;s.learned=oldL;s.bpm=oldB;if(oldM)s.tmap=oldM;save();fillEd();drawList();rebuild()})};
 $('learnDel').onclick=()=>{const s=cur();if(!s)return;const old=s.learned;delete s.learned;save();fillEd();toast('Geleerde timing genegeerd',()=>{s.learned=old;save();fillEd()})};
 function drawLogo(){$('logoPv').hidden=!S.logo;$('logoDel').hidden=!S.logo;if(S.logo)$('logoPv').src=S.logo;else $('logoPv').removeAttribute('src')}
 $('logoIn').addEventListener('change',e=>{
@@ -887,7 +887,7 @@ function analyse(){
  if(!mus&&ear.mus)ear.nonSince=now;
  ear.mus=mus;
  if(pl&&pl.ph==='song'&&listening()&&mus){
-  pl.heard=true;
+  pl.heard=true;if(r.bpm&&r.conf>.45){pl.bpms=pl.bpms||[];if(pl.bpms.length<4000)pl.bpms.push(r.bpm)}
   const ref=refAt(S.songs[pl.i],pl.st);
   if(ref){const tg=Math.min(1.25,Math.max(.8,r.bpm/ref));pl.rate+=(tg-pl.rate)*.25}
  }
@@ -984,9 +984,9 @@ function txtMatch(){
 let pl=null,live=false,wake=null,idleTm,lastF=0,lastSave=0;
 const segOf=i=>full.segs[i];
 const gapLen=i=>Math.max(0,+(i?S.gap:S.intro)||0);
-function toSong(i,st){Object.assign(pl,{ph:'song',i,st,rate:1,heard:false,learn:{},wt:st})}
+function toSong(i,st){Object.assign(pl,{ph:'song',i,st,rate:1,heard:false,learn:{},bpms:[],wt:st})}
 function toGap(i){
- if(pl.ph==='song'&&pl.learn){const s=S.songs[pl.i],n=Object.keys(pl.learn).length;if(s&&n>=2){s.learned={t:pl.learn,end:Math.round((pl.wt??pl.st)*10)/10,at:Date.now()};save()}pl.learn={}}
+ if(pl.ph==='song'&&pl.learn){const s=S.songs[pl.i],n=Object.keys(pl.learn).length;const bp=(pl.bpms||[]).length>=20?Math.round(median(pl.bpms)):0;if(s&&(n>=2||bp)){s.learned={t:n>=2?pl.learn:{},end:Math.round((pl.wt??pl.st)*10)/10,at:Date.now(),bpm:bp};save()}pl.learn={};pl.bpms=[]}
  if(i>=full.n){if(S.loop&&full.n)i=0;else{pl.ph='end';return}}
  Object.assign(pl,{ph:'gap',i,gt:0,arm:false});
 }
