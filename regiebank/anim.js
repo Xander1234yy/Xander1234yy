@@ -1489,12 +1489,12 @@
   }
   const papaFin = (st) => { const pk = papaPicks(st); return !pk || (pk.length > 0 && pk[pk.length - 1][1] === -1); };
   /* tijden: met veel foto's tikt het rolletje sneller door */
-  function papaT(st) { const N = papaList(st).length, step = st.ppman ? 0.5 : N <= 5 ? 0.5 : N <= 8 ? 0.4 : 0.3, at = (i) => 0.85 + i * step; return { N, step, at, mv: Math.min(0.32, step * 0.62), last: at(N), dur: at(N) + 3.6 }; }
+  function papaT(st) { const N = papaList(st).length, step = st.ppman ? 0.9 : N <= 5 ? 0.5 : N <= 8 ? 0.4 : 0.3, at = (i) => 0.85 + i * step; return { N, step, at, mv: Math.min(0.32, step * 0.62), last: at(N), dur: at(N) + 3.6 }; }
   /* zelf tikken: elke tik = volgend vakje (de laatste tik = DE JEUGRAAD); tussen de tikken wacht het rolletje */
   function papaU(st, t, real) {
     const T = papaT(st), taps = (papaPicks(st) || []).map((q) => +q[0] || 0), n = taps.length, hold = (k) => T.at(k) - T.mv - 0.02;
     if (!n) return Math.min(real, hold(0));
-    if (!papaFin(st)) return hold(n - 1) + clamp((t - taps[n - 1]) / 1000, 0, T.step);
+    if (!papaFin(st)) return hold(n - 1) + clamp((t - taps[n - 1]) / 1000, 0, T.mv + 0.54); /* doorschuiven, KLIK en helemaal ontwikkelen; dan wachten op de volgende */
     return hold(n - 1) + Math.max(0, (t - taps[n - 1]) / 1000);
   }
   SC.paparazzi = (x, w, h, t, st, u) => {
