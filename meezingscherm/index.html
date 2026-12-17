@@ -255,7 +255,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
  <div class="scr" id="sc"><canvas class="sn" aria-hidden="true"></canvas><div class="in"></div></div>
  <div class="bar" id="bar">
   <span class="hint" id="earSt"></span>
-  <span class="hint">Bijsturen kan, hoeft niet: ← → regel, ↑ ↓ nummer, spatie pauze · <b>versie 17 dec. b</b></span>
+  <span class="hint">Bijsturen kan, hoeft niet: ← → regel, ↑ ↓ nummer, spatie pauze · <b>versie 17 dec. c</b></span>
   <button id="fs">Volledig scherm</button>
   <button id="stop">Stop show</button>
  </div>
@@ -500,8 +500,8 @@ $('logoIn').addEventListener('change',e=>{
 $('logoDel').onclick=()=>{const old=S.logo;S.logo='';save();drawLogo();toast('Logo weggehaald',()=>{S.logo=old;save();drawLogo()})};
 
 const PROG=[
- ['Vaan Eijsde tot de Mookerhei','gezóng vaan ’t koor','3:28',{bpm:108}],
- ['Pottentaote','gezóng vaan ’t koor','2:48',{bpm:123}],
+ ['Vaan Eijsde tot de Mookerhei','gezóng vaan ’t koor','1:39',{bpm:108}],
+ ['Pottentaote','gezóng vaan ’t koor','1:20',{bpm:123}],
  ['Carnaval de Paris','','4:00'],
  ['Laot de zon in dien hart','gezóng vaan Noëlle Hendrix en ’t koor','3:27',{bpm:123}],
  ['Heer späölde accordeon','gezóng vaan Noëlle Hendrix en ’t koor','3:31',{bpm:172}],
@@ -513,7 +513,7 @@ const PROG=[
  ['Dreij Batse','De Knöppele · gezóng en harmonie','2:55',{bpm:117}],
  ['Ich kann nicht schlafen','mèt de drumband','3:00'],
  ['Böhmische Liebe','gezóng vaan Roy Mullens en ’t koor','4:46',{bpm:112}],
- ['Mie Limburgs Land','gezóng vaan Roy Mullens en ’t koor','4:47',{bpm:152}],
+ ['Mie Limburgs Land','gezóng vaan Roy Mullens en ’t koor','4:19',{bpm:172}],
  ['Frans Theunisz Medley','','5:00'],
  ['Alte Kameraden','mèt de Raod vaan Elf','5:00'],
  ['Griechischer Wein','gezóng vaan Noëlle Hendrix en de dirigent','4:05',{lang:'de-DE',bpm:152}],
@@ -635,57 +635,36 @@ const TEKSTEN=`# Wiellie Wiellie
 [02:54.8]
 
 # Vaan Eijsde tot de Mookerhei
-[00:12.6] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
-[00:21.7] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
-[00:31.1] * 't Is vasteloavend hiij, komt allemoal debiij.
-[00:40.0] * Hé, hé! Want luij, hiij is get oet, vaan Eysde tot in Mook.
+[00:07.9] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
+[00:16.9] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
+[00:25.9] * 't Is vasteloavend hiij, komt allemoal debiij.
+[00:33.8] * Hé, hé! Want luij, hiij is get oet, vaan Eysde tot in Mook.
 
-[00:49.2] Gans Limburg is 'nnen dolle boel, 't sjónkelt op en neer.
-[00:53.8] De zies nörreges gei water mie, de Maos zelfs ruuk noa beer.
-[00:58.4] D'n optoch trek door eder dörp, joa Limburg is noe ein.
-[01:02.8] En erm in erm trek eder mèt, want geine steit allein.
+[00:43.7] Gans Limburg is 'nnen dolle boel, 't sjónkelt op en neer.
+[00:46.7] De zies nörreges gei water mie, de Maos zelfs ruuk noa beer.
+[00:49.7] D'n optoch trek door eder dörp, joa Limburg is noe ein.
+[00:52.7] En erm in erm trek eder mèt, want geine steit allein.
 
-[01:08.0] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
-[01:16.7] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
-[01:26.1] * 't Is vasteloavend hiij, komt allemoal debiij.
-[01:34.3] * Hé, hé! Want luij, hiij is get oet, vaan Eysde tot in Mook.
-
-[01:43.8] Pestoer löp in e duuvelskleid, de börger es aajd wief.
-[01:48.9] en dee preutse vaan d'n hook mèt e bloet bovelief.
-[01:53.3] En ederein löp oet de maot, hermeniekes euveral.
-[01:57.7] Konfetti dwarrelt door de straot, jao dat is carnaval.
-
-[02:02.2] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
-[02:12.3] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
-[02:20.7] * 't Is vasteloavend hiij, komt allemoal debiij.
-[02:29.3] * Hé, hé! Want luij, hiij is get oet, vaan Eysde tot in Mook.
-[02:39.4] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
-[02:48.6] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
-[02:57.6] * 't Is vasteloavend hiij, komt allemoal debiij.
-[03:05.1] * Hé, hé! Want luij, hiij is get oet, vaan Eysde tot in Mook.
-[03:15.0] * Vaan Eysde tot in Mook!
-[03:20.9]
+[00:56.8] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
+[01:05.6] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
+[01:14.6] * 't Is vasteloavend hiij, komt allemoal debiij.
+[01:22.5] * Hé, hé! Want luij, hiij is get oet, vaan Eysde tot in Mook.
+[01:31.5] * Vaan Eysde tot in Mook!
+[01:37.7]
 
 # Pottentaote
-[00:08.0] * De Pottentaote zin weer hie, me zuut ze euveral.
-[00:15.1] * Ze schprenge in ein bonte rie, ze viere Carnaval.
-[00:22.6] * Weg zin de zörge en sjagrein, gans Baek zink mit plezeer.
-[00:31.0] * Mit auwd en jònk, mit groit en klein, Hoera dao zin ze weer.
-[00:38.7] * Mit auwd en jònk, mit groit en klein, Hoera dao zin ze weer.
+[00:00.0] * De Pottentaote zin weer hie, me zuut ze euveral.
+[00:07.8] * Ze schprenge in ein bonte rie, ze viere Carnaval.
+[00:15.6] * Weg zin de zörge en sjagrein, gans Baek zink mit plezeer.
+[00:23.4] * Mit auwd en jònk, mit groit en klein, Hoera dao zin ze weer.
+[00:31.2] * Mit auwd en jònk, mit groit en klein, Hoera dao zin ze weer.
 
-[00:45.8] * De Pottentaote zin weer hie, me zuut ze euveral.
-[00:53.5] * Ze schprenge in ein bonte rie, ze viere Carnaval.
-[01:01.7] * Weg zin de zörge en sjagrein, gans Baek zink mit plezeer.
-[01:08.9] * Mit auwd en jònk, mit groit en klein, Hoera dao zin ze weer.
-[01:17.2] * Mit auwd en jònk, mit groit en klein, Hoera dao zin ze weer.
-[01:24.5]
-
-[02:04.3] * De Pottentaote zin weer hie, me zuut ze euveral.
-[02:12.0] * Ze schprenge in ein bonte rie, ze viere Carnaval.
-[02:20.6] * Weg zin de zörge en sjagrein, gans Baek zink mit plezeer.
-[02:29.0] * Mit auwd en jònk, mit groit en klein, Hoera dao zin ze weer.
-[02:37.0] * Mit auwd en jònk, mit groit en klein, Hoera dao zin ze weer.
-[02:45.5]
+[00:39.0] * De Pottentaote zin weer hie, me zuut ze euveral.
+[00:46.8] * Ze schprenge in ein bonte rie, ze viere Carnaval.
+[00:54.6] * Weg zin de zörge en sjagrein, gans Baek zink mit plezeer.
+[01:02.4] * Mit auwd en jònk, mit groit en klein, Hoera dao zin ze weer.
+[01:10.2] * Mit auwd en jònk, mit groit en klein, Hoera dao zin ze weer.
+[01:18.5]
 
 # Laot de zon in dien hart
 [00:23.5] och ’t liekent zoe gewoen, toch is ’t e woonder!
@@ -772,50 +751,54 @@ const TEKSTEN=`# Wiellie Wiellie
 [04:06.0]
 
 # Mie Limburgs Land
-[00:50.1] Op 'n dörp bén ich gebaore, aan de waeg nao het station,
-[00:56.8] wo buim toen nog sjtonge, mèh die ligke noe lang om.
-[01:02.2] Want fitse woorte wages, in de tied dat alles koos.
-[01:08.7] The Beatles zonge in dat jaor 'Tomorrow never knows'.
+[00:24.1] * Mien Limburgs landj, het landj van mien gelök,
+[00:29.7] * wo ich auch bén, ins mot ich nao dich trök.
+[00:35.2] * Wo ich bén geboare en ich auch ben getaoge,
+[00:40.1] * ich höb mien hart aan Limburg verlaore.
 
-[01:14.9] Achter het sjpaor van de koel, in de baenje bie de brök,
-[01:22.4] loog in mien kingerjaore 't landj van mien gelök.
-[01:28.2] Dao ging ich wanjele mit opa en groof trepkes in de diek,
-[01:34.8] ich plökde bloome oet zien boane en trok sjtiekem aan zien pièp.
+[00:48.4] Op 'n dörp bén ich gebaore, aan de waeg nao het station,
+[00:54.3] wo buim toen nog sjtonge, mèh die ligke noe lang om.
+[00:59.1] Want fitse woorte wages, in de tied dat alles koos.
+[01:04.9] The Beatles zonge in dat jaor 'Tomorrow never knows'.
+[01:10.3] Achter het sjpaor van de koel, in de baenje bie de brök,
+[01:17.0] loog in mien kingerjaore 't landj van mien gelök.
+[01:22.1] Dao ging ich wanjele mit opa en groof trepkes in de diek,
+[01:27.9] ich plökde bloome oet zien boane en trok sjtiekem aan zien pièp.
 
-[01:41.5] * Mien Limburgs landj, het landj van mien gelök,
-[01:47.1] * wo ich auch bén, ins mot ich nao dich trök.
-[01:53.5] * Wo ich bén geboare en ich auch ben getaoge,
-[02:00.0] * ich höb mien hart aan Limburg verlaore.
+[01:33.8] * Mien Limburgs landj, het landj van mien gelök,
+[01:39.4] * wo ich auch bén, ins mot ich nao dich trök.
+[01:45.0] * Wo ich bén geboare en ich auch ben getaoge,
+[01:49.9] * ich höb mien hart aan Limburg verlaore.
 
-[02:07.3] Mien generatie greujde op mit 'make love not war'.
-[02:13.4] De waereld woort al graoter en veer heije auch langk haor.
-[02:19.4] Veer waore punkers en rockers en trokke weg om te sjtudere.
-[02:25.8] Ver deege dan auch alles om dat accent mèr aaf te lière.
+[01:58.5] Mien generatie greujde op mit 'make love not war'.
+[02:03.8] De waereld woort al graoter en veer heije auch langk haor.
+[02:09.1] Veer waore punkers en rockers en trokke weg om te sjtudere.
+[02:14.8] Ver deege dan auch alles om dat accent mèr aaf te lière.
+[02:20.2] Mèh es ich heim waor bie de mam dan kreeg ich dat geveul.
+[02:25.3] Dat is neet te besjrieve mèh 'stoelen' woorte 'sjteul'.
+[02:30.3] Mit load in de sjeun op zondig nao 't station,
+[02:35.1] want ich wis die waek ging nondejuu väöl te langzaam om.
 
-[02:31.9] Mèh es ich heim waor bie de mam dan kreeg ich dat geveul.
-[02:37.7] Dat is neet te besjrieve mèh 'stoelen' woorte 'sjteul'.
-[02:43.3] Mit load in de sjeun op zondig nao 't station,
-[02:48.8] want ich wis die waek ging nondejuu väöl te langzaam om.
+[02:42.2] * Mien Limburgs landj, het landj van mien gelök,
+[02:47.8] * wo ich auch bén, ins mot ich nao dich trök.
+[02:53.4] * Wo ich bén geboare en ich auch ben getaoge,
+[02:58.3] * ich höb mien hart aan Limburg verlaore.
 
-[02:56.8] * Mien Limburgs landj, het landj van mien gelök,
-[03:02.1] * wo ich auch bén, ins mot ich nao dich trök.
-[03:08.3] * Wo ich bén geboare en ich auch ben getaoge,
-[03:14.9] * ich höb mien hart aan Limburg verlaore.
+[03:05.6] Ich bin noe bienao dertig, en ich woon d'r allang neet mië.
+[03:11.2] Dao wil ich mèr mit zegke, ich vermis dich aevezièr...
 
-[03:22.0] Ich bin noe bienao dertig, en ich woon d'r allang neet mië.
-[03:28.3] Dao wil ich mèr mit zegke, ich vermis dich aevezièr...
+[03:18.5] * Mien Limburgs landj, het landj van mien gelök,
+[03:24.1] * wo ich auch bén, ins mot ich nao dich trök.
+[03:29.7] * Wo ich bén geboare en ich auch ben getaoge,
+[03:34.5] * ich höb mien hart aan Limburg verlaore.
 
-[03:36.0] * Mien Limburgs landj, het landj van mien gelök,
-[03:42.5] * wo ich auch bén, ins mot ich nao dich trök.
-[03:48.6] * Wo ich bén geboare en ich auch ben getaoge,
-[03:55.0] * ich höb mien hart aan Limburg verlaore.
-[04:00.5] * Mien Limburgs landj, het landj van mien gelök,
-[04:06.8] * wo ich auch bén, ins mot ich nao dich trök.
-[04:13.0] * Wo ich bén geboare en ich auch ben getaoge,
-[04:20.4] * ich höb mien hart aan Limburg verlaore.
-[04:25.5] * Wo ich bén geboare en ich auch ben getaoge,
-[04:33.3] * ich höb mien hart aan Limburg verlaore.
-[04:43.0]
+[03:40.8] * Mien Limburgs landj, het landj van mien gelök,
+[03:46.4] * wo ich auch bén, ins mot ich nao dich trök.
+[03:52.0] * Wo ich bén geboare en ich auch ben getaoge,
+[03:56.9] * ich höb mien hart aan Limburg verlaore.
+[04:03.1] * Wo ich bén geboare en ich auch ben getaoge,
+[04:10.6] * ich höb mien hart aan Limburg verlaore.
+[04:16.8]
 
 # Griechischer Wein
 [00:09.5] Es war schon dunkel, als ich durch Vorstadtstraßen heimwärts ging
@@ -944,7 +927,7 @@ const TX=new Map();{let t=null;for(const l of TEKSTEN.split('\n')){const m=l.mat
 const txOf=title=>TX.get(norm(title))||'';
 function progSongs(){return PROG.map(([title,artist,d,ex])=>{const [m,x]=d.split(':');return {id:uid(),title,artist,spl:4,len:+m*60+ +x,lyrics:txOf(title),...JSON.parse(JSON.stringify(ex||{}))}})}
 if(fresh){S.songs=progSongs();sel=S.songs[0].id;save()}
-else{let ch=0;for(const s of S.songs){const t=txOf(s.title);const OF={"Vaan Eijsde tot de Mookerhei": "[00:15.2]", "Böhmische Liebe": "[02:00.0]", "Griechischer Wein": "[00:10.0]", "Heer späölde accordeon": "[00:15.0]", "Mie Limburgs Land": "[00:50.6]"};if(t&&(!String(s.lyrics||'').trim()||(OF[s.title]&&String(s.lyrics).startsWith(OF[s.title])&&s.lyrics!==t)||(!/\[\d/.test(s.lyrics)&&/\[\d/.test(t))||(/Mookerhei/.test(s.title)&&/\[00:15\.2\]/.test(s.lyrics)&&!/Hé, hé/.test(s.lyrics)))){s.lyrics=t;delete s.learned;ch=1}}if(ch)save()}
+else{let ch=0;for(const s of S.songs){const t=txOf(s.title);const OF={"Vaan Eijsde tot de Mookerhei": ["[00:15.2]","[00:12.6]"], "Pottentaote": ["[00:08.0]"], "Böhmische Liebe": ["[02:00.0]"], "Griechischer Wein": ["[00:10.0]"], "Heer späölde accordeon": ["[00:15.0]"], "Mie Limburgs Land": ["[00:50.6]","[00:50.1]"]};const isOld=s=>(OF[s.title]||[]).some(x=>String(s.lyrics).startsWith(x));if(t&&(!String(s.lyrics||'').trim()||(isOld(s)&&s.lyrics!==t)||(!/\[\d/.test(s.lyrics)&&/\[\d/.test(t))||(/Mookerhei/.test(s.title)&&/\[00:15\.2\]/.test(s.lyrics)&&!/Hé, hé/.test(s.lyrics)))){s.lyrics=t;delete s.learned;ch=1;const p=PROG.find(x=>x[0]===s.title&&x[3]);if(p){if(p[3].bpm)s.bpm=p[3].bpm;const[m,x]=p[2].split(':');s.len=+m*60+ +x}}}if(ch)save()}
 
 $('bulkGo').onclick=()=>{
  const lines=$('bulk').value.split('\n'),blocks=new Map(),miss=[];let curS=null;
