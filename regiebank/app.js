@@ -2055,7 +2055,7 @@ function zaalGo(scene) {
 }
 /* ---- daarna automatisch een andere animatie ---- */
 /* standaardduur: het moment dat de animatie 'klaar' is (seconden na de start) */
-const ZNEXT_DEF = { kaart: 7.5, welkom: 10, intro: 7, logo: 6, draailogo: 8, ident: 17, allewiel: 5, brief: 6, nieuws: 4.5, live: 4.5, act: 7, opkomst: 6, timelapse: 4.5, loterij: 7, prins: 9, applaus: 5, tekst: 5, eigen: 6, elfelf: 4, brievenbus: 4.5, onthul: 9, meter: 15, videobel: 20, raket: 16, slot: 10 };
+const ZNEXT_DEF = { kaart: 7.5, welkom: 10, intro: 7, logo: 6, draailogo: 8, ident: 17, allewiel: 5, brief: 6, nieuws: 4.5, paparazzi: 7, live: 4.5, act: 7, opkomst: 6, timelapse: 4.5, loterij: 7, prins: 9, applaus: 5, tekst: 5, eigen: 6, elfelf: 4, brievenbus: 4.5, onthul: 9, meter: 15, videobel: 20, raket: 16, slot: 10 };
 /* eigen duur (seconden) van een animatie, ook als er daarna niets vanzelf komt: 'scene:volgende:seconden' of 'scene::seconden' */
 function zSecRaw(k) { const p = String(S.zaal.znext || '').split(';').find((q) => q.split(':')[0] === k); if (!p) return null; const v = p.split(':')[2]; return v === '' || v == null || !isFinite(+v) ? null : +v; }
 function zNextOf(k) {
@@ -4647,7 +4647,7 @@ const DRAAIBOEK = [
   { id: 'aftrap', t: 'Aftrap Jeugzitting', n: '14.11 u · BG + CLD in hun kamertje (muur met brievenbus ertussen), FF + SS interviewen in de zaal', z: 'intro', w: ['welkom', 'jeugzitting', 'aftrap'] },
   { id: 'brief', t: 'Brief uit Den Haag', n: 'CLD schrijft en verzegelt de brief, die valt bij BG door de brievenbus · BG piekert en stelt zich voor', z: 'brief', w: ['brief', 'den haag', 'brievenbus', 'minister'] },
   { id: 'loos', t: 'Wat is loos in Baek', n: 'Elmar&Co + FF/SS komen de bühne op: Vastelaovend afgeschaft! · ‘Kijk maar, daar komen ze al!’', z: 'nieuws', w: ['afgeschaft', 'elmar', 'wat is er loos'] },
-  { id: 'jr', t: 'Jeugraad als paparazzi', n: 'Jeugraad voorstellen (camera’s, flitsers, verrekijkers); Bink en Senn blijven bij de burgemeester · BG nodigt CLD uit in Baek', z: 'allewiel', w: ['jeugdraad', 'jeugraad', 'paparazzi', 'bink', 'senn'] },
+  { id: 'jr', t: 'Jeugraad als paparazzi', n: 'Jeugraad voorstellen (camera’s, flitsers, verrekijkers); Bink en Senn blijven bij de burgemeester · BG nodigt CLD uit in Baek', z: 'paparazzi', w: ['jeugdraad', 'jeugraad', 'paparazzi', 'bink', 'senn'] },
   { id: 'tl', t: 'Timelapse', n: 'Reporters FF + SS op pad door Limburg', z: 'timelapse', w: ['timelapse', 'even later', 'op pad'] },
   { id: 'a1', t: 'Act 1 · Valkenburg · Auw wieverbal', n: 'Transformatie: schminken en pakjes maken', z: 'kaart', loc: 0, w: ['valkenburg', 'wieverbal', 'wijverbal'] },
   { id: 'im1', t: 'Intermezzo', n: 'Burgemeester + CLD (+ Bink/Senn): raar om je als oude man of vrouw te verkleden? · nog lang niet klaar · minister belt', z: 'videobel', w: [] },
@@ -4737,6 +4737,8 @@ function dbMatch(txt, words) {
 /* eigen draaiboek (zelf aangepast in de regie) vervangt het standaard-draaiboek */
 const DB_STD = DRAAIBOEK.map((x) => ({ ...x, w: [...(x.w || [])] }));
 try { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.length) DRAAIBOEK.splice(0, DRAAIBOEK.length, ...e.filter((x) => x && typeof x.t === 'string').map((x) => ({ id: String(x.id || ''), t: x.t.slice(0, 80), n: String(x.n || '').slice(0, 300), z: String(x.z || ''), ...(x.loc >= 0 ? { loc: x.loc | 0 } : {}), ...(x.cam && x.cam.i >= 0 ? { cam: { i: x.cam.i | 0, k: x.cam.k == null ? -1 : x.cam.k | 0, w: ['end', 'sec'].includes(x.cam.w) ? x.cam.w : 'start', s: clamp(+x.cam.s || 10, 0.5, 600), b: clamp(+x.cam.b || 0, 0, 600), h: ['mix', 'cut', 'pvw'].includes(x.cam.h) ? x.cam.h : 'mix' } } : {}), w: Array.isArray(x.w) ? x.w.map(String).slice(0, 20) : [] }))); } catch (e) { /* */ }
+/* eenmalig: het punt 'Jeugraad als paparazzi' krijgt zijn eigen animatie (ook in een zelf aangepast draaiboek, als daar nog ALLEWIEL! stond) */
+try { if (!localStorage.getItem('regiebank-papa1')) { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.some((x) => x && x.id === 'jr' && x.z === 'allewiel')) { e.forEach((x) => { if (x && x.id === 'jr' && x.z === 'allewiel') x.z = 'paparazzi'; }); localStorage.setItem('regiebank-dbeigen', JSON.stringify(e)); DRAAIBOEK.forEach((x) => { if (x.id === 'jr' && x.z === 'allewiel') x.z = 'paparazzi'; }); } localStorage.setItem('regiebank-papa1', '1'); } } catch (e) { /* */ }
 const DB_ = { idx: 0, follow: true, listen: false };
 try { Object.assign(DB_, JSON.parse(localStorage.getItem('regiebank-draaiboek') || '{}')); } catch (e) { /* */ }
 DB_.idx = clamp(DB_.idx | 0, 0, DRAAIBOEK.length - 1);
