@@ -1464,94 +1464,81 @@
     if (X.confetti) { const tb = st.t0 + (endAll + 0.1) * 1000; burst(x, w, h, t, tb, 110, 0, h, -1.0, 91); burst(x, w, h, t, tb, 110, w, h, -Math.PI + 1.0, 92); if (u > endAll + 0.8) rain(x, w, h, t, 40); }
     if (X.flits) { const fl = hits.reduce((a, h0, i) => { const hh = h0 + (L[i].fx === 'klap' ? 0.25 : 0); return Math.max(a, u > hh ? Math.exp(-(u - hh) * 8) : 0); }, 0); if (fl > 0.01) { x.fillStyle = `rgba(255,255,255,${fl * 0.7})`; x.fillRect(-w, -h, w * 3, h * 3); } }
   };
-  /* Jeugraad als paparazzi: door de verrekijker, scherpstellen, KLIK, en dan de rode loper vol flitsende fotografen */
-  function papaGuy(x, px, py, sc, flip, col, aim) {
-    x.save(); x.translate(px, py); x.scale(flip ? -sc : sc, sc); x.fillStyle = col;
-    x.beginPath(); x.arc(0, -150, 34, 0, 7); x.fill();                               // hoofd
-    rrect(x, -48, -110, 96, 150, 30); x.fill();                                      // lijf
-    x.save(); x.translate(18, -150 + aim * -14); x.rotate(-0.12 - aim * 0.2);         // camera voor het gezicht
-    rrect(x, 0, -26, 70, 48, 8); x.fill(); x.fillRect(66, -16, 26, 28); x.fillRect(12, -46, 30, 22);
-    x.fillStyle = '#3a3a48'; x.beginPath(); x.arc(92, -2, 12, 0, 7); x.fill(); x.restore();
-    x.lineCap = 'round'; x.strokeStyle = col; x.lineWidth = 22; x.beginPath(); x.moveTo(30, -80); x.lineTo(70, -140 - aim * 14); x.stroke();
-    x.restore();
-  }
-  function polaroid(x, cx, cy, sz, rot, kind, cap, s) {
-    x.save(); x.translate(cx, cy); x.rotate(rot);
-    x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 18 * s; x.shadowOffsetY = 8 * s; x.fillStyle = '#fbfaf6'; x.fillRect(-sz / 2, -sz / 2, sz, sz * 1.18); x.shadowColor = 'transparent';
-    const iw = sz * 0.86, ix = -iw / 2, iy = -sz / 2 + sz * 0.07, g = x.createLinearGradient(0, iy, 0, iy + iw); g.addColorStop(0, '#2b3550'); g.addColorStop(1, '#6a3a4a'); x.fillStyle = g; x.fillRect(ix, iy, iw, iw);
-    x.save(); x.translate(0, iy + iw / 2); const q = iw / 200; x.scale(q, q); x.fillStyle = GOLD; x.strokeStyle = GOLD; x.lineWidth = 10;
+  /* Jeugraad als paparazzi: een fotorolletje schuift tik-voor-tik door, bij elke KLIK ontwikkelt een vakje zich van negatief naar foto, het laatste vakje is DE JEUGRAAD */
+  function papaIcon(x, kind, sz) { /* klein plaatje in een vakje, gecentreerd, sz = breedte van het vak */
+    x.save(); const q = sz / 260; x.scale(q, q); x.fillStyle = GOLD; x.strokeStyle = GOLD; x.lineWidth = 10;
     if (kind === 0) { rrect(x, -60, -30, 120, 80, 12); x.fill(); x.fillRect(-30, -48, 40, 22); x.fillStyle = '#2b3550'; x.beginPath(); x.arc(0, 10, 28, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(-8, 2, 8, 0, 7); x.fill(); }
     else if (kind === 1) { for (const dx of [-38, 38]) { x.beginPath(); x.arc(dx, 15, 34, 0, 7); x.fill(); x.fillRect(dx - 22, -45, 44, 55); } x.fillRect(-14, -20, 28, 30); x.fillStyle = '#9fd0ff'; for (const dx of [-38, 38]) { x.beginPath(); x.arc(dx, 15, 18, 0, 7); x.fill(); } }
-    else { x.beginPath(); x.moveTo(15, -70); x.lineTo(-30, 10); x.lineTo(5, 10); x.lineTo(-15, 70); x.lineTo(40, -15); x.lineTo(5, -15); x.closePath(); x.fill(); }
-    x.restore();
-    x.fillStyle = INK; x.font = `italic 700 ${sz * 0.13}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(cap, 0, sz / 2 + sz * 0.06);
+    else if (kind === 2) { x.beginPath(); x.moveTo(15, -70); x.lineTo(-30, 10); x.lineTo(5, 10); x.lineTo(-15, 70); x.lineTo(40, -15); x.lineTo(5, -15); x.closePath(); x.fill(); }
+    else if (kind === 3) { x.fillStyle = '#1a1420'; x.beginPath(); x.arc(0, -30, 38, 0, 7); x.fill(); x.beginPath(); x.ellipse(0, 70, 70, 60, 0, Math.PI, 0); x.fill(); x.fillStyle = GOLD; x.font = font(56); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 0, -26); }
+    else { x.beginPath(); x.ellipse(0, 0, 80, 44, 0, 0, 7); x.fill(); x.fillStyle = '#2b3550'; x.beginPath(); x.arc(0, 0, 30, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(-10, -10, 9, 0, 7); x.fill(); }
     x.restore();
   }
+  const PAPA = [['KLIK!', '#3b5b8a', '#1d2540', 0], ['GESPOT!', '#6a3a5a', '#2a1426', 1], ['FLITS!', '#8a5a2a', '#3a2010', 2], ['WIE IS DAT?', '#2f6a4a', '#10281c', 3], ['WIJ ZIEN ALLES', '#7a2a2a', '#2a0e0e', 4]];
+  const papaAt = (i) => 0.85 + i * 0.5;                                   // moment waarop vakje i stilstaat en KLIK
   SC.paparazzi = (x, w, h, t, st, u) => {
-    const s = h / 1080, cx = w / 2, REV = 2.35;
-    /* achterwand (zoals bij een première) */
-    const g0 = x.createLinearGradient(0, 0, 0, h); g0.addColorStop(0, '#2a1022'); g0.addColorStop(1, '#120812'); x.fillStyle = g0; x.fillRect(0, 0, w, h);
-    x.save(); x.globalAlpha = 0.09; x.fillStyle = GOLD; x.font = `700 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'center'; x.letterSpacing = `${4 * s}px`;
-    for (let r = 0; r < 12; r++) for (let c = -1; c < 8; c++) x.fillText(c % 2 ? 'BAEK' : 'JEUGZITTING', (c + (r % 2 ? 0.5 : 0)) * 300 * s + 60 * s, r * 90 * s + 50 * s);
-    x.restore();
-    /* spots */
-    x.save(); x.globalCompositeOperation = 'lighter';
-    for (const [sx, ph] of [[0.15, 0], [0.85, 2]]) { const a = Math.sin(u * 0.9 + ph) * 0.25; x.save(); x.translate(sx * w, -20 * s); x.rotate(a + (sx < 0.5 ? -0.35 : 0.35)); const gr = x.createLinearGradient(0, 0, 0, h * 1.1); gr.addColorStop(0, 'rgba(255,240,200,.28)'); gr.addColorStop(1, 'rgba(255,240,200,0)'); x.fillStyle = gr; x.beginPath(); x.moveTo(-20 * s, 0); x.lineTo(20 * s, 0); x.lineTo(260 * s, h * 1.1); x.lineTo(-260 * s, h * 1.1); x.fill(); x.restore(); }
-    x.restore();
-    /* rode loper met paaltjes en koord */
-    x.fillStyle = '#b3202a'; x.beginPath(); x.moveTo(cx - w * 0.1, h * 0.62); x.lineTo(cx + w * 0.1, h * 0.62); x.lineTo(cx + w * 0.34, h); x.lineTo(cx - w * 0.34, h); x.fill();
-    x.fillStyle = 'rgba(0,0,0,.18)'; x.beginPath(); x.moveTo(cx - w * 0.1, h * 0.62); x.lineTo(cx + w * 0.1, h * 0.62); x.lineTo(cx + w * 0.12, h * 0.66); x.lineTo(cx - w * 0.12, h * 0.66); x.fill();
-    for (const sd of [-1, 1]) { const P = [0, 1, 2].map((i) => { const k = i / 2; return [cx + sd * lerp(w * 0.13, w * 0.37, k), lerp(h * 0.66, h * 0.98, k), lerp(0.55, 1, k)]; });
-      x.strokeStyle = '#8e1020'; x.lineWidth = 9 * s; for (let i = 0; i < 2; i++) { const [a1, b1, c1] = P[i], [a2, b2, c2] = P[i + 1]; x.beginPath(); x.moveTo(a1, b1 - 70 * s * c1); x.quadraticCurveTo((a1 + a2) / 2, (b1 + b2) / 2 - 20 * s, a2, b2 - 70 * s * c2); x.stroke(); }
-      for (const [a, b, c] of P) { x.fillStyle = GOLD; x.fillRect(a - 5 * s * c, b - 75 * s * c, 10 * s * c, 75 * s * c); x.beginPath(); x.arc(a, b - 78 * s * c, 9 * s * c, 0, 7); x.fill(); } }
-    /* fotografen links en rechts, met flitsen */
-    const guys = []; for (let i = 0; i < 4; i++) { guys.push([w * (0.03 + i * 0.075), h * (0.9 + (i % 2) * 0.06), (0.9 + (i % 2) * 0.25) * s, false]); guys.push([w * (0.97 - i * 0.075), h * (0.9 + ((i + 1) % 2) * 0.06), (0.9 + ((i + 1) % 2) * 0.25) * s, true]); }
-    const rise = (1 - eOut(seg(u, REV, REV + 0.6))) * h * 0.25 * (u > REV ? 1 : 0);
-    guys.forEach(([px, py, sc, fl], i) => {
-      const aim = Math.max(0, Math.sin(u * 2.3 + i * 1.7)); papaGuy(x, px, py + rise, sc, fl, '#07040a', aim);
-      if (u < REV) return;
-      const per = 0.9 + rnd(i) * 0.8, ph = (u + rnd(i + 3) * per) % per; if (ph > 0.18) return;
-      const a = 1 - ph / 0.18, fx = px + (fl ? -1 : 1) * 95 * sc, fy = py + rise - 195 * sc, r = 120 * s * (0.6 + a);
-      const gr = x.createRadialGradient(fx, fy, 0, fx, fy, r * 2.2); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(0.25, `rgba(255,250,225,${a * 0.6})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(fx - r * 2.2, fy - r * 2.2, r * 4.4, r * 4.4);
-      x.save(); x.translate(fx, fy); x.globalAlpha = a; x.fillStyle = '#fff'; for (let j = 0; j < 4; j++) { x.rotate(Math.PI / 4); x.fillRect(-r, -2 * s, r * 2, 4 * s); } x.restore();
-    });
-    /* titel en polaroids na de KLIK */
-    if (u > REV) {
-      const k1 = eBack(seg(u, REV + 0.1, REV + 0.55)), k2 = eOut(seg(u, REV + 0.6, REV + 1.1));
-      if (k1 > 0) slab(x, 'DE JEUGRAAD', cx, h * 0.3, h * 0.16, GOLD, { s: lerp(2.4, 1, k1) * (1 + 0.012 * Math.sin(u * 3)), r: -0.03, max: w * 0.8, dc: '#7a4a05' });
-      if (k2 > 0) { x.save(); x.globalAlpha = k2; const bw = Math.min(w * 0.6, 760 * s), bh = 78 * s, by = h * 0.45 + (1 - k2) * 30 * s; x.fillStyle = R; x.beginPath(); x.moveTo(cx - bw / 2 - 30 * s, by); x.lineTo(cx + bw / 2 + 30 * s, by); x.lineTo(cx + bw / 2, by + bh / 2); x.lineTo(cx + bw / 2 + 30 * s, by + bh); x.lineTo(cx - bw / 2 - 30 * s, by + bh); x.lineTo(cx - bw / 2, by + bh / 2); x.closePath(); x.fill();
-        x.fillStyle = '#fff'; x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${6 * s}px`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('DE PAPARAZZI VAN BAEK', cx, by + bh / 2 + 2 * s, bw * 0.95); x.restore(); }
-      [[0.11, 0.56, -0.16, 0, 'KLIK!'], [0.89, 0.55, 0.14, 1, 'GESPOT!'], [0.5, 0.74, 0.05, 2, 'FLITS!']].forEach(([px, py, rot, kind, cap], i) => {
-        const at = REV + 1.0 + i * 0.35, k = eOut(seg(u, at, at + 0.55)); if (k <= 0) return;
-        const sz = (i === 2 ? 180 : 200) * s, fromX = px < 0.5 ? -0.3 : px > 0.5 ? 1.3 : 0.5, fromY = i === 2 ? 1.3 : py;
-        polaroid(x, lerp(fromX, px, k) * w, lerp(fromY, py, k) * h + Math.sin(u * 1.6 + i) * 5 * s, sz, rot + (1 - k) * (i % 2 ? 1.2 : -1.2), kind, cap, s);
-      });
-      /* grote flitsen af en toe over het hele beeld */
-      for (const fa of [REV + 1.9, REV + 3.1, REV + 4.4]) { const d = u - fa; if (d > 0 && d < 0.15) { x.fillStyle = `rgba(255,255,255,${0.45 * (1 - d / 0.15)})`; x.fillRect(0, 0, w, h); } }
-      /* witte flits van de KLIK zelf */
-      const fl = 1 - seg(u, REV, REV + 0.6); if (fl > 0) { x.fillStyle = `rgba(255,255,255,${fl})`; x.fillRect(0, 0, w, h); }
-      return;
+    const s = h / 1080, cx = w / 2, N = PAPA.length, LAST = papaAt(N);
+    /* donkere doka met rood lampje */
+    x.fillStyle = '#0d080c'; x.fillRect(0, 0, w, h);
+    const gl = x.createRadialGradient(w * 0.5, -h * 0.1, 0, w * 0.5, -h * 0.1, h * 1.1); gl.addColorStop(0, 'rgba(190,30,30,.35)'); gl.addColorStop(1, 'rgba(190,30,30,0)'); x.fillStyle = gl; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 50; i++) { x.fillStyle = `rgba(255,220,200,${0.04 + rnd(i) * 0.06})`; const px = (rnd(i + 1) * w + u * 8 * s * (rnd(i + 2) - 0.5)) % w, py = (rnd(i + 3) * h + u * 14 * s) % h; x.fillRect(px, py, 3 * s, 3 * s); }
+    /* positie van de film: schuift eerst in beeld, dan per vakje een tik verder */
+    let p = -3 + 2 * eOut(seg(u, 0, 0.55)); for (let i = 0; i <= N; i++) p += eInOut(seg(u, papaAt(i) - 0.32, papaAt(i)));
+    const Z = eInOut(seg(u, LAST + 0.25, LAST + 1.0)), sc = 1 + Z * 0.7, cy = h * (0.52 - Z * 0.08);
+    const fh = h * 0.36, fw = fh * 1.38, gap = fh * 0.14, step = fw + gap, sh = fh * 1.5;
+    x.save(); x.translate(cx, cy); x.scale(sc, sc); x.translate(-cx, -cy);
+    /* filmstrook */
+    const y0 = cy - sh / 2; x.fillStyle = '#2a170c'; x.fillRect(-w, y0, w * 3, sh);
+    x.fillStyle = 'rgba(255,170,90,.08)'; x.fillRect(-w, y0, w * 3, sh * 0.06);
+    const hw = fh * 0.1, hh = fh * 0.075, hs = step / 6, off = ((-p * step) % hs + hs) % hs;
+    x.fillStyle = '#0d080c'; for (let X = -w + off; X < w * 2; X += hs) { rrect(x, X, y0 + sh * 0.05, hw, hh, 3 * s); x.fill(); rrect(x, X, y0 + sh - sh * 0.05 - hh, hw, hh, 3 * s); x.fill(); }
+    x.font = `700 ${fh * 0.07}px "IBM Plex Sans Condensed", sans-serif`; x.textBaseline = 'middle'; x.textAlign = 'center';
+    for (let i = -3; i <= N; i++) {
+      const X = cx + (i - p) * step; if (X < -step * 2 || X > w + step * 2) continue;
+      x.fillStyle = '#e07b2e'; x.fillText(i < 0 ? 'KODAK BAEK 400' : `▶ ${6 + i}`, X, y0 + sh * 0.5 + fh * 0.5 + (sh - fh) * 0.22 - fh * 0.06);
+      const fx = X - fw / 2, fy = cy - fh / 2;
+      if (i < 0) { x.fillStyle = '#120a06'; x.fillRect(fx, fy, fw, fh); continue; }
+      const dev = seg(u, papaAt(i), papaAt(i) + 0.45);
+      x.save(); x.beginPath(); x.rect(fx, fy, fw, fh); x.clip();
+      if (i < N) {
+        const [cap0, c1, c2, kind] = PAPA[i], g = x.createLinearGradient(0, fy, 0, fy + fh); g.addColorStop(0, c1); g.addColorStop(1, c2); x.fillStyle = g; x.fillRect(fx, fy, fw, fh);
+        const pp = (Array.isArray(st.papa) && st.papa[i]) || {}, cap = String(pp.cap || '').trim() || cap0;
+        const ZA = window.ZaalAnim, im = pp.img && ZA && ZA.papaImg ? ZA.papaImg(i, pp.img) : null;
+        if (im && im.naturalWidth) { /* eigen foto: vak vullen, iets naar boven zodat hoofden erin blijven */
+          const k = Math.max(fw / im.naturalWidth, fh / im.naturalHeight), dw = im.naturalWidth * k, dh = im.naturalHeight * k;
+          x.drawImage(im, X - dw / 2, fy + (fh - dh) * 0.3, dw, dh);
+          const gb = x.createLinearGradient(0, fy + fh * 0.65, 0, fy + fh); gb.addColorStop(0, 'rgba(0,0,0,0)'); gb.addColorStop(1, 'rgba(0,0,0,.75)'); x.fillStyle = gb; x.fillRect(fx, fy + fh * 0.6, fw, fh * 0.4);
+        } else { x.save(); x.translate(X, fy + fh * 0.44); papaIcon(x, kind, fw); x.restore(); }
+        x.fillStyle = '#fff'; x.font = `italic 700 ${fh * 0.12}px "IBM Plex Sans Condensed", sans-serif`; x.fillText(cap, X, fy + fh * 0.86, fw * 0.9);
+      } else {
+        const g = x.createLinearGradient(0, fy, 0, fy + fh); g.addColorStop(0, '#fff4d6'); g.addColorStop(1, '#f2c98a'); x.fillStyle = g; x.fillRect(fx, fy, fw, fh);
+        x.save(); x.translate(X, fy + fh * 0.5); x.globalAlpha = 0.25; for (let r = 0; r < 16; r++) { x.rotate(Math.PI / 8); x.fillStyle = r % 2 ? GOLD : '#fff'; x.beginPath(); x.moveTo(0, 0); x.lineTo(fw, -fw * 0.2); x.lineTo(fw, fw * 0.2); x.fill(); } x.restore();
+        slab(x, 'DE', X, fy + fh * 0.26, fh * 0.17, R, { max: fw * 0.85, depth: 0.05 });
+        slab(x, 'JEUGRAAD', X, fy + fh * 0.58, fh * 0.3, R, { max: fw * 0.9, s: 1 + 0.03 * Math.sin(u * 4) * dev });
+      }
+      /* negatief tot de flits: omgekeerde kleuren en oranje waas */
+      if (dev < 1) { x.globalCompositeOperation = 'difference'; x.fillStyle = `rgba(255,255,255,${1 - dev})`; x.fillRect(fx, fy, fw, fh); x.globalCompositeOperation = 'multiply'; x.fillStyle = `rgba(232,150,90,${1 - dev})`; x.fillRect(fx, fy, fw, fh); x.globalCompositeOperation = 'source-over'; }
+      const fl = 1 - seg(u, papaAt(i), papaAt(i) + 0.25); if (u >= papaAt(i) && fl > 0) { x.fillStyle = `rgba(255,255,255,${fl})`; x.fillRect(fx, fy, fw, fh); }
+      x.restore();
+      /* buiten de middelste vakjes wat donkerder */
+      const dk = Math.min(0.65, Math.abs(X - cx) / step * 0.35 + Z * 0.4 * Math.min(1, Math.abs(i - N))); if (dk > 0.02) { x.fillStyle = `rgba(13,8,12,${dk})`; x.fillRect(fx - 2, fy - 2, fw + 4, fh + 4); }
     }
-    /* 1) door de verrekijker de zaal afspeuren */
-    if (u < 1.3) {
-      const q = eInOut(seg(u, 0, 1.25)), bx = lerp(w * 0.22, w * 0.62, q) + Math.sin(u * 5) * 12 * s, by = h * 0.48 + Math.sin(u * 3.3) * 30 * s, rr = h * 0.27;
-      x.save(); x.fillStyle = '#000'; x.beginPath(); x.rect(0, 0, w, h); x.moveTo(bx - rr * 0.82 + rr, by); x.arc(bx - rr * 0.82, by, rr, 0, Math.PI * 2, true); x.moveTo(bx + rr * 0.82 + rr, by); x.arc(bx + rr * 0.82, by, rr, 0, Math.PI * 2, true); x.fill('evenodd'); x.restore();
-      return;
-    }
-    /* 2) zoeker van de camera: scherpstellen */
-    const k = seg(u, 1.3, 2.15), m = 60 * s, L = 90 * s, blur = 1 - eOut(k);
-    if (blur > 0.02) { x.fillStyle = `rgba(20,8,20,${0.5 * blur})`; x.fillRect(0, 0, w, h); }
-    x.save(); x.strokeStyle = '#fff'; x.lineWidth = 6 * s; x.lineCap = 'square';
-    for (const [ax, ay, dx, dy] of [[m, m, 1, 1], [w - m, m, -1, 1], [m, h - m, 1, -1], [w - m, h - m, -1, -1]]) { x.beginPath(); x.moveTo(ax, ay + dy * L); x.lineTo(ax, ay); x.lineTo(ax + dx * L, ay); x.stroke(); }
-    const fb = lerp(260, 120, eOut(k)) * s, ok = k >= 1; x.strokeStyle = ok ? '#5fe08a' : '#fff'; x.lineWidth = 4 * s; x.strokeRect(cx - fb, h * 0.42 - fb * 0.7, fb * 2, fb * 1.4);
-    x.beginPath(); x.moveTo(cx - 20 * s, h * 0.42); x.lineTo(cx + 20 * s, h * 0.42); x.moveTo(cx, h * 0.42 - 20 * s); x.lineTo(cx, h * 0.42 + 20 * s); x.stroke();
-    if (Math.sin(u * 9) > 0) { x.fillStyle = '#e53935'; x.beginPath(); x.arc(m + 40 * s, m + 60 * s, 14 * s, 0, 7); x.fill(); }
-    x.fillStyle = '#fff'; x.font = `700 ${38 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillText('REC', m + 66 * s, m + 62 * s);
-    x.textAlign = 'right'; x.fillText(ok ? 'AF ●  SCHERP!' : 'AF …', w - m - 30 * s, m + 62 * s);
-    x.textAlign = 'center'; x.font = `700 ${30 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText('1/250   F2.8   ISO 3200', cx, h - m - 40 * s);
     x.restore();
-    /* 3) sluiter klapt dicht */
-    const sh = seg(u, 2.15, REV); if (sh > 0) { x.fillStyle = '#000'; const hh = h / 2 * eInOut(sh); x.fillRect(0, 0, w, hh); x.fillRect(0, h - hh, w, hh); }
+    /* teller zoals op een camera */
+    const shot = [...Array(N + 1).keys()].filter((i) => u >= papaAt(i)).length;
+    x.save(); x.fillStyle = '#e07b2e'; x.font = `700 ${40 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'right'; x.textBaseline = 'middle'; x.globalAlpha = 1 - Z;
+    x.fillText(`${shot ? '● ' : ''}${5 + shot} / 11`, w - 60 * s, 70 * s);
+    x.textAlign = 'left'; x.fillText('KODAK BAEK 400', 60 * s, 70 * s); x.restore();
+    /* bovenschrift en lint */
+    const k0 = eOut(seg(u, 0.2, 0.7)) * (1 - Z); if (k0 > 0) { x.save(); x.globalAlpha = k0; slab(x, 'DE PAPARAZZI VAN BAEK', cx, h * 0.17, h * 0.07, GOLD, { max: w * 0.8, dc: '#7a4a05' }); x.restore(); }
+    const k2 = eBack(seg(u, LAST + 0.9, LAST + 1.4));
+    if (k2 > 0) { const bw = Math.min(w * 0.62, 780 * s), bh = 80 * s, by = h * 0.88 - bh / 2 + (1 - k2) * 40 * s; x.save(); x.globalAlpha = Math.min(1, k2);
+      x.fillStyle = R; x.beginPath(); x.moveTo(cx - bw / 2 - 30 * s, by); x.lineTo(cx + bw / 2 + 30 * s, by); x.lineTo(cx + bw / 2, by + bh / 2); x.lineTo(cx + bw / 2 + 30 * s, by + bh); x.lineTo(cx - bw / 2 - 30 * s, by + bh); x.lineTo(cx - bw / 2, by + bh / 2); x.closePath(); x.fill();
+      x.fillStyle = '#fff'; x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${6 * s}px`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('DE PAPARAZZI VAN BAEK', cx, by + bh / 2 + 2 * s, bw * 0.95); x.restore(); }
+    /* flitsen over het hele beeld */
+    for (let i = 0; i <= N; i++) { const d = u - papaAt(i), a = i === N ? 0.9 : 0.28; if (d >= 0 && d < 0.3) { x.fillStyle = `rgba(255,255,255,${a * (1 - d / 0.3)})`; x.fillRect(0, 0, w, h); } }
+    for (const fa of [LAST + 1.8, LAST + 2.6, LAST + 3.3]) { const d = u - fa; if (d > 0 && d < 0.15) { x.fillStyle = `rgba(255,255,255,${0.35 * (1 - d / 0.15)})`; x.fillRect(0, 0, w, h); } }
+    vignette(x, w, h, 0.55);
   };
   /* intro-film: speelt intro.mp4 af en loopt daarna naadloos door in het levende logo */
   const INTRO_LEN = 6.5;

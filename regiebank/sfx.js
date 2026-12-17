@@ -206,12 +206,13 @@
       else if (g === 'tada') P(end, (t) => { S.stab(t, [60, 64, 67], 0.12, 0.15); S.stab(t + 0.18, [65, 69, 72, 77], 0.14, 0.9); S.sparkle(t + 0.2, 0.06); });
     },
     paparazzi: (P) => {
-      P(0, (t) => noise(t, 1.3, { vol: 0.05, f: 600, f2: 900, q: 1, a: 0.3 }));                     // zaalgeroezemoes door de verrekijker
-      P(1.35, (t) => S.whoosh(t, 0.35, 0.14)); P(1.7, (t) => S.beep(t, 2400, 0.05, 0.1)); P(2.0, (t) => { S.beep(t, 2400, 0.05, 0.1); S.beep(t + 0.08, 2400, 0.05, 0.1); });
-      P(2.2, (t) => { S.shutter(t, 0.45); tone(t + 0.05, 1800, 0.5, { vol: 0.06, f2: 7000 }); });     // KLIK + flitser die oplaadt
-      P(2.45, (t) => { S.kick(t, 0.6); S.stab(t, [55, 62, 67, 71], 0.13, 0.5); S.sparkle(t + 0.1, 0.06, 6, 0.6); });
-      for (let i = 0; i < 16; i++) { const at = 2.7 + i * 0.32 + Math.random() * 0.15; P(at, (t) => S.shutter(t, 0.16 + Math.random() * 0.12)); }
-      [3.35, 3.7, 4.05].forEach((at) => P(at, (t) => S.pop(t, 520, 0.18)));                       // polaroids ploffen erin
+      P(0, (t) => S.whoosh(t, 0.55, 0.14));                                                          // rolletje schuift in beeld
+      for (let i = 0; i <= 5; i++) { const at = 0.85 + i * 0.5;
+        P(at - 0.32, (t) => { for (let j = 0; j < 4; j++) S.tick(t + j * 0.06, 0.07, 1400 + j * 60); });   // doorspoelen: rrrt
+        P(at, (t) => { S.shutter(t, i === 5 ? 0.5 : 0.35); if (i < 5) S.pop(t + 0.05, 700 + i * 90, 0.1); }); }
+      P(3.35, (t) => { S.kick(t, 0.6); S.crash(t, 0.25, 1.4); S.stab(t + 0.05, [55, 62, 67, 71], 0.13, 0.6); S.sparkle(t + 0.15, 0.06, 6, 0.6); });
+      P(4.25, (t) => S.whoosh(t, 0.4, 0.12));
+      [5.15, 5.95, 6.65].forEach((at) => P(at, (t) => S.shutter(t, 0.22)));
     },
     tekst: (P) => { P(0.1, (t) => S.whoosh(t, 0.5, 0.18)); P(0.55, (t) => { S.pop(t, 650, 0.25); S.bell(t + 0.05, 1046, 0.12); }); },
     elfelf: (P, st, R, E, X) => {
