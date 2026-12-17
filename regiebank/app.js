@@ -3707,8 +3707,8 @@ function papaCard() {
   return `<div class="row"><label>Wie komt</label><button class="sbtn ${S.zaal.ppman ? 'on' : ''}" data-zppm="1">Zelf kiezen (live)</button><button class="sbtn ${S.zaal.ppman ? '' : 'on'}" data-zppm="">Automatisch op volgorde</button></div>${pick}
     <p class="note">Een fotorolletje schuift tik voor tik door. Bij elke KLIK wordt een vakje van negatief een echte foto, het laatste vakje is DE JEUGRAAD. Alleen de vakjes met een foto komen in beeld (nu ${n || 'geen: dan 5 getekende plaatjes'}). Hoe meer foto's, hoe sneller het rolletje tikt (14 foto's ≈ ${String(window.ZaalAnim?.papaT ? Math.round(ZaalAnim.papaT({ papa: Array.from({ length: 14 }, () => ({ img: 'x' })) }).dur) : 9)} s). De foto's blijven alleen op deze laptop (media pool) en gaan niet op internet.</p>
     <div class="row"><span class="sbtn file">📷 Meerdere foto's tegelijk<input type="file" accept="image/*" multiple data-ppmulti></span>${n ? '<button class="sbtn" data-ppclr="1">✕ Alle foto\'s eruit</button>' : ''}</div>
-    <details class="ppfoto" ${n ? '' : 'open'}><summary>📷 Foto's en namen (${n} van ${PAPA_N})</summary>
-    ${P.map((q, i) => `<div class="row ppr"><label>${i + 1}</label><select data-ppimg="${i}" style="flex:1;min-width:0"><option value="">${i < 5 ? 'Geen foto' : '–'}</option>${imgs.map((m) => `<option value="${esc(m.id)}" ${q.img === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file" title="Foto kiezen">📷<input type="file" accept="image/*" data-ppfile="${i}"></span></div>
+    <details class="ppfoto" ${n && !live.ppOpen ? '' : 'open'}><summary>📷 Foto's en namen (${n} van ${PAPA_N})</summary>
+    ${P.map((q, i) => `<div class="row ppr"><label>${i + 1}</label><select data-ppimg="${i}" style="flex:1;min-width:0"><option value="">${i < 5 ? 'Geen foto' : '–'}</option>${imgs.map((m) => `<option value="${esc(m.id)}" ${q.img === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file" title="Foto kiezen">📷<input type="file" accept="image/*" data-ppfile="${i}"></span><button class="sbtn" data-ppmv="${i}:-1" title="Hoger in de volgorde" ${i ? '' : 'disabled'}>↑</button><button class="sbtn" data-ppmv="${i}:1" title="Lager in de volgorde" ${i < PAPA_N - 1 ? '' : 'disabled'}>↓</button></div>
     <div class="row"><label></label><input type="text" data-ppcap="${i}" maxlength="30" placeholder="Bijschrift (bv. naam)" value="${esc(q.cap)}"></div>`).join('')}</details>
     <div class="row"><canvas id="ppPrev" width="480" height="270" style="width:100%;border-radius:6px;background:#111"></canvas></div>`;
 }
@@ -3813,6 +3813,17 @@ keyForm.addEventListener('change', async (e) => {
     for (const f of fs) { const i = P.findIndex((q) => !q.img); if (i < 0) { full++; continue; } const m = await addMedia(f); if (m && m.id) { P[i].img = m.id; put++; } }
     papaLoad(); save(); renderKeysPane(); toast(`${put} foto${put === 1 ? '' : "'s"} in het rolletje gezet${full ? ` (${full} pasten niet meer: alle 14 vakjes vol)` : ''} · alleen op deze laptop bewaard`); return;
   }
+});
+keyForm.addEventListener('toggle', (e) => { if (e.target.classList?.contains('ppfoto')) live.ppOpen = e.target.open; }, true);
+/* volgorde van de jongens aanpassen: vakje i een plek omhoog/omlaag (ook al gekozen jongens in de lopende animatie gaan mee) */
+keyForm.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-ppmv]'); if (!b) return;
+  const [i, d] = b.dataset.ppmv.split(':').map(Number), j = i + d, P = papaArr(); if (j < 0 || j >= PAPA_N) return;
+  document.activeElement?.blur?.();
+  [P[i], P[j]] = [P[j], P[i]];
+  if (Array.isArray(S.zaal.pps)) S.zaal.pps = S.zaal.pps.map(([t, k]) => [t, k === i ? j : k === j ? i : k]);
+  papaLoad(); save(); renderKeysPane(); sendTally(true);
+  setTimeout(() => keyForm.querySelector(`[data-ppmv="${j}:${d}"]`)?.focus?.(), 30);
 });
 keyForm.addEventListener('click', (e) => { const b = e.target.closest?.('[data-ppclr]'); if (!b) return; if (!confirm("Alle foto's uit het rolletje halen? (Ze blijven in de media pool staan.)")) return; papaArr().forEach((q) => { q.img = ''; }); papaLoad(); save(); renderKeysPane(); });
 keyForm.addEventListener('input', (e) => { if (e.target.dataset.ppcap !== undefined) { papaArr()[+e.target.dataset.ppcap].cap = e.target.value.slice(0, 30); clearTimeout(live.ppT); live.ppT = setTimeout(save, 400); } });
