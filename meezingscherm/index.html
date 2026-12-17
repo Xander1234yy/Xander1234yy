@@ -310,6 +310,8 @@ const fresh=!S||!Array.isArray(S.songs);if(fresh)S=JSON.parse(JSON.stringify(dem
 for(const k of ['ear','txt','sens','maxw'])if(S[k]==null)S[k]=demo[k];
 if(S.logo===undefined)S.logo='logo-caecilia.png';
 if(S.at==='20:11')S.at='20:30';
+/* wens: niet op een tijdstip beginnen, maar pas als de harmonie begint */
+if(!S.bandStart){S.mode='now';S.bandStart=1;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 if(S.sponsors===undefined)S.sponsors=['geruba','cultuurfonds','feron','provincie','beeklevend'].map(n=>'sponsors/'+n+'.png');
 if(S.org===undefined)S.org='organisatoren.png';
 let sel=S.songs[0]?.id;
