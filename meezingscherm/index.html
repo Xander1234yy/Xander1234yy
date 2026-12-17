@@ -255,7 +255,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
  <div class="scr" id="sc"><canvas class="sn" aria-hidden="true"></canvas><div class="in"></div></div>
  <div class="bar" id="bar">
   <span class="hint" id="earSt"></span>
-  <span class="hint">Bijsturen kan, hoeft niet: ← → regel, ↑ ↓ nummer, spatie pauze · <b>versie 17 dec. c</b></span>
+  <span class="hint">Bijsturen kan, hoeft niet: ← → regel, ↑ ↓ nummer, spatie pauze · <b>versie 17 dec. d</b></span>
   <button id="fs">Volledig scherm</button>
   <button id="stop">Stop show</button>
  </div>
@@ -355,13 +355,13 @@ const spNow=()=>{const a=S.sponsors||[];return a.length?a[Math.floor(Date.now()/
 const spStrip=()=>{const x=spNow();return x?`<div class="sp"><small>Mèt dank aan</small><img src="${esc(x)}" alt=""></div>`:''};
 const quiet=lg=>{const x=spNow();return x?`<div class="mid q"><small>Mèt dank aan oos sponsors</small><img class="big" src="${esc(x)}" alt=""></div>`:`<div class="mid q">${lg||'<div class="nt">♪</div>'}<small>Groat Baeker Vastelaoveskonzaer</small></div>`};
 function paint(scr,v,P,extra){
- const inn=scr.querySelector('.in');let key,html;
+ const inn=scr.querySelector('.in');let key,html,cd=null;
  const og=S.org?`<img class="og" src="${esc(S.org)}" alt="Baeker Pottentaote, Koninklijke Harmonie St. Caecilia Beek en Cosi Cantare">`:'',lg=S.logo?`<img class="lg" src="${esc(S.logo)}" alt="">`:'',lk=S.logo?S.logo.length:0;
  if(v.k==='wait'){
-  key='w'+Math.ceil(v.left)+v.at;
+  key='w'+v.at+(v.left<3600?'a':'b');cd=v.left<3600?mmss(v.left):clock(new Date());
   html=`<div class="mid w">${og||lg}<small>Mitzinge bie ’t Groat Baeker Vastelaoveskonzaer</small><h2>Veer beginne om ${esc(v.at.replace(':','.'))} oer</h2><div class="cd">${v.left<3600?mmss(v.left):esc(clock(new Date()))}</div><em>${v.left<3600?'Asta Theater Baek · nog effe gedöld':'’t is noe'}</em></div>`;
  }else if(v.k==='gap'){
-  const s=v.g.s,lis=v.left==null;key='g'+v.g.i+(lis?'L':Math.ceil(v.left));
+  const s=v.g.s,lis=v.left==null;key='g'+v.g.i+(lis?'L':'N');if(!lis)cd=String(Math.ceil(v.left));
   if(!hasTxt(s)){key='q';html=quiet(lg)}else
   html=`<div class="mid">${lg}<small>${v.g.i?'Volgend nómmer':'Veer beginne mèt'}</small><h2>${esc(s.title||'Zonder titel')}</h2>${s.artist?`<em>${esc(s.artist)}</em>`:''}${lis?'<div class="cd" style="font-size:min(5cqw,9cqh)">Wen de muziek inzèt</div>':`<div class="cd">${Math.ceil(v.left)}</div>`}</div>`;
  }else if(v.k==='song'){
@@ -378,6 +378,8 @@ function paint(scr,v,P,extra){
  key+='|'+lk;
  if(extra)key+=extra,html+=`<div class="pz">${esc(extra)}</div>`;
  if(scr._k!==key){scr._k=key;inn.innerHTML=html}
+ /* alleen het getal van de klok bijwerken, niet het hele beeld opnieuw laten invliegen (dat haperde elke seconde) */
+ if(cd!=null&&key[0]!=='q'){const e=inn.querySelector('.cd');if(e&&e.textContent!==cd)e.textContent=cd}
  if(v.k==='song'){
   const g=v.g,c=g.L[v.i],nx=g.L[v.i+1];
   let p=0;if(c){const end=nx?nx.t:g.end-g.ss;p=Math.min(1,(v.st-c.t)/Math.max(.3,(end-c.t)*.85))}
