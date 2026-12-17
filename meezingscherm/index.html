@@ -194,7 +194,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
     <label class="chk"><input type="checkbox" id="sTxt"> Ook meelezen met de zang</label>
     <p class="hint" style="margin:0">Spraakherkenning: springt naar de regel die gezongen wordt. Alleen in Google Chrome, met internet.</p>
     <div class="hint" id="txtSt"></div>
-    <label>Maximaal wachten op de band <small>seconden; daarna begint het volgende nummer toch</small><input type="number" id="sMax" min="10" step="5" inputmode="numeric"></label>
+    <label hidden>Maximaal wachten op de band <small>seconden; daarna begint het volgende nummer toch</small><input type="number" id="sMax" min="10" step="5" inputmode="numeric"></label>
    </div>
    <div class="sum" id="sum"></div>
   </section>
@@ -1158,7 +1158,7 @@ function step(dt,lis){
     if(pl.arm&&ear.mus&&now-ear.musSince>1500){
      const base=ear.musSince-ear.lastQuiet<15000?ear.lastQuiet:ear.musSince-4000;
      toSong(pl.i,Math.max(0,(now-base)/1000));
-    }else if(pl.gt>=Math.max(+S.maxw||120,gapLen(pl.i))){toSong(pl.i,0);pl.sure=true}
+    }/* geen tijdslimiet: een nummer begint alleen als de muziek (of de zang) echt begint */
     return;
    }
    const need=gapLen(pl.i)-pl.gt;
