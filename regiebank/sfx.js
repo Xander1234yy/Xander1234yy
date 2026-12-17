@@ -205,14 +205,15 @@
       else if (g === 'krekels') [0.8, 1.7, 2.6, 3.4].forEach((d0) => P(d0, (t) => { for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) tone(t + i * 0.35 + j * 0.035, 4300, 0.025, { vol: 0.06 }); }));
       else if (g === 'tada') P(end, (t) => { S.stab(t, [60, 64, 67], 0.12, 0.15); S.stab(t + 0.18, [65, 69, 72, 77], 0.14, 0.9); S.sparkle(t + 0.2, 0.06); });
     },
-    paparazzi: (P) => {
+    paparazzi: (P, st) => {
+      const T = (window.ZaalAnim && window.ZaalAnim.papaT) ? window.ZaalAnim.papaT(st) : { N: 5, step: 0.5, at: (i) => 0.85 + i * 0.5, last: 3.35 }, mv = T.mv || Math.min(0.32, T.step * 0.62);
       P(0, (t) => S.whoosh(t, 0.55, 0.14));                                                          // rolletje schuift in beeld
-      for (let i = 0; i <= 5; i++) { const at = 0.85 + i * 0.5;
-        P(at - 0.32, (t) => { for (let j = 0; j < 4; j++) S.tick(t + j * 0.06, 0.07, 1400 + j * 60); });   // doorspoelen: rrrt
-        P(at, (t) => { S.shutter(t, i === 5 ? 0.5 : 0.35); if (i < 5) S.pop(t + 0.05, 700 + i * 90, 0.1); }); }
-      P(3.35, (t) => { S.kick(t, 0.6); S.crash(t, 0.25, 1.4); S.stab(t + 0.05, [55, 62, 67, 71], 0.13, 0.6); S.sparkle(t + 0.15, 0.06, 6, 0.6); });
-      P(4.25, (t) => S.whoosh(t, 0.4, 0.12));
-      [5.15, 5.95, 6.65].forEach((at) => P(at, (t) => S.shutter(t, 0.22)));
+      for (let i = 0; i <= T.N; i++) { const at = T.at(i), n = Math.max(2, Math.round(mv / 0.07));
+        P(at - mv, (t) => { for (let j = 0; j < n; j++) S.tick(t + j * 0.06, 0.07, 1400 + j * 60); });   // doorspoelen: rrrt
+        P(at, (t) => { S.shutter(t, i === T.N ? 0.5 : 0.35); if (i < T.N) S.pop(t + 0.05, 700 + (i % 6) * 90, 0.1); }); }
+      P(T.last, (t) => { S.kick(t, 0.6); S.crash(t, 0.25, 1.4); S.stab(t + 0.05, [55, 62, 67, 71], 0.13, 0.6); S.sparkle(t + 0.15, 0.06, 6, 0.6); });
+      P(T.last + 0.9, (t) => S.whoosh(t, 0.4, 0.12));
+      [1.8, 2.6, 3.3].forEach((d) => P(T.last + d, (t) => S.shutter(t, 0.22)));
     },
     tekst: (P) => { P(0.1, (t) => S.whoosh(t, 0.5, 0.18)); P(0.55, (t) => { S.pop(t, 650, 0.25); S.bell(t + 0.05, 1046, 0.12); }); },
     elfelf: (P, st, R, E, X) => {

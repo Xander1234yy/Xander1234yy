@@ -650,3 +650,8 @@ body.pauze::after{content:"⏸ PAUZESTAND · logo op alles · alle knoppen op sl
 .dblist li.hasc .dbcol{border:2px solid rgba(255,255,255,.7)}
 .dbbar .dbnow.hasc{border-left:5px solid var(--dbc);padding-left:5px}
 #recTime.lowst{color:#ffb4a8}
+/* paparazzi: zelf kiezen wie er komt */
+.ppgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0}
+.ppgrid .sbtn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 8px;font-size:14px}
+.ppgrid .sbtn.done{opacity:.45}.ppgrid .ppfin{grid-column:1/-1}
+.ppfoto{margin:6px 0}.ppfoto>summary{cursor:pointer;padding:6px 0;font-weight:700}

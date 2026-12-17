@@ -1475,15 +1475,36 @@
     x.restore();
   }
   const PAPA = [['KLIK!', '#3b5b8a', '#1d2540', 0], ['GESPOT!', '#6a3a5a', '#2a1426', 1], ['FLITS!', '#8a5a2a', '#3a2010', 2], ['WIE IS DAT?', '#2f6a4a', '#10281c', 3], ['WIJ ZIEN ALLES', '#7a2a2a', '#2a0e0e', 4]];
-  const papaAt = (i) => 0.85 + i * 0.5;                                   // moment waarop vakje i stilstaat en KLIK
+  /* vakjes: alleen die met een eigen foto (op volgorde); zonder foto's de 5 getekende */
+  function papaAll(st) {
+    const P = Array.isArray(st.papa) ? st.papa : [], ph = P.map((q, i) => ({ q, i })).filter((o) => o.q && o.q.img);
+    if (ph.length) return ph.map((o, j) => ({ img: o.q.img, slot: o.i, cap: String(o.q.cap || '').trim() || PAPA[j % 5][0], c: PAPA[j % 5] }));
+    return PAPA.map((c, j) => ({ img: '', slot: j, cap: String(P[j]?.cap || '').trim() || c[0], c }));
+  }
+  /* zelf kiezen wie komt: st.pps = [[tijd, vakje], ...], vakje -1 = DE JEUGRAAD (slot) */
+  const papaPicks = (st) => (st.ppman && Array.isArray(st.pps) ? st.pps.filter((q) => Array.isArray(q)) : null);
+  function papaList(st) {
+    const A = papaAll(st), pk = papaPicks(st); if (!pk) return A;
+    return pk.filter((q) => q[1] >= 0).map((q) => A.find((o) => o.slot === q[1])).filter(Boolean);
+  }
+  const papaFin = (st) => { const pk = papaPicks(st); return !pk || (pk.length > 0 && pk[pk.length - 1][1] === -1); };
+  /* tijden: met veel foto's tikt het rolletje sneller door */
+  function papaT(st) { const N = papaList(st).length, step = st.ppman ? 0.5 : N <= 5 ? 0.5 : N <= 8 ? 0.4 : 0.3, at = (i) => 0.85 + i * step; return { N, step, at, mv: Math.min(0.32, step * 0.62), last: at(N), dur: at(N) + 3.6 }; }
+  /* zelf tikken: elke tik = volgend vakje (de laatste tik = DE JEUGRAAD); tussen de tikken wacht het rolletje */
+  function papaU(st, t, real) {
+    const T = papaT(st), taps = (papaPicks(st) || []).map((q) => +q[0] || 0), n = taps.length, hold = (k) => T.at(k) - T.mv - 0.02;
+    if (!n) return Math.min(real, hold(0));
+    if (!papaFin(st)) return hold(n - 1) + clamp((t - taps[n - 1]) / 1000, 0, T.step);
+    return hold(n - 1) + Math.max(0, (t - taps[n - 1]) / 1000);
+  }
   SC.paparazzi = (x, w, h, t, st, u) => {
-    const s = h / 1080, cx = w / 2, N = PAPA.length, LAST = papaAt(N);
+    const s = h / 1080, cx = w / 2, LST = papaList(st), T = papaT(st), N = T.N, papaAt = T.at, LAST = T.last, mv = T.mv, FIN = papaFin(st), MAN = !!papaPicks(st);
     /* donkere doka met rood lampje */
     x.fillStyle = '#0d080c'; x.fillRect(0, 0, w, h);
     const gl = x.createRadialGradient(w * 0.5, -h * 0.1, 0, w * 0.5, -h * 0.1, h * 1.1); gl.addColorStop(0, 'rgba(190,30,30,.35)'); gl.addColorStop(1, 'rgba(190,30,30,0)'); x.fillStyle = gl; x.fillRect(0, 0, w, h);
     for (let i = 0; i < 50; i++) { x.fillStyle = `rgba(255,220,200,${0.04 + rnd(i) * 0.06})`; const px = (rnd(i + 1) * w + u * 8 * s * (rnd(i + 2) - 0.5)) % w, py = (rnd(i + 3) * h + u * 14 * s) % h; x.fillRect(px, py, 3 * s, 3 * s); }
     /* positie van de film: schuift eerst in beeld, dan per vakje een tik verder */
-    let p = -3 + 2 * eOut(seg(u, 0, 0.55)); for (let i = 0; i <= N; i++) p += eInOut(seg(u, papaAt(i) - 0.32, papaAt(i)));
+    let p = -3 + 2 * eOut(seg(u, 0, 0.55)); for (let i = 0; i <= N; i++) p += eInOut(seg(u, papaAt(i) - mv, papaAt(i)));
     const Z = eInOut(seg(u, LAST + 0.25, LAST + 1.0)), sc = 1 + Z * 0.7, cy = h * (0.52 - Z * 0.08);
     const fh = h * 0.36, fw = fh * 1.38, gap = fh * 0.14, step = fw + gap, sh = fh * 1.5;
     x.save(); x.translate(cx, cy); x.scale(sc, sc); x.translate(-cx, -cy);
@@ -1493,23 +1514,22 @@
     const hw = fh * 0.1, hh = fh * 0.075, hs = step / 6, off = ((-p * step) % hs + hs) % hs;
     x.fillStyle = '#0d080c'; for (let X = -w + off; X < w * 2; X += hs) { rrect(x, X, y0 + sh * 0.05, hw, hh, 3 * s); x.fill(); rrect(x, X, y0 + sh - sh * 0.05 - hh, hw, hh, 3 * s); x.fill(); }
     x.font = `700 ${fh * 0.07}px "IBM Plex Sans Condensed", sans-serif`; x.textBaseline = 'middle'; x.textAlign = 'center';
-    for (let i = -3; i <= N; i++) {
+    for (let i = -3; i <= (FIN ? N : N + 3); i++) {
       const X = cx + (i - p) * step; if (X < -step * 2 || X > w + step * 2) continue;
-      x.fillStyle = '#e07b2e'; x.fillText(i < 0 ? 'KODAK BAEK 400' : `▶ ${6 + i}`, X, y0 + sh * 0.5 + fh * 0.5 + (sh - fh) * 0.22 - fh * 0.06);
+      x.fillStyle = '#e07b2e'; x.fillText(i < 0 ? 'KODAK BAEK 400' : i === N && FIN ? '▶ ★' : `▶ ${i + 1}`, X, y0 + sh * 0.5 + fh * 0.5 + (sh - fh) * 0.22 - fh * 0.06);
       const fx = X - fw / 2, fy = cy - fh / 2;
-      if (i < 0) { x.fillStyle = '#120a06'; x.fillRect(fx, fy, fw, fh); continue; }
+      if (i < 0 || (i >= N && !FIN)) { x.fillStyle = '#120a06'; x.fillRect(fx, fy, fw, fh); continue; }
       const dev = seg(u, papaAt(i), papaAt(i) + 0.45);
       x.save(); x.beginPath(); x.rect(fx, fy, fw, fh); x.clip();
       if (i < N) {
-        const [cap0, c1, c2, kind] = PAPA[i], g = x.createLinearGradient(0, fy, 0, fy + fh); g.addColorStop(0, c1); g.addColorStop(1, c2); x.fillStyle = g; x.fillRect(fx, fy, fw, fh);
-        const pp = (Array.isArray(st.papa) && st.papa[i]) || {}, cap = String(pp.cap || '').trim() || cap0;
-        const ZA = window.ZaalAnim, im = pp.img && ZA && ZA.papaImg ? ZA.papaImg(i, pp.img) : null;
+        const it = LST[i], [, c1, c2, kind] = it.c, cap = it.cap, g = x.createLinearGradient(0, fy, 0, fy + fh); g.addColorStop(0, c1); g.addColorStop(1, c2); x.fillStyle = g; x.fillRect(fx, fy, fw, fh);
+        const ZA = window.ZaalAnim, im = it.img && ZA && ZA.papaImg ? ZA.papaImg(it.slot, it.img) : null;
         if (im && im.naturalWidth) { /* eigen foto: vak vullen, iets naar boven zodat hoofden erin blijven */
           const k = Math.max(fw / im.naturalWidth, fh / im.naturalHeight), dw = im.naturalWidth * k, dh = im.naturalHeight * k;
           x.drawImage(im, X - dw / 2, fy + (fh - dh) * 0.3, dw, dh);
           const gb = x.createLinearGradient(0, fy + fh * 0.65, 0, fy + fh); gb.addColorStop(0, 'rgba(0,0,0,0)'); gb.addColorStop(1, 'rgba(0,0,0,.75)'); x.fillStyle = gb; x.fillRect(fx, fy + fh * 0.6, fw, fh * 0.4);
         } else { x.save(); x.translate(X, fy + fh * 0.44); papaIcon(x, kind, fw); x.restore(); }
-        x.fillStyle = '#fff'; x.font = `italic 700 ${fh * 0.12}px "IBM Plex Sans Condensed", sans-serif`; x.fillText(cap, X, fy + fh * 0.86, fw * 0.9);
+        x.fillStyle = '#fff'; x.font = `italic 700 ${fh * (im ? 0.16 : 0.12)}px "IBM Plex Sans Condensed", sans-serif`; x.fillText(cap, X, fy + fh * 0.86, fw * 0.92);
       } else {
         const g = x.createLinearGradient(0, fy, 0, fy + fh); g.addColorStop(0, '#fff4d6'); g.addColorStop(1, '#f2c98a'); x.fillStyle = g; x.fillRect(fx, fy, fw, fh);
         x.save(); x.translate(X, fy + fh * 0.5); x.globalAlpha = 0.25; for (let r = 0; r < 16; r++) { x.rotate(Math.PI / 8); x.fillStyle = r % 2 ? GOLD : '#fff'; x.beginPath(); x.moveTo(0, 0); x.lineTo(fw, -fw * 0.2); x.lineTo(fw, fw * 0.2); x.fill(); } x.restore();
@@ -1527,7 +1547,7 @@
     /* teller zoals op een camera */
     const shot = [...Array(N + 1).keys()].filter((i) => u >= papaAt(i)).length;
     x.save(); x.fillStyle = '#e07b2e'; x.font = `700 ${40 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'right'; x.textBaseline = 'middle'; x.globalAlpha = 1 - Z;
-    x.fillText(`${shot ? '● ' : ''}${5 + shot} / 11`, w - 60 * s, 70 * s);
+    x.fillText(`${shot ? '● ' : ''}${shot} / ${MAN ? papaAll(st).length + 1 : N + 1}`, w - 60 * s, 70 * s);
     x.textAlign = 'left'; x.fillText('KODAK BAEK 400', 60 * s, 70 * s); x.restore();
     /* bovenschrift en lint */
     const k0 = eOut(seg(u, 0.2, 0.7)) * (1 - Z); if (k0 > 0) { x.save(); x.globalAlpha = k0; slab(x, 'DE PAPARAZZI VAN BAEK', cx, h * 0.17, h * 0.07, GOLD, { max: w * 0.8, dc: '#7a4a05' }); x.restore(); }
@@ -2606,6 +2626,7 @@
     let u = Math.max(0, (t - t0) / 1000);
     /* 11 punten in eigen tempo: de tijd van de animatie volgt de tikken */
     if (name === 'prins' && st.pman && Array.isArray(st.ptap)) { u = manU(st.ptap, t, u); t0 = t - u * 1000; }
+    else if (name === 'paparazzi' && st.ppman) { u = papaU(st, t, u); t0 = t - u * 1000; }
     bg(x, w, h, t);
     if (DECOR[name]) { x.save(); try { DECOR[name](x, w, h, t, u); } catch (e) { /* decor mag nooit de animatie breken */ } x.restore(); }
     /* een fout in één animatie mag nooit de zaal-tv of de regie op zwart zetten: dan het logo laten zien */
@@ -2678,7 +2699,7 @@
   }
   function ZTR_OF(st, sc) { const m = String(st.ztr || '').split(';').map((p) => p.split(':')).find((p) => p[0] === sc); return m && ZTR.some((z) => z[0] === m[1]) ? m[1] : 'fade'; }
   /* voor de geluiden (sfx.js): dezelfde animatietijd als het beeld, ook bij de prins in eigen tempo */
-  const uOf = (st, t) => { const u = (t - (st.t0 || 0) - (bumpOf(st) ? BD : 0)) / 1000; return st.scene === 'prins' && st.pman && Array.isArray(st.ptap) ? manU(st.ptap, t, u) : u; };
+  const uOf = (st, t) => { const u = (t - (st.t0 || 0) - (bumpOf(st) ? BD : 0)) / 1000; return st.scene === 'prins' && st.pman && Array.isArray(st.ptap) ? manU(st.ptap, t, u) : st.scene === 'paparazzi' && st.ppman ? papaU(st, t, u) : u; };
   /* alle teksten van een animatie verzamelen (voor de tekst-editor): de animatie onzichtbaar op een paar momenten tekenen */
   let txCv = null;
   function texts(k, st) {
@@ -2693,5 +2714,5 @@
     TXO = keep; return [...set];
   }
   function preview(x, w, h, t, st) { TXO = st.txo && typeof st.txo === 'object' ? st.txo : {}; txHook(x); x.save(); scene(x, w, h, t, st, st.scene, st.t0 || 0); x.restore(); }
-  window.ZaalAnim = { texts, preview, draw, SCENES, MY, myInDur, myLines, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, bumpOf, BUMP_DELAY: BD, logoMark, rekOff, tgtAt };
+  window.ZaalAnim = { texts, preview, draw, SCENES, papaT, papaAll, MY, myInDur, myLines, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, bumpOf, BUMP_DELAY: BD, logoMark, rekOff, tgtAt };
 })();
