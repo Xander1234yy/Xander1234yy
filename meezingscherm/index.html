@@ -171,8 +171,8 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
    <h2>Show</h2>
    <label>Hoe start het scherm?
     <select id="sMode">
-     <option value="time">Automatisch op een vast tijdstip</option>
-     <option value="now">Meteen als ik op start druk</option>
+     <option value="time">Op een vast tijdstip</option>
+     <option value="now">Geen tijd: wachten tot de band begint</option>
     </select>
    </label>
    <label id="atWrap">Begintijd concert
@@ -276,7 +276,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
 
-const demo={intro:10,gap:15,mode:'time',at:'20:30',loop:false,ear:true,txt:true,sens:-45,maxw:120,songs:[
+const demo={intro:10,gap:15,mode:'now',at:'20:30',loop:false,ear:true,txt:true,sens:-45,maxw:120,songs:[
  {id:'a1',title:'Hou me vast',artist:'De Toeters',spl:4,bpm:126,lyrics:
 `[00:00.0]
 [00:04.0] Het is weer elf-elf, de stad loopt uit
