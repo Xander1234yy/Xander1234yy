@@ -255,7 +255,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
  <div class="scr" id="sc"><canvas class="sn" aria-hidden="true"></canvas><div class="in"></div></div>
  <div class="bar" id="bar">
   <span class="hint" id="earSt"></span>
-  <span class="hint">Bijsturen kan, hoeft niet: ← → regel, ↑ ↓ nummer, spatie pauze · <b>versie 17 dec. d</b></span>
+  <span class="hint">Bijsturen kan, hoeft niet: ← → regel, ↑ ↓ nummer, spatie pauze · <b>versie 17 dec. e</b></span>
   <button id="fs">Volledig scherm</button>
   <button id="stop">Stop show</button>
  </div>
@@ -352,6 +352,7 @@ function at(P,e){
 /* ---------- tekenen ---------- */
 const hasTxt=s=>parse(s).L.some(l=>l.x);
 const spNow=()=>{const a=S.sponsors||[];return a.length?a[Math.floor(Date.now()/7000)%a.length]:''};
+const spCache={},spImg=x=>spCache[x]||(spCache[x]=Object.assign(new Image(),{src:x}));
 const spStrip=()=>{const x=spNow();return x?`<div class="sp"><small>Mèt dank aan</small><img src="${esc(x)}" alt=""></div>`:''};
 const quiet=lg=>{const x=spNow();return x?`<div class="mid q"><small>Mèt dank aan oos sponsors</small><img class="big" src="${esc(x)}" alt=""></div>`:`<div class="mid q">${lg||'<div class="nt">♪</div>'}<small>Groat Baeker Vastelaoveskonzaer</small></div>`};
 function paint(scr,v,P,extra){
@@ -373,11 +374,13 @@ function paint(scr,v,P,extra){
  }else{
   key='e';html=`<div class="mid">${og||lg}<h2>Bedank veur ’t mitzinge!</h2><small>Tot volgend jaor!</small></div>`;
  }
- if(v.k!=='song'||key==='q')key+='|'+spNow().length+(S.sponsors||[]).indexOf(spNow());
+ if(v.k!=='song'||key==='q')key+='|'+(spNow()?1:0);
  if(v.k!=='song'&&key!=='q')html+=spStrip();
  key+='|'+lk;
  if(extra)key+=extra,html+=`<div class="pz">${esc(extra)}</div>`;
  if(scr._k!==key){scr._k=key;inn.innerHTML=html}
+ /* sponsor wisselen: alleen het plaatje omzetten, pas als het nieuwe al geladen is (anders knippert het hele scherm) */
+ {(S.sponsors||[]).forEach(spImg);const sp=spNow(),si=inn.querySelector('.sp img,.mid.q img.big');if(sp&&si&&si.getAttribute('src')!==sp&&si._want!==sp){si._want=sp;const im=spImg(sp);const go=()=>{if(si._want===sp)si.setAttribute('src',sp)};im.decode?im.decode().then(go,go):go()}}
  /* alleen het getal van de klok bijwerken, niet het hele beeld opnieuw laten invliegen (dat haperde elke seconde) */
  if(cd!=null&&key[0]!=='q'){const e=inn.querySelector('.cd');if(e&&e.textContent!==cd)e.textContent=cd}
  if(v.k==='song'){
