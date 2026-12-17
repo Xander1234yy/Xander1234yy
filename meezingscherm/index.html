@@ -255,7 +255,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
  <div class="scr" id="sc"><canvas class="sn" aria-hidden="true"></canvas><div class="in"></div></div>
  <div class="bar" id="bar">
   <span class="hint" id="earSt"></span>
-  <span class="hint">Bijsturen kan, hoeft niet: ← → regel, ↑ ↓ nummer, spatie pauze</span>
+  <span class="hint">Bijsturen kan, hoeft niet: ← → regel, ↑ ↓ nummer, spatie pauze · <b>versie 17 dec. b</b></span>
   <button id="fs">Volledig scherm</button>
   <button id="stop">Stop show</button>
  </div>
@@ -1056,7 +1056,10 @@ function analyse(){
  if(pl&&pl.ph==='song'&&listening()&&mus){
   pl.heard=true;if(r.bpm&&r.conf>.45){pl.bpms=pl.bpms||[];if(pl.bpms.length<4000)pl.bpms.push(r.bpm)}
   const ref=refAt(S.songs[pl.i],pl.st);
-  if(ref&&r.conf>.15){const tg=Math.min(1.25,Math.max(.8,r.bpm/ref));pl.rate+=(tg-pl.rate)*.25}
+  /* tempo volgen: alleen op een reeks gelijke metingen, en hooguit 12% sneller of langzamer dan de repetitie */
+  if(ref&&r.conf>.15&&r.bpm){pl.rb=pl.rb||[];pl.rb.push(r.bpm);if(pl.rb.length>8)pl.rb.shift();
+   if(pl.rb.length>=5){const m=median(pl.rb),ok=pl.rb.filter(v=>Math.abs(v/m-1)<.06).length>=4;
+    if(ok){const tg=Math.min(1.12,Math.max(.88,m/ref));pl.rate+=(tg-pl.rate)*.15}}}
  }
  if(MS&&mus&&r.bpm&&r.conf>.45)MS.v.push(r.bpm);
  if(T&&T.t0!=null&&mus&&r.bpm){T.bpms.push(r.bpm);T.raw.push([(now-T.t0)/1000,r.bpm])}
@@ -1152,7 +1155,7 @@ function txtMatch(){
 let pl=null,live=false,wake=null,idleTm,lastF=0,lastSave=0;
 const segOf=i=>full.segs[i];
 const gapLen=i=>Math.max(0,+(i?S.gap:S.intro)||0);
-function toSong(i,st){Object.assign(pl,{ph:'song',i,st,rate:1,heard:false,sure:false,learn:{},bpms:[],wt:st})}
+function toSong(i,st){Object.assign(pl,{ph:'song',i,st,rate:1,rb:[],heard:false,sure:false,learn:{},bpms:[],wt:st})}
 function toGap(i){
  if(pl.ph==='song'&&pl.learn){const s=S.songs[pl.i],n=Object.keys(pl.learn).length;const bp=(pl.bpms||[]).length>=20?Math.round(median(pl.bpms)):0;if(s&&(n>=2||bp)){s.learned={t:n>=2?pl.learn:{},end:Math.round((pl.wt??pl.st)*10)/10,at:Date.now(),bpm:bp};save()}pl.learn={};pl.bpms=[]}
  if(i>=full.n){if(S.loop&&full.n)i=0;else{pl.ph='end';return}}
