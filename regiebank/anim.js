@@ -1158,12 +1158,27 @@
       if (kiss > 0.3) { x.save(); x.fillStyle = '#ff3d6e'; const hk = (kp - 0.6) / 0.2; x.globalAlpha = clamp(1 - hk, 0, 1); heart(x, cx, gy - 260 * s - hk * 80 * s, 30 * s * (0.6 + hk)); x.restore(); }
       /* duiven */
       for (let i = 0; i < 6; i++) { const ph = (sec * 0.18 + i / 6) % 1, d = i % 2 ? 1 : -1, px = cx + d * ph * w * 0.6, py = gy - 250 * s - ph * h * 0.5 + Math.sin(ph * 12 + i) * 20 * s, fl = Math.sin(sec * 14 + i) * 0.8; x.save(); x.translate(px, py); x.scale(d, 1); x.globalAlpha = clamp(Math.sin(ph * Math.PI) * 2, 0, 1); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(0, 0, 18 * s, 8 * s, 0, 0, 7); x.fill(); x.beginPath(); x.arc(16 * s, -4 * s, 6 * s, 0, 7); x.fill(); x.beginPath(); x.moveTo(-4 * s, 0); x.lineTo(-14 * s, -30 * s * fl); x.lineTo(8 * s, -2 * s); x.fill(); x.restore(); }
-      /* trekker met 'PAS GETROUWD' en blikjes */
-      const tx = ((sec * 150 * s + w * 0.3) % (w + 900 * s)) - 450 * s, ty = h * 0.985, bob = Math.sin(sec * 12) * 2 * s;
-      x.save(); x.translate(tx, ty + bob);
-      x.strokeStyle = '#666'; x.lineWidth = 3 * s; for (let k = 0; k < 4; k++) { const cxk = -170 * s - k * 46 * s, cb = Math.abs(Math.sin(sec * 9 + k)) * 14 * s; x.beginPath(); x.moveTo(-95 * s, -30 * s); x.lineTo(cxk, -14 * s - cb); x.stroke(); x.fillStyle = ['#c0c4cc', '#d8323f', '#c0c4cc', GOLD][k]; rrect(x, cxk - 12 * s, -26 * s - cb, 24 * s, 24 * s, 4 * s); x.fill(); }
+      /* trekker met een karretje en een groot spandoek 'PAS GETROUWD', blikjes erachter */
+      const TS = 1.2, tx = ((sec * 150 * s + w * 0.3) % (w + 840 * s)) - 160 * s, ty = h * 0.985, bob = Math.sin(sec * 12) * 2 * s;
+      x.save(); x.translate(tx, ty + bob); x.scale(TS, TS);
+      /* blikjes aan touwtjes achter het karretje */
+      x.strokeStyle = '#666'; x.lineWidth = 3 * s; for (let k = 0; k < 4; k++) { const cxk = -385 * s - k * 46 * s, cb = Math.abs(Math.sin(sec * 9 + k)) * 14 * s; x.beginPath(); x.moveTo(-335 * s, -30 * s); x.lineTo(cxk, -14 * s - cb); x.stroke(); x.fillStyle = ['#c0c4cc', '#d8323f', '#c0c4cc', GOLD][k]; rrect(x, cxk - 12 * s, -26 * s - cb, 24 * s, 24 * s, 4 * s); x.fill(); }
+      /* karretje met dissel */
+      x.fillStyle = '#5a3a22'; x.fillRect(-110 * s, -34 * s, 40 * s, 6 * s);
+      x.fillStyle = '#8a5a32'; rrect(x, -335 * s, -62 * s, 228 * s, 30 * s, 5 * s); x.fill(); x.fillStyle = '#6e4426'; for (let k = 0; k < 6; k++) x.fillRect(-325 * s + k * 38 * s, -60 * s, 3 * s, 26 * s);
+      for (const wx of [-290 * s, -150 * s]) { x.save(); x.translate(wx, -22 * s); x.rotate(sec * 7); x.fillStyle = '#222'; x.beginPath(); x.arc(0, 0, 22 * s, 0, 7); x.fill(); x.fillStyle = '#9a9a9a'; x.beginPath(); x.arc(0, 0, 9 * s, 0, 7); x.fill(); x.restore(); }
+      /* spandoek tussen twee stokken, wappert een beetje */
+      const bl = -322 * s, br = -120 * s, bt = -205 * s, bh = 78 * s;
+      x.fillStyle = '#6e4426'; x.fillRect(bl - 5 * s, bt - 12 * s, 7 * s, -bt - 50 * s); x.fillRect(br - 2 * s, bt - 12 * s, 7 * s, -bt - 50 * s);
+      const wv = (u2) => Math.sin(sec * 5 + u2 * 6) * 5 * s * Math.sin(u2 * Math.PI);
+      x.beginPath(); for (let k = 0; k <= 20; k++) { const u2 = k / 20; x.lineTo(lerp(bl, br, u2), bt + wv(u2)); } for (let k = 20; k >= 0; k--) { const u2 = k / 20; x.lineTo(lerp(bl, br, u2), bt + bh + wv(u2) * 1.3); } x.closePath();
+      x.fillStyle = '#fffaf0'; x.fill(); x.strokeStyle = '#d8323f'; x.lineWidth = 5 * s; x.stroke();
+      x.save(); x.clip(); const sh = x.createLinearGradient(bl, 0, br, 0); sh.addColorStop(0, 'rgba(0,0,0,.08)'); sh.addColorStop(0.5, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.1)'); x.fillStyle = sh; x.fillRect(bl, bt - 10 * s, br - bl, bh + 20 * s); x.restore();
+      { let F = 40 * s; x.font = `800 ${F}px "IBM Plex Sans Condensed", sans-serif`; const tw = x.measureText('PAS GETROUWD').width, maxw = (br - bl) - 30 * s; if (tw > maxw) { F *= maxw / tw; x.font = `800 ${F}px "IBM Plex Sans Condensed", sans-serif`; }
+        x.fillStyle = R; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('PAS GETROUWD', (bl + br) / 2, bt + bh / 2 + wv(0.5) * 1.15); }
+      x.fillStyle = '#ff5c8a'; heart(x, bl + 2 * s, bt - 18 * s, 11 * s); heart(x, br + 2 * s, bt - 18 * s, 11 * s);
+      /* de trekker zelf */
       x.fillStyle = '#c62b2b'; rrect(x, -90 * s, -112 * s, 125 * s, 72 * s, 10 * s); x.fill(); rrect(x, 20 * s, -84 * s, 95 * s, 46 * s, 8 * s); x.fill(); x.fillStyle = '#cfe3ef'; rrect(x, -78 * s, -158 * s, 72 * s, 52 * s, 6 * s); x.fill(); x.fillStyle = '#c62b2b'; x.fillRect(-86 * s, -166 * s, 86 * s, 10 * s);
-      x.fillStyle = '#fff'; rrect(x, -88 * s, -96 * s, 120 * s, 34 * s, 5 * s); x.fill(); x.fillStyle = R; x.font = `800 ${17 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('PAS GETROUWD', -28 * s, -78 * s);
       x.fillStyle = '#ff5c8a'; heart(x, 70 * s, -100 * s, 12 * s);
       x.fillStyle = '#333'; x.fillRect(84 * s, -126 * s, 10 * s, 42 * s);
       for (const [wx, wr] of [[-50 * s, 50 * s], [88 * s, 29 * s]]) { x.save(); x.translate(wx, -wr); x.rotate(sec * 6); x.fillStyle = '#222'; x.beginPath(); x.arc(0, 0, wr, 0, 7); x.fill(); x.fillStyle = GOLD; x.beginPath(); x.arc(0, 0, wr * 0.45, 0, 7); x.fill(); x.fillStyle = '#222'; x.fillRect(-wr * 0.45, -2 * s, wr * 0.9, 4 * s); x.restore(); }
