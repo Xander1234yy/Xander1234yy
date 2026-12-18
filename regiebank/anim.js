@@ -2547,8 +2547,7 @@
     { const g = x.createLinearGradient(ix, iy, ix + iw, iy + ih); g.addColorStop(0, 'rgba(255,255,255,.22)'); g.addColorStop(0.45, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(ix, iy, iw, ih); }
     x.restore(); x.strokeStyle = 'rgba(0,0,0,.12)'; x.lineWidth = 1.5 * s; x.strokeRect(ix, iy, iw, ih);
     const by = iy + ih, bh = ph / 2 - by;
-    if (cap) { x.fillStyle = '#2a2838'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `italic 600 ${pw * 0.105}px Georgia, serif`; x.fillText(cap, 0, by + bh * (cr ? 0.42 : 0.5), iw); }
-    if (cr) { x.fillStyle = 'rgba(40,40,56,.62)'; x.textAlign = 'right'; x.textBaseline = 'alphabetic'; x.font = `500 ${Math.max(11 * s, pw * 0.036)}px "IBM Plex Sans Condensed", sans-serif`; x.fillText(cr, pw / 2 - ip, ph / 2 - ip * 0.55, iw); }
+    if (cap) { x.fillStyle = '#2a2838'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `italic 600 ${pw * 0.105}px Georgia, serif`; x.fillText(cap, 0, by + bh * 0.5, iw); }
     x.restore();
     return ph;
   }
