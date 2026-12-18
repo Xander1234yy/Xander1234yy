@@ -2435,7 +2435,18 @@
     const S = ch / 1080, th = THEME[li], loc = LOCS[li], sec = t / 1000;
     { const g = x.createLinearGradient(0, 0, 0, ch); g.addColorStop(0, th.sky); g.addColorStop(0.75, '#fffaf0'); g.addColorStop(1, '#fff'); x.fillStyle = g; x.fillRect(0, 0, cw, ch); }
     rays(x, cw / 2, ch * 0.98, Math.hypot(cw, ch), t, 18, 'rgba(255,255,255,.55)', 0.5);
-    sil2(x, cw, ch, li, th.sil, 1, ch * 0.1 + (1 - eOut(seg(u, 0.4, 2.2))) * ch * 0.45);
+    { const rz = ch * 0.1 + (1 - eOut(seg(u, 0.4, 2.2))) * ch * 0.45;
+      sil2(x, cw, ch, li, th.sil, 1, rz);
+      if (li === 0) { /* kabelbaan van de ruïne naar de Wilhelminatoren, met gondeltjes */
+        const X = (v) => (cw - 1920 * S) / 2 + v * S, Y = (v) => v * S + rz, KB = [[725, 846], [960, 826], [1220, 813], [1478, 800]];
+        x.save(); x.strokeStyle = th.sil; x.lineWidth = Math.max(1.5, 3 * S); x.beginPath(); KB.forEach(([a, b2], i) => (i ? x.lineTo(X(a), Y(b2)) : x.moveTo(X(a), Y(b2)))); x.stroke();
+        for (let i = 0; i < 5; i++) {
+          const q = ((sec * 0.04 + i / 5) % 1) * 3, sg = Math.min(2, Math.floor(q)), f = q - sg, [a0, b0] = KB[sg], [a1, b1] = KB[sg + 1], gx = X(lerp(a0, a1, f)), gy = Y(lerp(b0, b1, f));
+          x.fillStyle = th.sil; x.fillRect(gx - 1 * S, gy, 2 * S, 12 * S); rrect(x, gx - 11 * S, gy + 11 * S, 22 * S, 17 * S, 3 * S); x.fill();
+          x.fillStyle = th.a || '#f2c84b'; x.fillRect(gx - 8 * S, gy + 14 * S, 16 * S, 6 * S);
+        }
+        x.restore(); }
+    }
     /* 'Groete vanoet' */
     const ga = eOut(seg(u, 0.8, 1.4));
     if (ga > 0) { x.save(); x.globalAlpha *= ga; x.fillStyle = th.c; x.font = `italic 600 ${64 * S}px Georgia, serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText('Groete vanoet', cw / 2, ch * 0.2 + (1 - ga) * 20 * S); x.restore(); }
