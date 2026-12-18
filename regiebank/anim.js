@@ -2546,7 +2546,7 @@
     const y = c.getContext('2d'); y.drawImage(im, sx, sy, sw, sh, 0, 0, c.width, c.height);
     try { const D = y.getImageData(0, 0, c.width, c.height), d = D.data;
       for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2], blue = b - Math.max(r, g * 0.9), lum = (r + g + b) / 3; let a = 1 - clamp((blue - 8) / 22, 0, 1); if (lum > 225 && Math.abs(r - b) < 18) a = Math.min(a, 1 - clamp((lum - 225) / 20, 0, 1) * 0.0 + 0); d[i + 3] = Math.round(d[i + 3] * a); }
-      y.putImageData(D, 0, 0); } catch (e) { /* */ }
+      y.putImageData(D, 0, 0); c.al = new Uint8Array(d.length / 4); for (let i = 0; i < c.al.length; i++) c.al[i] = d[i * 4 + 3]; } catch (e) { /* */ }
     KF_CUT.set(im, c); return c;
   }
   function kfStone(im, sx, sy, sw, sh) {
@@ -2558,49 +2558,70 @@
     KF_SKY.set(im, c); return c;
   }
   function kfBoom(x, im, ix, iy, iw, ih, ox, oy, r, bm) {
-    const cx0 = ix + iw * 0.37, cw = iw * 0.24, top = iy, bot = iy + ih * 0.86, chH = bot - top, mx = cx0 + cw / 2;
+    const cx0 = ix + iw * 0.37, cw = iw * 0.24, top = iy, bot = iy + ih * 0.86, chH = bot - top, mx = cx0 + cw / 2, DUR = 2.7;
     const ST = kfStone(im, (cx0 + cw * 0.35 - ox) / r, (top + chH * 0.4 - oy) / r, (cw * 0.3) / r, (chH * 0.5) / r);
-    const crack = seg(bm, 0, 0.2), tilt = eInOut(seg(bm, 0.12, 0.55)) * 0.075, sink = seg(bm, 0.3, 0.74), yo = sink * sink * chH * 1.05, fall = seg(bm, 0.3, 0.8);
+    const K = kfCut(im, (cx0 - ox) / r, (top - oy) / r, cw / r, chH / r), kx = K.width / cw, ky = K.height / chH;
+    const solid = (lx, ly) => { if (!K.al) return true; const px = clamp(Math.round(lx * kx), 0, K.width - 1), py = clamp(Math.round(ly * ky), 0, K.height - 1); return K.al[py * K.width + px] > 140; };
+    /* tijdlijn: 0-0.25 scheuren en trillen, 0.25-0.68 de toren klapt van onder naar boven in elkaar, stof tot het eind */
+    const C0 = 0.25, CL = 0.43, cT = clamp((bm - C0) / CL, 0, 1), D = chH * cT * cT + (bm < C0 ? eInOut(seg(bm, 0.12, C0)) * chH * 0.015 : chH * 0.015);
+    const crack = seg(bm, 0, 0.22), tilt = 0.035 * eInOut(seg(bm, 0.1, C0)) + 0.3 * Math.pow(cT, 1.5);
+    const crushAt = (ly) => C0 + CL * Math.sqrt(clamp((chH - ly) / chH, 0, 1));
     /* lucht achter de toren */
     x.save(); x.beginPath(); x.rect(cx0 - 1, top, cw + 2, chH + 1); x.clip();
     try { x.drawImage(im, (cx0 - 2 - ox) / r, (top - oy) / r, 1 / r, chH / r, cx0 - 1, top, cw + 2, chH); x.globalAlpha = 0.5; x.drawImage(im, (cx0 + cw + 1 - ox) / r, (top - oy) / r, 1 / r, chH / r, cx0 - 1, top, cw + 2, chH); } catch (e) { /* */ }
     x.restore();
-    /* de toren zelf: kantelt om zijn voet en zakt weg in zichzelf (alles onder de voet verdwijnt) */
-    if (sink < 1) {
+    /* wat nog staat: zakt weg in de voet en helt steeds verder over; alles onder de voet is verbrijzeld */
+    if (cT < 1) {
+      const jit = bm < C0 ? Math.sin(bm * 520) * cw * 0.008 * crack : 0;
       x.save(); x.beginPath(); x.rect(ix, iy, iw, bot - iy); x.clip();
-      x.translate(mx, bot); x.rotate(tilt); x.translate(-mx, -bot + yo);
-      const jit = bm < 0.3 ? Math.sin(bm * 400) * iw * 0.002 * crack : 0;
-      try { x.drawImage(kfCut(im, (cx0 - ox) / r, (top - oy) / r, cw / r, chH / r), cx0 + jit, top, cw, chH); } catch (e) { /* */ }
-      /* scheuren */
-      if (crack > 0) { x.strokeStyle = `rgba(30,24,18,${0.75 * crack})`; x.lineWidth = Math.max(1, iw * 0.004); x.lineJoin = 'round';
-        for (let c = 0; c < 4; c++) { let px = cx0 + cw * (0.38 + rnd(c + 300) * 0.24), py = top + chH * (0.35 + rnd(c + 310) * 0.5); x.beginPath(); x.moveTo(px, py);
-          const n = Math.ceil(7 * crack); for (let i = 0; i < n; i++) { px += (rnd(c * 11 + i + 320) - 0.5) * cw * 0.16; py += (rnd(c * 13 + i + 330) - 0.3) * chH * 0.06 * (c % 2 ? -1 : 1); x.lineTo(px, py); } x.stroke(); } }
+      x.translate(mx, bot); x.rotate(tilt); x.translate(-mx + jit, -bot + D);
+      x.drawImage(K, cx0, top, cw, chH);
+      if (crack > 0) { x.strokeStyle = `rgba(28,22,16,${0.85 * crack})`; x.lineWidth = Math.max(1, cw * 0.012); x.lineJoin = 'round';
+        for (let c = 0; c < 5; c++) { let px = cx0 + cw * (0.36 + rnd(c + 300) * 0.28), py = top + chH * (0.3 + rnd(c + 310) * 0.6); x.beginPath(); x.moveTo(px, py);
+          const n = Math.ceil(8 * crack); for (let i = 0; i < n; i++) { px += (rnd(c * 11 + i + 320) - 0.5) * cw * 0.14; py += (0.3 + rnd(c * 13 + i + 330)) * chH * 0.035; x.lineTo(px, py); } x.stroke(); } }
       x.restore();
     }
-    /* brokken die bij de voet wegspatten */
-    for (let i = 0; i < 46; i++) {
-      const tb = 0.3 + rnd(i + 400) * 0.42, t = bm - tb; if (t <= 0) continue;
-      const vx = (rnd(i + 410) - 0.5) * cw * 3.2, vy = -(0.2 + rnd(i + 420)) * chH * 0.55, g = chH * 4.2, px = mx + (rnd(i + 430) - 0.5) * cw * 0.8 + vx * t, py = bot - chH * 0.02 + vy * t + g * t * t;
-      if (py > iy + ih + 10) continue;
-      const b = iw * (0.006 + rnd(i + 440) * 0.016); x.save(); x.translate(px, py); x.rotate(t * (rnd(i + 450) - 0.5) * 18); x.fillStyle = [ST.d, ST.m, ST.l][i % 3]; x.beginPath(); x.moveTo(-b, -b * 0.4); x.lineTo(b * 0.2, -b * 0.9); x.lineTo(b, b * 0.1); x.lineTo(-b * 0.3, b * 0.8); x.closePath(); x.fill(); x.restore();
+    /* puinheuvel op de voet, met de steen van de toren erin */
+    const hill = eOut(seg(bm, C0 + 0.05, C0 + CL + 0.08));
+    if (hill > 0) {
+      const hw = cw * (1.1 + 0.6 * hill), hh = chH * 0.1 * hill, b0 = bot + chH * 0.03;
+      x.save(); x.beginPath(); x.moveTo(mx - hw / 2, b0);
+      for (let i = 0; i <= 16; i++) { const f = i / 16, bump = Math.pow(Math.sin(f * Math.PI), 0.8) * (0.7 + rnd(i + 860) * 0.5); x.lineTo(mx - hw / 2 + f * hw + Math.sin(tilt) * hh, b0 - hh * bump - chH * 0.012 * rnd(i + 870)); }
+      x.lineTo(mx + hw / 2, b0); x.closePath(); x.clip();
+      for (let i = 0; i < 4; i++) x.drawImage(K, 0, K.height * (0.25 + i * 0.15), K.width, K.height * 0.2, mx - hw / 2 + (i % 2) * hw * 0.5, b0 - hh * 1.1, hw * 0.55, hh * 1.2);
+      const gg = x.createLinearGradient(0, b0 - hh, 0, b0); gg.addColorStop(0, 'rgba(255,245,225,.12)'); gg.addColorStop(1, 'rgba(30,24,18,.45)'); x.fillStyle = gg; x.fillRect(mx - hw / 2, b0 - hh * 1.3, hw, hh * 1.4);
+      x.restore();
     }
-    /* puinhoop op de voet */
-    const pile = eOut(fall);
-    if (pile > 0) {
-      const ph2 = chH * 0.16 * pile, pw2 = cw * (0.8 + 0.5 * pile), g = x.createLinearGradient(0, bot - ph2, 0, bot + chH * 0.05); g.addColorStop(0, ST.l); g.addColorStop(0.5, ST.m); g.addColorStop(1, ST.d);
-      x.fillStyle = g; x.beginPath(); x.moveTo(mx - pw2 / 2, bot + chH * 0.06);
-      for (let i = 0; i <= 12; i++) { const f = i / 12, hh = Math.sin(f * Math.PI) * (0.75 + rnd(i + 500) * 0.35); x.lineTo(mx - pw2 / 2 + f * pw2, bot + chH * 0.02 - ph2 * hh); }
-      x.lineTo(mx + pw2 / 2, bot + chH * 0.06); x.closePath(); x.fill();
-      for (let i = 0; i < 16; i++) { const f = rnd(i + 520), hh = Math.sin(f * Math.PI); const b = iw * (0.008 + rnd(i + 530) * 0.012); x.save(); x.translate(mx - pw2 / 2 + f * pw2, bot - ph2 * hh * rnd(i + 540)); x.rotate(rnd(i + 550) * 3); x.fillStyle = [ST.d, ST.l][i % 2]; x.fillRect(-b, -b * 0.6, b * 2, b * 1.2); x.restore(); }
+    /* brokken: stukjes van de echte toren die op het breekpunt loskomen, wegspatten en op de voet blijven liggen */
+    const g = chH * 5.5;
+    for (let i = 0; i < 170; i++) {
+      const lx = rnd(i + 700) * cw, ly = Math.pow(rnd(i + 710), 0.8) * chH; if (!solid(lx, ly)) continue;
+      const tb = crushAt(ly); if (bm < tb) continue;
+      const big = i % 4 === 0, b = cw * (big ? 0.1 + rnd(i + 720) * 0.1 : 0.04 + rnd(i + 730) * 0.06);
+      const t = (bm - tb) * DUR, side = (lx / cw - 0.5) * 2 + (rnd(i + 740) - 0.5);
+      const vx = side * cw * (i % 3 ? 0.5 + rnd(i + 750) * 0.8 : 1.4 + rnd(i + 750) * 1.6) + Math.sin(tilt) * cw * 1.5, vy = -(0.1 + rnd(i + 760) * 0.5) * chH * (big ? 0.4 : 0.9);
+      const x0 = cx0 + lx + Math.sin(tilt) * (chH - ly) * 0.3, y0 = bot - chH * 0.01;
+      const fx = x0 - mx, rest = Math.abs(fx + vx * 0.5) < cw * 1.25 ? bot + chH * 0.02 - chH * (0.02 + rnd(i + 770) * 0.1) * (1 - Math.min(1, Math.abs(fx + vx * 0.4) / (cw * 1.3))) : iy + ih * 1.3;
+      /* wanneer valt hij op de hoop: oplossen y0 + vy t + g t^2 / 2 = rest */
+      const A = g / 2, Bq = vy, Cq = y0 - rest, disc = Bq * Bq - 4 * A * Cq, tl = disc > 0 ? (-Bq + Math.sqrt(disc)) / (2 * A) : 9, tt = Math.min(t, tl);
+      const px = x0 + vx * tt, py = y0 + vy * tt + A * tt * tt; if (py > iy + ih + b) continue;
+      const ro = (rnd(i + 780) - 0.5) * 9 * tt + rnd(i + 790) * 3;
+      x.save(); x.translate(px, py); x.rotate(ro);
+      x.beginPath(); x.moveTo(-b * 0.5, -b * 0.3); x.lineTo(b * (rnd(i + 800) * 0.3), -b * 0.5); x.lineTo(b * 0.5, -b * 0.05); x.lineTo(b * 0.2, b * 0.45); x.lineTo(-b * 0.45, b * 0.3); x.closePath(); x.clip();
+      try { x.drawImage(K, (lx - b / 2) * kx, (ly - b / 2) * ky, b * kx, b * ky, -b / 2, -b / 2, b, b); } catch (e) { /* */ }
+      x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(-b / 2, b * 0.1, b, b * 0.4);
+      x.restore();
     }
-    /* stofwolk: waait op bij de voet, groeit, stijgt en trekt langzaam weg */
-    for (let i = 0; i < 30; i++) {
-      const tb = 0.28 + (i / 30) * 0.45, t = bm - tb; if (t <= 0) continue;
-      const life = clamp(t / (1 - tb), 0, 1), a = 0.5 * Math.min(1, t * 8) * (1 - eInOut(life));
-      if (a <= 0.01) continue;
-      const rr = iw * (0.035 + life * 0.2) * (0.7 + rnd(i + 600) * 0.6), px = mx + (rnd(i + 610) - 0.5) * cw * (0.8 + life * 3) + life * iw * 0.08, py = bot - life * chH * (0.3 + rnd(i + 620) * 0.45) - Math.min(1, t * 6) * chH * 0.05;
-      const g = x.createRadialGradient(px, py, 0, px, py, rr); g.addColorStop(0, `rgba(${ST.dust},${a})`); g.addColorStop(0.6, `rgba(${ST.dust},${a * 0.55})`); g.addColorStop(1, `rgba(${ST.dust},0)`);
-      x.fillStyle = g; x.beginPath(); x.arc(px, py, rr, 0, 7); x.fill();
+    /* stof: dichte wolk die bij het breekpunt opbolt, over de grond wegrolt, langzaam stijgt en met de wind wegtrekt */
+    for (let j = 0; j < 56; j++) {
+      const tb = C0 + 0.02 + (j / 56) * CL * 1.05, a = (bm - tb) * DUR; if (a <= 0) continue;
+      const roll = j % 3 === 0, sd = rnd(j + 900) - 0.5;
+      const rr = cw * (0.16 + 0.5 * Math.sqrt(a)) * (0.65 + rnd(j + 910) * 0.7) * (roll ? 1.15 : 1);
+      const px = mx + sd * cw * (0.9 + (roll ? 2.6 : 1.2) * Math.sqrt(a)) + a * cw * 0.22, py = bot - chH * (roll ? 0.02 + a * 0.03 : (0.05 + rnd(j + 920) * 0.25) * (1 - D / chH * 0.5) + a * 0.12);
+      const al = 0.4 * Math.min(1, a * 6) * Math.pow(Math.max(0, 1 - a / (1.4 + rnd(j + 930) * 0.5)), 1.5); if (al < 0.01) continue;
+      const gr = x.createRadialGradient(px - rr * 0.2, py - rr * 0.25, rr * 0.05, px, py, rr);
+      gr.addColorStop(0, `rgba(${ST.dust},${al})`); gr.addColorStop(0.45, `rgba(${ST.dust},${al * 0.55})`); gr.addColorStop(1, `rgba(${ST.dust},0)`);
+      x.fillStyle = gr; x.beginPath(); x.arc(px, py, rr, 0, 7); x.fill();
     }
   }
   function polaroid(x, im, cx, cy, pw, rot, cap, cr, s, bm = 0) {
@@ -2637,7 +2658,7 @@
       } else {
         const k = seg(p, 0.65, 1.15), [px0, py0] = grip(hx, hy);
         if (k < 1) { const ke = eOut(k); polaroid(x, im, lerp(px0, tx, ke), lerp(py0, ty, k * k), pw * lerp(0.55, 1, ke), lerp(0, rot, ke) + Math.sin(k * Math.PI * 2.5) * 0.18 * (1 - k), q.cap, q.cr, s); }
-        else { const b = seg(p, 1.15, 1.45), sq = Math.sin(b * Math.PI) * 0.035, bm = q.boom ? seg(p, 1.5, 4.2) : 0, sh = bm > 0 && bm < 0.6 ? Math.sin(sec * 70) * 0.012 * (1 - bm / 0.6) : 0; polaroid(x, im, tx + sh * pw, ty, pw * (1 + sq), rot + sh, q.cap, q.cr, s, bm); }
+        else { const b = seg(p, 1.15, 1.45), sq = Math.sin(b * Math.PI) * 0.035, bm = q.boom ? seg(p, 1.5, 4.2) : 0, sh = bm > 0 && bm < 0.75 ? Math.sin(sec * 70) * (bm < 0.25 ? 0.004 : 0.012 * (1 - seg(bm, 0.25, 0.75))) : 0; polaroid(x, im, tx + sh * pw, ty, pw * (1 + sq), rot + sh, q.cap, q.cr, s, bm); }
         const k2 = seg(p, 0.65, 1.45);
         if (k2 < 1) { const ke = k2 * k2; bird = { x: lerp(hx, fromR ? -w * 0.2 : w * 1.2, ke), y: lerp(hy, -h * 0.25, ke) - Math.sin(k2 * Math.PI) * h * 0.05, dir, f: Math.sin(sec * 26), feet: false }; }
       }
