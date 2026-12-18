@@ -4829,7 +4829,7 @@ const DRAAIBOEK = [
   { id: 'a5', t: 'Act 5 · Baek · Leechsjtoet', n: 'Introfilmpje Beek · dansact met glow in the dark + kort toneelstukje · lotnummer op de locomotief · act blijft op de bühne staan', z: 'kaart', loc: 4, w: ['leechstoet', 'lichtstoet', 'optocht'] },
   { id: 'flash', t: 'Flashmob', n: 'Waarom blijven ze staan? Bink en Senn: ‘een TikTok-wedstrijd!’ · alle acts + JR doen mee · daarna JR achter de coulissen, Elmar&Co klaarstaan', z: 'allewiel', w: ['flashmob', 'flash mob', 'tiktok'] },
   { id: 'im4', t: 'Intermezzo + Elmar&Co', n: 'CLD mist nog een ultiem voorbeeld · BG: wie kan ik bellen? (Nokia-tune) · Elmar&Co komen naar voren: het uitroepen van de Jeugprins ontbreekt nog · de oude prinsen moeten aftreden', z: 'logo', w: ['belangrijk item', 'inzichten', 'ultiem'] },
-  { id: 'aftr', t: 'Aftreden Bink en Senn', n: 'Bink en Senn treden af · CLD ontroerd, neemt de Vastelaovend mee naar Den Haag met hulp van Bink en Senn · CLD + Bink en Senn verlaten de bühne · BG razend enthousiast', z: 'applaus', w: ['aftreden', 'afscheid'] },
+  { id: 'aftr', t: 'Aftreden Bink en Senn', n: 'Bink en Senn treden af · CLD ontroerd, neemt de Vastelaovend mee naar Den Haag met hulp van Bink en Senn · CLD + Bink en Senn verlaten de bühne · BG razend enthousiast', z: 'tekst', tx: 'Bedank jeugprins Bink 1 & adjudant Senn', w: ['aftreden', 'afscheid'] },
   { id: 'kluis', t: 'Kluis: 11 punten', n: 'Moment suprême: de 11 punten worden draaiend aan de kluis benoemd', z: 'prins', w: ['kluis', 'elf punten', '11 punten', 'moment suprême'] },
   { id: 'uitr', t: 'Uitroepen Jeugprins + Adjudant', n: 'Jeugprins uit de Pottentaot, adjudant uit de kluis · ouders/verzorgers naar voren', z: 'onthul', w: ['jeugdprins', 'jeugprins', 'adjudant', 'nieuwe prins'] },
   { id: 'bedank', t: 'Bedankjes en medailles', n: 'Bedankjes uitdelen · medailles, eerst aan de vrijwilligers van de Jeugzitting!', z: 'tekst', w: ['medaille', 'medailles', 'bedankt', 'vrijwilligers'] },
@@ -4922,7 +4922,9 @@ try {
     localStorage.setItem('regiebank-dbeigen', JSON.stringify(out));
   }
 } catch (e) { /* */ }
-try { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.length) DRAAIBOEK.splice(0, DRAAIBOEK.length, ...e.filter((x) => x && typeof x.t === 'string').map((x) => ({ id: String(x.id || ''), t: x.t.slice(0, 80), n: String(x.n || '').slice(0, 300), z: String(x.z || ''), ...(x.loc >= 0 ? { loc: x.loc | 0 } : {}), ...(x.cam && x.cam.i >= 0 ? { cam: { i: x.cam.i | 0, k: x.cam.k == null ? -1 : x.cam.k | 0, w: ['end', 'sec'].includes(x.cam.w) ? x.cam.w : 'start', s: clamp(+x.cam.s || 10, 0.5, 600), b: clamp(+x.cam.b || 0, 0, 600), h: ['mix', 'cut', 'pvw'].includes(x.cam.h) ? x.cam.h : 'mix' } } : {}), w: Array.isArray(x.w) ? x.w.map(String).slice(0, 20) : [] }))); } catch (e) { /* */ }
+try { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.length) DRAAIBOEK.splice(0, DRAAIBOEK.length, ...e.filter((x) => x && typeof x.t === 'string').map((x) => ({ id: String(x.id || ''), t: x.t.slice(0, 80), n: String(x.n || '').slice(0, 300), z: String(x.z || ''), ...(x.loc >= 0 ? { loc: x.loc | 0 } : {}), ...(typeof x.tx === 'string' && x.tx.trim() ? { tx: x.tx.trim().slice(0, 90) } : {}), ...(x.cam && x.cam.i >= 0 ? { cam: { i: x.cam.i | 0, k: x.cam.k == null ? -1 : x.cam.k | 0, w: ['end', 'sec'].includes(x.cam.w) ? x.cam.w : 'start', s: clamp(+x.cam.s || 10, 0.5, 600), b: clamp(+x.cam.b || 0, 0, 600), h: ['mix', 'cut', 'pvw'].includes(x.cam.h) ? x.cam.h : 'mix' } } : {}), w: Array.isArray(x.w) ? x.w.map(String).slice(0, 20) : [] }))); } catch (e) { /* */ }
+/* eenmalig: punt 'Aftreden Bink en Senn' krijgt de bedank-tekst in beeld (ook in een zelf aangepast draaiboek, als daar nog applaus stond) */
+try { if (!localStorage.getItem('regiebank-aftrtx')) { const std = DB_STD.find((x) => x.id === 'aftr'); DRAAIBOEK.forEach((x) => { if (x.id === 'aftr' && (x.z === 'applaus' || !x.z) && !x.tx && std) { x.z = 'tekst'; x.tx = std.tx; } }); if (localStorage.getItem('regiebank-dbeigen')) localStorage.setItem('regiebank-dbeigen', JSON.stringify(DRAAIBOEK)); localStorage.setItem('regiebank-aftrtx', '1'); } } catch (e) { /* */ }
 /* eenmalig: het punt 'Jeugraad als paparazzi' krijgt zijn eigen animatie (ook in een zelf aangepast draaiboek, als daar nog ALLEWIEL! stond) */
 try { if (!localStorage.getItem('regiebank-papa1')) { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.some((x) => x && x.id === 'jr' && x.z === 'allewiel')) { e.forEach((x) => { if (x && x.id === 'jr' && x.z === 'allewiel') x.z = 'paparazzi'; }); localStorage.setItem('regiebank-dbeigen', JSON.stringify(e)); DRAAIBOEK.forEach((x) => { if (x.id === 'jr' && x.z === 'allewiel') x.z = 'paparazzi'; }); } localStorage.setItem('regiebank-papa1', '1'); } } catch (e) { /* */ }
 const DB_ = { idx: 0, follow: true, listen: false };
@@ -5036,7 +5038,7 @@ function dbGo(i, why) {
   if (live.oefa) { live.oefa.until = Date.now() + oefDur(i); live.oefa.left = oefDur(i); }
   if (PR.follow && !live.probe) prSwitch(i);
   const it = DRAAIBOEK[i];
-  if (DB_.follow && it.z) { if (it.loc != null) { S.zaal.loc = it.loc; zActSync(); } zaalGo(it.z); }
+  if (DB_.follow && it.z) { if (it.loc != null) { S.zaal.loc = it.loc; zActSync(); } if (it.z === 'tekst' && it.tx) S.zaal.text = it.tx; zaalGo(it.z); }
   camArm(i);
   logEv(`Draaiboek: ${it.t}${why === 'gehoord' ? ' (gehoord)' : ''}`);
   if (live.recorder) actRecStart(i);
@@ -5355,6 +5357,7 @@ function renderDbEd() {
   $('#dbEdList').innerHTML = DRAAIBOEK.map((x, i) => `<div class="dbed-row ${i === DB_.idx ? 'on' : ''}" data-dbr="${i}"><b>${i + 1}</b>
     <input data-dbf="t" value="${esc(x.t)}" maxlength="80" aria-label="Titel" placeholder="Titel">
     <textarea data-dbf="n" maxlength="300" rows="1" aria-label="Uitleg" placeholder="Uitleg voor de crew">${esc(x.n || '')}</textarea>
+    <input data-dbf="tx" value="${esc(x.tx || '')}" maxlength="90" aria-label="Tekst in beeld" placeholder="Tekst in beeld" ${x.z === 'tekst' ? '' : 'hidden'}>
     <select data-dbf="z" aria-label="Animatie"><option value="">— geen animatie —</option>${SC.map(([k, n]) => `<option value="${k}" ${x.z === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
     <select data-dbf="loc" aria-label="Plaats" ${ZLOC_Z.includes(x.z) ? '' : 'disabled'}><option value="-1">${ZLOC_Z.includes(x.z) ? '— plaats —' : '(geen plaats)'}</option>${ZLOCS.map((n, k) => `<option value="${k}" ${x.loc === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
     ${dbCamHtml(i)}<span class="btns"><button data-dbe="up" title="Omhoog" ${i ? '' : 'disabled'}>↑</button><button data-dbe="down" title="Omlaag" ${i < DRAAIBOEK.length - 1 ? '' : 'disabled'}>↓</button><button data-dbe="ins" title="Nieuw punt hieronder">＋</button><button class="x" data-dbe="del" title="Weghalen">✕</button></span></div>`).join('');
@@ -5424,6 +5427,7 @@ $('#dbEd').addEventListener('change', (e) => {
   const it = DRAAIBOEK[+row.dataset.dbr]; if (!it) return;
   if (f === 't') it.t = e.target.value.trim().slice(0, 80) || 'Zonder titel';
   else if (f === 'n') it.n = e.target.value.trim().slice(0, 300);
+  else if (f === 'tx') { const v = e.target.value.trim().slice(0, 90); if (v) it.tx = v; else delete it.tx; }
   else if (f === 'z') { it.z = e.target.value; if (!ZLOC_Z.includes(it.z)) delete it.loc; }
   else if (f === 'loc') { const v = +e.target.value; if (v >= 0) it.loc = v; else delete it.loc; }
   dbEdSave(f === 'z');
