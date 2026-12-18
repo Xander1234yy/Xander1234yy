@@ -16,7 +16,7 @@
   const LOCS = [
     { n: 'Valkenburg', d: 'Valkeberg', k: 'Valkeberg', p: [0.5345, 0.524], act: 'Act 1 · Auwt Wieverbal', fc: ['Kasteil', 'Fluweelegrot', 'Grendelpaort', 'Wilhelminatore'] },
     { n: 'Venlo', p: [0.5045, 0.2675], act: 'Act 2 · Boerebroelof', fc: ['Stadhoes', 'Martinuskèrk', 'Römertore', 'Aan de Maos'] },
-    { n: 'Sittard', d: 'Zitterd', k: 'Zitterd', p: [0.5115, 0.405], act: 'Act 3 · Appelsienesjmiete', fc: ['De Mert', 'Petruskèrk', 'Basiliek', 'Kollegiehoes'] },
+    { n: 'Sittard', d: 'Zitterd', k: 'Zitterd', p: [0.5115, 0.405], act: 'Act 3 · Appelsienesjmiete', fc: ['De Mert', 'Petruskèrk', 'Basiliek', 'Fortuna-stadion'] },
     { n: 'Maastricht', d: 'Mestreech', k: 'Mestreech', p: [0.4795, 0.5445], act: 'Act 4 · Zaate hermenie', fc: ['Vriethof', 'Auw Maasbrök', 'Sint-Servaos', 'Helpaort'] },
     { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet', fc: ['Martinuskèrk', 'Kasteil Genbroek', 'Vleegveld', 'Aelsmuseum'] },
   ];
