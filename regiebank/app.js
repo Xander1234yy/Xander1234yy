@@ -904,6 +904,13 @@ async function onSig(m) {
     const busy = kind === 'tv' && live.tvs[m.from];
     if (busy && (busy.pc.connectionState === 'connected' || Date.now() - busy.t < 10000)) return;
     if (isApproved(m.from, kind)) welcome(m);
+    /* iPad met de goede code: meteen binnen, geen Toestaan meer nodig op de Mac */
+    else if (kind === 'ctl' && live.pin && live.pinOk[m.from]) {
+      approved = approved.filter((a) => a.id !== m.from);
+      approved.push({ id: m.from, kind, name: m.name || 'Afstandsbediening', at: Date.now() }); saveApproved();
+      live.ask = live.ask.filter((a) => a.from !== m.from); askNext();
+      welcome(m); renderOut(); toast(`${m.name || 'iPad'} gekoppeld met de code ✓`); logEv(`${m.name || 'iPad'}: gekoppeld met de goede code`);
+    }
     else if (!live.ask.some((a) => a.from === m.from)) { live.ask.push(m); askNext(); }
   } else if (m.type === 'offer') {
     const i = m.slot;
