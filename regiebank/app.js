@@ -1066,6 +1066,7 @@ function handleCtl(m) {
   else if (a === 'zaal' && typeof v === 'string') { zaalGo(v); }
   else if (a === 'ptap') pTap(+v < 0 ? -1 : 1);
   else if (a === 'pppick') papaPick(v === 'terug' ? 'terug' : +v);
+  else if (a === 'ppth') papaThumbSend();
   else if (a === 'zverder') zVerder();
   else if (a === 'db') { if (v === 'go') dbVolgende(); else if (v === 'next') dbGo(DB_.idx + 1); else if (v === 'prev') dbGo(DB_.idx - 1); else if (v === 'mic') dbListen(!(DB_.listen && live.sr)); else if (v === 'probe') probeer(); else if (v === 'oefa' || v === 'oefa30') oefAvond(v === 'oefa30' ? 30 : 12); else if (v === 'oefp') oefPause(); else if (v === 'probeinf') probeer(true); else if (v === 'follow') { DB_.follow = !DB_.follow; dbSave(); sendTally(true); } else if (typeof v === 'number') dbGo(v, 'force'); }
   else if (a === 'zaalset' && Array.isArray(v) && zTextKey(v[0])) { zaalText(v[0], v[1]); if (paneOn('keys')) renderKeysPane(); }
@@ -2102,7 +2103,7 @@ setInterval(zNextTick, 100);
 /* paparazzi: zelf kiezen wie er komt. v = vakje (0..13), -1 = DE JEUGRAAD (slot), 'terug' = laatste ongedaan */
 function papaFinAt() { const p = S.zaal.pps; const l = Array.isArray(p) && p.length ? p[p.length - 1] : null; return l && l[1] === -1 ? l[0] : 0; }
 function papaWho() { const A = window.ZaalAnim?.papaAll ? ZaalAnim.papaAll(S.zaal) : []; return A.map((o) => [o.slot, String(papaArr()[o.slot]?.cap || '').trim() || `Jongen ${o.slot + 1}`]); }
-function papaTally() { const z = S.zaal, p = Array.isArray(z.pps) ? z.pps : []; return { ppman: !!z.ppman, ppl: papaWho(), ppd: p.map((q) => q[1]) }; }
+function papaTally() { const z = S.zaal, p = Array.isArray(z.pps) ? z.pps : []; let v = ''; try { v = papaThumbV(); } catch (e) { /* */ } return { ppman: !!z.ppman, ppl: papaWho(), ppd: p.map((q) => q[1]), ppth: v }; }
 function papaPick(v) {
   const z = S.zaal; if (!Array.isArray(z.pps)) z.pps = [];
   if (v === 'terug') { if (papaFinAt()) { toast('DE JEUGRAAD staat al in beeld: start de animatie opnieuw om over te doen'); return; } if (!z.pps.length) return; z.pps.pop(); }
@@ -4347,6 +4348,7 @@ function kbRun(id) {
   else if (a === 'zkaart') { zaalGo('kaart'); save(); sendTally(true); }
   else if (a === 'ptap') pTap(+v < 0 ? -1 : 1);
   else if (a === 'pppick') papaPick(v === 'terug' ? 'terug' : +v);
+  else if (a === 'ppth') papaThumbSend();
   else if (a === 'pauze') pauzeSet(!live.pauze);
   else if (a === 'pr') prCtl(String(v));
   else if (a === 'still') still();
@@ -4706,6 +4708,25 @@ if (window.ZaalAnim) ZaalAnim.feed = () => { const i = (S.zaal.callIn | 0) - 1; 
 const papaPics = Array.from({ length: PAPA_N }, () => ({ id: '', img: null, url: '' }));
 function papaLoad() { const P = Array.isArray(S.zaal.papa) ? S.zaal.papa : []; papaPics.forEach((pc, i) => picLoad(pc, P[i]?.img || '')); }
 setInterval(papaLoad, 1000);
+/* fotootjes van de jongens voor de iPad: alleen rechtstreeks (zelfde toestel, wifi-direct of vaste koppeling), nooit via internet */
+const papaTh = Array.from({ length: PAPA_N }, () => ({ id: '', d: '' }));
+function papaThumbV() { return papaPics.map((pc, i) => (pc.img && papaTh[i].id === pc.id && papaTh[i].d ? pc.id : '')).join(',').replace(/^,+$/, ''); }
+function papaThumbMake() {
+  papaPics.forEach((pc, i) => {
+    const T = papaTh[i]; if (!pc.img) { T.id = ''; T.d = ''; return; } if (T.id === pc.id && T.d) return;
+    try {
+      const c = document.createElement('canvas'), n = 120; c.width = n; c.height = n; const x = c.getContext('2d'), im = pc.img, w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, s = Math.min(w, h);
+      x.drawImage(im, (w - s) / 2, Math.max(0, (h - s) * 0.3), s, s, 0, 0, n, n); T.d = c.toDataURL('image/jpeg', 0.72); T.id = pc.id;
+    } catch (e) { T.id = ''; T.d = ''; }
+  });
+}
+setInterval(() => { const v = papaThumbV(); papaThumbMake(); if (papaThumbV() !== v) sendTally(); }, 1000);
+let papaThLast = 0;
+function papaThumbSend() {
+  if (Date.now() - papaThLast < 1500) return; papaThLast = Date.now();
+  const m = { type: 'ppthumb', v: papaThumbV(), th: papaTh.map((T, i) => (papaPics[i].img && T.id === papaPics[i].id ? T.d : '')) };
+  try { live.bc?.postMessage(m); } catch (e) { /* */ } for (const o of live.offl) if (o.kind === 'ctl' && o.dc && o.dc.readyState === 'open') { try { o.dc.send(JSON.stringify(m)); } catch (e) { /* */ } } lnBroadcast(JSON.stringify(m));
+}
 if (window.ZaalAnim) ZaalAnim.papaImg = (i, id) => (papaPics[i] && papaPics[i].id === id ? papaPics[i].img : null);
 /* voorbeeld in de paparazzi-kaart: speelt de animatie steeds opnieuw af */
 (function ppPrevLoop() {

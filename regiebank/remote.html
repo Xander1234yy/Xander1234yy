@@ -80,7 +80,7 @@ button.big[data-a="cut"],button.big[data-a="auto"]{background:linear-gradient(18
 .cols{display:block}
 .grid.bus{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
 #ptB.pt{background:#ff9800;color:#000;font-weight:700}.tbarv.pt{box-shadow:inset 0 0 0 2px #ff9800}
-.grid.c5{grid-template-columns:repeat(5,1fr)}#zppG button.done{opacity:.4}#zppG button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.grid.c3{grid-template-columns:repeat(3,1fr)}
+.grid.c5{grid-template-columns:repeat(5,1fr)}#zppG button.done{opacity:.4}#zppG button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#zppG button.pic{height:auto!important;min-height:52px;display:flex;justify-content:center;flex-direction:column;align-items:center;gap:4px;padding:6px 4px}#zppG button.pic img{width:72%;max-width:120px;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}#zppG button.pic span{max-width:100%;overflow:hidden;text-overflow:ellipsis}#zppG button.done img{filter:grayscale(1)}.grid.c3{grid-template-columns:repeat(3,1fr)}
 .tb{display:flex;align-items:center;gap:10px;margin-top:8px}
 .tb span{font:600 11px -apple-system,system-ui;letter-spacing:.12em;color:#777;width:52px}
 .tb input{flex:1;height:44px;accent-color:#f4f4ee}
@@ -408,9 +408,9 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
 
   function send(a, v, extra) {
     if (!allowed || !sig) return;
-    const sendId = ['tbar', 'thans', 'thice', 'lnans', 'lnice', 'stpong'].includes(a) ? undefined : ackSeq + 1;
+    const sendId = ['tbar', 'thans', 'thice', 'lnans', 'lnice', 'stpong', 'ppth'].includes(a) ? undefined : ackSeq + 1;
     out({ type: 'ctl', from: cid, a, v, ...extra, ...(sendId ? { id: sendId } : {}) });
-    if (!['tbar', 'thans', 'thice', 'lnans', 'lnice', 'stpong'].includes(a)) {
+    if (!['tbar', 'thans', 'thice', 'lnans', 'lnice', 'stpong', 'ppth'].includes(a)) {
       haptic(10);
       const id = ++ackSeq, b = lastBtn; lastBtn = null; msgId = id;
       ackPend.set(id, b);
@@ -721,7 +721,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     document.body.classList.toggle('paired', $('#wait').hidden);
     { const pb = $('#pbTap'), on = z.scene === 'prins' && !!z.pman && (z.ptap || 0) < 11; pb.hidden = !on; pb.textContent = `★ PUNT ${(z.ptap || 0) + 1}`; $('#phoneBar').classList.toggle('p3', on); }
     { const on = z.scene === 'paparazzi' && !!z.ppman, L = Array.isArray(z.ppl) ? z.ppl : [], D = Array.isArray(z.ppd) ? z.ppd : [], fin = D[D.length - 1] === -1; $('#zpp').hidden = !on;
-      if (on) { const html = L.map(([k, n]) => `<button data-pppick="${k}" class="${D.includes(k) ? 'done' : ''}" ${D.includes(k) || fin ? 'disabled' : ''}>${D.includes(k) ? '✓ ' : '📸 '}${esc(n)}</button>`).join('') + `<button class="big" data-pppick="-1" style="color:#f2b632;grid-column:span 2" ${fin ? 'disabled' : ''}>★ DE JEUGRAAD</button><button class="big" data-pppick="terug" ${D.length && !fin ? '' : 'disabled'}>↶</button>`;
+      if (on) { ppThNeed(z.ppth || ''); const html = L.map(([k, n]) => { const im = PPTH.v === (z.ppth || '') && PPTH.th[k]; return `<button data-pppick="${k}" class="${D.includes(k) ? 'done' : ''}${im ? ' pic' : ''}" ${D.includes(k) || fin ? 'disabled' : ''}>${im ? `<img src="${im}" alt="">` : ''}<span>${D.includes(k) ? '✓ ' : im ? '' : '📸 '}${esc(n)}</span></button>`; }).join('') + `<button class="big" data-pppick="-1" style="color:#f2b632;grid-column:span 2" ${fin ? 'disabled' : ''}>★ DE JEUGRAAD</button><button class="big" data-pppick="terug" ${D.length && !fin ? '' : 'disabled'}>↶</button>`;
         if ($('#zppG').dataset.h !== html) { $('#zppG').innerHTML = html; $('#zppG').dataset.h = html; } $('#zppH').textContent = fin ? 'PAPARAZZI: DE JEUGRAAD staat in beeld' : `PAPARAZZI: tik wie er komt · ${D.filter((k) => k >= 0).length}/${L.length}`; } }
     $('#zpts').hidden = z.scene !== 'prins'; $('#zpmA').classList.toggle('on', !z.pman); $('#zpmM').classList.toggle('on', !!z.pman);
     { const n = z.ptap || 0; $('#zptap').hidden = !z.pman; $('#zTap').textContent = n >= 11 ? '★ ALLE 11 PUNTEN' : `★ PUNT ${n + 1}  ·  ${n}/11`; $('#zTap').disabled = n >= 11; $('#zTapB').disabled = !n || n >= 11; }
@@ -761,7 +761,11 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     $('#presBox').hidden = !(T.pres && T.pres.n);
     $('#score').textContent = T.pres && T.pres.n ? `${T.pres.name || 'Presentatie'} · dia ${T.pres.idx + 1} van ${T.pres.n}` : 'Geen presentatie geladen (laad hem op de regie bij Graphics)';
   }
+  /* fotootjes van de jongens: komen alleen rechtstreeks van de regie (niet via internet) */
+  const PPTH = { v: '', th: [], askT: 0 };
+  function ppThNeed(v) { if (!v || v === PPTH.v || Date.now() - PPTH.askT < 4000) return; PPTH.askT = Date.now(); send('ppth'); }
   function onMsg(m) {
+    if (m.type === 'ppthumb') { if (Array.isArray(m.th)) { PPTH.v = m.v || ''; PPTH.th = m.th.map((d) => (typeof d === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d) ? d : '')); if (T && allowed) render(); } return; }
     if (m.type === 'go' && m.to === cid) { allowed = true; if (window.RBPin) RBPin.close(); lastT = Date.now(); try { localStorage.setItem('regiebank-ok', room); } catch (e) {} ping(); $('#wait').hidden = true; st(LOCAL ? (navigator.maxTouchPoints > 0 ? 'Let op: verbonden met de regie op DEZE iPad, niet met de Mac. Scan de QR-code op de Mac.' : 'Zelfde computer · verbonden (via kabel, geen internet nodig)') : `Regie ${room} · verbonden`); }
     else if (m.type === 'pinbad' && m.to === cid && !LOCAL) {
       allowed = false; pinStale = true; padLocked = false; if (m.n) { pinN = m.n; try { sessionStorage.setItem(PINK + 'n', String(m.n)); } catch (e) {} }
