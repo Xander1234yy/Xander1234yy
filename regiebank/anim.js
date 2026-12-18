@@ -2542,7 +2542,7 @@
     x.shadowColor = 'rgba(0,0,0,.38)'; x.shadowBlur = 22 * s; x.shadowOffsetY = 10 * s; x.fillStyle = '#fbfaf5'; x.fillRect(-pw / 2, -ph / 2, pw, ph); x.shadowColor = 'transparent';
     const ix = -pw / 2 + ip, iy = -ph / 2 + ip;
     x.save(); x.beginPath(); x.rect(ix, iy, iw, ih); x.clip();
-    if (im && (im.naturalWidth || im.width)) { const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height, r = Math.max(iw / nw, ih / nh), dw = nw * r, dh = nh * r; x.drawImage(im, ix + (iw - dw) / 2, iy + (ih - dh) * 0.4, dw, dh); }
+    if (im && (im.naturalWidth || im.width)) { const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height, r = Math.max(iw / nw, ih / nh), dw = nw * r, dh = nh * r; x.drawImage(im, ix + (iw - dw) / 2, iy + (ih - dh) * (nh > nw * 1.05 ? 0.12 : 0.4), dw, dh); /* staande foto (toren): bovenkant houden */ }
     else { const g = x.createLinearGradient(0, iy, 0, iy + ih); g.addColorStop(0, '#9fb4cc'); g.addColorStop(1, '#d9cfb8'); x.fillStyle = g; x.fillRect(ix, iy, iw, ih); }
     { const g = x.createLinearGradient(ix, iy, ix + iw, iy + ih); g.addColorStop(0, 'rgba(255,255,255,.22)'); g.addColorStop(0.45, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(ix, iy, iw, ih); }
     x.restore(); x.strokeStyle = 'rgba(0,0,0,.12)'; x.lineWidth = 1.5 * s; x.strokeRect(ix, iy, iw, ih);
