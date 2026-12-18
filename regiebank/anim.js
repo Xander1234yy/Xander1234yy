@@ -2501,6 +2501,7 @@
     if (zoom > 0.5) { const cols = [th.c, th.a, GOLD, R, '#fff']; for (let i = 0; i < 40; i++) { const fy = ((sec * (60 + rnd(i) * 70) * S + rnd(i + 9) * ch) % (ch + 40 * S)) - 20 * S, fx = rnd(i + 3) * cw + Math.sin(sec * 1.5 + i) * 30 * S;
       x.save(); x.globalAlpha *= 0.8 * clamp((zoom - 0.5) * 2, 0, 1); x.translate(fx, fy); x.rotate(sec * 2 + i); x.fillStyle = cols[i % cols.length]; x.fillRect(-8 * S, -4 * S, 16 * S, 8 * S); x.restore(); } }
   }
+  const KAART_D = 2.6;
   SC.kaart = (x, w, h, t, st, u) => {
     const li = clamp(st.loc | 0, 0, LOCS.length - 1), th = THEME[li], s = h / 1080, sec = t / 1000;
     /* podium: donker met lichtbundels in de kleur van de plaats */
@@ -2510,24 +2511,40 @@
       x.save(); x.translate(bx, -20 * s); x.rotate(an); const g = x.createLinearGradient(0, 0, 0, len); g.addColorStop(0, i % 2 ? 'rgba(255,255,255,.28)' : th.a); g.addColorStop(1, 'rgba(255,255,255,0)');
       x.globalAlpha = 0.35; x.fillStyle = g; x.beginPath(); x.moveTo(-14 * s, 0); x.lineTo(14 * s, 0); x.lineTo(140 * s, len); x.lineTo(-140 * s, len); x.closePath(); x.fill(); x.restore(); }
     bokeh(x, w, h, sec, 'rgba(255,255,255,.5)', 16, s, 7);
-    /* de kaart: vliegt binnen, hangt even, dan zoomen we erin tot hij het hele beeld vult */
+    /* de kaart: vliegt binnen, hangt even (de postduif doet zijn ding), dan zoomen we erin tot hij het hele beeld vult */
+    const u0 = u; u = u <= 2.6 ? u : Math.max(2.6, u - KAART_D);
     const fly = eOut(seg(u, 0, 1.1)), zoom = eInOut(seg(u, 2.7, 3.6)), cw = w * 0.6, ch = h * 0.6;
     const sc = lerp(lerp(0.35, 1, fly), w / cw, zoom), rot = lerp(lerp(-0.6, -0.045, fly) + Math.sin(sec * 1.3) * 0.012, 0, zoom);
-    const cx = lerp(lerp(-w * 0.25, w / 2, fly), w / 2, zoom), cy = lerp(h / 2 + (1 - fly) * h * 0.25 + Math.sin(sec * 1.1) * 6 * s, h / 2, zoom);
+    const cx = lerp(lerp(-w * 0.25, w / 2, fly), w / 2, zoom), cy = lerp(h / 2 + (1 - fly) * h * 0.25 + fly * h * 0.08 + Math.sin(sec * 1.1) * 6 * s, h / 2, zoom);
     x.save(); x.translate(cx, cy); x.rotate(rot); x.scale(sc, sc); x.translate(-cw / 2, -ch / 2);
     const bd = cw * 0.028 * (1 - zoom);
     if (zoom < 1) { x.save(); x.shadowColor = `rgba(0,0,0,${0.5 * (1 - zoom)})`; x.shadowBlur = 50 * s; x.shadowOffsetY = 20 * s; x.fillStyle = CR; x.fillRect(-bd, -bd, cw + bd * 2, ch + bd * 2); x.restore(); }
     x.beginPath(); x.rect(0, 0, cw, ch); x.clip();
     kaartInhoud(x, cw, ch, t, u, li, zoom);
+    /* stempel AANGETEKEND: de duif pikt hem op de kaart */
+    { const k = seg(u0, 3.72, 3.86); if (k > 0 && zoom < 1) { const S2 = ch / 1080, sz = lerp(1.7, 1, eOut(k)); x.save(); x.globalAlpha *= clamp(k * 3, 0, 1) * (1 - zoom) * 0.9; x.translate(cw * 0.76, ch * 0.6); x.rotate(-0.22); x.scale(sz, sz);
+      x.strokeStyle = '#c62828'; x.fillStyle = '#c62828'; x.lineWidth = 9 * S2; x.strokeRect(-250 * S2, -62 * S2, 500 * S2, 124 * S2); x.lineWidth = 3 * S2; x.strokeRect(-236 * S2, -48 * S2, 472 * S2, 96 * S2);
+      x.font = `900 ${70 * S2}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(TX('AANGETEKEND'), 0, 2 * S2, 450 * S2); x.restore(); } }
     x.restore();
-    /* de postduif brengt de kaart: houdt hem vast aan de bovenrand, laat los en vliegt er vandoor (met een verloren veertje) */
-    if (u < 3.2) {
-      const hold = (q) => { const lx = 0, ly = -ch / 2 * sc, c = Math.cos(rot), sn = Math.sin(rot); return [cx + lx * c - ly * sn, cy + lx * sn + ly * c]; };
-      const z = h / 1080 * 1.25 * lerp(0.6, 1, fly), fl = Math.sin(sec * 22);
-      if (u < 1.15) { const [hx, hy] = hold(); duif(x, hx - 30 * z, hy - 70 * z, z, { f: fl, feet: true, op: 1, look: 0.8, lookY: 0.4 }); }
-      else { const k = seg(u, 1.15, 3.0), [hx, hy] = hold(), ex = lerp(hx - 30 * z, w + 200 * s, eOut(k) * 0.6 + k * 0.4), ey = hy - 70 * z - Math.sin(k * Math.PI * 0.9) * h * 0.25 - k * h * 0.45;
+    /* de postduif: brengt de kaart, landt op de bovenrand, wandelt, roekoet, pikt de stempel erop, tikt zijn petje aan en vliegt weg */
+    if (u0 < 5.8) {
+      const hold = (lx) => { const ly = -ch / 2 * sc, c = Math.cos(rot), sn = Math.sin(rot); return [cx + lx * sc * c - ly * sn, cy + lx * sc * sn + ly * c]; };
+      const z = h / 1080 * 1.25 * lerp(0.6, 1, fly), fl = Math.sin(sec * 22), L0 = -cw * 0.3, L1 = cw * 0.2;
+      const perch = (lx) => { const [px, py] = hold(lx); return [px, py - 68 * z]; };
+      if (u0 < 1.15) { const [hx, hy] = hold(0); duif(x, hx - 30 * z, hy - 70 * z, z, { f: fl, feet: true, op: 1, look: 0.8, lookY: 0.4 }); }
+      else if (u0 < 1.7) { const k = eInOut(seg(u0, 1.15, 1.7)), [ax, ay] = hold(0), [bx, by] = perch(L0); duif(x, lerp(ax - 30 * z, bx, k), lerp(ay - 70 * z, by, k) - Math.sin(k * Math.PI) * 90 * s, z, { f: Math.sin(sec * 26) * (1 - k), look: 0.6, sq: k > 0.9 ? (1 - k) * 8 : 0 }); }
+      else if (u0 < 2.6) { const k = seg(u0, 1.7, 2.6), [px, py] = perch(lerp(L0, L1, eInOut(k))); duif(x, px, py - Math.abs(Math.sin(k * 14)) * 6 * s, z, { step: k * 28, look: Math.sin(k * 6) * 0.9, pk: Math.max(0, Math.sin(k * 14)) * 0.15 }); }
+      else if (u0 < 4.4) {
+        const [px, py] = perch(L1), coo = u0 < 3.3, peck = u0 >= 3.3 && u0 < 3.8 ? Math.max(0, Math.sin(seg(u0, 3.3, 3.8) * Math.PI * 3)) : 0, tip = u0 >= 3.9 ? Math.sin(seg(u0, 3.9, 4.35) * Math.PI) : 0;
+        duif(x, px, py + peck * 6 * s, z, { look: coo ? 0 : tip ? 0.2 : 0.9, lookY: peck ? 0.8 : 0, op: coo ? Math.abs(Math.sin(u0 * 9)) * 2 : 0, pk: peck * 0.75 + (coo ? Math.sin(u0 * 9) * 0.06 : 0), capT: -tip * 0.6, f: tip * 0.5, sq: coo ? Math.abs(Math.sin(u0 * 9)) * 0.5 : 0 });
+        /* tekstwolkje */
+        const bub = (txt, a, b) => { const k = Math.min(eBack(seg(u0, a, a + 0.25)), 1 - seg(u0, b - 0.15, b)); if (k <= 0) return; x.save(); x.globalAlpha *= clamp(k, 0, 1); x.translate(px + 110 * z, py - 20 * z); x.scale(k, k);
+          x.font = `900 ${48 * s}px "IBM Plex Sans Condensed", sans-serif`; const tw = x.measureText(txt).width + 50 * s, bh = 84 * s; x.fillStyle = '#fffdf7'; x.strokeStyle = '#33304a'; x.lineWidth = 4 * s; rrect(x, -10 * s, -bh, tw, bh, bh / 2); x.fill(); x.stroke();
+          x.beginPath(); x.moveTo(0, -bh * 0.62); x.lineTo(-36 * s, -bh * 0.75); x.lineTo(2 * s, -bh * 0.36); x.closePath(); x.fill(); x.fillStyle = '#33304a'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(txt, 15 * s, -bh / 2 + 2 * s); x.restore(); };
+        bub(TX('ROEKOE!'), 2.65, 3.3); bub(TX('Aangetekend!'), 3.9, 4.4);
+      } else { const k = seg(u0, 4.4, 5.7), [hx, hy] = perch(L1), ex = lerp(hx, w + 220 * s, eOut(k) * 0.6 + k * 0.4), ey = hy - Math.sin(k * Math.PI * 0.9) * h * 0.25 - k * h * 0.45;
         duif(x, ex, ey, z, { f: Math.sin(sec * 30), op: k < 0.3 ? 1 : 0, look: 1, capT: -Math.sin(k * 9) * 0.25 }); }
-      const fk = seg(u, 1.2, 3.2); if (fk > 0 && fk < 1) { const [hx, hy] = hold(); x.save(); x.globalAlpha *= 1 - seg(fk, 0.8, 1); veer(x, hx + 40 * s + Math.sin(fk * 9) * 50 * s, hy - 60 * s + fk * h * 0.35, s * 1.3, Math.sin(fk * 7) * 0.8); x.restore(); }
+      const fk = seg(u0, 4.45, 6.3); if (fk > 0 && fk < 1) { const [hx, hy] = perch(L1); x.save(); x.globalAlpha *= 1 - seg(fk, 0.8, 1); veer(x, hx + 40 * s + Math.sin(fk * 9) * 50 * s, hy + fk * h * 0.4, s * 1.3, Math.sin(fk * 7) * 0.8); x.restore(); }
     }
   };
   SC.ident = (x, w, h, t, st, u) => {
