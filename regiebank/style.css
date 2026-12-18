@@ -655,4 +655,3 @@ body.pauze::after{content:"⏸ PAUZESTAND · logo op alles · alle knoppen op sl
 .ppgrid .sbtn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 8px;font-size:14px}
 .ppgrid .sbtn.done{opacity:.45}.ppgrid .ppfin{grid-column:1/-1}
 .ppfoto{margin:6px 0}.ppfoto>summary{cursor:pointer;padding:6px 0;font-weight:700}
-.kijkqr svg{width:160px;height:160px;background:#fff;padding:8px;border-radius:8px}

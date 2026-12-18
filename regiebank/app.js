@@ -50,7 +50,7 @@ const S = {
   replay: { on: false, src: 'pgm', speed: 0.5, len: 8, auto: true },
   fps: 30, lite: false, macCam: false,
   autodir: { on: false, cams: [0, 1], wide: '', hold: 4, sens: -45, style: 'cut', mode: 'praat' },
-  stream: { url: '', token: '', play: '' },
+  stream: { url: '', token: '' },
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
@@ -1120,7 +1120,6 @@ setInterval(() => sendTally(true), 3000);
 setInterval(() => { if (S.count.running || S.inputs.some((x, i) => (x.type === 'video' || x.type === 'playlist') && live.src[i]?.el && !live.src[i].el.paused)) sendTally(); }, 1000);
 const baseUrl = () => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}`;
 const camLink = (i) => `${baseUrl()}camera.html#${room}-${i + 1}`;
-const kijkLink = () => `${baseUrl()}kijk.html#${encodeURIComponent(String(S.stream.play || '').trim())}`;
 const ctlLink = () => `${baseUrl()}remote.html#${room}`;
 function qrSvg(text, lvl) {
   if (!window.qrcode) return '';
@@ -2917,7 +2916,7 @@ async function startStream() {
   try {
     const vt = pc.getTransceivers().find((t) => t.sender.track?.kind === 'video');
     const caps = RTCRtpSender.getCapabilities?.('video');
-    if (vt && caps && vt.setCodecPreferences) { const h = caps.codecs.filter((c) => /h264/i.test(c.mimeType)), cb = (c) => (/profile-level-id=42e01f/i.test(c.sdpFmtpLine || '') ? 0 : /profile-level-id=42/i.test(c.sdpFmtpLine || '') ? 1 : 2); vt.setCodecPreferences([...h.sort((a, b) => cb(a) - cb(b)), ...caps.codecs.filter((c) => !/h264/i.test(c.mimeType))]); }
+    if (vt && caps && vt.setCodecPreferences) vt.setCodecPreferences([...caps.codecs.filter((c) => /h264/i.test(c.mimeType)), ...caps.codecs.filter((c) => !/h264/i.test(c.mimeType))]);
     const p = vt.sender.getParameters(); p.encodings = p.encodings?.length ? p.encodings : [{}]; p.encodings[0].maxBitrate = H >= 2160 ? 20e6 : H >= 1080 ? 6e6 : 4.5e6; if (H > 2160) p.encodings[0].scaleResolutionDownBy = H / 2160; await vt.sender.setParameters(p).catch(() => {});
   } catch (e) { /* standaard codec */ }
   live.whip = { pc, location: null };
@@ -4157,9 +4156,7 @@ function renderOut() {
     <div class="row"><label>WHIP-adres</label><input type="text" data-st="url" value="${esc(S.stream.url)}" placeholder="https://…" autocomplete="off" spellcheck="false"></div>
     <div class="row"><label>Token</label><input type="text" data-st="token" value="${esc(S.stream.token)}" placeholder="optioneel" autocomplete="off" spellcheck="false" class="secret"></div>
     <div class="row"><button class="sbtn red ${live.whip ? 'on' : ''}" data-o="stream">${live.whip ? 'Stop stream' : 'Start stream'}</button><span class="note" id="streamState">${esc(streamState)}</span></div>
-    <div class="row"><label>Kijk-adres</label><input type="text" data-st="play" value="${esc(S.stream.play || '')}" placeholder="https://…/webRTC/play" autocomplete="off" spellcheck="false"></div>
-    ${/^https:\/\/\S+\/webRTC\/play$/.test(String(S.stream.play || '').trim()) ? `<div class="row"><button class="sbtn" data-o="kijkcopy">📋 Kijklink kopiëren</button><button class="sbtn" data-o="kijkshare">📤 Delen</button><button class="sbtn" data-o="kijkopen">👁 Kijkpagina openen</button></div><div class="row kijkqr">${qrSvg(kijkLink(), 'M') || ''}</div>` : String(S.stream.play || '').trim() ? '<p class="note" style="color:#f2b632">Dit lijkt geen kijk-adres: het moet eindigen op <b>/webRTC/play</b> (Cloudflare › Live input › tabblad Playback).</p>' : ''}
-    <p class="note"><b>Met Cloudflare Stream:</b> maak een <i>Live input</i>. Tabblad <b>Broadcast</b>: kopieer de WebRTC-URL (eindigt op /webRTC/publish) naar <b>WHIP-adres</b>, Token leeg laten. Die URL is geheim: deel hem met niemand. Tabblad <b>Playback</b>: kopieer de WebRTC-URL (eindigt op /webRTC/play) naar <b>Kijk-adres</b>. Stuur daarna de <b>kijklink</b> naar familie: die opent een kijkpagina van de Jeugzitting. Cloudflare neemt niets op (je opname op de Mac wel) en stuurt WebRTC niet door naar YouTube.</p>
+    <p class="note">Werkt met diensten die WHIP ondersteunen, zoals Cloudflare Stream. Die kan het weer doorsturen naar YouTube of Twitch.</p>
   </div>
   <div class="card"><h3>Show bewaren / openen</h3>
     <div class="row"><button class="sbtn on" data-o="showexp">Show exporteren</button><span class="sbtn file">Show openen<input type="file" accept=".regiebank" data-f="showimp"></span></div>
@@ -4195,7 +4192,7 @@ function renderOut() {
     <div class="row"><button class="sbtn" data-o="reset">Instellingen herstellen</button></div>
   </div>`;
 }
-$('#outForm').addEventListener('change', (e) => { if (e.target.dataset.st === 'play') { S.stream.play = e.target.value.trim(); save(); renderOut(); return; } if (e.target.dataset.f === 'showimp' && e.target.files[0]) { importShow(e.target.files[0]); e.target.value = ''; } if (e.target.dataset.f === 'fbkimp' && e.target.files[0]) { fbkOpen(e.target.files[0]); e.target.value = ''; } });
+$('#outForm').addEventListener('change', (e) => { if (e.target.dataset.f === 'showimp' && e.target.files[0]) { importShow(e.target.files[0]); e.target.value = ''; } if (e.target.dataset.f === 'fbkimp' && e.target.files[0]) { fbkOpen(e.target.files[0]); e.target.value = ''; } });
 $('#outForm').addEventListener('input', (e) => {
   const k = e.target.dataset.st, t = e.target.dataset.turn;
   if (k) { S.stream[k] = e.target.value; save(); }
@@ -4233,9 +4230,6 @@ $('#outForm').addEventListener('click', async (e) => {
   if (o === 'actdl') { (async () => { for (const r of actRecs()) { await downloadRec(r); await new Promise((ok) => setTimeout(ok, 700)); } })(); }
   if (o === 'gpu') { S.gpu = !S.gpu; initGL(); save(); renderOut(); }
   if (o === 'stream') { if (live.whip) stopStream(); else startStream(); }
-  if (o === 'kijkcopy') { try { await navigator.clipboard.writeText(kijkLink()); toast('Kijklink gekopieerd: plak hem in WhatsApp of een mail'); } catch (err) { prompt('Kopieer de kijklink:', kijkLink()); } return; }
-  if (o === 'kijkshare') { if (navigator.share) navigator.share({ title: 'Jeugzitting Baek live', text: 'Kijk live mee met de Jeugzitting Baek!', url: kijkLink() }).catch(() => {}); else { try { await navigator.clipboard.writeText(kijkLink()); toast('Delen kan hier niet: kijklink gekopieerd'); } catch (err) { prompt('Kopieer de kijklink:', kijkLink()); } } return; }
-  if (o === 'kijkopen') { window.open(kijkLink(), '_blank', 'noopener'); return; }
   if (o === 'fs') openFs();
   if (o === 'win') openWin();
   if (o === 'winmv') openWin('mv');
