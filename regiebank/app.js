@@ -54,7 +54,7 @@ const S = {
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
-const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'myA', 'myc', 'papa', 'ppman', 'pps', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide', 'zhand', 'rek', 'rekp', 'rekd', 'akk', 'akkok', 'akh', 'akl', 'akl0'];
+const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'myA', 'myc', 'papa', 'ppman', 'pps', 'kfoto', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide', 'zhand', 'rek', 'rekp', 'rekd', 'akk', 'akkok', 'akh', 'akl', 'akl0'];
 const zLen = (k) => (k === 'credits' ? 3000 : k === 'ztr' || k === 'znext' ? 800 : k === 'zhide' ? 400 : k === 'wmsg' ? 300 : 120);
 const live = { tvs: {}, zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
 let room = '';
@@ -996,7 +996,7 @@ function remoteSet(k, v) {
   else if (k === 'master') S.audio.master = Math.round(num(-60, 10));
   else if (k === 'backup') { makeBackup(true); toast('Back-up gemaakt (via iPad)'); }
   else if (typeof k === 'string' && k.startsWith('z.') && zTextKey(k.slice(2))) { zaalText(k.slice(2), v); if (paneOn('keys')) renderKeysPane(); return; }
-  else if (typeof k === 'string' && k.startsWith('z.') && ZAAL_KEYS.includes(k.slice(2)) && k !== 'z.scene' && k !== 'z.zhide' && k !== 'z.myA' && k !== 'z.papa' && k !== 'z.pps' && k !== 'z.ppman') { const zk = k.slice(2); S.zaal[zk] = zk === 'loc' ? clamp(+v | 0, 0, 4) : zk === 'callIn' ? clamp(+v | 0, 0, N) : String(v ?? '').slice(0, zLen(zk)); if (zk === 'loc') zActSync(); else if (zk === 'act') zActStore(); }
+  else if (typeof k === 'string' && k.startsWith('z.') && ZAAL_KEYS.includes(k.slice(2)) && k !== 'z.scene' && k !== 'z.zhide' && k !== 'z.myA' && k !== 'z.papa' && k !== 'z.kfoto' && k !== 'z.pps' && k !== 'z.ppman') { const zk = k.slice(2); S.zaal[zk] = zk === 'loc' ? clamp(+v | 0, 0, 4) : zk === 'callIn' ? clamp(+v | 0, 0, N) : String(v ?? '').slice(0, zLen(zk)); if (zk === 'loc') zActSync(); else if (zk === 'act') zActStore(); }
   else if (k === 'res' && RES[v]) { if (live.recorder || live.whip) toast('Stop eerst opname/stream'); else setRes(v); }
   else if (k === 'fps' && [25, 30, 60].includes(+v)) { if (!(live.recorder || live.whip)) { S.fps = +v; perfWarned = false; } }
   else if (k === 'lite') { S.lite = !!v; perfWarned = true; }
@@ -1070,7 +1070,7 @@ function handleCtl(m) {
   else if (a === 'zverder') zVerder();
   else if (a === 'db') { if (v === 'go') dbVolgende(); else if (v === 'next') dbGo(DB_.idx + 1); else if (v === 'prev') dbGo(DB_.idx - 1); else if (v === 'mic') dbListen(!(DB_.listen && live.sr)); else if (v === 'probe') probeer(); else if (v === 'oefa' || v === 'oefa30') oefAvond(v === 'oefa30' ? 30 : 12); else if (v === 'oefp') oefPause(); else if (v === 'probeinf') probeer(true); else if (v === 'follow') { DB_.follow = !DB_.follow; dbSave(); sendTally(true); } else if (typeof v === 'number') dbGo(v, 'force'); }
   else if (a === 'zaalset' && Array.isArray(v) && zTextKey(v[0])) { zaalText(v[0], v[1]); if (paneOn('keys')) renderKeysPane(); }
-  else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene' && v[0] !== 'zhide' && v[0] !== 'myA' && v[0] !== 'papa' && v[0] !== 'pps') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : v[0] === 'callIn' ? clamp(+v[1] | 0, 0, N) : String(v[1] ?? '').slice(0, zLen(v[0])); if (v[0] === 'loc') zActSync(); else if (v[0] === 'act') zActStore(); if (paneOn('keys')) renderKeysPane(); save(); }
+  else if (a === 'zaalset' && Array.isArray(v) && ZAAL_KEYS.includes(v[0]) && v[0] !== 'scene' && v[0] !== 'zhide' && v[0] !== 'myA' && v[0] !== 'papa' && v[0] !== 'kfoto' && v[0] !== 'pps') { S.zaal[v[0]] = v[0] === 'loc' ? clamp(+v[1] | 0, 0, 4) : v[0] === 'callIn' ? clamp(+v[1] | 0, 0, N) : String(v[1] ?? '').slice(0, zLen(v[0])); if (v[0] === 'loc') zActSync(); else if (v[0] === 'act') zActStore(); if (paneOn('keys')) renderKeysPane(); save(); }
   else if (a === 'vid' && Array.isArray(v) && S.inputs[v[0]]) {
     const i = v[0], el = live.src[i]?.el;
     if (v[1] === 'play') el?.play?.().catch(() => {}); else if (v[1] === 'pause') el?.pause?.(); else if (v[1] === 'rewind' && el) el.currentTime = 0;
@@ -1111,7 +1111,7 @@ function sendTally(force) {
       accent: S.dsk1.accent, tbg: S.ticker.bg, opacity: S.dsk2.opacity, master: S.audio.master, saved: saveOk,
       perf: `${fpsReal}/${S.fps} FPS · ${Math.round(((live.perfMs || 0) / (1000 / S.fps)) * 100)}%`,
       perfLvl: fpsReal < S.fps * 0.55 ? 'bad' : fpsReal < S.fps * 0.8 ? 'warn' : 'ok',
-      ...Object.fromEntries(ZAAL_KEYS.filter((k) => k !== 'scene').map((k) => [`z.${k}`, S.zaal[k]])),
+      ...Object.fromEntries(ZAAL_KEYS.filter((k) => k !== 'scene' && k !== 'kfoto').map((k) => [`z.${k}`, S.zaal[k]])),
     },
   };
   const k = JSON.stringify(msg);
@@ -2058,6 +2058,8 @@ function zaalGo(scene) {
 }
 /* ---- daarna automatisch een andere animatie ---- */
 /* standaardduur: het moment dat de animatie 'klaar' is (seconden na de start) */
+/* standaardduur; de ansichtkaart duurt langer als er foto's van de plaats zijn */
+const zDefOf = (k, loc) => (k === 'kaart' && window.ZaalAnim?.kaartT ? ZaalAnim.kaartT({ ...S.zaal, loc: loc ?? S.zaal.loc }) : ZNEXT_DEF[k]);
 const ZNEXT_DEF = { kaart: 8, welkom: 10, intro: 7, logo: 6, draailogo: 8, ident: 17, allewiel: 5, brief: 6, nieuws: 4.5, paparazzi: 7, live: 4.5, act: 7, opkomst: 6, timelapse: 4.5, loterij: 7, prins: 9, applaus: 5, tekst: 5, eigen: 6, elfelf: 4, brievenbus: 4.5, onthul: 9, meter: 15, videobel: 20, raket: 16, slot: 10 };
 /* eigen duur (seconden) van een animatie, ook als er daarna niets vanzelf komt: 'scene:volgende:seconden' of 'scene::seconden' */
 function zSecRaw(k) { const p = String(S.zaal.znext || '').split(';').find((q) => q.split(':')[0] === k); if (!p) return null; const v = p.split(':')[2]; return v === '' || v == null || !isFinite(+v) ? null : +v; }
@@ -2078,7 +2080,7 @@ function zVerder() {
   save(); sendTally(true); return true;
 }
 /* hoe lang een animatie duurt (seconden), voor de knoppen op de iPad */
-const zDurOf = (k) => { const s0 = zSecRaw(k); return k === 'elfelf' && s0 == null ? -1 : k === 'prins' && S.zaal.pman ? -2 : k === 'paparazzi' && S.zaal.ppman ? -2 : +(s0 != null ? s0 : k === 'eigen' ? clamp(+S.zaal.myA?.d || 6, 2, 60) : k === 'paparazzi' && window.ZaalAnim?.papaT ? Math.round(ZaalAnim.papaT(S.zaal).dur * 10) / 10 : ZNEXT_DEF[k] ?? 0) || 0; };
+const zDurOf = (k) => { const s0 = zSecRaw(k); return k === 'elfelf' && s0 == null ? -1 : k === 'prins' && S.zaal.pman ? -2 : k === 'paparazzi' && S.zaal.ppman ? -2 : +(s0 != null ? s0 : k === 'eigen' ? clamp(+S.zaal.myA?.d || 6, 2, 60) : k === 'paparazzi' && window.ZaalAnim?.papaT ? Math.round(ZaalAnim.papaT(S.zaal).dur * 10) / 10 : zDefOf(k) ?? 0) || 0; };
 function zDurTally() {
   const z = S.zaal, zd = {}; for (const k of Object.keys(ZNEXT_DEF)) zd[k] = zDurOf(k);
   const r = zNextOf(z.scene), bd = window.ZaalAnim?.bumpOf?.(z) ? window.ZaalAnim.BUMP_DELAY : 0;
@@ -2087,7 +2089,7 @@ function zDurTally() {
 function zNextTick() {
   const z = S.zaal, r = zNextOf(z.scene); if (!r || !z.t0 || live.pauze || live.znDone === z.t0) return;
   if (!window.ZaalAnim?.SCENES.some(([q]) => q === r.next) || zIsHidden(r.next) || zHandOf(z.scene)) return;
-  let sec = r.sec ?? ZNEXT_DEF[z.scene] ?? 6, el;
+  let sec = r.sec ?? zDefOf(z.scene) ?? 6, el;
   const now = Date.now();
   if (z.scene === 'elfelf') { if (+z.rekp) return; el = (now - window.ZaalAnim.tgtAt(z, now).T) / 1000; if (r.sec == null) sec = 4; }
   else if (z.scene === 'prins' && z.pman) { const tp = Array.isArray(z.ptap) ? z.ptap : []; if (tp.length < 11) return; el = (now - tp[10]) / 1000; if (r.sec == null) sec = 4; }
@@ -3552,7 +3554,7 @@ function renderKeysPane() {
 }
 const keyForm = $('#keyForm');
 const zaalIn = () => S.inputs.findIndex((x) => x.type === 'zaal');
-const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'myA', 'myc', 'papa', 'ppman', 'pps', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'znext', 'zhide', 'rek', 'rekp', 'rekd', 'zhand', 'akk', 'akkok', 'akh', 'akl', 'akl0'].includes(k);
+const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'myA', 'myc', 'papa', 'kfoto', 'ppman', 'pps', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'znext', 'zhide', 'rek', 'rekp', 'rekd', 'zhand', 'akk', 'akkok', 'akh', 'akl', 'akl0'].includes(k);
 function zPendMark(el, k) {
   const same = el.value === String(S.zaal[k] ?? '');
   el.classList.toggle('zpend', !same);
@@ -3720,7 +3722,7 @@ function zaalCard() {
   const per = {
     live: `<div class="row"><label>Locatie</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zloc="${i}">${esc(l.n)}</button>`).join('')}</div>
       ${f('act', 'Act-tekst')}<p class="note">Leeg = ${esc(A.LOCS[z.loc]?.act || '')}. Een eigen act-tekst geldt alleen voor deze plaats.</p>${f('rep', 'Reporters')}<div class="row"><button class="sbtn" data-zkloc="${z.loc | 0}">✉ Eerst ansichtkaart</button><button class="sbtn" data-zaloc="${z.loc | 0}">▶ Naar act-animatie</button></div>`,
-    kaart: `<div class="row"><label>Plaats</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zkloc="${i}">${esc(l.n)}</button>`).join('')}</div><p class="note">Zoals de filmpjes per land op het Songfestival: een ansichtkaart vliegt binnen, krijgt een postzegel en stempel, we zoomen erin en de plaatsnaam valt letter voor letter op zijn plek, met de act eronder (${esc(A.LOCS[z.loc | 0]?.act || '')}). Na ${String(zNextOf('kaart')?.sec ?? ZNEXT_DEF.kaart).replace('.', ',')} s gaat hij vanzelf door naar <b>${esc(zName(zNextOf('kaart')?.next || '') || 'niets (blijft staan)')}</b>; dat stel je in bij ‘Daarna automatisch’. In het draaiboek start elke act met de ansichtkaart.</p>`,
+    kaart: `<div class="row"><label>Plaats</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zkloc="${i}">${esc(l.n)}</button>`).join('')}</div><p class="note">Zoals de filmpjes per land op het Songfestival: een ansichtkaart vliegt binnen, krijgt een postzegel en stempel, de duif veegt met zijn vleugel naar de grote kaart en de plaatsnaam valt letter voor letter op zijn plek. Daarna brengt de duif de foto's van de plaats (hieronder). Na ${String(zNextOf('kaart')?.sec ?? zDefOf('kaart')).replace('.', ',')} s gaat hij vanzelf door naar <b>${esc(zName(zNextOf('kaart')?.next || '') || 'niets (blijft staan)')}</b>; dat stel je in bij ‘Daarna automatisch’. In het draaiboek start elke act met de ansichtkaart.</p>${kfCard()}`,
     opkomst: `<p class="note">De Baeker Pottentaote (Opgerig) galoppeert van links binnen, de Baeker Hofkapel marcheert op de maat van rechts. In het midden komen ze samen, met een flits, een gouden &amp;, confetti en applaus.</p>`,
     act: `<div class="row"><label>Act</label>${A.LOCS.map((l, i) => `<button class="sbtn ${z.loc === i ? 'on' : ''}" data-zaloc="${i}">${esc(((z.acts || {})[i] || l.act).split('·').pop().trim())}</button>`).join('')}</div><p class="note">Eigen animatie per act: auw wieve (Valkenburg), boerebroelof (Venlo), appelsienen (Sittard), zaate hermenie (Maastricht), leechsjtoet (Baek). Gebruikt dezelfde act-tekst als Live vanoet.</p><div class="row"><button class="sbtn" data-zkloc="${z.loc | 0}">✉ Ansichtkaart van ${esc(A.LOCS[z.loc | 0]?.n || '')}</button></div>`,
     brief: f('brief', 'Tekst brief', 90), nieuws: f('nieuws', 'Breakend-nuuts-balk', 120), timelapse: f('tl', 'Tekst', 40),
@@ -4728,6 +4730,45 @@ function papaThumbSend() {
   try { live.bc?.postMessage(m); } catch (e) { /* */ } for (const o of live.offl) if (o.kind === 'ctl' && o.dc && o.dc.readyState === 'open') { try { o.dc.send(JSON.stringify(m)); } catch (e) { /* */ } } lnBroadcast(JSON.stringify(m));
 }
 if (window.ZaalAnim) ZaalAnim.papaImg = (i, id) => (papaPics[i] && papaPics[i].id === id ? papaPics[i].img : null);
+/* ansichtkaart: per plaats 4 foto's die de postduif na 'Groete vanoet …' op de kaart laat vallen (blijven op deze laptop, media pool) */
+const KF_N = 4, KF_L = 5;
+function kfArr(li) {
+  const z = S.zaal; if (!Array.isArray(z.kfoto)) z.kfoto = [];
+  for (let l = 0; l < KF_L; l++) { const a0 = Array.isArray(z.kfoto[l]) ? z.kfoto[l] : []; z.kfoto[l] = Array.from({ length: KF_N }, (_, i) => ({ img: String(a0[i]?.img || ''), cap: String(a0[i]?.cap ?? '').slice(0, 30), cr: String(a0[i]?.cr || '').slice(0, 60) })); }
+  z.kfoto.length = KF_L; return li == null ? z.kfoto : z.kfoto[li];
+}
+const kfPics = Array.from({ length: KF_L }, () => Array.from({ length: KF_N }, () => ({ id: '', img: null, url: '' })));
+function kfLoad() { const K = Array.isArray(S.zaal.kfoto) ? S.zaal.kfoto : []; kfPics.forEach((row, l) => row.forEach((pc, i) => picLoad(pc, (Array.isArray(K[l]) && K[l][i]?.img) || ''))); }
+setInterval(kfLoad, 1000);
+if (window.ZaalAnim) ZaalAnim.kfImg = (l, i, id) => { const pc = kfPics[l] && kfPics[l][i]; return pc && pc.id === id ? pc.img : null; };
+function kfCard() {
+  const LO = window.ZaalAnim?.LOCS || [], li = clamp(live.kfLoc ?? (S.zaal.loc | 0), 0, KF_L - 1), P = kfArr(li), imgs = live.media.filter((m) => m.kind === 'image'), n = P.filter((q) => q.img).length, fc = LO[li]?.fc || [];
+  const tot = kfArr().map((r) => r.filter((q) => q.img).length);
+  return `<details class="kffoto" ${live.kfOpen ? 'open' : ''}><summary>📷 Foto's van de plaatsen (${tot.reduce((a, b) => a + b, 0)} van ${KF_N * KF_L})</summary>
+    <div class="row"><label>Plaats</label>${LO.map((l, i) => `<button class="sbtn ${li === i ? 'on' : ''}" data-kfloc="${i}">${esc(l.n)} ${tot[i] ? `(${tot[i]})` : ''}</button>`).join('')}</div>
+    <p class="note">Na ‘Groete vanoet ${esc(LO[li]?.n || '')}’ komt de postduif terug en laat hij één voor één een polaroid met een foto op de kaart vallen (nu ${n || 'geen'}; vakjes zonder foto slaat hij over). De kaart duurt dan ${String(zDefOf('kaart', li)).replace('.', ',')} s. Leeg bijschrift = de naam die grijs in het vakje staat. Foto van internet? Zet de naam van de fotograaf erbij: die staat klein rechtsonder op de polaroid. De foto's blijven alleen op deze laptop. Hier een plaats kiezen speelt niets af.</p>
+    ${P.map((q, i) => `<div class="row"><label>${i + 1}</label><select data-kfimg="${i}" style="flex:1;min-width:0"><option value="">Geen foto</option>${imgs.map((m) => `<option value="${esc(m.id)}" ${q.img === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file" title="Foto kiezen">📷<input type="file" accept="image/*" data-kffile="${i}"></span></div>
+    <div class="row"><label></label><input type="text" data-kfcap="${i}" maxlength="30" placeholder="${esc(fc[i] || 'Bijschrift')}" value="${esc(q.cap)}" style="flex:1;min-width:0"><input type="text" data-kfcr="${i}" maxlength="60" placeholder="Foto: naam fotograaf" value="${esc(q.cr)}" style="flex:1;min-width:0"></div>`).join('')}
+    <div class="row"><canvas id="kfPrev" width="480" height="270" style="width:100%;border-radius:6px;background:#111"></canvas></div></details>`;
+}
+const kfLi = () => clamp(live.kfLoc ?? (S.zaal.loc | 0), 0, KF_L - 1);
+keyForm.addEventListener('click', (e) => { const b = e.target.closest?.('[data-kfloc]'); if (!b) return; live.kfLoc = +b.dataset.kfloc; live.kfOpen = true; renderKeysPane(); });
+keyForm.addEventListener('toggle', (e) => { if (e.target.classList?.contains('kffoto')) live.kfOpen = e.target.open; }, true);
+keyForm.addEventListener('change', async (e) => {
+  const d = e.target.dataset; if (d.kfimg === undefined && d.kffile === undefined && d.kfcap === undefined && d.kfcr === undefined) return;
+  const P = kfArr(kfLi());
+  if (d.kfimg !== undefined) { P[+d.kfimg].img = e.target.value; kfLoad(); save(); renderKeysPane(); return; }
+  if (d.kffile !== undefined) { const i = +d.kffile, f = e.target.files?.[0]; if (!f) return; const m = await addMedia(f); if (!m || !m.id) return; kfArr(kfLi())[i].img = m.id; kfLoad(); save(); renderKeysPane(); toast(`Foto staat in vakje ${i + 1} (alleen op deze laptop bewaard)`); return; }
+  if (d.kfcap !== undefined) { P[+d.kfcap].cap = e.target.value.slice(0, 30); save(); return; }
+  if (d.kfcr !== undefined) { P[+d.kfcr].cr = e.target.value.slice(0, 60); save(); }
+});
+keyForm.addEventListener('input', (e) => { const d = e.target.dataset; if (d.kfcap === undefined && d.kfcr === undefined) return; const P = kfArr(kfLi()); if (d.kfcap !== undefined) P[+d.kfcap].cap = e.target.value.slice(0, 30); else P[+d.kfcr].cr = e.target.value.slice(0, 60); clearTimeout(live.kfT); live.kfT = setTimeout(save, 400); });
+/* voorbeeld van de foto's op de kaart: speelt het stuk met de duif steeds opnieuw af */
+(function kfPrevLoop() {
+  const c = document.getElementById('kfPrev');
+  if (c && window.ZaalAnim) { const now = Date.now(), li = kfLi(), st = { ...S.zaal, scene: 'kaart', prev: '', loc: li }, per = Math.round(ZaalAnim.kaartT(st) * 1000 - 5000), t0 = now - (now % Math.max(3000, per)) - 5600; try { ZaalAnim.draw(c.getContext('2d'), c.width, c.height, now, { ...st, t0 }); } catch (e) { /* */ } }
+  setTimeout(() => requestAnimationFrame(kfPrevLoop), c ? 40 : 500);
+})();
 /* voorbeeld in de paparazzi-kaart: speelt de animatie steeds opnieuw af */
 (function ppPrevLoop() {
   const c = document.getElementById('ppPrev');
@@ -4978,7 +5019,7 @@ function oefDur(i) {
   const O = live.oefa, it = DRAAIBOEK[i]; if (!O || !it) return 10000;
   /* lang genoeg om de animatie (en wat er vanzelf na komt) helemaal te zien */
   let need = 0, k = it.z, n = 0;
-  while (k && n++ < 4) { const r = zNextOf(k); if (!r || !window.ZaalAnim?.SCENES.some(([q]) => q === r.next)) break; need += (r.sec ?? ZNEXT_DEF[k] ?? 6) + (window.ZaalAnim?.bumpOf?.({ ...S.zaal, scene: r.next, prev: k }) ? 1.3 : 0); k = r.next; }
+  while (k && n++ < 4) { const r = zNextOf(k); if (!r || !window.ZaalAnim?.SCENES.some(([q]) => q === r.next)) break; need += (r.sec ?? zDefOf(k) ?? 6) + (window.ZaalAnim?.bumpOf?.({ ...S.zaal, scene: r.next, prev: k }) ? 1.3 : 0); k = r.next; }
   if (!need && it.z && zDurOf(it.z) > 0) need = zDurOf(it.z);
   if (it.z === 'elfelf') need = 0; // het aftellen wacht op de echte klok
   return Math.max(O.tempo, need + 4) * 1000;
@@ -5047,7 +5088,7 @@ function dbAuto(it) {
   if (!it || !it.z) return '';
   const r = zNextOf(it.z); if (!r || zIsHidden(r.next)) return '';
   if (zHandOf(it.z)) { const ch = [it.z, r.next]; let k = r.next, n = 0; while (zHandOf(k) && n++ < 3) { const q = zNextOf(k); if (!q || zIsHidden(q.next)) break; ch.push(q.next); k = q.next; } return ch.map(zName).join(' → ') + ' (jij tikt VERDER)'; }
-  const sec = r.sec ?? ZNEXT_DEF[it.z] ?? 6, from = it.z === 'elfelf' ? ' na 14.11' : it.z === 'prins' && S.zaal.pman ? ' na punt 11' : it.z === 'paparazzi' && S.zaal.ppman ? ' na ★ DE JEUGRAAD' : '';
+  const sec = r.sec ?? zDefOf(it.z) ?? 6, from = it.z === 'elfelf' ? ' na 14.11' : it.z === 'prins' && S.zaal.pman ? ' na punt 11' : it.z === 'paparazzi' && S.zaal.ppman ? ' na ★ DE JEUGRAAD' : '';
   const ss = String(sec).replace('.', ',');
   return `${zName(it.z)} → ${zName(r.next)} ${from ? `${ss} s${from}` : `na ${ss} s`}${r.sec == null ? ' (als hij klaar is)' : ''}`;
 }
@@ -5119,7 +5160,7 @@ function camDesc(c, short) {
 /* is animatie k nu klaar? (zelfde klok als 'daarna automatisch') */
 function zDoneNow(k, now = Date.now()) {
   const z = S.zaal; if (!z.t0 || z.scene !== k || !window.ZaalAnim) return false;
-  let sec = zSecRaw(k) ?? ZNEXT_DEF[k] ?? 6, el;
+  let sec = zSecRaw(k) ?? zDefOf(k) ?? 6, el;
   if (k === 'elfelf') { if (+z.rekp) return false; el = (now - window.ZaalAnim.tgtAt(z, now).T) / 1000; if (zSecRaw(k) == null) sec = 4; }
   else if (k === 'prins' && z.pman) { const tp = Array.isArray(z.ptap) ? z.ptap : []; if (tp.length < 11) return false; el = (now - tp[10]) / 1000; if (zSecRaw(k) == null) sec = 4; }
   else if (k === 'paparazzi' && z.ppman) { const f = papaFinAt(); if (!f) return false; el = (now - f) / 1000; if (zSecRaw(k) == null) sec = 3.6; }

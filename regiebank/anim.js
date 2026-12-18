@@ -14,11 +14,11 @@
   const ROUTE = [[0.5045, 0.2675], [0.5175, 0.295], [0.5225, 0.33], [0.5235, 0.365], [0.5175, 0.395], [0.5115, 0.405], [0.5075, 0.425], [0.5045, 0.4475],
     [0.52, 0.49], [0.5345, 0.524], [0.505, 0.54], [0.4795, 0.5445], [0.469, 0.5], [0.47, 0.45], [0.4775, 0.375], [0.4825, 0.32], [0.4925, 0.28], [0.5045, 0.2675]];
   const LOCS = [
-    { n: 'Valkenburg', d: 'Valkeberg', p: [0.5345, 0.524], act: 'Act 1 · Auwt Wieverbal' },
-    { n: 'Venlo', p: [0.5045, 0.2675], act: 'Act 2 · Boerebroelof' },
-    { n: 'Sittard', d: 'Zitterd', k: 'Zitterd', p: [0.5115, 0.405], act: 'Act 3 · Appelsienesjmiete' },
-    { n: 'Maastricht', d: 'Mestreech', k: 'Mestreech', p: [0.4795, 0.5445], act: 'Act 4 · Zaate hermenie' },
-    { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet' },
+    { n: 'Valkenburg', d: 'Valkeberg', p: [0.5345, 0.524], act: 'Act 1 · Auwt Wieverbal', fc: ['Kasteelruïne', 'Fluweelengrot', 'Grendelpoort', 'Wilhelminatoren'] },
+    { n: 'Venlo', p: [0.5045, 0.2675], act: 'Act 2 · Boerebroelof', fc: ['Stadhoes', 'Martinuskerk', 'Römertoren', 'Aan de Maas'] },
+    { n: 'Sittard', d: 'Zitterd', k: 'Zitterd', p: [0.5115, 0.405], act: 'Act 3 · Appelsienesjmiete', fc: ['De Mert', 'Petruskerk', 'Basiliek', 'Kollegiehoes'] },
+    { n: 'Maastricht', d: 'Mestreech', k: 'Mestreech', p: [0.4795, 0.5445], act: 'Act 4 · Zaate hermenie', fc: ['Vriethof', 'Auw Maasbrök', 'Sint-Servaas', 'Helpoort'] },
+    { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet', fc: ['Martinuskerk', 'Kasteel Genbroek', 'Vleegveld', 'Baek'] },
   ];
   const SCENES = [
     ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['ident', 'EBU-intro'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['paparazzi', 'Jeugraad paparazzi'], ['live', 'Live vanoet…'], ['kaart', 'Ansichtkaart'], ['act', 'Act-animatie'], ['opkomst', 'Opkomst'],
@@ -2528,6 +2528,55 @@
     x.fillStyle = '#070a18'; x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= 24; i++) x.lineTo(i / 24 * w, h * (0.88 + Math.sin(i * 1.3) * 0.025 + Math.sin(i * 0.45) * 0.03)); x.lineTo(w, h); x.closePath(); x.fill();
     x.restore();
   }
+  /* na 'Groete vanoet …': de postduif komt nog een paar keer terug en laat telkens een polaroid met een foto van de plaats op de kaart vallen */
+  const KF_T0 = 3.55, KF_DT = 1.3;
+  function kfList(st, li) {
+    const A0 = Array.isArray(st.kfoto) && Array.isArray(st.kfoto[li]) ? st.kfoto[li] : [], out = [];
+    for (let i = 0; i < 4; i++) { const q = A0[i]; if (q && q.img) out.push({ i, img: String(q.img), cap: q.cap == null || q.cap === '' ? ((LOCS[li].fc || [])[i] || '') : String(q.cap).trim(), cr: String(q.cr || '').trim() }); }
+    return out;
+  }
+  const kaartT = (st) => { const n = kfList(st || {}, clamp((st && st.loc) | 0, 0, LOCS.length - 1)).length; return n ? Math.round((KAART_IN + KF_T0 + (n - 1) * KF_DT + 2.4) * 10) / 10 : 8; };
+  function polaroid(x, im, cx, cy, pw, rot, cap, cr, s) {
+    const ip = pw * 0.065, iw = pw - ip * 2, ih = iw * 0.8, ph = ip + ih + pw * 0.24;
+    x.save(); x.translate(cx, cy); x.rotate(rot);
+    x.shadowColor = 'rgba(0,0,0,.38)'; x.shadowBlur = 22 * s; x.shadowOffsetY = 10 * s; x.fillStyle = '#fbfaf5'; x.fillRect(-pw / 2, -ph / 2, pw, ph); x.shadowColor = 'transparent';
+    const ix = -pw / 2 + ip, iy = -ph / 2 + ip;
+    x.save(); x.beginPath(); x.rect(ix, iy, iw, ih); x.clip();
+    if (im && (im.naturalWidth || im.width)) { const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height, r = Math.max(iw / nw, ih / nh), dw = nw * r, dh = nh * r; x.drawImage(im, ix + (iw - dw) / 2, iy + (ih - dh) * 0.4, dw, dh); }
+    else { const g = x.createLinearGradient(0, iy, 0, iy + ih); g.addColorStop(0, '#9fb4cc'); g.addColorStop(1, '#d9cfb8'); x.fillStyle = g; x.fillRect(ix, iy, iw, ih); }
+    { const g = x.createLinearGradient(ix, iy, ix + iw, iy + ih); g.addColorStop(0, 'rgba(255,255,255,.22)'); g.addColorStop(0.45, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(ix, iy, iw, ih); }
+    x.restore(); x.strokeStyle = 'rgba(0,0,0,.12)'; x.lineWidth = 1.5 * s; x.strokeRect(ix, iy, iw, ih);
+    const by = iy + ih, bh = ph / 2 - by;
+    if (cap) { x.fillStyle = '#2a2838'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `italic 600 ${pw * 0.105}px Georgia, serif`; x.fillText(cap, 0, by + bh * (cr ? 0.42 : 0.5), iw); }
+    if (cr) { x.fillStyle = 'rgba(40,40,56,.62)'; x.textAlign = 'right'; x.textBaseline = 'alphabetic'; x.font = `500 ${Math.max(11 * s, pw * 0.036)}px "IBM Plex Sans Condensed", sans-serif`; x.fillText(cr, pw / 2 - ip, ph / 2 - ip * 0.55, iw); }
+    x.restore();
+    return ph;
+  }
+  function kaartFotos(x, w, h, t, st, li, u) {
+    const L = kfList(st, li), n = L.length; if (!n) return;
+    const s = h / 1080, sec = t / 1000, ZA = window.ZaalAnim, pw = h * 0.34, ph = pw * (0.065 + 0.87 * 0.8 + 0.24), z = h / 1080 * 1.05;
+    const ROT = [-0.07, 0.05, -0.035, 0.08];
+    let bird = null;
+    L.forEach((q, j) => {
+      const p = u - (KF_T0 + j * KF_DT); if (p < 0) return;
+      const im = ZA && ZA.kfImg ? ZA.kfImg(li, q.i, q.img) : null;
+      const tx = w * (0.5 + (j - (n - 1) / 2) * 0.23), ty = h * 0.735, rot = ROT[j % 4], fromR = j % 2 === 0, dir = fromR ? -1 : 1;
+      const hx = tx + (fromR ? 1 : -1) * w * 0.02, hy = ty - h * 0.4;
+      const grip = (bx, by) => [bx, by + 58 * z + ph * 0.55 / 2];
+      if (p < 0.65) {
+        const k = eOut(p / 0.65), bx = lerp(fromR ? w * 1.15 : -w * 0.15, hx, k), by = lerp(h * 0.08, hy, k) + Math.sin(k * Math.PI) * -h * 0.06 + Math.sin(sec * 9) * 4 * s;
+        const [px, py] = grip(bx, by); polaroid(x, im, px, py, pw * 0.55, Math.sin(sec * 4 + j) * 0.06, q.cap, q.cr, s);
+        bird = { x: bx, y: by, dir, f: Math.sin(sec * 22), feet: true };
+      } else {
+        const k = seg(p, 0.65, 1.15), [px0, py0] = grip(hx, hy);
+        if (k < 1) { const ke = eOut(k); polaroid(x, im, lerp(px0, tx, ke), lerp(py0, ty, k * k), pw * lerp(0.55, 1, ke), lerp(0, rot, ke) + Math.sin(k * Math.PI * 2.5) * 0.18 * (1 - k), q.cap, q.cr, s); }
+        else { const b = seg(p, 1.15, 1.45), sq = Math.sin(b * Math.PI) * 0.035; polaroid(x, im, tx, ty, pw * (1 + sq), rot, q.cap, q.cr, s); }
+        const k2 = seg(p, 0.65, 1.45);
+        if (k2 < 1) { const ke = k2 * k2; bird = { x: lerp(hx, fromR ? -w * 0.2 : w * 1.2, ke), y: lerp(hy, -h * 0.25, ke) - Math.sin(k2 * Math.PI) * h * 0.05, dir, f: Math.sin(sec * 26), feet: false }; }
+      }
+    });
+    if (bird) duif(x, bird.x, bird.y, z, { f: bird.f, feet: bird.feet, dir: bird.dir, look: 0.3 });
+  }
   SC.kaart = (x, w, h, t, st, u0) => {
     const li = clamp(st.loc | 0, 0, LOCS.length - 1), th = THEME[li], s = h / 1080, sec = t / 1000;
     /* podium: donker met lichtbundels in de kleur van de plaats */
@@ -2565,6 +2614,7 @@
         duif(x, X, Y, zz, { f: Math.sin(sec * 18) * 0.4 - 0.6, feet: false, look: -0.2, lookY: 0.1 });
       }
     }
+    if (zoom) kaartFotos(x, w, h, t, st, li, u);
     kaartMaan(x, w, h, t, u0);
   };
   SC.ident = (x, w, h, t, st, u) => {
@@ -2751,5 +2801,5 @@
     TXO = keep; return [...set];
   }
   function preview(x, w, h, t, st) { TXO = st.txo && typeof st.txo === 'object' ? st.txo : {}; txHook(x); x.save(); scene(x, w, h, t, st, st.scene, st.t0 || 0); x.restore(); }
-  window.ZaalAnim = { texts, preview, draw, SCENES, papaT, papaAll, MY, myInDur, myLines, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, bumpOf, BUMP_DELAY: BD, logoMark, rekOff, tgtAt };
+  window.ZaalAnim = { texts, preview, draw, SCENES, papaT, kaartT, kfList, papaAll, MY, myInDur, myLines, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, bumpOf, BUMP_DELAY: BD, logoMark, rekOff, tgtAt };
 })();
