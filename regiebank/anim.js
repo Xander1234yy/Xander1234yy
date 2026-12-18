@@ -2409,7 +2409,7 @@
   function veer(x, px, py, z, r) { x.save(); x.translate(px, py); x.rotate(r); x.scale(z, z); x.fillStyle = '#e9ecf5'; x.beginPath(); x.ellipse(0, 0, 8, 26, 0, 0, 7); x.fill(); x.strokeStyle = '#9aa3bd'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -26); x.lineTo(0, 32); x.stroke(); x.restore(); }
   /* klein polaroidje rechts op de kaart met een voorproefje van de act-animatie (die als derde komt) */
   function teaser(x, cw, ch, u, li, S) {
-    const k = u - 4.4, pop = eBack(clamp(k / 0.55, 0, 1)); if (pop <= 0) return;
+    const k = u - 4.4, gone = seg(k, 4, 4.4), pop = eBack(clamp(k / 0.55, 0, 1)) * (1 - gone * gone); if (pop <= 0.01) return;
     const iw = cw * 0.18, ih = iw * 9 / 16, pad = iw * 0.05, fw = iw + pad * 2, fh = ih + pad * 4.2;
     const px = cw * 0.865, py = ch * 0.69 + Math.sin(u * 1.6) * 4 * S, rot = 0.07 + Math.sin(u * 1.1) * 0.015 + (1 - clamp(k / 0.55, 0, 1)) * 0.5;
     x.save(); x.translate(px, py); x.rotate(rot); x.scale(pop, pop);
@@ -2501,8 +2501,34 @@
     if (zoom > 0.5) { const cols = [th.c, th.a, GOLD, R, '#fff']; for (let i = 0; i < 40; i++) { const fy = ((sec * (60 + rnd(i) * 70) * S + rnd(i + 9) * ch) % (ch + 40 * S)) - 20 * S, fx = rnd(i + 3) * cw + Math.sin(sec * 1.5 + i) * 30 * S;
       x.save(); x.globalAlpha *= 0.8 * clamp((zoom - 0.5) * 2, 0, 1); x.translate(fx, fy); x.rotate(sec * 2 + i); x.fillStyle = cols[i % cols.length]; x.fillRect(-8 * S, -4 * S, 16 * S, 8 * S); x.restore(); } }
   }
-  const KAART_D = 2.6;
-  SC.kaart = (x, w, h, t, st, u) => {
+  /* ansichtkaart: eerst vliegt de postduif met de kaart als silhouet langs een grote gouden maan (filmopening), dan brengt hij de kaart,
+     en tot slot vliegt hij recht op de camera af: zijn vleugel veegt over het beeld en daarachter staat de grote kaart */
+  const KAART_IN = 2.6, eIn = (k) => k * k * k;
+  let kaartSil = null;
+  function kaartMaan(x, w, h, t, u) {
+    const s = h / 1080, sec = t / 1000, a = 1 - seg(u, 2.35, 2.8); if (a <= 0) return;
+    x.save(); x.globalAlpha *= a;
+    { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#05081a'); g.addColorStop(1, '#141a3a'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+    for (let i = 0; i < 70; i++) { x.globalAlpha = a * (0.25 + 0.6 * Math.abs(Math.sin(sec * (0.7 + rnd(i) * 1.6) + i))); x.fillStyle = '#fff'; x.beginPath(); x.arc(rnd(i + 1) * w, rnd(i + 2) * h * 0.8, (0.7 + rnd(i + 3) * 1.6) * s, 0, 7); x.fill(); }
+    x.globalAlpha = a;
+    const mx = w * 0.56, my = h * 0.45 - eOut(seg(u, 0, 1.6)) * h * 0.04, mr = h * 0.34 * (0.94 + 0.06 * eOut(seg(u, 0, 1.2)));
+    { const g = x.createRadialGradient(mx, my, mr * 0.95, mx, my, mr * 1.9); g.addColorStop(0, 'rgba(242,182,50,.45)'); g.addColorStop(1, 'rgba(242,182,50,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+    { const g = x.createRadialGradient(mx - mr * 0.3, my - mr * 0.3, mr * 0.1, mx, my, mr); g.addColorStop(0, '#fff3cf'); g.addColorStop(0.7, '#f7cf6a'); g.addColorStop(1, '#eab34a'); x.fillStyle = g; x.beginPath(); x.arc(mx, my, mr, 0, 7); x.fill(); }
+    x.save(); x.globalAlpha = a * 0.22; x.fillStyle = '#c98a1a'; for (const [p, q, r] of [[-0.35, -0.2, 0.16], [0.28, 0.18, 0.11], [0.05, 0.42, 0.08], [0.4, -0.35, 0.06]]) { x.beginPath(); x.arc(mx + p * mr, my + q * mr, r * mr, 0, 7); x.fill(); } x.restore();
+    /* de duif met de kaart, als zwart silhouet: vliegt in een boog langs de maan */
+    const k = seg(u, 0.1, 2.75), px = lerp(-w * 0.18, w * 1.2, k), py = my - mr * 0.15 + Math.sin(k * Math.PI) * -h * 0.08 + Math.sin(sec * 7) * 6 * s, z = h / 1080 * 1.5, r0 = -0.08 + Math.sin(sec * 3.5) * 0.03;
+    if (!kaartSil) kaartSil = document.createElement('canvas');
+    if (kaartSil.width !== w || kaartSil.height !== h) { kaartSil.width = w; kaartSil.height = h; }
+    const y = kaartSil.getContext('2d'); y.clearRect(0, 0, w, h); y.save(); y.translate(px, py); y.rotate(r0);
+    y.save(); y.translate(20 * z, 72 * z); y.rotate(0.1 + Math.sin(sec * 3.5 + 1) * 0.05); y.fillRect(-150 * z, 0, 300 * z, 190 * z); y.restore();
+    duif(y, 0, 0, z, { f: Math.sin(sec * 16), feet: true }); y.restore();
+    y.globalCompositeOperation = 'source-in'; y.fillStyle = '#070a18'; y.fillRect(0, 0, w, h); y.globalCompositeOperation = 'source-over';
+    x.drawImage(kaartSil, 0, 0);
+    /* heuvels van Limburg onderaan */
+    x.fillStyle = '#070a18'; x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= 24; i++) x.lineTo(i / 24 * w, h * (0.88 + Math.sin(i * 1.3) * 0.025 + Math.sin(i * 0.45) * 0.03)); x.lineTo(w, h); x.closePath(); x.fill();
+    x.restore();
+  }
+  SC.kaart = (x, w, h, t, st, u0) => {
     const li = clamp(st.loc | 0, 0, LOCS.length - 1), th = THEME[li], s = h / 1080, sec = t / 1000;
     /* podium: donker met lichtbundels in de kleur van de plaats */
     x.fillStyle = '#0b0f1c'; x.fillRect(0, 0, w, h);
@@ -2511,41 +2537,35 @@
       x.save(); x.translate(bx, -20 * s); x.rotate(an); const g = x.createLinearGradient(0, 0, 0, len); g.addColorStop(0, i % 2 ? 'rgba(255,255,255,.28)' : th.a); g.addColorStop(1, 'rgba(255,255,255,0)');
       x.globalAlpha = 0.35; x.fillStyle = g; x.beginPath(); x.moveTo(-14 * s, 0); x.lineTo(14 * s, 0); x.lineTo(140 * s, len); x.lineTo(-140 * s, len); x.closePath(); x.fill(); x.restore(); }
     bokeh(x, w, h, sec, 'rgba(255,255,255,.5)', 16, s, 7);
-    /* de kaart: vliegt binnen, hangt even (de postduif doet zijn ding), dan zoomen we erin tot hij het hele beeld vult */
-    const u0 = u; u = u <= 2.6 ? u : Math.max(2.6, u - KAART_D);
-    const fly = eOut(seg(u, 0, 1.1)), zoom = eInOut(seg(u, 2.7, 3.6)), cw = w * 0.6, ch = h * 0.6;
+    /* de kaart: de duif brengt hem binnen en zet hem neer; daarna vliegt hij op de camera af en zijn vleugel veegt naar de grote kaart */
+    const u = Math.max(0, u0 - KAART_IN), WIPE = 2.88;
+    const fly = eOut(seg(u, 0, 1.1)), zoom = u >= WIPE ? 1 : 0, cw = w * 0.6, ch = h * 0.6;
     const sc = lerp(lerp(0.35, 1, fly), w / cw, zoom), rot = lerp(lerp(-0.6, -0.045, fly) + Math.sin(sec * 1.3) * 0.012, 0, zoom);
-    const cx = lerp(lerp(-w * 0.25, w / 2, fly), w / 2, zoom), cy = lerp(h / 2 + (1 - fly) * h * 0.25 + fly * h * 0.08 + Math.sin(sec * 1.1) * 6 * s, h / 2, zoom);
+    const cx = lerp(lerp(-w * 0.25, w / 2, fly), w / 2, zoom), cy = lerp(h / 2 + (1 - fly) * h * 0.25 + fly * h * 0.06 + Math.sin(sec * 1.1) * 6 * s, h / 2, zoom);
     x.save(); x.translate(cx, cy); x.rotate(rot); x.scale(sc, sc); x.translate(-cw / 2, -ch / 2);
     const bd = cw * 0.028 * (1 - zoom);
     if (zoom < 1) { x.save(); x.shadowColor = `rgba(0,0,0,${0.5 * (1 - zoom)})`; x.shadowBlur = 50 * s; x.shadowOffsetY = 20 * s; x.fillStyle = CR; x.fillRect(-bd, -bd, cw + bd * 2, ch + bd * 2); x.restore(); }
     x.beginPath(); x.rect(0, 0, cw, ch); x.clip();
     kaartInhoud(x, cw, ch, t, u, li, zoom);
-    /* stempel AANGETEKEND: de duif pikt hem op de kaart */
-    { const k = seg(u0, 3.72, 3.86); if (k > 0 && zoom < 1) { const S2 = ch / 1080, sz = lerp(1.7, 1, eOut(k)); x.save(); x.globalAlpha *= clamp(k * 3, 0, 1) * (1 - zoom) * 0.9; x.translate(cw * 0.76, ch * 0.6); x.rotate(-0.22); x.scale(sz, sz);
-      x.strokeStyle = '#c62828'; x.fillStyle = '#c62828'; x.lineWidth = 9 * S2; x.strokeRect(-250 * S2, -62 * S2, 500 * S2, 124 * S2); x.lineWidth = 3 * S2; x.strokeRect(-236 * S2, -48 * S2, 472 * S2, 96 * S2);
-      x.font = `900 ${70 * S2}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(TX('AANGETEKEND'), 0, 2 * S2, 450 * S2); x.restore(); } }
     x.restore();
-    /* de postduif: brengt de kaart, landt op de bovenrand, wandelt, roekoet, pikt de stempel erop, tikt zijn petje aan en vliegt weg */
-    if (u0 < 5.8) {
+    /* de postduif: brengt de kaart, zit even trots op de rand, en vliegt dan recht op de camera af */
+    if (u0 >= KAART_IN && u < 3.15) {
       const hold = (lx) => { const ly = -ch / 2 * sc, c = Math.cos(rot), sn = Math.sin(rot); return [cx + lx * sc * c - ly * sn, cy + lx * sc * sn + ly * c]; };
-      const z = h / 1080 * 1.25 * lerp(0.6, 1, fly), fl = Math.sin(sec * 22), L0 = -cw * 0.3, L1 = cw * 0.2;
+      const z = h / 1080 * 1.25 * lerp(0.6, 1, fly), fl = Math.sin(sec * 22), L1 = -cw * 0.12;
       const perch = (lx) => { const [px, py] = hold(lx); return [px, py - 68 * z]; };
-      if (u0 < 1.15) { const [hx, hy] = hold(0); duif(x, hx - 30 * z, hy - 70 * z, z, { f: fl, feet: true, op: 1, look: 0.8, lookY: 0.4 }); }
-      else if (u0 < 1.7) { const k = eInOut(seg(u0, 1.15, 1.7)), [ax, ay] = hold(0), [bx, by] = perch(L0); duif(x, lerp(ax - 30 * z, bx, k), lerp(ay - 70 * z, by, k) - Math.sin(k * Math.PI) * 90 * s, z, { f: Math.sin(sec * 26) * (1 - k), look: 0.6, sq: k > 0.9 ? (1 - k) * 8 : 0 }); }
-      else if (u0 < 2.6) { const k = seg(u0, 1.7, 2.6), [px, py] = perch(lerp(L0, L1, eInOut(k))); duif(x, px, py - Math.abs(Math.sin(k * 14)) * 6 * s, z, { step: k * 28, look: Math.sin(k * 6) * 0.9, pk: Math.max(0, Math.sin(k * 14)) * 0.15 }); }
-      else if (u0 < 4.4) {
-        const [px, py] = perch(L1), coo = u0 < 3.3, peck = u0 >= 3.3 && u0 < 3.8 ? Math.max(0, Math.sin(seg(u0, 3.3, 3.8) * Math.PI * 3)) : 0, tip = u0 >= 3.9 ? Math.sin(seg(u0, 3.9, 4.35) * Math.PI) : 0;
-        duif(x, px, py + peck * 6 * s, z, { look: coo ? 0 : tip ? 0.2 : 0.9, lookY: peck ? 0.8 : 0, op: coo ? Math.abs(Math.sin(u0 * 9)) * 2 : 0, pk: peck * 0.75 + (coo ? Math.sin(u0 * 9) * 0.06 : 0), capT: -tip * 0.6, f: tip * 0.5, sq: coo ? Math.abs(Math.sin(u0 * 9)) * 0.5 : 0 });
-        /* tekstwolkje */
-        const bub = (txt, a, b) => { const k = Math.min(eBack(seg(u0, a, a + 0.25)), 1 - seg(u0, b - 0.15, b)); if (k <= 0) return; x.save(); x.globalAlpha *= clamp(k, 0, 1); x.translate(px + 110 * z, py - 20 * z); x.scale(k, k);
-          x.font = `900 ${48 * s}px "IBM Plex Sans Condensed", sans-serif`; const tw = x.measureText(txt).width + 50 * s, bh = 84 * s; x.fillStyle = '#fffdf7'; x.strokeStyle = '#33304a'; x.lineWidth = 4 * s; rrect(x, -10 * s, -bh, tw, bh, bh / 2); x.fill(); x.stroke();
-          x.beginPath(); x.moveTo(0, -bh * 0.62); x.lineTo(-36 * s, -bh * 0.75); x.lineTo(2 * s, -bh * 0.36); x.closePath(); x.fill(); x.fillStyle = '#33304a'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(txt, 15 * s, -bh / 2 + 2 * s); x.restore(); };
-        bub(TX('ROEKOE!'), 2.65, 3.3); bub(TX('Aangetekend!'), 3.9, 4.4);
-      } else { const k = seg(u0, 4.4, 5.7), [hx, hy] = perch(L1), ex = lerp(hx, w + 220 * s, eOut(k) * 0.6 + k * 0.4), ey = hy - Math.sin(k * Math.PI * 0.9) * h * 0.25 - k * h * 0.45;
-        duif(x, ex, ey, z, { f: Math.sin(sec * 30), op: k < 0.3 ? 1 : 0, look: 1, capT: -Math.sin(k * 9) * 0.25 }); }
-      const fk = seg(u0, 4.45, 6.3); if (fk > 0 && fk < 1) { const [hx, hy] = perch(L1); x.save(); x.globalAlpha *= 1 - seg(fk, 0.8, 1); veer(x, hx + 40 * s + Math.sin(fk * 9) * 50 * s, hy + fk * h * 0.4, s * 1.3, Math.sin(fk * 7) * 0.8); x.restore(); }
+      if (u < 1.15) { const [hx, hy] = hold(0); duif(x, hx - 30 * z, hy - 70 * z, z, { f: fl, feet: true, op: 1, look: 0.8, lookY: 0.4 }); }
+      else if (u < 1.6) { const k = eInOut(seg(u, 1.15, 1.6)), [ax, ay] = hold(0), [bx, by] = perch(L1); duif(x, lerp(ax - 30 * z, bx, k), lerp(ay - 70 * z, by, k) - Math.sin(k * Math.PI) * 50 * s, z, { f: Math.sin(sec * 26) * (1 - k), look: 0.6 }); }
+      else if (u < 2.55) { const [px, py] = perch(L1), k = seg(u, 1.6, 2.55); duif(x, px, py, z, { feet: true, look: k < 0.45 ? 0.9 : 0, lookY: k < 0.45 ? 0.6 : 0, pk: k > 0.75 ? -0.25 * Math.sin(seg(k, 0.75, 1) * Math.PI) : 0, sq: k > 0.85 ? seg(k, 0.85, 1) * 0.8 : 0 }); }
+      else {
+        /* op de camera af: groeit tot zijn vleugel het hele beeld bedekt, dan schiet hij er links uit */
+        const q = seg(u, 2.55, 3.15), k1 = eIn(clamp(q / 0.55, 0, 1)), k2 = seg(q, 0.55, 1), [px, py] = perch(L1);
+        const zz = z * Math.pow(26, k1) * (1 + eIn(k2) * 0.6), X = lerp(px, w * 0.62, k1) - eOut(k2) * w * 2.4, Y = lerp(py, h * 0.42, k1) - eOut(k2) * h * 0.3;
+        x.save(); x.globalAlpha *= 0.35 * Math.sin(q * Math.PI); x.strokeStyle = '#fff'; x.lineWidth = 3 * s; x.lineCap = 'round';
+        for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + 0.3, r1 = h * (0.25 + rnd(i) * 0.2), r2 = r1 + h * (0.25 + k1 * 0.5); x.beginPath(); x.moveTo(w / 2 + Math.cos(a) * r1, h / 2 + Math.sin(a) * r1); x.lineTo(w / 2 + Math.cos(a) * r2, h / 2 + Math.sin(a) * r2); x.stroke(); } x.restore();
+        duif(x, X, Y, zz, { f: Math.sin(sec * 18) * 0.4 - 0.6, feet: false, look: -0.2, lookY: 0.1 });
+      }
     }
+    kaartMaan(x, w, h, t, u0);
   };
   SC.ident = (x, w, h, t, st, u) => {
     x.fillStyle = '#1d2333'; x.fillRect(0, 0, w, h);
