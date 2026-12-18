@@ -18,7 +18,7 @@
     { n: 'Venlo', p: [0.5045, 0.2675], act: 'Act 2 · Boerebroelof', fc: ['Stadhoes', 'Martinuskèrk', 'Römertore', 'Aan de Maos'] },
     { n: 'Sittard', d: 'Zitterd', k: 'Zitterd', p: [0.5115, 0.405], act: 'Act 3 · Appelsienesjmiete', fc: ['De Mert', 'Petruskèrk', 'Basiliek', 'Kollegiehoes'] },
     { n: 'Maastricht', d: 'Mestreech', k: 'Mestreech', p: [0.4795, 0.5445], act: 'Act 4 · Zaate hermenie', fc: ['Vriethof', 'Auw Maasbrök', 'Sint-Servaos', 'Helpaort'] },
-    { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet', fc: ['Martinuskèrk', 'Kasteil Genbroek', 'Vleegveld', 'Baek'] },
+    { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet', fc: ['Martinuskèrk', 'Kasteil Genbroek', 'Vleegveld', 'Aelsmuseum'] },
   ];
   const SCENES = [
     ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['ident', 'EBU-intro'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['paparazzi', 'Jeugraad paparazzi'], ['live', 'Live vanoet…'], ['kaart', 'Ansichtkaart'], ['act', 'Act-animatie'], ['opkomst', 'Opkomst'],
@@ -2532,17 +2532,85 @@
   const KF_T0 = 3.55, KF_DT = 1.3;
   function kfList(st, li) {
     const A0 = Array.isArray(st.kfoto) && Array.isArray(st.kfoto[li]) ? st.kfoto[li] : [], out = [];
-    for (let i = 0; i < 4; i++) { const q = A0[i]; if (q && q.img) out.push({ i, img: String(q.img), cap: q.cap == null || q.cap === '' ? ((LOCS[li].fc || [])[i] || '') : String(q.cap).trim(), cr: String(q.cr || '').trim() }); }
+    for (let i = 0; i < 4; i++) { const q = A0[i]; if (q && q.img) out.push({ i, img: String(q.img), cap: q.cap == null || q.cap === '' ? ((LOCS[li].fc || [])[i] || '') : String(q.cap).trim(), cr: String(q.cr || '').trim(), boom: q.boom == null ? li === 0 && i === 3 : q.boom === '1' }); }
     return out;
   }
-  const kaartT = (st) => { const n = kfList(st || {}, clamp((st && st.loc) | 0, 0, LOCS.length - 1)).length; return n ? Math.round((KAART_IN + KF_T0 + (n - 1) * KF_DT + 2.4) * 10) / 10 : 8; };
-  function polaroid(x, im, cx, cy, pw, rot, cap, cr, s) {
+  const kaartT = (st) => { const n = kfList(st || {}, clamp((st && st.loc) | 0, 0, LOCS.length - 1)).length; return n ? Math.round((KAART_IN + KF_T0 + (n - 1) * KF_DT + 2.4 + (kfList(st || {}, clamp((st && st.loc) | 0, 0, LOCS.length - 1)).some((q) => q.boom) ? 2.4 : 0)) * 10) / 10 : 8; };
+  /* de toren op de foto stort in: eerst scheuren, dan zakt hij scheef weg en klapt van onder naar boven in elkaar,
+     met brokken in de kleur van de steen, een opwaaiende stofwolk die langzaam wegtrekt en een puinhoop op de voet */
+  const KF_SKY = new WeakMap(), KF_CUT = new WeakMap();
+  /* de toren los van de lucht: blauwe lucht-pixels worden doorzichtig, zodat alleen de steen wegzakt */
+  function kfCut(im, sx, sy, sw, sh) {
+    let c = KF_CUT.get(im); if (c) return c;
+    c = document.createElement('canvas'); const sc = Math.min(1, 500 / Math.max(sw, sh)); c.width = Math.max(1, Math.round(sw * sc)); c.height = Math.max(1, Math.round(sh * sc));
+    const y = c.getContext('2d'); y.drawImage(im, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    try { const D = y.getImageData(0, 0, c.width, c.height), d = D.data;
+      for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2], blue = b - Math.max(r, g * 0.9), lum = (r + g + b) / 3; let a = 1 - clamp((blue - 8) / 22, 0, 1); if (lum > 225 && Math.abs(r - b) < 18) a = Math.min(a, 1 - clamp((lum - 225) / 20, 0, 1) * 0.0 + 0); d[i + 3] = Math.round(d[i + 3] * a); }
+      y.putImageData(D, 0, 0); } catch (e) { /* */ }
+    KF_CUT.set(im, c); return c;
+  }
+  function kfStone(im, sx, sy, sw, sh) {
+    let c = KF_SKY.get(im); if (c) return c;
+    c = { d: '#8d8170', m: '#b3a58c', l: '#d8cbb0', dust: '222,210,188' };
+    try { const k = document.createElement('canvas'); k.width = 1; k.height = 1; const y = k.getContext('2d'); y.drawImage(im, sx, sy, sw, sh, 0, 0, 1, 1); const [r, g, b] = y.getImageData(0, 0, 1, 1).data;
+      const sh2 = (f) => `rgb(${Math.round(Math.min(255, r * f))},${Math.round(Math.min(255, g * f))},${Math.round(Math.min(255, b * f))})`;
+      c = { d: sh2(0.62), m: sh2(0.95), l: sh2(1.25), dust: `${Math.round(r * 0.5 + 115)},${Math.round(g * 0.5 + 108)},${Math.round(b * 0.5 + 98)}` }; } catch (e) { /* */ }
+    KF_SKY.set(im, c); return c;
+  }
+  function kfBoom(x, im, ix, iy, iw, ih, ox, oy, r, bm) {
+    const cx0 = ix + iw * 0.37, cw = iw * 0.24, top = iy, bot = iy + ih * 0.86, chH = bot - top, mx = cx0 + cw / 2;
+    const ST = kfStone(im, (cx0 + cw * 0.35 - ox) / r, (top + chH * 0.4 - oy) / r, (cw * 0.3) / r, (chH * 0.5) / r);
+    const crack = seg(bm, 0, 0.2), tilt = eInOut(seg(bm, 0.12, 0.55)) * 0.075, sink = seg(bm, 0.3, 0.74), yo = sink * sink * chH * 1.05, fall = seg(bm, 0.3, 0.8);
+    /* lucht achter de toren */
+    x.save(); x.beginPath(); x.rect(cx0 - 1, top, cw + 2, chH + 1); x.clip();
+    try { x.drawImage(im, (cx0 - 2 - ox) / r, (top - oy) / r, 1 / r, chH / r, cx0 - 1, top, cw + 2, chH); x.globalAlpha = 0.5; x.drawImage(im, (cx0 + cw + 1 - ox) / r, (top - oy) / r, 1 / r, chH / r, cx0 - 1, top, cw + 2, chH); } catch (e) { /* */ }
+    x.restore();
+    /* de toren zelf: kantelt om zijn voet en zakt weg in zichzelf (alles onder de voet verdwijnt) */
+    if (sink < 1) {
+      x.save(); x.beginPath(); x.rect(ix, iy, iw, bot - iy); x.clip();
+      x.translate(mx, bot); x.rotate(tilt); x.translate(-mx, -bot + yo);
+      const jit = bm < 0.3 ? Math.sin(bm * 400) * iw * 0.002 * crack : 0;
+      try { x.drawImage(kfCut(im, (cx0 - ox) / r, (top - oy) / r, cw / r, chH / r), cx0 + jit, top, cw, chH); } catch (e) { /* */ }
+      /* scheuren */
+      if (crack > 0) { x.strokeStyle = `rgba(30,24,18,${0.75 * crack})`; x.lineWidth = Math.max(1, iw * 0.004); x.lineJoin = 'round';
+        for (let c = 0; c < 4; c++) { let px = cx0 + cw * (0.38 + rnd(c + 300) * 0.24), py = top + chH * (0.35 + rnd(c + 310) * 0.5); x.beginPath(); x.moveTo(px, py);
+          const n = Math.ceil(7 * crack); for (let i = 0; i < n; i++) { px += (rnd(c * 11 + i + 320) - 0.5) * cw * 0.16; py += (rnd(c * 13 + i + 330) - 0.3) * chH * 0.06 * (c % 2 ? -1 : 1); x.lineTo(px, py); } x.stroke(); } }
+      x.restore();
+    }
+    /* brokken die bij de voet wegspatten */
+    for (let i = 0; i < 46; i++) {
+      const tb = 0.3 + rnd(i + 400) * 0.42, t = bm - tb; if (t <= 0) continue;
+      const vx = (rnd(i + 410) - 0.5) * cw * 3.2, vy = -(0.2 + rnd(i + 420)) * chH * 0.55, g = chH * 4.2, px = mx + (rnd(i + 430) - 0.5) * cw * 0.8 + vx * t, py = bot - chH * 0.02 + vy * t + g * t * t;
+      if (py > iy + ih + 10) continue;
+      const b = iw * (0.006 + rnd(i + 440) * 0.016); x.save(); x.translate(px, py); x.rotate(t * (rnd(i + 450) - 0.5) * 18); x.fillStyle = [ST.d, ST.m, ST.l][i % 3]; x.beginPath(); x.moveTo(-b, -b * 0.4); x.lineTo(b * 0.2, -b * 0.9); x.lineTo(b, b * 0.1); x.lineTo(-b * 0.3, b * 0.8); x.closePath(); x.fill(); x.restore();
+    }
+    /* puinhoop op de voet */
+    const pile = eOut(fall);
+    if (pile > 0) {
+      const ph2 = chH * 0.16 * pile, pw2 = cw * (0.8 + 0.5 * pile), g = x.createLinearGradient(0, bot - ph2, 0, bot + chH * 0.05); g.addColorStop(0, ST.l); g.addColorStop(0.5, ST.m); g.addColorStop(1, ST.d);
+      x.fillStyle = g; x.beginPath(); x.moveTo(mx - pw2 / 2, bot + chH * 0.06);
+      for (let i = 0; i <= 12; i++) { const f = i / 12, hh = Math.sin(f * Math.PI) * (0.75 + rnd(i + 500) * 0.35); x.lineTo(mx - pw2 / 2 + f * pw2, bot + chH * 0.02 - ph2 * hh); }
+      x.lineTo(mx + pw2 / 2, bot + chH * 0.06); x.closePath(); x.fill();
+      for (let i = 0; i < 16; i++) { const f = rnd(i + 520), hh = Math.sin(f * Math.PI); const b = iw * (0.008 + rnd(i + 530) * 0.012); x.save(); x.translate(mx - pw2 / 2 + f * pw2, bot - ph2 * hh * rnd(i + 540)); x.rotate(rnd(i + 550) * 3); x.fillStyle = [ST.d, ST.l][i % 2]; x.fillRect(-b, -b * 0.6, b * 2, b * 1.2); x.restore(); }
+    }
+    /* stofwolk: waait op bij de voet, groeit, stijgt en trekt langzaam weg */
+    for (let i = 0; i < 30; i++) {
+      const tb = 0.28 + (i / 30) * 0.45, t = bm - tb; if (t <= 0) continue;
+      const life = clamp(t / (1 - tb), 0, 1), a = 0.5 * Math.min(1, t * 8) * (1 - eInOut(life));
+      if (a <= 0.01) continue;
+      const rr = iw * (0.035 + life * 0.2) * (0.7 + rnd(i + 600) * 0.6), px = mx + (rnd(i + 610) - 0.5) * cw * (0.8 + life * 3) + life * iw * 0.08, py = bot - life * chH * (0.3 + rnd(i + 620) * 0.45) - Math.min(1, t * 6) * chH * 0.05;
+      const g = x.createRadialGradient(px, py, 0, px, py, rr); g.addColorStop(0, `rgba(${ST.dust},${a})`); g.addColorStop(0.6, `rgba(${ST.dust},${a * 0.55})`); g.addColorStop(1, `rgba(${ST.dust},0)`);
+      x.fillStyle = g; x.beginPath(); x.arc(px, py, rr, 0, 7); x.fill();
+    }
+  }
+  function polaroid(x, im, cx, cy, pw, rot, cap, cr, s, bm = 0) {
     const ip = pw * 0.065, iw = pw - ip * 2, ih = iw * 0.8, ph = ip + ih + pw * 0.24;
     x.save(); x.translate(cx, cy); x.rotate(rot);
     x.shadowColor = 'rgba(0,0,0,.38)'; x.shadowBlur = 22 * s; x.shadowOffsetY = 10 * s; x.fillStyle = '#fbfaf5'; x.fillRect(-pw / 2, -ph / 2, pw, ph); x.shadowColor = 'transparent';
     const ix = -pw / 2 + ip, iy = -ph / 2 + ip;
     x.save(); x.beginPath(); x.rect(ix, iy, iw, ih); x.clip();
-    if (im && (im.naturalWidth || im.width)) { const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height, r = Math.max(iw / nw, ih / nh), dw = nw * r, dh = nh * r; x.drawImage(im, ix + (iw - dw) / 2, iy + (ih - dh) * (nh > nw * 1.05 ? 0.12 : 0.4), dw, dh); /* staande foto (toren): bovenkant houden */ }
+    if (im && (im.naturalWidth || im.width)) { const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height, r = Math.max(iw / nw, ih / nh), dw = nw * r, dh = nh * r; const ox = ix + (iw - dw) / 2, oy = iy + (ih - dh) * (nh > nw * 1.05 ? 0.12 : 0.4); x.drawImage(im, ox, oy, dw, dh); /* staande foto (toren): bovenkant houden */
+      if (bm > 0) kfBoom(x, im, ix, iy, iw, ih, ox, oy, r, bm); }
     else { const g = x.createLinearGradient(0, iy, 0, iy + ih); g.addColorStop(0, '#9fb4cc'); g.addColorStop(1, '#d9cfb8'); x.fillStyle = g; x.fillRect(ix, iy, iw, ih); }
     { const g = x.createLinearGradient(ix, iy, ix + iw, iy + ih); g.addColorStop(0, 'rgba(255,255,255,.22)'); g.addColorStop(0.45, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(ix, iy, iw, ih); }
     x.restore(); x.strokeStyle = 'rgba(0,0,0,.12)'; x.lineWidth = 1.5 * s; x.strokeRect(ix, iy, iw, ih);
@@ -2569,7 +2637,7 @@
       } else {
         const k = seg(p, 0.65, 1.15), [px0, py0] = grip(hx, hy);
         if (k < 1) { const ke = eOut(k); polaroid(x, im, lerp(px0, tx, ke), lerp(py0, ty, k * k), pw * lerp(0.55, 1, ke), lerp(0, rot, ke) + Math.sin(k * Math.PI * 2.5) * 0.18 * (1 - k), q.cap, q.cr, s); }
-        else { const b = seg(p, 1.15, 1.45), sq = Math.sin(b * Math.PI) * 0.035; polaroid(x, im, tx, ty, pw * (1 + sq), rot, q.cap, q.cr, s); }
+        else { const b = seg(p, 1.15, 1.45), sq = Math.sin(b * Math.PI) * 0.035, bm = q.boom ? seg(p, 1.5, 4.2) : 0, sh = bm > 0 && bm < 0.6 ? Math.sin(sec * 70) * 0.012 * (1 - bm / 0.6) : 0; polaroid(x, im, tx + sh * pw, ty, pw * (1 + sq), rot + sh, q.cap, q.cr, s, bm); }
         const k2 = seg(p, 0.65, 1.45);
         if (k2 < 1) { const ke = k2 * k2; bird = { x: lerp(hx, fromR ? -w * 0.2 : w * 1.2, ke), y: lerp(hy, -h * 0.25, ke) - Math.sin(k2 * Math.PI) * h * 0.05, dir, f: Math.sin(sec * 26), feet: false }; }
       }

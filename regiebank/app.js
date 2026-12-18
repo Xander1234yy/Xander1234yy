@@ -4734,7 +4734,7 @@ if (window.ZaalAnim) ZaalAnim.papaImg = (i, id) => (papaPics[i] && papaPics[i].i
 const KF_N = 4, KF_L = 5;
 function kfArr(li) {
   const z = S.zaal; if (!Array.isArray(z.kfoto)) z.kfoto = [];
-  for (let l = 0; l < KF_L; l++) { const a0 = Array.isArray(z.kfoto[l]) ? z.kfoto[l] : []; z.kfoto[l] = Array.from({ length: KF_N }, (_, i) => ({ img: String(a0[i]?.img || ''), cap: String(a0[i]?.cap ?? '').slice(0, 30), cr: String(a0[i]?.cr || '').slice(0, 60) })); }
+  for (let l = 0; l < KF_L; l++) { const a0 = Array.isArray(z.kfoto[l]) ? z.kfoto[l] : []; z.kfoto[l] = Array.from({ length: KF_N }, (_, i) => ({ img: String(a0[i]?.img || ''), cap: String(a0[i]?.cap ?? '').slice(0, 30), cr: String(a0[i]?.cr || '').slice(0, 60), boom: a0[i]?.boom == null ? (l === 0 && i === 3 ? '1' : '') : a0[i].boom === '1' ? '1' : '' })); }
   z.kfoto.length = KF_L; return li == null ? z.kfoto : z.kfoto[li];
 }
 const kfPics = Array.from({ length: KF_L }, () => Array.from({ length: KF_N }, () => ({ id: '', img: null, url: '' })));
@@ -4746,12 +4746,13 @@ function kfCard() {
   const tot = kfArr().map((r) => r.filter((q) => q.img).length);
   return `<details class="kffoto" ${live.kfOpen ? 'open' : ''}><summary>📷 Foto's van de plaatsen (${tot.reduce((a, b) => a + b, 0)} van ${KF_N * KF_L})</summary>
     <div class="row"><label>Plaats</label>${LO.map((l, i) => `<button class="sbtn ${li === i ? 'on' : ''}" data-kfloc="${i}">${esc(l.n)} ${tot[i] ? `(${tot[i]})` : ''}</button>`).join('')}</div>
-    <p class="note">Na ‘Groete vanoet ${esc(LO[li]?.n || '')}’ komt de postduif terug en laat hij één voor één een polaroid met een foto op de kaart vallen (nu ${n || 'geen'}; vakjes zonder foto slaat hij over). De kaart duurt dan ${String(zDefOf('kaart', li)).replace('.', ',')} s. Leeg bijschrift = de naam die grijs in het vakje staat. De foto's blijven alleen op deze laptop. Hier een plaats kiezen speelt niets af.</p>
-    ${P.map((q, i) => `<div class="row"><label>${i + 1}</label><select data-kfimg="${i}" style="flex:1;min-width:0"><option value="">Geen foto</option>${imgs.map((m) => `<option value="${esc(m.id)}" ${q.img === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file" title="Foto kiezen">📷<input type="file" accept="image/*" data-kffile="${i}"></span></div>
+    <p class="note">Na ‘Groete vanoet ${esc(LO[li]?.n || '')}’ komt de postduif terug en laat hij één voor één een polaroid met een foto op de kaart vallen (nu ${n || 'geen'}; vakjes zonder foto slaat hij over). Met 💥 stort het gebouw midden op die foto in elkaar, nadat de polaroid is geland. De kaart duurt dan ${String(zDefOf('kaart', li)).replace('.', ',')} s. Leeg bijschrift = de naam die grijs in het vakje staat. De foto's blijven alleen op deze laptop. Hier een plaats kiezen speelt niets af.</p>
+    ${P.map((q, i) => `<div class="row"><label>${i + 1}</label><select data-kfimg="${i}" style="flex:1;min-width:0"><option value="">Geen foto</option>${imgs.map((m) => `<option value="${esc(m.id)}" ${q.img === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file" title="Foto kiezen">📷<input type="file" accept="image/*" data-kffile="${i}"></span><button class="sbtn ${q.boom ? 'on' : ''}" data-kfboom="${i}" title="Het gebouw midden op de foto stort in elkaar">💥 Stort in</button></div>
     <div class="row"><label></label><input type="text" data-kfcap="${i}" maxlength="30" placeholder="${esc(fc[i] || 'Bijschrift')}" value="${esc(q.cap)}" style="flex:1;min-width:0"></div>`).join('')}
     <div class="row"><canvas id="kfPrev" width="480" height="270" style="width:100%;border-radius:6px;background:#111"></canvas></div></details>`;
 }
 const kfLi = () => clamp(live.kfLoc ?? (S.zaal.loc | 0), 0, KF_L - 1);
+keyForm.addEventListener('click', (e) => { const b = e.target.closest?.('[data-kfboom]'); if (!b) return; const q = kfArr(kfLi())[+b.dataset.kfboom]; q.boom = q.boom ? '' : '1'; save(); renderKeysPane(); });
 keyForm.addEventListener('click', (e) => { const b = e.target.closest?.('[data-kfloc]'); if (!b) return; live.kfLoc = +b.dataset.kfloc; live.kfOpen = true; renderKeysPane(); });
 keyForm.addEventListener('toggle', (e) => { if (e.target.classList?.contains('kffoto')) live.kfOpen = e.target.open; }, true);
 keyForm.addEventListener('change', async (e) => {
