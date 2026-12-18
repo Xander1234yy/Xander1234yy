@@ -14,7 +14,7 @@
   const ROUTE = [[0.5045, 0.2675], [0.5175, 0.295], [0.5225, 0.33], [0.5235, 0.365], [0.5175, 0.395], [0.5115, 0.405], [0.5075, 0.425], [0.5045, 0.4475],
     [0.52, 0.49], [0.5345, 0.524], [0.505, 0.54], [0.4795, 0.5445], [0.469, 0.5], [0.47, 0.45], [0.4775, 0.375], [0.4825, 0.32], [0.4925, 0.28], [0.5045, 0.2675]];
   const LOCS = [
-    { n: 'Valkenburg', d: 'Valkeberg', p: [0.5345, 0.524], act: 'Act 1 · Auw wieverbal' },
+    { n: 'Valkenburg', d: 'Valkeberg', p: [0.5345, 0.524], act: 'Act 1 · Auwt Wieverbal' },
     { n: 'Venlo', p: [0.5045, 0.2675], act: 'Act 2 · Boerebroelof' },
     { n: 'Sittard', d: 'Zitterd', k: 'Zitterd', p: [0.5115, 0.405], act: 'Act 3 · Appelsienesjmiete' },
     { n: 'Maastricht', d: 'Mestreech', k: 'Mestreech', p: [0.4795, 0.5445], act: 'Act 4 · Zaate hermenie' },

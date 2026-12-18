@@ -4739,51 +4739,55 @@ if (window.ZaalAnim) ZaalAnim.feed2 = () => (S.zaal.bmImg && bmPic.id === S.zaal
 /* ================= draaiboek (loopt mee met de show, kan meeluisteren) ================= */
 /* elk onderdeel: titel, korte notitie, zaal-tv-animatie (+ plaats), en woorden waarop hij vanzelf doorspringt */
 const DRAAIBOEK = [
-  { id: 'welkom', t: 'Binnenkomst', n: 'Deuren open · rustig wachtscherm · 14.00 u alle vrijwilligers in de schminkruimte', z: 'welkom', w: [] },
-  { id: 'elf', t: 'Aftellen naar 14.11', n: 'Klok telt af; om 14.11 u knal + ALLEWIEL! · Elmar&Co, HK, JR en grote prins klaar achter', z: 'elfelf', w: [] },
-  { id: 'aftrap', t: 'Aftrap Jeugzitting', n: '14.11 u · BG + CLD in hun kamertje (muur met brievenbus ertussen), FF + SS interviewen in de zaal', z: 'intro', w: ['welkom', 'jeugzitting', 'aftrap'] },
-  { id: 'brief', t: 'Brief uit Den Haag', n: 'CLD schrijft en verzegelt de brief, die valt bij BG door de brievenbus · BG piekert en stelt zich voor', z: 'brief', w: ['brief', 'den haag', 'brievenbus', 'minister'] },
-  { id: 'loos', t: 'Wat is loos in Baek', n: 'Elmar&Co + FF/SS komen de bühne op: Vastelaovend afgeschaft! · ‘Kijk maar, daar komen ze al!’', z: 'nieuws', w: ['afgeschaft', 'elmar', 'wat is er loos'] },
-  { id: 'jr', t: 'Jeugraad als paparazzi', n: 'Jeugraad voorstellen (camera’s, flitsers, verrekijkers); Bink en Senn blijven bij de burgemeester · BG nodigt CLD uit in Baek', z: 'paparazzi', w: ['jeugdraad', 'jeugraad', 'paparazzi', 'bink', 'senn'] },
-  { id: 'tl', t: 'Timelapse', n: 'Reporters FF + SS op pad door Limburg', z: 'timelapse', w: ['timelapse', 'even later', 'op pad'] },
-  { id: 'a1', t: 'Act 1 · Valkenburg · Auw wieverbal', n: 'Transformatie: schminken en pakjes maken', z: 'kaart', loc: 0, w: ['valkenburg', 'wieverbal', 'wijverbal'] },
-  { id: 'im1', t: 'Intermezzo', n: 'Burgemeester + CLD (+ Bink/Senn): raar om je als oude man of vrouw te verkleden? · nog lang niet klaar · minister belt', z: 'videobel', w: [] },
-  { id: 'a2', t: 'Act 2 · Venlo · Boerebroelof', n: 'ca. 5 min · op ‘Boeren broelof’ (Piet Peetjens) · Emma trekt de kar met het bruidspaar · hooibalen, bloemenboog · ‘Joa!’ · daarna oapeningsdans van Spik en Span', z: 'kaart', loc: 1, w: ['venlo', 'boerenbruiloft', 'boerebroelof', 'bruiloft'] },
-  { id: 'lot2', t: 'Loterijnummer', n: 'Kort stukje met de cameraploeg + het nummer uit de loterij', z: 'loterij', w: ['loterijnummer', 'lotnummer', 'het nummer'] },
-  { id: 'bv', t: 'Brief: best verklede', n: 'Intermezzo: een oude traditie, respect voor tradities · dan valt er een nieuwe brief: best verklede jongen/meisje', z: 'brievenbus', w: ['verklede', 'verkleed', 'best verklede', 'verkleid'] },
-  { id: 'a3', t: 'Act 3 · Sittard · Appelsienesjmiete', n: 'CLD heeft genoeg gezien, maar BG: ‘We zijn nog niet klaar!’', z: 'kaart', loc: 2, w: ['sittard', 'appelsien', 'sinaasappel'] },
-  { id: 'im2', t: 'Intermezzo', n: 'Niet Carnaval maar Vastelaovend! · muziek en eigen tradities, zelfs de hoofdstad Maastricht · minister belt', z: 'videobel', w: ['vastelaovend', 'hoofdstad'] },
-  { id: 'a4', t: 'Act 4 · Maastricht · Zaate hermenie', n: 'Mooswief · de harmonie loopt door de zaal op zoek naar het Vrijthof en speelt daar', z: 'kaart', loc: 3, w: ['maastricht', 'vrijthof', 'hermenie', 'harmonie', 'mooswief'] },
-  { id: 'im3', t: 'Intermezzo', n: 'Donkere straten, prachtige wagens en verlichting…', z: 'logo', w: ['wagens', 'donkere straten'] },
-  { id: 'a5', t: 'Act 5 · Baek · Leechsjtoet', n: 'De oudste lichtstoet van Nederland', z: 'kaart', loc: 4, w: ['leechstoet', 'lichtstoet', 'optocht'] },
-  { id: 'lot', t: 'Brief: lootjes en prijzen', n: 'Brief door de brievenbus · Bink en Senn · ‘je kunt ook prijzen winnen!’', z: 'brievenbus', w: ['lootjes', 'loterij', 'prijzen', 'prijs'] },
-  { id: 'flash', t: 'Flashmob', n: 'Carnavalsliedjeswedstrijd · iedereen dansen!', z: 'allewiel', w: ['flashmob', 'flash mob', 'liedjeswedstrijd'] },
-  { id: 'im4', t: 'Intermezzo + Elmar&Co', n: 'CLD heeft andere inzichten maar mist een ultiem voorbeeld · Elmar mist één belangrijk item: het uitroepen van de Jeugprins', z: 'logo', w: ['belangrijk item', 'inzichten'] },
-  { id: 'aftr', t: 'Aftreden Bink en Senn', n: 'Afscheid jeugprins en adjudant · gaan ze met CLD mee naar Den Haag?', z: 'applaus', w: ['aftreden', 'afscheid'] },
-  { id: 'kluis', t: 'Kluis: 11 punten', n: 'Moment suprême: de 11 punten worden draaiend benoemd', z: 'prins', w: ['kluis', 'elf punten', '11 punten', 'moment suprême'] },
+  { id: 'welkom', t: 'Binnenkomst', n: '13.00 u groepsfoto · 14.00 u alle vrijwilligers in de schminkruimte · deuren open, rustig wachtscherm', z: 'welkom', w: [] },
+  { id: 'elf', t: 'Aftellen naar 14.11', n: 'Klok telt af; om 14.11 u knal + ALLEWIEL! · Elmar&Co, HK, Bink en Senn, JR en grote prins klaar achter', z: 'elfelf', w: [] },
+  { id: 'aftrap', t: 'Aftrap Jeugzitting', n: '14.11 u · BG + CLD zichtbaar in hun kamertje (Den Haag en Beek, muur met brievenbus ertussen) · FF + SS interviewen in de zaal', z: 'intro', w: ['welkom', 'jeugzitting', 'aftrap'] },
+  { id: 'brief', t: 'Brief uit Den Haag', n: 'CLD schrijft en verzegelt de brief en maakt hem vast aan de postduif (aan een stok, roekoe-geluid) · de duivenmelker lokt de duif en levert de brief bij BG · BG piekert en stelt zich voor', z: 'brief', w: ['brief', 'den haag', 'postduif', 'duivenmelker', 'roekoe'] },
+  { id: 'loos', t: 'Wat is loos in Baek', n: 'Elmar&Co, Bink en Senn + FF/SS komen op · Hofkapel speelt het Limburgs Volkslied · ‘Wordt de Vastelaovend afgeschaft?’ · FF+SS: ‘Wat is uw eerste reactie?’ · Bink: ‘Snel, de andere paparazzi komen eraan!’', z: 'nieuws', w: ['afgeschaft', 'elmar', 'wat is er loos', 'volkslied'] },
+  { id: 'jr', t: 'Jeugraad als paparazzi', n: 'Elmar roept de Jeugraad op (oude camera’s, flitsers, verrekijkers, de echte grote camera) · daarna de grote prins naar voren · Bink en Senn = hoofdpaparazzi, blijven bij BG', z: 'paparazzi', w: ['jeugdraad', 'jeugraad', 'paparazzi', 'hoofdpaparazzi'] },
+  { id: 'plan', t: 'Het plan: reporters op pad', n: 'BG nodigt CLD uit in Beek en stuurt FF+SS naar de locaties (via de stream) · Elmar gaat naar huis: ‘bel me maar’ · Elmar&Co, grote prins en FF+SS verlaten de bühne · act 1 klaarstaan', z: 'logo', w: ['op pad', 'op stap', 'reporters', 'locaties'] },
+  { id: 'bel1', t: 'BG belt CLD', n: 'BG belt CLD over het plan, zij komt naar het zuiden · CLD gaat onderlangs naar de andere kant · kantoor minister opruimen, act 1 klaarzetten · BG tegen Bink en Senn: alleen goede verhalen! · CLD komt binnen bij BG', z: 'videobel', w: ['belt', 'zuiden', 'livestreams'] },
+  { id: 'a1', t: 'Act 1 · Valkenburg · Auwt Wieverbal', n: 'Introductiefilmpje Valkenburg · FF+SS in het Auwt Wieverbal · verkleedmuziek, crew gooit kleding op · liedjes: Boursin, In de hiemel, Vrunj is veur aeve, Hakke Takke · opwarmdans De Feesdaag · act 2 klaarstaan', z: 'kaart', loc: 0, w: ['valkenburg', 'wieverbal', 'wijverbal'] },
+  { id: 'im1', t: 'Intermezzo', n: 'BG enthousiast · CLD: oude mensen voor schut? · BG tegen Bink en Senn: niet opschrijven! · BG zoekt contact met FF+SS: aangekomen in Venlo', z: 'videobel', w: [] },
+  { id: 'a2', t: 'Act 2 · Venlo · Boerebroelof', n: 'Introductiefilmpje Venlo · op ‘Boeren broelof’ (Piet Peetjens) · bruidspaar op de kar, getrokken door een ‘echt’ paard · hooibalen, bloemenboog · ‘Joa!’ · oapeningsdans van Spik en Span · ‘en dat is worum Vastelaovend mot blieve!’', z: 'kaart', loc: 1, w: ['venlo', 'boerenbruiloft', 'boerebroelof', 'bruiloft'] },
+  { id: 'lot2', t: 'Loterijnummer', n: 'FF en SS zien een nummer op de rug van een kind en maken het lotnummer bekend · kinderen af zonder muziek · act 3 klaarstaan', z: 'loterij', w: ['loterijnummer', 'lotnummer', 'het nummer'] },
+  { id: 'bv', t: 'Postduif: best verklede', n: 'Intermezzo: BG laaiend, oude traditie · CLD: wat heeft trouwen met carnaval te maken? · ‘beetje fake news is niet erg’ · postduif + duivenmelker (roekoe): best verklede jongen en meisje · CLD wil vertrekken, BG: ‘We zijn nog niet klaar!’', z: 'brief', w: ['verklede', 'verkleed', 'best verklede', 'verkleid'] },
+  { id: 'a3', t: 'Act 3 · Sittard · Appelsienesjmiete', n: 'Introfilmpje Sittard · kisten, appelsienen, jurybordjes appel/sien · estafette, balanceren, het grote sjmiete · winnaar: heel Sittard! · ‘Lang leve de Vastelaovend, Allewiel!’ · polonaise op Viva Tirol · act 4 klaarstaan', z: 'kaart', loc: 2, w: ['sittard', 'appelsien', 'sinaasappel'] },
+  { id: 'im2', t: 'Intermezzo', n: 'CLD: wat is carnaval aan met eten gooien? · BG: niet Carnaval maar Vastelaovend! · muziek, eigen tradities, zelfs de hoofdstad Maastricht · BG schept op tegen Bink en Senn', z: 'videobel', w: ['vastelaovend', 'hoofdstad'] },
+  { id: 'a4', t: 'Act 4 · Maastricht · Zaate hermenie', n: 'Introfilmpje Maastricht · harmonie speelt in de zaal, zoekt het Vrijthof, dan op het podium (0:00–0:40) · Mooswief omhoog op Snollebollekes (0:19–1:00) · lot 111 op het schort: 4e prijs · act 5 klaarstaan', z: 'kaart', loc: 3, w: ['maastricht', 'vrijthof', 'hermenie', 'harmonie', 'mooswief'] },
+  { id: 'im3', t: 'Intermezzo', n: 'BG: donkere straten, prachtige wagens en verlichting, de oudste lichtstoet · CLD benieuwd · Bink en Senn maken foto’s van de kluis: ‘daar weg!’', z: 'logo', w: ['wagens', 'donkere straten'] },
+  { id: 'a5', t: 'Act 5 · Baek · Leechsjtoet', n: 'Introfilmpje Beek · dansact met glow in the dark + kort toneelstukje · lotnummer op de locomotief · act blijft op de bühne staan', z: 'kaart', loc: 4, w: ['leechstoet', 'lichtstoet', 'optocht'] },
+  { id: 'flash', t: 'Flashmob', n: 'Waarom blijven ze staan? Bink en Senn: ‘een TikTok-wedstrijd!’ · alle acts + JR doen mee · daarna JR achter de coulissen, Elmar&Co klaarstaan', z: 'allewiel', w: ['flashmob', 'flash mob', 'tiktok'] },
+  { id: 'im4', t: 'Intermezzo + Elmar&Co', n: 'CLD mist nog een ultiem voorbeeld · BG: wie kan ik bellen? (Nokia-tune) · Elmar&Co komen naar voren: het uitroepen van de Jeugprins ontbreekt nog · de oude prinsen moeten aftreden', z: 'logo', w: ['belangrijk item', 'inzichten', 'ultiem'] },
+  { id: 'aftr', t: 'Aftreden Bink en Senn', n: 'Bink en Senn treden af · CLD ontroerd, neemt de Vastelaovend mee naar Den Haag met hulp van Bink en Senn · CLD + Bink en Senn verlaten de bühne · BG razend enthousiast', z: 'applaus', w: ['aftreden', 'afscheid'] },
+  { id: 'kluis', t: 'Kluis: 11 punten', n: 'Moment suprême: de 11 punten worden draaiend aan de kluis benoemd', z: 'prins', w: ['kluis', 'elf punten', '11 punten', 'moment suprême'] },
   { id: 'uitr', t: 'Uitroepen Jeugprins + Adjudant', n: 'Jeugprins uit de Pottentaot, adjudant uit de kluis · ouders/verzorgers naar voren', z: 'onthul', w: ['jeugdprins', 'jeugprins', 'adjudant', 'nieuwe prins'] },
   { id: 'bedank', t: 'Bedankjes en medailles', n: 'Bedankjes uitdelen · medailles, eerst aan de vrijwilligers van de Jeugzitting!', z: 'tekst', w: ['medaille', 'medailles', 'bedankt', 'vrijwilligers'] },
   { id: 'slot', t: 'Slotbeeld', n: 'Vuurwerk boven Baek: merci en tot volgend jaor', z: 'slot', w: ['tot volgend jaar', 'slotbeeld', 'tot ziens', 'einde'] },
 ];
 /* oude volgorde (versie 1): om opgeslagen woorden, autocue-teksten en camera's per punt mee te verhuizen */
 const DB_OLD1 = ['elf', 'aftrap', 'brief', 'loos', 'jr', 'tl', 'a1', 'im1', 'a2', 'bv', 'a3', 'im2', 'a4', 'im3', 'a5', 'lot', 'flash', 'im4', 'aftr', 'kluis', 'uitr', 'bedank', 'slot'];
-const DB_VER = '2';
+/* versie 2 (voor draaiboek 10): tl en lot zijn eruit, plan en bel1 erbij */
+const DB_OLD2 = ['welkom', 'elf', 'aftrap', 'brief', 'loos', 'jr', 'tl', 'a1', 'im1', 'a2', 'lot2', 'bv', 'a3', 'im2', 'a4', 'im3', 'a5', 'lot', 'flash', 'im4', 'aftr', 'kluis', 'uitr', 'bedank', 'slot'];
+const DB_REN = { tl: 'plan' };
+const DB_VER = '3';
 /* Limburgse (en verhaspelde) varianten: de spraakherkenning is Nederlands, dus Limburgs komt er soms anders uit */
 const DB_LIMB = {
   'Aftrap Jeugzitting': ['wilkom', 'zitting', 'aaftrap', 'jeugdzitting'],
-  'Brief uit Den Haag': ['breef', 'brif', 'de haag', 'haag'],
+  'Brief uit Den Haag': ['breef', 'brif', 'de haag', 'haag', 'doef', 'duuf'],
   'Wat is loos in Baek': ['wat is los', 'aafgesjaf', 'afgesjaf', 'afgesjaft', 'loos in baek'],
   'Jeugraad als paparazzi': ['jeugraod', 'jeugdraod', 'paparazi'],
-  'Timelapse': ['efkes later', 'efkes', 'op paad', 'onderweg'],
-  'Act 1 · Valkenburg · Auw wieverbal': ['valkeberg', 'valkebörg', 'valkeburg', 'wiever'],
+  'Het plan: reporters op pad': ['efkes later', 'op paad', 'onderweg', 'reportes'],
+  'BG belt CLD': ['beld', 'zuie', 'zuje'],
+  'Postduif: best verklede': ['bès verkleid', 'bes verkleid', 'verkleide', 'kostuum', 'doef', 'duuf'],
+  'Act 1 · Valkenburg · Auwt Wieverbal': ['valkeberg', 'valkebörg', 'valkeburg', 'wiever'],
   'Act 2 · Venlo · Boerebroelof': ['broelof', 'boerebrulof', 'boerebroelf', 'venloo'],
   'Brief: best verklede': ['bès verkleid', 'bes verkleid', 'verkleide', 'kostuum'],
   'Act 3 · Sittard · Appelsienesjmiete': ['zittert', 'sitterd', 'zitterd', 'appelsiene', 'sjmiete'],
   'Act 4 · Maastricht · Zaate hermenie': ['mestreech', 'mestreeg', 'maastreech', 'vriethof', 'zaate', 'zate hermenie'],
   'Intermezzo': [],
   'Act 5 · Baek · Leechsjtoet': ['lichstoet', 'leegstoet', 'leechsjtoet', 'stoet', 'optoch'],
-  'Brief: lootjes en prijzen': ['leutjes', 'loetjes', 'lötjes', 'prieze', 'priezen', 'tombola'],
-  'Flashmob': ['flesjmob', 'flashmop', 'danse', 'dansen'],
+  'Flashmob': ['flesjmob', 'flashmop', 'danse', 'dansen', 'tiktak', 'tik tok'],
   'Intermezzo + Elmar&Co': ['inzichte', 'belangriek'],
   'Aftreden Bink en Senn': ['aaftreje', 'aftreje', 'aafsjeid', 'afsjeid', 'aafscheid'],
   'Kluis: 11 punten': ['kluus', 'kloes', 'ellef punte', 'elf punte', 'ellef punten'],
@@ -4833,6 +4837,21 @@ function dbMatch(txt, words) {
 }
 /* eigen draaiboek (zelf aangepast in de regie) vervangt het standaard-draaiboek */
 const DB_STD = DRAAIBOEK.map((x) => ({ ...x, w: [...(x.w || [])] }));
+/* eenmalig naar draaiboek 10: een zelf aangepast draaiboek krijgt de nieuwe punten en teksten; camera's per punt en eigen punten blijven */
+let DB_MIGMAP = null;
+try {
+  const v = localStorage.getItem('regiebank-dbver') || '', e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null');
+  if (v !== DB_VER && Array.isArray(e) && e.length) {
+    const std = DRAAIBOEK.map((x) => ({ ...x, w: [...x.w] })), idOf = (x) => DB_REN[x?.id] || x?.id, known = new Set([...DB_OLD1, ...DB_OLD2, 'welkom', 'lot2']), out = [];
+    std.forEach((x) => { const o = e.find((y) => y && idOf(y) === x.id); if (o && o.cam) x.cam = o.cam; out.push(x); });
+    /* eigen punten: achter het bekende punt dat er in jouw versie vóór stond */
+    let prev = null; const extra = [];
+    e.forEach((y) => { if (!y || typeof y.t !== 'string') return; if (known.has(y.id)) { prev = idOf(y); return; } extra.push([prev, y]); });
+    extra.reverse().forEach(([pid, y]) => { let at = pid ? out.findIndex((x) => x.id === pid) : -1; if (pid && at < 0) at = out.length - 1; out.splice(at + 1, 0, y); });
+    DB_MIGMAP = e.map((y) => { const j = out.indexOf(y); return j >= 0 ? j : out.findIndex((x) => y && x.id === idOf(y) && known.has(y.id)); });
+    localStorage.setItem('regiebank-dbeigen', JSON.stringify(out));
+  }
+} catch (e) { /* */ }
 try { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.length) DRAAIBOEK.splice(0, DRAAIBOEK.length, ...e.filter((x) => x && typeof x.t === 'string').map((x) => ({ id: String(x.id || ''), t: x.t.slice(0, 80), n: String(x.n || '').slice(0, 300), z: String(x.z || ''), ...(x.loc >= 0 ? { loc: x.loc | 0 } : {}), ...(x.cam && x.cam.i >= 0 ? { cam: { i: x.cam.i | 0, k: x.cam.k == null ? -1 : x.cam.k | 0, w: ['end', 'sec'].includes(x.cam.w) ? x.cam.w : 'start', s: clamp(+x.cam.s || 10, 0.5, 600), b: clamp(+x.cam.b || 0, 0, 600), h: ['mix', 'cut', 'pvw'].includes(x.cam.h) ? x.cam.h : 'mix' } } : {}), w: Array.isArray(x.w) ? x.w.map(String).slice(0, 20) : [] }))); } catch (e) { /* */ }
 /* eenmalig: het punt 'Jeugraad als paparazzi' krijgt zijn eigen animatie (ook in een zelf aangepast draaiboek, als daar nog ALLEWIEL! stond) */
 try { if (!localStorage.getItem('regiebank-papa1')) { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.some((x) => x && x.id === 'jr' && x.z === 'allewiel')) { e.forEach((x) => { if (x && x.id === 'jr' && x.z === 'allewiel') x.z = 'paparazzi'; }); localStorage.setItem('regiebank-dbeigen', JSON.stringify(e)); DRAAIBOEK.forEach((x) => { if (x.id === 'jr' && x.z === 'allewiel') x.z = 'paparazzi'; }); } localStorage.setItem('regiebank-papa1', '1'); } } catch (e) { /* */ }
@@ -6631,13 +6650,15 @@ function cueSave() { try { localStorage.setItem('regiebank-cue', JSON.stringify(
 (function dbMigrate() {
   let v = ''; try { v = localStorage.getItem('regiebank-dbver') || ''; } catch (e) { /* */ }
   if (v === DB_VER) return;
-  const map = (o) => { const n = {}; for (const k in o) { const id = DB_OLD1[+k], j = DRAAIBOEK.findIndex((x) => x.id === id); if (j >= 0) n[j] = o[k]; } return n; };
+  const OLD = v === '2' ? DB_OLD2 : DB_OLD1, to = (k) => { if (DB_MIGMAP) return DB_MIGMAP[k] ?? -1; const id = DB_REN[OLD[k]] || OLD[k]; return DRAAIBOEK.findIndex((x) => x.id === id); };
+  const map = (o) => { const n = {}; for (const k in o) { const j = to(+k); if (j >= 0) n[j] = o[k]; } return n; };
   try {
     DB_OWN = map(DB_OWN); localStorage.setItem('regiebank-dbwords', JSON.stringify(DB_OWN));
     PR.texts = map(PR.texts || {}); localStorage.setItem('regiebank-prompt', JSON.stringify(PR));
     CUE.list = map(CUE.list || {}); cueSave();
-    const raw = JSON.parse(localStorage.getItem('regiebank-draaiboek') || '{}'), id = DB_OLD1[raw.idx | 0], j = DRAAIBOEK.findIndex((x) => x.id === id);
+    const raw = JSON.parse(localStorage.getItem('regiebank-draaiboek') || '{}'), j = to(raw.idx | 0);
     DB_.idx = j >= 0 && raw.idx ? j : 0; dbSave();
+    for (const [a, b] of Object.entries(DB_REN)) if (DBCOL[a] && !DBCOL[b]) { DBCOL[b] = DBCOL[a]; localStorage.setItem('regiebank-dbkleur', JSON.stringify(DBCOL)); }
     localStorage.setItem('regiebank-dbver', DB_VER);
   } catch (e) { /* */ }
 })();
