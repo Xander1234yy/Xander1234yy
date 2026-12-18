@@ -4752,6 +4752,7 @@ function kfCard() {
   const LO = window.ZaalAnim?.LOCS || [], li = clamp(live.kfLoc ?? (S.zaal.loc | 0), 0, KF_L - 1), P = kfArr(li), imgs = live.media.filter((m) => m.kind === 'image'), n = P.filter((q) => q.img).length, fc = LO[li]?.fc || [];
   const tot = kfArr().map((r) => r.filter((q) => q.img).length);
   return `<details class="kffoto" ${live.kfOpen ? 'open' : ''}><summary>📷 Foto's van de plaatsen (${tot.reduce((a, b) => a + b, 0)} van ${KF_N * KF_L})</summary>
+    <div class="row"><span class="sbtn file" title="Een bestand met alle foto's van alle plaatsen tegelijk (regiebank-kaartfotos.json)">📦 Alle foto's in één keer laden<input type="file" accept=".json,application/json" data-kfpack></span></div>
     <div class="row"><label>Plaats</label>${LO.map((l, i) => `<button class="sbtn ${li === i ? 'on' : ''}" data-kfloc="${i}">${esc(l.n)} ${tot[i] ? `(${tot[i]})` : ''}</button>`).join('')}</div>
     <p class="note">Na ‘Groete vanoet ${esc(LO[li]?.n || '')}’ komt de postduif terug en laat hij één voor één een polaroid met een foto op de kaart vallen (nu ${n || 'geen'}; vakjes zonder foto slaat hij over). Met 💥 stort het gebouw midden op die foto in elkaar, nadat de polaroid is geland. De kaart duurt dan ${String(zDefOf('kaart', li)).replace('.', ',')} s. Leeg bijschrift = de naam die grijs in het vakje staat. De foto's blijven alleen op deze laptop. Hier een plaats kiezen speelt niets af.</p>
     ${P.map((q, i) => `<div class="row"><label>${i + 1}</label><select data-kfimg="${i}" style="flex:1;min-width:0"><option value="">Geen foto</option>${imgs.map((m) => `<option value="${esc(m.id)}" ${q.img === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file" title="Foto kiezen">📷<input type="file" accept="image/*" data-kffile="${i}"></span><button class="sbtn ${q.boom ? 'on' : ''}" data-kfboom="${i}" title="Het gebouw midden op de foto stort in elkaar">💥 Stort in</button></div>
@@ -4762,6 +4763,26 @@ const kfLi = () => clamp(live.kfLoc ?? (S.zaal.loc | 0), 0, KF_L - 1);
 keyForm.addEventListener('click', (e) => { const b = e.target.closest?.('[data-kfboom]'); if (!b) return; const q = kfArr(kfLi())[+b.dataset.kfboom]; q.boom = q.boom ? '' : '1'; save(); renderKeysPane(); });
 keyForm.addEventListener('click', (e) => { const b = e.target.closest?.('[data-kfloc]'); if (!b) return; live.kfLoc = +b.dataset.kfloc; live.kfOpen = true; renderKeysPane(); });
 keyForm.addEventListener('toggle', (e) => { if (e.target.classList?.contains('kffoto')) live.kfOpen = e.target.open; }, true);
+/* fotopakket: één bestand met per plaats 4 foto's (+ bijschrift en 💥) in één keer in de vakjes zetten */
+keyForm.addEventListener('change', async (e) => {
+  if (e.target.dataset.kfpack === undefined) return;
+  const f = e.target.files?.[0]; if (!f) return;
+  let P; try { P = JSON.parse(await f.text()); } catch (err) { toast('Dit is geen fotopakket van de Regiebank'); return; }
+  if (!P || !Array.isArray(P.loc)) { toast('Dit is geen fotopakket van de Regiebank'); return; }
+  toast("Foto's laden… even geduld (±15 s)"); let n = 0;
+  for (let l = 0; l < KF_L; l++) {
+    const row = Array.isArray(P.loc[l]) ? P.loc[l] : [];
+    for (let i = 0; i < KF_N; i++) {
+      const q = row[i]; if (!q || typeof q.data !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(q.data)) continue;
+      try {
+        const blob = await (await fetch(q.data)).blob(), m = await addMedia(new File([blob], String(q.name || `kaart-${l + 1}-${i + 1}.jpg`).slice(0, 80), { type: blob.type }));
+        if (!m || !m.id) continue;
+        const k = kfArr(l)[i]; k.img = m.id; if (typeof q.cap === 'string') k.cap = q.cap.slice(0, 30); if (q.boom != null) k.boom = q.boom ? '1' : ''; n++; toast(`Foto's laden… ${n} klaar`);
+      } catch (err) { /* */ }
+    }
+  }
+  kfLoad(); save(); live.kfOpen = true; renderKeysPane(); toast(`${n} foto's in de ansichtkaarten gezet ✓ (alleen op deze laptop bewaard)`);
+});
 keyForm.addEventListener('change', async (e) => {
   const d = e.target.dataset; if (d.kfimg === undefined && d.kffile === undefined && d.kfcap === undefined && d.kfcr === undefined) return;
   const P = kfArr(kfLi());
