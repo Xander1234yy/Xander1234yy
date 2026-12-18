@@ -2464,8 +2464,8 @@
     /* ondertitel van de plaats */
     const ta = eOut(seg(u, 1.9, 2.5));
     if (ta > 0) { x.save(); x.globalAlpha *= ta; x.fillStyle = INK; x.font = `600 ${40 * S}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${4 * S}px`; x.textAlign = 'center'; x.fillText(th.tag.toUpperCase(), cw / 2, base + 66 * S); x.restore(); }
-    /* de act in een pil */
-    const pa = eBack(seg(u, 3.6, 4.2));
+    /* de act in een pil: staat uit (alleen 'Groete vanoet …' op de kaart) */
+    const pa = 0;
     if (pa > 0) {
       const txt = loc.act.toUpperCase(); x.save(); x.font = `700 ${58 * S}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${5 * S}px`;
       const tw = x.measureText(txt).width, pw = tw + 90 * S, ph = 96 * S, py = base + 105 * S;
@@ -2496,7 +2496,7 @@
         x.restore(); }
     }
     /* teaser van de act-animatie: een polaroidje met de act al bewegend erin, 'straks!' */
-    if (zoom >= 1 && u > 4.4) teaser(x, cw, ch, u, li, S);
+    /* polaroidje met een voorproefje van de act: staat uit */
     /* confetti na het inzoomen */
     if (zoom > 0.5) { const cols = [th.c, th.a, GOLD, R, '#fff']; for (let i = 0; i < 40; i++) { const fy = ((sec * (60 + rnd(i) * 70) * S + rnd(i + 9) * ch) % (ch + 40 * S)) - 20 * S, fx = rnd(i + 3) * cw + Math.sin(sec * 1.5 + i) * 30 * S;
       x.save(); x.globalAlpha *= 0.8 * clamp((zoom - 0.5) * 2, 0, 1); x.translate(fx, fy); x.rotate(sec * 2 + i); x.fillStyle = cols[i % cols.length]; x.fillRect(-8 * S, -4 * S, 16 * S, 8 * S); x.restore(); } }
