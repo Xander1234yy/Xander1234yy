@@ -4819,11 +4819,43 @@ const DB_ = { idx: 0, follow: true, listen: false };
 try { Object.assign(DB_, JSON.parse(localStorage.getItem('regiebank-draaiboek') || '{}')); } catch (e) { /* */ }
 DB_.idx = clamp(DB_.idx | 0, 0, DRAAIBOEK.length - 1);
 /* kleur per draaiboekpunt (op id, zodat hij meeverhuist als je punten verschuift) */
-const DBCOLS = [['', 'geen'], ['#e53935', 'rood'], ['#fb8c00', 'oranje'], ['#fdd835', 'geel'], ['#43a047', 'groen'], ['#1e88e5', 'blauw'], ['#8e24aa', 'paars'], ['#ec407a', 'roze']];
+const DBCOLS = [['', 'geen'], ['#e53935', 'rood'], ['#b71c1c', 'donkerrood'], ['#fb8c00', 'oranje'], ['#f2b632', 'goud'], ['#fdd835', 'geel'], ['#c0ca33', 'limoen'], ['#43a047', 'groen'], ['#1b5e20', 'donkergroen'], ['#26a69a', 'turquoise'], ['#00bcd4', 'cyaan'], ['#64b5f6', 'lichtblauw'], ['#1e88e5', 'blauw'], ['#0d47a1', 'donkerblauw'], ['#5c6bc0', 'indigo'], ['#8e24aa', 'paars'], ['#ce93d8', 'lila'], ['#ec407a', 'roze'], ['#d81b60', 'magenta'], ['#8d6e63', 'bruin'], ['#9e9e9e', 'grijs']];
+const DBCOL_OK = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 let DBCOL = {}; try { DBCOL = JSON.parse(localStorage.getItem('regiebank-dbkleur') || '{}') || {}; } catch (e) { DBCOL = {}; }
 const dbKey = (x) => String(x?.id || x?.t || '');
-const dbColOf = (i) => { const c = DBCOL[dbKey(DRAAIBOEK[i])]; return DBCOLS.some(([k]) => k && k === c) ? c : ''; };
-function dbColNext(i) { const k = dbKey(DRAAIBOEK[i]); if (!k) return; const cur = DBCOLS.findIndex(([q]) => q === dbColOf(i)), nx = DBCOLS[(cur + 1) % DBCOLS.length][0]; if (nx) DBCOL[k] = nx; else delete DBCOL[k]; try { localStorage.setItem('regiebank-dbkleur', JSON.stringify(DBCOL)); } catch (e) { /* */ } }
+const dbColOf = (i) => { const c = DBCOL[dbKey(DRAAIBOEK[i])]; return DBCOL_OK(c) ? c : ''; };
+function dbColSet(i, c) { const k = dbKey(DRAAIBOEK[i]); if (!k) return; if (DBCOL_OK(c)) DBCOL[k] = c.toLowerCase(); else delete DBCOL[k]; try { localStorage.setItem('regiebank-dbkleur', JSON.stringify(DBCOL)); } catch (e) { /* */ } }
+/* 'Geef alles een kleur': kleur naar soort punt */
+const DBCAT = [['Act', '#e53935'], ['Intermezzo', '#1e88e5'], ['Brief / loterij', '#fdd835'], ['Begin van de show', '#fb8c00'], ['Prins, adjudant, kluis', '#f2b632'], ['Muziek / flashmob', '#ec407a'], ['Bedankjes / slot', '#43a047'], ['Overig', '#26a69a']];
+function dbCatOf(x) {
+  const t = String(x?.t || '').toLowerCase(), z = String(x?.z || '');
+  if (/^act\b/.test(t) || ['kaart', 'act', 'live'].includes(z)) return 0;
+  if (/intermezzo/.test(t)) return 1;
+  if (/brief|loterij|lootje/.test(t) || ['brief', 'brievenbus', 'loterij'].includes(z)) return 2;
+  if (/prins|adjudant|kluis|aftreden/.test(t) || ['prins', 'onthul'].includes(z)) return 4;
+  if (/flashmob|dans|liedje|muziek/.test(t) || z === 'allewiel') return 5;
+  if (/bedank|medaille|slot|einde/.test(t) || z === 'slot') return 6;
+  if (/binnenkomst|aftellen|aftrap|welkom|opening/.test(t) || ['welkom', 'elfelf', 'intro'].includes(z)) return 3;
+  return 7;
+}
+function dbColAll() {
+  if (Object.keys(DBCOL).length && !confirm('Alle punten een kleur geven naar soort? Kleuren die je zelf hebt gekozen worden overschreven.')) return;
+  DRAAIBOEK.forEach((x, i) => dbColSet(i, DBCAT[dbCatOf(x)][1]));
+  live.dbLegend = true; renderKeysPane(); renderDb(); sendTally(true); toast('Alle punten hebben een kleur. Tik op een rondje om er één aan te passen.');
+}
+/* kleurenkaart bij het rondje */
+function dbColPop(i, btn) {
+  document.querySelector('.dbpop')?.remove();
+  const pop = document.createElement('div'); pop.className = 'dbpop'; const cur = dbColOf(i);
+  pop.innerHTML = `<div class="dbpopt">${esc(DRAAIBOEK[i]?.t || '')}</div><div class="dbsw">${DBCOLS.map(([c, n]) => `<button data-c="${c}" title="${n}" class="${c === cur || (!c && !cur) ? 'on' : ''}${c ? '' : ' none'}" style="${c ? `background:${c}` : ''}">${c ? '' : '✕'}</button>`).join('')}</div><label class="dbown">🎨 Eigen kleur… <input type="color" value="${cur || '#e53935'}"></label>`;
+  document.body.appendChild(pop);
+  const r = btn.getBoundingClientRect(), W = pop.offsetWidth, H = pop.offsetHeight;
+  pop.style.left = `${Math.max(8, Math.min(innerWidth - W - 8, r.left))}px`; pop.style.top = `${r.bottom + H + 8 > innerHeight ? Math.max(8, r.top - H - 6) : r.bottom + 6}px`;
+  const done = (c) => { dbColSet(i, c); pop.remove(); renderKeysPane(); renderDb(); sendTally(true); };
+  pop.addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) done(b.dataset.c); });
+  pop.querySelector('input').addEventListener('change', (e) => done(e.target.value));
+  setTimeout(() => { const off = (e) => { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('pointerdown', off, true); } }; document.addEventListener('pointerdown', off, true); }, 0);
+}
 const dbSave = () => { try { localStorage.setItem('regiebank-draaiboek', JSON.stringify({ idx: DB_.idx, follow: DB_.follow, listen: DB_.listen })); } catch (e) { /* */ } };
 live.heard = ''; live.heardT = 0;
 /* ================= showklok ================= */
@@ -5377,7 +5409,8 @@ function dbCard() {
     <div class="row"><button class="sbtn red ${live.probe ? 'on' : ''}" data-dbk="probe">${live.probe ? '■ Stop probeermodus' : '▶ Probeermodus (1 minuut)'}</button>${live.probe ? '' : '<button class="sbtn" data-dbk="probeinf" title="Blijft rondes draaien tot je stopt: om te zien of alles het urenlang volhoudt">∞ Oneindig</button>'}</div>
     ${live.probeRep ? `<ul class="probe">${live.probeRep.rep.map(([g, t]) => `<li class="${g ? 'ok' : 'bad'}">${g ? '✓' : '✗'} ${esc(t)}</li>`).join('')}</ul><p class="note">${live.probeRep.inf ? `Oneindig: ${live.probeRep.rounds} ronde(s) · ${cdFmt(live.probeRep.secs * 1000)}` : `Probeer van ${new Date(live.probeRep.t).toLocaleTimeString('nl-NL', { hour12: false })}${live.probeRep.stopped ? ' (halverwege gestopt)' : ''} · ${live.probeRep.secs} s`}</p>` : '<p class="note">Probeermodus = alle ingangen, overgangen, graphics, het hele draaiboek met de zaal-tv en de noodknop één keer achter elkaar, in ongeveer een minuut. Gaat ook naar de tv\'s: doe het vóór de show. Daarna staat alles weer terug en zie je hier wat werkt.</p>'}
     <div class="row">${live.oefa ? `<button class="sbtn red on" data-dbk="oefa">■ Stop oefenavond</button><button class="sbtn" data-dbk="oefp">${live.oefa.paused ? '▶ Verder' : '⏸ Pauze'}</button>` : `<button class="sbtn" data-dbk="oefa" data-t="12" title="Elk punt minstens 12 seconden">🎭 Oefenavond · snel</button><button class="sbtn" data-dbk="oefa" data-t="30" title="Elk punt minstens 30 seconden">🎭 Oefenavond · rustig</button>`}</div>
-    <div class="row"><button class="sbtn" data-dbk="edit" title="Punten toevoegen, weghalen, verschuiven en per punt de animatie kiezen">✎ Draaiboek aanpassen</button><button class="sbtn" data-dbk="print" title="Nette lijst met alle punten, animaties en tijden, om te printen of als PDF te bewaren">🖨 Draaiboek afdrukken / PDF</button></div>
+    <div class="row"><button class="sbtn" data-dbk="edit" title="Punten toevoegen, weghalen, verschuiven en per punt de animatie kiezen">✎ Draaiboek aanpassen</button><button class="sbtn" data-dbk="print" title="Nette lijst met alle punten, animaties en tijden, om te printen of als PDF te bewaren">🖨 Draaiboek afdrukken / PDF</button><button class="sbtn" data-dbcolall="1" title="Elk punt een kleur naar soort: act, intermezzo, brief, …">🎨 Geef alles een kleur</button></div>
+    ${live.dbLegend ? `<div class="dbleg">${DBCAT.map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}<button class="sbtn" data-dblegx="1" title="Uitleg verbergen">✕</button></div>` : ''}
     <div class="row"><button class="sbtn ${DB_.follow ? 'on' : ''}" data-dbk="follow">Zaal-tv loopt mee</button><button class="sbtn ${DB_.listen && live.sr ? 'on' : ''}" data-dbk="mic">🎤 Meeluisteren</button><button class="sbtn ${CUE.on ? 'on' : ''}" data-dbk="cue">Volgende beeld klaarzetten</button></div>
     <ol class="steps dblist">${DRAAIBOEK.map((x, i) => `<li class="${i === DB_.idx ? 'on' : i < DB_.idx ? 'done' : ''}${dbColOf(i) ? ' hasc' : ''}" data-dbi="${i}"${dbColOf(i) ? ` style="--dbc:${dbColOf(i)}"` : ''}><b><button class="dbcol" data-dbcol="${i}" title="Kleur van dit punt (tik om te wisselen)" style="${dbColOf(i) ? `background:${dbColOf(i)}` : ''}"></button>${esc(x.t)}</b><span>${esc(x.n)}</span>${cueHtml(i)}${dbCamHtml(i)}${i ? `<input class="dbw" data-dbw="${i}" type="text" maxlength="200" value="${esc(DB_OWN[i] || '')}" placeholder="Eigen woorden (komma ertussen) · hoort al: ${esc([...x.w, ...(DB_LIMB[x.t] || [])].slice(0, 5).join(', '))}…">` : ''}</li>`).join('')}</ol>
     <p class="note">Tik een onderdeel om erheen te springen. <b>Zaal-tv loopt mee</b> = bij elk onderdeel start de bijpassende animatie (bij een act met de juiste plaats). <b>Meeluisteren</b> = de Mac luistert via de microfoon en springt vanzelf naar het volgende onderdeel als hij een woord hoort zoals de plaatsnaam (Valkenburg, Venlo, …), "flashmob" of "kluis". Hij kijkt alleen vooruit en verstaat ook Limburgs (Mestreech, Zittert, Valkeberg, kluus, aafsjeid, …). Hoort hij een woord niet goed? Kijk wat er bij 🎤 staat en zet dat bij <b>Eigen woorden</b>. <b>Volgende beeld klaarzetten</b> = kies per onderdeel met <b>+ beeld</b> welke beelden je na elkaar gebruikt (bv. 1 CAM › 2 CAM › 3 ZAAL-TV). Na elke CUT of AUTO staat het volgende beeld vanzelf in preview; na het laatste beeld van een onderdeel het eerste van het volgende.</p>
@@ -5385,7 +5418,9 @@ function dbCard() {
 }
 $('#keyForm').addEventListener('click', (e) => {
   if (e.target.closest('select,input.dbw')) return;
-  const dc = e.target.closest('[data-dbcol]'); if (dc) { e.stopPropagation(); dbColNext(+dc.dataset.dbcol); renderKeysPane(); renderDb(); sendTally(true); return; }
+  const dc = e.target.closest('[data-dbcol]'); if (dc) { e.stopPropagation(); dbColPop(+dc.dataset.dbcol, dc); return; }
+  if (e.target.closest('[data-dbcolall]')) { dbColAll(); return; }
+  if (e.target.closest('[data-dblegx]')) { live.dbLegend = false; renderKeysPane(); return; }
   const rm = e.target.closest('[data-cuerm]');
   if (rm) { const [i, k] = rm.dataset.cuerm.split(':').map(Number); (CUE.list[i] || []).splice(k, 1); if (!(CUE.list[i] || []).length) delete CUE.list[i]; cueSave(); cueFrom(DB_.idx); renderKeysPane(); renderDb(); sendTally(true); return; }
   const t = e.target.closest('[data-dbk],[data-dbi]'); if (!t) return;
