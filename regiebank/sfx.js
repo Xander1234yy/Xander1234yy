@@ -232,6 +232,12 @@
       P(done + 0.5, (t) => { S.firework(t, 0.4); S.firework(t + 0.9, 0.35); });
       P(done + 1, (t) => S.applause(t, 6, 0.24));
     },
+    /* gsm: eigen beltoontje in de stijl van een oude gsm (blokgolf), drie keer, daarna een klikje als er wordt opgenomen */
+    gsm: (P, st, R, E) => {
+      const M = [[76, 0.12], [74, 0.12], [66, 0.24], [68, 0.24], [73, 0.12], [71, 0.12], [62, 0.24], [64, 0.24], [71, 0.12], [69, 0.12], [61, 0.24], [64, 0.24], [69, 0.5]];
+      E(2.2, 0.5, (t) => { let a = 0; for (const [m, d] of M) { S.beep(t + a, mtof(m), d * 0.9, 0.13); a += d; } }, 0.5, 6.4);
+      P(6.5, (t) => { noise(t, 0.03, { vol: 0.3, f: 2500, q: 2 }); S.bell(t + 0.08, 1318, 0.08); });
+    },
     meter: (P) => { P(0, (t) => { S.bell(t, 988, 0.15); S.bell(t + 0.15, 1318, 0.15); }); }, // daarna stil: de microfoon meet de zaal
     videobel: (P, st, R, E) => { E(1.4, 0.3, (t) => S.ring(t, 0.14), 0.3, 3.2); E(1.4, 1.0, (t) => S.ring(t, 0.14), 1.0, 3.2); P(3.2, (t) => { S.marimba(t, 72, 0.2); S.marimba(t + 0.09, 79, 0.2); S.marimba(t + 0.18, 84, 0.22); }); },
     raket: (P) => {

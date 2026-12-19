@@ -23,7 +23,7 @@
   const SCENES = [
     ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['ident', 'EBU-intro'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['paparazzi', 'Jeugraad paparazzi'], ['live', 'Live vanoet…'], ['kaart', 'Ansichtkaart'], ['act', 'Act-animatie'], ['opkomst', 'Opkomst'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Pottentaot/kluis + uitroepen'], ['applaus', 'Applaus'], ['tekst', 'Eigen tekst'], ['eigen', 'Eigen animatie'],
-    ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['raket', 'Raket naar de maan'], ['volkslied', 'Volkslied (vlag hijsen)'], ['slot', 'Slotbeeld'],
+    ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['raket', 'Raket naar de maan'], ['volkslied', 'Volkslied (vlag hijsen)'], ['gsm', 'Gsm: burgemeister belt'], ['dans', 'Danswedstrijd'], ['slot', 'Slotbeeld'],
   ];
   const img = new Image(); img.src = 'zaal-logo.png';
   try { document.fonts?.load(`80px ${SLAB}`); } catch (e) { /* */ }
@@ -1049,6 +1049,116 @@
     /* plaatsnamen zacht onder de skylines */
     const na = eOut(seg(u, 2, 5)) * 0.85; if (na > 0) { x.save(); x.globalAlpha = na; x.font = `600 ${19 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${7 * s}px`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#c9a85e';
       [[0, 0.1], [1, 0.3], [4, 0.5], [2, 0.71], [3, 0.9]].forEach(([li, cx]) => x.fillText(TX(LOCS[li].k || LOCS[li].d || LOCS[li].n).toUpperCase(), w * cx, base + 44 * s)); x.restore(); }
+  };
+  /* ===== gsm: de burgemeister belt Elmar op een ouderwetse gsm (klein groen schermpje met grove pixels) ===== */
+  let gsmLcd = null;
+  SC.gsm = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = t / 1000, who = TX(st.gsmWie || 'Elmar'), RING = 6.5, opgen = u > RING;
+    /* warm kantoorlicht met een spot op de telefoon */
+    { const g = x.createRadialGradient(w / 2, h * 0.52, 0, w / 2, h * 0.52, w * 0.7); g.addColorStop(0, '#3b2a1f'); g.addColorStop(1, '#120c08'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+    rays(x, w / 2, h * 0.5, Math.hypot(w, h), t, 20, 'rgba(255,200,120,.05)', 1);
+    /* telefoon komt omhoog, trilt tijdens het overgaan */
+    const inK = eBack(seg(u, 0, 0.7)), buzz = !opgen && u > 0.4 && (sec * 2.2) % 1 < 0.62 ? 1 : 0;
+    const pw = 330 * s, ph = 900 * s, cx = w / 2 + (buzz ? Math.sin(sec * 90) * 6 * s : 0), cy = lerp(h * 1.5, h * 0.53, inK), rot = (buzz ? Math.sin(sec * 70) * 0.025 : 0) - 0.04;
+    /* trillingsboogjes en belgolven */
+    if (buzz) { x.save(); x.strokeStyle = 'rgba(255,214,140,.7)'; x.lineWidth = 6 * s; x.lineCap = 'round';
+      for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { const r = (230 + i * 55) * s + ((sec * 120 * s) % (55 * s)); x.globalAlpha = 0.7 - i * 0.2; x.beginPath(); x.arc(cx, cy - 260 * s, r, d < 0 ? Math.PI * 0.82 : -Math.PI * 0.18, d < 0 ? Math.PI * 1.18 : Math.PI * 0.18); x.stroke(); }
+      x.restore(); }
+    x.save(); x.translate(cx, cy); x.rotate(rot);
+    x.fillStyle = 'rgba(0,0,0,.45)'; rrect(x, -pw / 2 + 24 * s, -ph / 2 + 30 * s, pw, ph, 70 * s); x.fill();
+    /* antennestompje */
+    x.fillStyle = '#2b3442'; rrect(x, pw * 0.22, -ph / 2 - 70 * s, 44 * s, 110 * s, 18 * s); x.fill();
+    /* behuizing */
+    { const g = x.createLinearGradient(-pw / 2, 0, pw / 2, 0); g.addColorStop(0, '#3d4a5f'); g.addColorStop(0.45, '#6f819c'); g.addColorStop(1, '#2f3a4b'); x.fillStyle = g; rrect(x, -pw / 2, -ph / 2, pw, ph, 70 * s); x.fill(); }
+    x.fillStyle = '#d9dee6'; rrect(x, -pw / 2 + 22 * s, -ph / 2 + 30 * s, pw - 44 * s, ph - 60 * s, 52 * s); x.fill();
+    /* luidspreker */
+    x.fillStyle = '#5a6478'; for (let i = 0; i < 5; i++) { rrect(x, -60 * s + i * 26 * s, -ph / 2 + 62 * s, 16 * s, 6 * s, 3 * s); x.fill(); }
+    x.fillStyle = '#2d3646'; x.font = `700 ${22 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${6 * s}px`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BAEKIA', 0, -ph / 2 + 100 * s);
+    /* schermpje: geelgroen met grove pixels (eerst klein tekenen, dan zonder gladmaken vergroten) */
+    const sw2 = pw - 90 * s, sh2 = 250 * s, sx = -sw2 / 2, sy = -ph / 2 + 130 * s;
+    x.fillStyle = '#1f2a1a'; rrect(x, sx - 10 * s, sy - 10 * s, sw2 + 20 * s, sh2 + 20 * s, 16 * s); x.fill();
+    if (!gsmLcd) { gsmLcd = document.createElement('canvas'); gsmLcd.width = 84; gsmLcd.height = 48; }
+    { const g = gsmLcd.getContext('2d'); g.fillStyle = '#a8c46a'; g.fillRect(0, 0, 84, 48); g.fillStyle = '#1e2b12'; g.textBaseline = 'top'; g.textAlign = 'left';
+      g.font = '700 7px "IBM Plex Mono", monospace'; for (let i = 0; i < 4; i++) g.fillRect(2 + i * 2, 6 - i * 1.4, 1, 1 + i * 1.4); g.fillRect(70, 2, 10, 5); g.clearRect(79, 3, 1, 3); g.fillStyle = '#a8c46a'; g.fillRect(71, 3, 3, 3); g.fillStyle = '#1e2b12';
+      g.textAlign = 'center'; g.font = '700 8px "IBM Plex Mono", monospace';
+      if (!opgen) { g.fillText('Bellen' + '.'.repeat(1 + Math.floor(sec * 2) % 3), 42, 11); g.font = '700 11px "IBM Plex Mono", monospace'; g.fillText(String(who).toUpperCase().slice(0, 10), 42, 23);
+        /* belicoontje */ g.fillRect(36, 37, 12, 3); g.fillRect(36, 35, 3, 3); g.fillRect(45, 35, 3, 3); }
+      else { const v = Math.floor(u - RING); g.fillText('Verbonden', 42, 11); g.font = '700 11px "IBM Plex Mono", monospace'; g.fillText(String(who).toUpperCase().slice(0, 10), 42, 23); g.font = '700 8px "IBM Plex Mono", monospace'; g.fillText(`${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`, 42, 36); } }
+    x.imageSmoothingEnabled = false; x.drawImage(gsmLcd, sx, sy, sw2, sh2); x.imageSmoothingEnabled = true;
+    /* schermlicht knippert mee met het overgaan */
+    if (buzz) { x.fillStyle = 'rgba(220,255,150,.18)'; x.fillRect(sx, sy, sw2, sh2); }
+    { const g = x.createLinearGradient(sx, sy, sx + sw2, sy + sh2); g.addColorStop(0, 'rgba(255,255,255,.22)'); g.addColorStop(0.4, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(sx, sy, sw2, sh2); }
+    /* navigatieknop en toetsen */
+    const ky = sy + sh2 + 40 * s;
+    x.fillStyle = '#4a5568'; rrect(x, -70 * s, ky, 140 * s, 56 * s, 28 * s); x.fill();
+    x.fillStyle = opgen ? '#43a047' : (Math.floor(sec * 4) % 2 ? '#66bb6a' : '#43a047'); rrect(x, -pw / 2 + 40 * s, ky + 8 * s, 70 * s, 40 * s, 14 * s); x.fill();
+    x.fillStyle = '#e53935'; rrect(x, pw / 2 - 110 * s, ky + 8 * s, 70 * s, 40 * s, 14 * s); x.fill();
+    const K = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'], kw = 70 * s, kh = 44 * s;
+    K.forEach((c, i) => { const r = Math.floor(i / 3), cl = i % 3, bx = (cl - 1) * 88 * s, by = ky + 90 * s + r * 62 * s; x.fillStyle = '#eef1f5'; rrect(x, bx - kw / 2, by, kw, kh, 18 * s); x.fill(); x.strokeStyle = '#9aa3b2'; x.lineWidth = 2 * s; x.stroke();
+      x.fillStyle = '#2d3646'; x.font = `700 ${26 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = '0px'; x.fillText(c, bx, by + kh / 2 + 1 * s); });
+    x.restore();
+    /* tekst links en rechts */
+    const ta = eOut(seg(u, 0.5, 1.1));
+    if (ta > 0) { x.save(); x.globalAlpha = ta;
+      slab(x, opgen ? 'OPGENOMEN!' : 'DE BURGEMEISTER', w * 0.2, h * 0.42, h * 0.062, opgen ? '#7ddc6a' : GOLD, { max: w * 0.32, dc: opgen ? '#1d4a14' : undefined });
+      slab(x, opgen ? '' : 'BELT…', w * 0.2, h * 0.52, h * 0.09, CR, { max: w * 0.3, dc: '#5e3d06' });
+      slab(x, String(who).toUpperCase(), w * 0.8, h * 0.47, h * 0.11, R, { max: w * 0.32 });
+      x.font = `700 ${24 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#e8c98a'; x.fillText(opgen ? 'HULP IS ONDERWEG' : 'WIE KAN ONS HELPEN?', w * 0.8, h * 0.58);
+      x.restore(); }
+  };
+  /* ===== danswedstrijd: groot telefoonscherm zoals een dansfilmpje, met hartjes en likes ===== */
+  SC.dans = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = t / 1000, beat = sec * 2.1, bk = Math.pow(1 - (beat % 1), 3);
+    /* feestelijke achtergrond in de kleuren van de zitting, pulseert op de maat */
+    { const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#2a0f3d'); g.addColorStop(0.5, '#4b1257'); g.addColorStop(1, '#16213e'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+    rays(x, w / 2, h * 0.5, Math.hypot(w, h), t * 3, 24, `rgba(255,120,200,${0.05 + 0.05 * bk})`, 1);
+    for (let i = 0; i < 70; i++) { const q = (sec * (0.08 + rnd(i) * 0.08) + rnd(i + 4)) % 1, px = rnd(i + 1) * w, py = q * h * 1.1 - 40 * s; x.save(); x.translate(px, py); x.rotate(sec * 3 + i); x.fillStyle = [R, O, GOLD, G, '#ff5fb0', '#5fd3ff'][i % 6]; x.fillRect(-7 * s, -3 * s, 14 * s, 6 * s); x.restore(); }
+    /* telefoon in het midden */
+    const inK = eBack(seg(u, 0, 0.8)), ph = h * 0.88, pw = ph * 9 / 19.5, px = w / 2 - pw / 2, py = lerp(h * 1.2, h * 0.06, inK), r = 56 * s;
+    x.save(); x.shadowColor = 'rgba(255,80,180,.55)'; x.shadowBlur = (40 + 30 * bk) * s; x.fillStyle = '#0a0a0f'; rrect(x, px - 14 * s, py - 14 * s, pw + 28 * s, ph + 28 * s, r + 12 * s); x.fill(); x.restore();
+    x.save(); rrect(x, px, py, pw, ph, r); x.clip();
+    /* het 'filmpje': podium met dansende kinderen */
+    { const g = x.createLinearGradient(0, py, 0, py + ph); g.addColorStop(0, '#ff6fb5'); g.addColorStop(0.55, '#7a3cff'); g.addColorStop(1, '#1a1033'); x.fillStyle = g; x.fillRect(px, py, pw, ph); }
+    for (let i = 0; i < 4; i++) { const a = -Math.PI / 2 + Math.sin(sec * 0.9 + i * 1.6) * 0.45, bx = px + pw * (0.15 + i * 0.23), L = ph; x.save(); x.globalCompositeOperation = 'lighter'; x.globalAlpha = 0.16; x.fillStyle = ['#fff6b0', '#9ff', '#ffb0f0', '#fff'][i]; x.beginPath(); x.moveTo(bx, py + ph * 0.02); x.lineTo(bx + Math.cos(a - 0.12) * L, py + Math.sin(a - 0.12) * -L); x.lineTo(bx + Math.cos(a + 0.12) * L, py + Math.sin(a + 0.12) * -L); x.fill(); x.restore(); }
+    const fy = py + ph * 0.8; x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(px, fy, pw, ph * 0.2);
+    for (let i = 0; i < 5; i++) {
+      const dx = px + pw * (0.12 + i * 0.135), sc = (0.72 + (i % 2) * 0.1) * s * (ph / (950 * s)), ph2 = (beat + i * 0.25) * Math.PI, hop = Math.abs(Math.sin(ph2)) * 16 * sc, by = fy - hop;
+      const arm = Math.sin(ph2 * (i % 2 ? 1 : -1)), leg = Math.sin(ph2), col = ['#ffffff', '#ffe27a', '#ffffff', '#9fe8ff', '#ffffff'][i];
+      x.strokeStyle = col; x.fillStyle = col; x.lineCap = 'round'; x.lineWidth = 13 * sc;
+      const hip = [dx, by - 70 * sc], neck = [dx + arm * 4 * sc, by - 150 * sc];
+      x.beginPath(); x.moveTo(hip[0], hip[1]); x.lineTo(neck[0], neck[1]); x.stroke();
+      x.beginPath(); x.arc(neck[0], neck[1] - 30 * sc, 22 * sc, 0, 7); x.fill();
+      x.beginPath(); x.moveTo(hip[0], hip[1]); x.lineTo(dx - 26 * sc - leg * 14 * sc, by); x.moveTo(hip[0], hip[1]); x.lineTo(dx + 26 * sc - leg * 14 * sc, by); x.stroke();
+      x.beginPath(); x.moveTo(neck[0], neck[1] + 8 * sc); x.lineTo(dx - 50 * sc, neck[1] - 40 * sc * arm); x.moveTo(neck[0], neck[1] + 8 * sc); x.lineTo(dx + 50 * sc, neck[1] - 40 * sc * -arm); x.stroke();
+    }
+    /* knoppen rechts: hartje met aantal, reacties, delen */
+    const likes = Math.floor(1111 * eOut(seg(u, 0.6, 9)) + Math.max(0, u - 9) * 37), fmt = (n) => n >= 10000 ? (n / 1000).toFixed(1).replace('.', ',') + 'k' : n.toLocaleString('nl-NL');
+    const ix = px + pw - 70 * s; x.textAlign = 'center'; x.textBaseline = 'middle';
+    [[ph * 0.42, 'h', fmt(likes)], [ph * 0.54, 'c', fmt(Math.floor(likes / 9))], [ph * 0.66, 's', 'Deel']].forEach(([oy, k, n], i) => {
+      const iy = py + oy, pop = k === 'h' ? 1 + 0.18 * bk : 1; x.save(); x.translate(ix, iy); x.scale(pop, pop);
+      x.fillStyle = k === 'h' ? '#ff2d55' : '#ffffff';
+      if (k === 'h') heart(x, 0, 0, 30 * s); else if (k === 'c') { x.beginPath(); x.ellipse(0, 0, 30 * s, 24 * s, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(-12 * s, 18 * s); x.lineTo(-20 * s, 34 * s); x.lineTo(2 * s, 22 * s); x.fill(); }
+      else { x.beginPath(); x.moveTo(-24 * s, 16 * s); x.quadraticCurveTo(-20 * s, -14 * s, 10 * s, -14 * s); x.lineTo(10 * s, -28 * s); x.lineTo(32 * s, -4 * s); x.lineTo(10 * s, 20 * s); x.lineTo(10 * s, 6 * s); x.quadraticCurveTo(-12 * s, 4 * s, -24 * s, 16 * s); x.fill(); }
+      x.restore(); x.fillStyle = '#fff'; x.font = `700 ${24 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = '0px'; x.fillText(n, ix, iy + 52 * s); });
+    /* opstijgende hartjes */
+    for (let i = 0; i < 16; i++) { const q = (sec * 0.35 + rnd(i + 50)) % 1, hx = ix + Math.sin(q * 9 + i) * 40 * s - q * 60 * s, hy = py + ph * 0.42 - q * ph * 0.38; x.save(); x.globalAlpha = (1 - q) * 0.9; x.fillStyle = ['#ff2d55', '#ff7aa8', '#ffd23f', '#ffffff'][i % 4]; heart(x, hx, hy, (14 + rnd(i) * 12) * s * (0.6 + q)); x.restore(); }
+    /* onderschrift en muziek-balk */
+    x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = `700 ${30 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText('@jeugzittingbaek', px + 30 * s, py + ph * 0.86);
+    x.font = `500 ${24 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText('Mèt z\'n allen dansen! #danswedstrijd #allewiel', px + 30 * s, py + ph * 0.9, pw - 140 * s);
+    { const tx = TX('♫ Allewiel · Jeugzitting Baek · '), mw = x.measureText(tx).width, off = (sec * 70 * s) % mw; x.save(); x.beginPath(); x.rect(px + 30 * s, py + ph * 0.925, pw - 150 * s, 40 * s); x.clip(); x.fillText(tx + tx + tx, px + 30 * s - off, py + ph * 0.945); x.restore(); }
+    { const dx2 = px + pw - 70 * s, dy2 = py + ph * 0.92; x.save(); x.translate(dx2, dy2); x.rotate(sec * 2); x.fillStyle = '#222'; x.beginPath(); x.arc(0, 0, 32 * s, 0, 7); x.fill(); x.fillStyle = GOLD; x.beginPath(); x.arc(0, 0, 12 * s, 0, 7); x.fill(); x.restore(); }
+    /* bovenbalk van het scherm */
+    x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(px, py, pw, 110 * s); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = `700 ${26 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText('Volgend   ·   Voor jou', w / 2, py + 70 * s);
+    x.restore();
+    /* grote titels links en rechts van de telefoon */
+    const ta = eOut(seg(u, 0.6, 1.3));
+    if (ta > 0) { x.save(); x.globalAlpha = ta;
+      slab(x, 'DANS-', w * 0.18 - (1 - ta) * 80 * s, h * 0.4, h * 0.11, GOLD, { max: w * 0.3, r: -0.05 });
+      slab(x, 'WEDSTRIJD', w * 0.18 - (1 - ta) * 80 * s, h * 0.53, h * 0.08, '#ffffff', { max: w * 0.3, r: -0.05, dc: '#5a1a6a' });
+      slab(x, fmt(likes), w * 0.82 + (1 - ta) * 80 * s, h * 0.42, h * 0.1 * (1 + 0.06 * bk), '#ff4f8b', { max: w * 0.3, dc: '#6a0f2e' });
+      x.font = `700 ${30 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${10 * s}px`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffd6ea'; x.fillText('LIKES', w * 0.82, h * 0.52);
+      x.fillStyle = '#e9d7ff'; x.font = `700 ${24 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText('JEUGZITTING BAEK', w * 0.18, h * 0.64);
+      x.restore(); }
   };
   SC.applaus = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = t / 1000, word = String(st.aword || '').trim() || 'APPLAUS!';
