@@ -219,6 +219,17 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
 body.anemb>:not(#anBox){display:none!important}
 body.anemb{padding:8px;overflow:auto}
 body.anemb #anBox h2{margin-top:4px}
+/* zakbediening (telefoon in je zak): alleen één reuzeknop VOLGENDE + TERUG */
+body.zak nav.views,body.zak #vCtl,body.zak #vMore,body.zak #vSet,body.zak #phoneBar{display:none!important}
+#zakBox{display:none}
+body.zak #zakBox{display:flex;flex-direction:column;gap:10px;padding:10px;height:calc(100dvh - 60px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+.zaknow{font:700 15px -apple-system,system-ui;color:#bbb;line-height:1.3}.zaknow b{color:#fff;font-size:18px}
+body.zak #volgB{flex:1;margin:0;justify-content:center;padding:20px;border-radius:16px}
+body.zak #volgB b{font-size:44px}body.zak #volgB span{font-size:22px}body.zak #volgB small{font-size:16px}
+body.zak #volgB:disabled{background:#2a2a2a;border-color:#444;color:#888}
+body.zak #volgB.zakhit{filter:brightness(1.5)}
+body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
+.zakprev{flex:none;height:70px!important;font:800 22px -apple-system,system-ui!important;background:#222!important;border:1px solid #444!important;color:#ccc!important;border-radius:12px!important}
 </style>
 </head>
 <body>
@@ -375,6 +386,7 @@ body.anemb #anBox h2{margin-top:4px}
 <h2>PRESENTATOREN</h2><div id="people" class="people"></div><p class="hint">LIVE = deze naam in beeld. +2 = tweede naam erbij (rechts). Nog eens +2 = weer weg.</p>
 </div></div></div>
 
+<div id="zakBox"><div id="zakNow" class="zaknow">Verbinden…</div><button class="big zakprev" data-db="prev">‹ TERUG</button></div>
 <div id="phoneBar"><button class="big cut" data-a="cut">CUT</button><button class="big" data-a="auto">AUTO</button><button class="big pt" data-ztap="1" id="pbTap" hidden>★ PUNT</button></div>
 <div id="wait" class="wait"><div>
   <b>REGIEBANK · BEDIENINGSPANEEL</b>
@@ -395,6 +407,7 @@ body.anemb #anBox h2{margin-top:4px}
   const $ = (s) => document.querySelector(s);
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const LOCAL = location.hash === '#local';
+  const ZAK = new URLSearchParams(location.search).get('zak') === '1';
   const room = LOCAL ? 'local' : decodeURIComponent(location.hash.slice(1)).split('-')[0];
   let cid = '';
   try { cid = localStorage.getItem('regiebank-cid') || ''; } catch (e) {}
@@ -761,6 +774,9 @@ body.anemb #anBox h2{margin-top:4px}
         if (on && zw) { const cur = (ZS.find(([q]) => q === T.zaal.scene) || [, ''])[1], nn = (ZS.find(([q]) => q === zw) || [, zw])[1] + (zw === 'act' && T.zaal.act ? ` (${T.zaal.act})` : ''); setH(vb, `<b>▶ VERDER</b><span>Zaal-tv: ${esc(nn)}</span><small>Nu: ${esc(cur)} · vloeiend door naar de volgende animatie</small>`); }
         else if (on) { const nz = D.nz || ['', -1, ''], pl = nz[1] >= 0 && ZL[nz[1]] ? ` (${ZL[nz[1]]})` : '';
           setH(vb, `<b>▶ VOLGENDE</b><span>${D.idx + 2}. ${esc(D.next)}</span><small>${nz[0] ? `Zaal-tv: ${esc(nz[2] || nz[0])}${esc(pl)}` : 'Geen animatie'}</small>`); } } }
+    if (ZAK) { const D = T.db, vb = $('#volgB'), zn = (k) => (ZS.find(([q]) => q === k) || [, k || ''])[1];
+      setH($('#zakNow'), D ? `<b>${D.idx + 1}/${D.n} ${esc(D.t || '')}</b><br>Op het scherm: ${esc(zn(T.zaal && T.zaal.scene))}` : 'Geen draaiboek');
+      if (vb.hidden) { vb.hidden = false; vb.disabled = true; setH(vb, '<b>■ EINDE</b><span>Dit was het laatste punt</span>'); } else vb.disabled = false; }
     { const zr = $('#zhRow'), D = T.db; zr.hidden = !(D && !D.probe && !D.oefa && T.zaal); if (!zr.hidden) zr.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.zhand === 'auto') !== !!T.zaal.zhand)); }
     { const tb = $('#testBtn'); if (tb) { tb.textContent = T.test ? '■ TESTBEELD UIT' : 'TESTBEELD + PIEP'; tb.classList.toggle('on', !!T.test); } }
     document.body.classList.toggle('pauze', !!T.pauze); { const z = $('#pauzeB'); z.classList.toggle('on', !!T.pauze); z.innerHTML = T.pauze ? '⏸ PAUZE UIT <small>(houd vast) · alles staat op slot</small>' : '⏸ PAUZESTAND <small>(houd vast)</small>'; }
@@ -848,6 +864,12 @@ body.anemb #anBox h2{margin-top:4px}
     sig = { send: (m) => bc.postMessage(m) };
     st('Zelfde computer · verbinden…'); hello();
     setInterval(() => { if (!allowed) hello(); }, 1500);
+  }
+  if (ZAK) {
+    document.body.classList.add('zak'); const box = $('#zakBox'); box.insertBefore($('#volgB'), box.querySelector('.zakprev'));
+    /* per ongeluk twee keer tikken: binnen 1,5 s telt maar één keer */
+    let zakT = 0; $('#volgB').addEventListener('click', (e) => { const n = Date.now(); if (n - zakT < 1500) { e.stopImmediatePropagation(); e.preventDefault(); return; } zakT = n; const b = e.currentTarget; b.classList.add('zakhit'); setTimeout(() => b.classList.remove('zakhit'), 250); }, true);
+    try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
   }
   if (LOCAL && new URLSearchParams(location.search).get('an') === '1') {
     /* ingebed in de Mac-regie (Alleen animaties): alleen de zaal-tv-knoppen, net als op de iPad */

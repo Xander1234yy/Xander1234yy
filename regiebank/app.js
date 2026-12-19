@@ -3172,7 +3172,7 @@ function setAnOnly(on) {
   if (on) {
     if (!DB_.follow) { DB_.follow = true; dbSave(); }
     $('.tab[data-tab="keys"]')?.click();
-    if (!(live.outs || []).some((o) => !o.win.closed && o.zaal)) toast('Klik op "📺 Animaties naar tv / ATEM" om het animatiebeeld op de HDMI-uitgang te zetten');
+    if (!(live.outs || []).some((o) => !o.win.closed && o.zaal)) toast('Klik op "📺 Naar tv / ATEM" om het animatiebeeld op de HDMI-uitgang te zetten');
     logEv('Alleen animaties aan');
   } else logEv('Alleen animaties uit');
   live.anInfo = ''; anInfo(true);
@@ -3180,6 +3180,13 @@ function setAnOnly(on) {
 }
 $('#anOnlyBtn').addEventListener('click', () => setAnOnly(!anOn()));
 $('#anBack').addEventListener('click', () => setAnOnly(false));
+const zakLink = () => `${baseUrl()}remote.html?zak=1#${room}`;
+$('#anZak').addEventListener('click', () => { const d = $('#zakQr'); d.querySelector('.qr').innerHTML = qrSvg(zakLink()); d.querySelector('code').textContent = zakLink(); d.hidden = false; });
+$('#zakQr').addEventListener('click', (e) => {
+  if (e.target.closest('[data-zakx]') || e.target === e.currentTarget) $('#zakQr').hidden = true;
+  else if (e.target.closest('[data-zakcopy]')) navigator.clipboard?.writeText(zakLink()).then(() => toast('Link gekopieerd'), () => toast(zakLink()));
+});
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#zakQr').hidden) { e.preventDefault(); e.stopImmediatePropagation(); $('#zakQr').hidden = true; } }, true);
 $('#anSet').addEventListener('click', () => { const on = !document.body.classList.contains('anset'); document.body.classList.toggle('anset', on); $('#anSet').classList.toggle('on', on); if (on && paneOn('keys')) renderKeysPane(); });
 $('#anWin').addEventListener('click', () => openWin('zaal'));
 $('#anNext').addEventListener('click', () => { dbVolgende(); anInfo(true); });
@@ -3208,7 +3215,7 @@ function anInfo(force) {
   b.querySelector('b').textContent = verder ? '▶ VERDER' : nx ? '▶ VOLGENDE' : '■ EINDE';
   $('#anNextT').textContent = verder ? `Animatie: ${anScene(r.next)}` : nx ? `${DB_.idx + 2}. ${nx.t}${nx.z ? ` · animatie: ${anScene(nx.z)}` : ' · geen animatie'}` : 'Dit was het laatste punt';
   const o = $('#anOut'); o.className = 'an-out ' + (zo ? 'ok' : 'bad');
-  o.textContent = zo ? '● Animatiebeeld staat op de tv / ATEM' : '○ Animatiebeeld nog niet naar buiten: klik op 📺';
+  o.textContent = zo ? '● Staat op de tv / ATEM' : '○ Nog niet naar buiten: klik op 📺';
 }
 function anDraw() {
   if (!anOn()) return;
