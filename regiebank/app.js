@@ -3166,6 +3166,8 @@ const anOn = () => document.body.classList.contains('animonly');
 function setAnOnly(on) {
   if (on && document.body.classList.contains('mvonly')) setMvOnly(false);
   document.body.classList.toggle('animonly', on); $('#anView').hidden = !on; $('#anOnlyBtn').classList.toggle('on', on);
+  const pad = $('#anPad'); pad.hidden = !on; if (on && !pad.src) pad.src = 'remote.html?an=1#local';
+  if (!on) { document.body.classList.remove('anset'); $('#anSet').classList.remove('on'); }
   try { localStorage.setItem('regiebank-view', on ? 'an' : ''); } catch (e) { /* */ }
   if (on) {
     if (!DB_.follow) { DB_.follow = true; dbSave(); }
@@ -3178,6 +3180,7 @@ function setAnOnly(on) {
 }
 $('#anOnlyBtn').addEventListener('click', () => setAnOnly(!anOn()));
 $('#anBack').addEventListener('click', () => setAnOnly(false));
+$('#anSet').addEventListener('click', () => { const on = !document.body.classList.contains('anset'); document.body.classList.toggle('anset', on); $('#anSet').classList.toggle('on', on); if (on && paneOn('keys')) renderKeysPane(); });
 $('#anWin').addEventListener('click', () => openWin('zaal'));
 $('#anNext').addEventListener('click', () => { dbVolgende(); anInfo(true); });
 $('#anPrev').addEventListener('click', () => { const f = DB_.follow; DB_.follow = true; dbGo(DB_.idx - 1); DB_.follow = f; anInfo(true); });
@@ -3187,6 +3190,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'PageDown') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) $('#anNext').click(); }
   else if (e.code === 'ArrowLeft' || e.code === 'PageUp') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) $('#anPrev').click(); }
 }, true);
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !anOn() || !e.data?.rbKey) return;
+  const c = e.data.rbKey; if (c === 'Space' || c === 'ArrowRight' || c === 'PageDown') $('#anNext').click(); else if (c === 'ArrowLeft' || c === 'PageUp') $('#anPrev').click();
+});
 const anScene = (k) => (window.ZaalAnim?.SCENES.find(([q]) => q === k) || [, k || ''])[1];
 function anInfo(force) {
   if (!anOn()) return;

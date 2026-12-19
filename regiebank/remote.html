@@ -215,6 +215,10 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
 .cqd{position:absolute;top:3px;right:3px;min-width:9px;height:9px;border-radius:5px;font:700 8px/9px -apple-system,system-ui;color:#000;font-style:normal;padding:0 2px}
 @media(min-width:900px){.atemg{grid-template-columns:repeat(8,1fr)}}
 #atemW .grid{margin-bottom:6px}
+/* ingebed in de Mac-regie (Alleen animaties): alleen de zaal-tv-knoppen */
+body.anemb>:not(#anBox){display:none!important}
+body.anemb{padding:8px;overflow:auto}
+body.anemb #anBox h2{margin-top:4px}
 </style>
 </head>
 <body>
@@ -844,6 +848,17 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     sig = { send: (m) => bc.postMessage(m) };
     st('Zelfde computer · verbinden…'); hello();
     setInterval(() => { if (!allowed) hello(); }, 1500);
+  }
+  if (LOCAL && new URLSearchParams(location.search).get('an') === '1') {
+    /* ingebed in de Mac-regie (Alleen animaties): alleen de zaal-tv-knoppen, net als op de iPad */
+    const box = document.createElement('div'); box.id = 'anBox';
+    const zh = [...document.querySelectorAll('h2')].find((h) => h.textContent.trim() === 'ZAAL-TV' && h.nextElementSibling?.id === 'znow');
+    ['#zhRow', '#akkRow', '#rekRow'].map((q) => $(q)).concat([zh], ['#znow', '#zaal', '#zordBar', '#zordEdit', '#zloc', '#zprins', '#zpts', '#zpp', '#zaal2w'].map((q) => $(q))).forEach((el) => { if (el) box.appendChild(el); });
+    document.body.prepend(box); document.body.classList.add('anemb');
+    /* spatie en pijltjes gaan naar de regie (VOLGENDE/terug), ook als je net op een knop hier hebt geklikt */
+    const K = ['Space', 'ArrowRight', 'ArrowLeft', 'PageUp', 'PageDown'];
+    const fw = (e) => { if (!K.includes(e.code) || e.target.matches?.('input, textarea, select')) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.type === 'keydown' && !e.repeat) { try { parent.postMessage({ rbKey: e.code }, location.origin); } catch (er) {} } };
+    window.addEventListener('keydown', fw, true); window.addEventListener('keyup', fw, true);
   }
   if (LOCAL) { $('#info').textContent = 'Verbinden met de regie op deze computer…'; goLocal(); }
   $('#go').addEventListener('click', () => {
