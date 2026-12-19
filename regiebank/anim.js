@@ -2347,42 +2347,84 @@
   let crowdCv = null;
   /* reportagebus (zijaanzicht, rijdt naar rechts), 0,0 = linksonder op de weg; ongeveer 420 breed en 260 hoog */
   function regieWagen(x, t, dish, rijdt) {
-    const sec = t / 1000, wr = rijdt ? sec * 9 : 0;
-    x.fillStyle = 'rgba(0,0,0,.22)'; x.beginPath(); x.ellipse(205, 2, 215, 10, 0, 0, 7); x.fill();
-    /* opbouw (laadbak) */
-    const g = x.createLinearGradient(0, -200, 0, -20); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#dfe3ea'); x.fillStyle = g; rrect(x, 0, -200, 300, 172, 10); x.fill();
-    x.strokeStyle = '#9aa3b2'; x.lineWidth = 2; x.stroke();
-    /* rode en gele banen over de zijkant */
-    x.fillStyle = '#c62f24'; x.beginPath(); x.moveTo(0, -78); x.lineTo(300, -98); x.lineTo(300, -62); x.lineTo(0, -44); x.fill();
-    x.fillStyle = '#f2b632'; x.beginPath(); x.moveTo(0, -44); x.lineTo(300, -62); x.lineTo(300, -52); x.lineTo(0, -34); x.fill();
-    /* logo: LIVE-bolletje en de naam van het programma */
-    x.fillStyle = '#c62f24'; rrect(x, 18, -182, 76, 30, 15); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(36, -167, 6, 0, 7); x.fill();
-    x.font = '800 17px "IBM Plex Sans Condensed", sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillText('LIVE', 48, -166);
-    x.fillStyle = '#24492e'; x.font = font(30); x.fillText('WAT IS LOOS', 104, -164, 186); x.fillStyle = '#c62f24'; x.font = '800 20px "IBM Plex Sans Condensed", sans-serif'; x.letterSpacing = '6px'; x.fillText('IN BAEK', 106, -134); x.letterSpacing = '0px';
-    /* zijdeur, kabelluik en ventilatieroosters */
-    x.strokeStyle = '#9aa3b2'; x.lineWidth = 2; x.strokeRect(220, -150, 60, 118); x.fillStyle = '#9aa3b2'; x.fillRect(228, -94, 14, 4);
-    for (let k = 0; k < 5; k++) x.fillRect(22 + k * 12, -112, 7, 26);
-    x.fillStyle = '#2b2b2b'; rrect(x, 150, -112, 56, 30, 4); x.fill(); x.fillStyle = '#f2b632'; for (let k = 0; k < 4; k++) { x.beginPath(); x.arc(160 + k * 12, -97, 3.5, 0, 7); x.fill(); }
-    /* cabine met voorruit en spiegel */
-    x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(300, -170); x.lineTo(352, -170); x.quadraticCurveTo(372, -168, 384, -122); x.lineTo(412, -100); x.quadraticCurveTo(420, -92, 420, -70); x.lineTo(420, -28); x.lineTo(300, -28); x.closePath(); x.fill(); x.strokeStyle = '#9aa3b2'; x.stroke();
-    x.fillStyle = '#c62f24'; x.fillRect(300, -62, 120, 22); x.fillStyle = '#f2b632'; x.fillRect(300, -40, 120, 8);
-    const gw = x.createLinearGradient(310, -160, 380, -110); gw.addColorStop(0, '#9fd4ff'); gw.addColorStop(1, '#3a6a9a'); x.fillStyle = gw; x.beginPath(); x.moveTo(312, -160); x.lineTo(350, -160); x.quadraticCurveTo(364, -158, 376, -118); x.lineTo(312, -118); x.closePath(); x.fill();
-    x.fillStyle = 'rgba(255,255,255,.4)'; x.beginPath(); x.moveTo(322, -156); x.lineTo(336, -156); x.lineTo(320, -124); x.lineTo(316, -124); x.fill();
-    x.fillStyle = '#2b2b2b'; x.fillRect(306, -132, 4, 22); rrect(x, 298, -138, 10, 22, 3); x.fill();
-    x.fillStyle = '#fff6c8'; rrect(x, 408, -88, 12, 16, 3); x.fill(); x.fillStyle = '#ff8a1f'; x.fillRect(412, -70, 8, 8);
-    x.fillStyle = '#5a5f6a'; x.fillRect(296, -36, 128, 10);
-    /* wielen met velgen */
-    for (const wx of [70, 240, 360]) { x.fillStyle = '#1e1e22'; x.beginPath(); x.arc(wx, -22, 26, 0, 7); x.fill(); x.fillStyle = '#c8ccd4'; x.beginPath(); x.arc(wx, -22, 13, 0, 7); x.fill(); x.strokeStyle = '#7a808a'; x.lineWidth = 3; for (let k = 0; k < 5; k++) { const a = wr + k * 1.2566; x.beginPath(); x.moveTo(wx, -22); x.lineTo(wx + Math.cos(a) * 12, -22 + Math.sin(a) * 12); x.stroke(); } }
-    /* dak: zwaailicht, antennes en de mast met schotel die omhoog komt */
-    x.fillStyle = '#5a5f6a'; x.fillRect(10, -210, 280, 10); x.fillStyle = '#2b2b2b'; x.fillRect(250, -236, 3, 26); x.fillRect(266, -228, 3, 18);
-    const on = Math.sin(sec * 10) > 0; x.fillStyle = on ? '#ff8a1f' : '#b85a10'; rrect(x, 330, -180, 22, 12, 4); x.fill(); if (on) glow(x, 341, -176, 40, 'rgba(255,150,40,.7)', 0.6);
-    const mh = 20 + dish * 70; x.fillStyle = '#8a909a'; x.fillRect(96, -210 - mh, 12, mh); x.fillRect(90, -214, 24, 8);
-    x.save(); x.translate(102, -214 - mh); x.rotate(-0.9 + dish * 0.5 + Math.sin(sec * 0.8) * 0.05 * dish);
-    const gd = x.createLinearGradient(-50, 0, 50, 0); gd.addColorStop(0, '#f4f6fa'); gd.addColorStop(1, '#b8bec8'); x.fillStyle = gd; x.beginPath(); x.ellipse(0, -10, 54, 22, 0, Math.PI, 0); x.closePath(); x.fill(); x.strokeStyle = '#7a808a'; x.lineWidth = 2; x.stroke();
-    x.strokeStyle = '#5a5f6a'; x.lineWidth = 3; x.beginPath(); x.moveTo(-30, -12); x.lineTo(0, -46); x.lineTo(30, -12); x.stroke(); x.fillStyle = '#c62f24'; x.beginPath(); x.arc(0, -48, 5, 0, 7); x.fill();
+    /* reportagebus (zijaanzicht, rijdt naar rechts): bak met zonnestralen-belettering zoals de titelkaart, cabine met chauffeur, telescoopmast met schotel */
+    const sec = t / 1000, wr = rijdt ? sec * 9 : 0, bump = rijdt ? Math.abs(Math.sin(sec * 11)) * 1.5 : 0, SANS = '"IBM Plex Sans Condensed", sans-serif';
+    const lg = (x0, y0, x1, y1, st) => { const g = x.createLinearGradient(x0, y0, x1, y1); st.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
+    /* schaduw op de grond */
+    const sh = x.createRadialGradient(215, 0, 10, 215, 0, 240); sh.addColorStop(0, 'rgba(40,30,20,.35)'); sh.addColorStop(1, 'rgba(40,30,20,0)'); x.fillStyle = sh; x.beginPath(); x.ellipse(215, 2, 240, 14, 0, 0, 7); x.fill();
+    x.save(); x.translate(0, -bump);
+    /* chassis en treeplank */
+    x.fillStyle = '#2c3038'; rrect(x, 4, -40, 418, 16, 4); x.fill();
+    x.fillStyle = lg(0, -34, 0, -22, [[0, '#d6dae2'], [1, '#8a909c']]); rrect(x, 150, -36, 40, 8, 2); x.fill();
+    /* bak */
+    x.fillStyle = lg(0, -214, 0, -36, [[0, '#ffffff'], [0.75, '#eef0f4'], [1, '#c9ced8']]); rrect(x, 0, -214, 302, 180, 12); x.fill();
+    x.save(); rrect(x, 0, -214, 302, 180, 12); x.clip();
+    /* zonnestralen in crème en oranje, zoals de titelkaart */
+    x.save(); x.translate(150, -120); for (let k = 0; k < 18; k++) { x.rotate(Math.PI / 9); x.fillStyle = k % 2 ? 'rgba(242,182,50,.16)' : 'rgba(198,47,36,.06)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(260, -40); x.lineTo(260, 40); x.fill(); } x.restore();
+    /* golvende band onderaan in rood, geel en groen */
+    const band = (y0, amp, col) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, -34); x.lineTo(0, y0); for (let px = 0; px <= 302; px += 6) x.lineTo(px, y0 - Math.sin(px / 60 + 0.6) * amp - px * 0.06); x.lineTo(302, -34); x.fill(); };
+    band(-74, 8, '#24492e'); band(-60, 7, '#f2b632'); band(-50, 6, '#c62f24');
+    /* paneelnaden */
+    x.strokeStyle = 'rgba(120,128,142,.45)'; x.lineWidth = 1.5; for (const px of [100, 210]) { x.beginPath(); x.moveTo(px, -214); x.lineTo(px, -36); x.stroke(); }
+    x.restore();
+    x.strokeStyle = '#8a92a2'; x.lineWidth = 2; rrect(x, 0, -214, 302, 180, 12); x.stroke();
+    /* logo zoals de titelkaart: WAT IS (rood) LOOS (geel) IN BAEK? (groen) */
+    x.textBaseline = 'alphabetic'; x.textAlign = 'center'; x.lineJoin = 'round';
+    const tx = (str, px, py, sz, col, sw = 5) => { x.font = font(sz); x.strokeStyle = '#3a2a1a'; x.lineWidth = sw; x.strokeText(str, px + 2, py + 3); x.fillStyle = '#3a2a1a'; x.fillText(str, px + 2, py + 3); x.strokeStyle = '#fffaf0'; x.lineWidth = sw; x.strokeText(str, px, py); x.fillStyle = col; x.fillText(str, px, py); };
+    tx('WAT IS', 120, -166, 26, '#c62f24'); tx('LOOS', 120, -128, 40, '#f2b632', 6); tx('IN BAEK?', 120, -94, 26, '#24492e');
+    /* LIVE-lampje */
+    const lv = 0.6 + 0.4 * Math.abs(Math.sin(sec * 3)); x.fillStyle = '#c62f24'; rrect(x, 216, -200, 70, 26, 13); x.fill(); x.fillStyle = `rgba(255,255,255,${lv})`; x.beginPath(); x.arc(232, -187, 6, 0, 7); x.fill();
+    x.fillStyle = '#fff'; x.font = `800 15px ${SANS}`; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText('LIVE', 243, -186);
+    /* schuifdeur met raam en handgreep */
+    x.strokeStyle = '#8a92a2'; x.lineWidth = 2; rrect(x, 228, -166, 62, 128, 4); x.stroke();
+    x.fillStyle = lg(228, -160, 290, -110, [[0, '#2a3a52'], [1, '#121a28']]); rrect(x, 236, -158, 46, 40, 4); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.25)'; x.beginPath(); x.moveTo(242, -156); x.lineTo(252, -156); x.lineTo(240, -124); x.lineTo(238, -124); x.fill();
+    x.fillStyle = '#6a707c'; rrect(x, 234, -100, 16, 5, 2); x.fill();
+    /* kabelluik met aansluitingen */
+    x.fillStyle = '#2b2f36'; rrect(x, 160, -86, 54, 24, 4); x.fill(); ['#f2b632', '#c62f24', '#4ab0e0', '#f2b632'].forEach((c, k) => { x.fillStyle = c; x.beginPath(); x.arc(170 + k * 11.5, -74, 3.5, 0, 7); x.fill(); });
+    /* kabel die naar buiten loopt als de bus stilstaat */
+    if (!rijdt) { x.strokeStyle = '#1e1e22'; x.lineWidth = 4; x.beginPath(); x.moveTo(181, -72); x.bezierCurveTo(176, -40, 150, -10, 120, -4); x.lineTo(-40, -4); x.stroke(); }
+    /* cabine */
+    x.fillStyle = lg(0, -176, 0, -36, [[0, '#ffffff'], [1, '#cfd4dc']]); x.beginPath(); x.moveTo(306, -176); x.lineTo(356, -176); x.quadraticCurveTo(378, -174, 392, -128); x.lineTo(418, -108); x.quadraticCurveTo(428, -100, 428, -78); x.lineTo(428, -36); x.lineTo(306, -36); x.closePath(); x.fill();
+    x.strokeStyle = '#8a92a2'; x.lineWidth = 2; x.stroke();
+    x.fillStyle = '#c62f24'; x.fillRect(306, -66, 122, 16); x.fillStyle = '#f2b632'; x.fillRect(306, -50, 122, 6); x.fillStyle = '#24492e'; x.fillRect(306, -44, 122, 4);
+    /* zijraam met chauffeur en voorruit */
+    x.fillStyle = lg(316, -166, 380, -116, [[0, '#a8d8ff'], [1, '#3a6490']]); x.beginPath(); x.moveTo(318, -166); x.lineTo(354, -166); x.quadraticCurveTo(368, -164, 382, -122); x.lineTo(318, -122); x.closePath(); x.fill();
+    x.fillStyle = 'rgba(20,24,34,.75)'; x.beginPath(); x.arc(346, -138, 10, 0, 7); x.fill(); x.fillRect(334, -128, 26, 8); x.fillStyle = '#c62f24'; x.fillRect(336, -150, 20, 5);
+    x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.moveTo(326, -162); x.lineTo(338, -162); x.lineTo(324, -126); x.lineTo(320, -126); x.fill();
+    x.fillStyle = '#8a92a2'; x.fillRect(312, -166, 4, 130);
+    x.fillStyle = '#2b2f36'; rrect(x, 300, -150, 12, 26, 3); x.fill(); x.fillRect(308, -130, 8, 4);
+    x.strokeStyle = '#6a707c'; x.lineWidth = 2; rrect(x, 324, -112, 92, 74, 4); x.stroke(); x.fillStyle = '#6a707c'; rrect(x, 330, -100, 14, 4, 2); x.fill();
+    /* koplamp met lichtbundel, knipperlicht, bumper */
+    x.fillStyle = '#fff6c8'; rrect(x, 416, -94, 12, 18, 4); x.fill(); glow(x, 424, -85, 30, 'rgba(255,240,190,.8)', 0.5);
+    x.fillStyle = '#ff8a1f'; rrect(x, 420, -72, 8, 8, 2); x.fill();
+    x.fillStyle = lg(0, -40, 0, -26, [[0, '#d6dae2'], [1, '#7a808c']]); rrect(x, 398, -40, 34, 14, 4); x.fill(); rrect(x, -6, -40, 18, 14, 4); x.fill();
+    x.fillStyle = '#c62f24'; rrect(x, -4, -150, 6, 22, 2); x.fill();
+    /* wielkasten en wielen met lichtmetalen velgen */
+    for (const wx of [72, 236, 362]) {
+      x.fillStyle = '#1a1c22'; x.beginPath(); x.arc(wx, -24, 34, Math.PI, 0); x.fill();
+      x.fillStyle = '#16161a'; x.beginPath(); x.arc(wx, -24, 28, 0, 7); x.fill(); x.strokeStyle = '#2e2e36'; x.lineWidth = 3; x.beginPath(); x.arc(wx, -24, 24, 0, 7); x.stroke();
+      x.fillStyle = lg(wx - 15, -39, wx + 15, -9, [[0, '#f0f2f6'], [1, '#8a909c']]); x.beginPath(); x.arc(wx, -24, 15, 0, 7); x.fill();
+      x.strokeStyle = '#6a707c'; x.lineWidth = 3.5; for (let k = 0; k < 5; k++) { const an = wr + k * Math.PI * 0.4; x.beginPath(); x.moveTo(wx + Math.cos(an) * 4, -24 + Math.sin(an) * 4); x.lineTo(wx + Math.cos(an) * 14, -24 + Math.sin(an) * 14); x.stroke(); }
+      x.fillStyle = '#c62f24'; x.beginPath(); x.arc(wx, -24, 4, 0, 7); x.fill(); }
+    /* dak: imperiaal, lampenbalk, antennes */
+    x.fillStyle = '#6a707c'; x.fillRect(8, -222, 286, 8); for (let k = 0; k < 8; k++) x.fillRect(14 + k * 39, -228, 4, 8); x.fillRect(10, -230, 282, 3);
+    x.fillStyle = '#2b2f36'; x.fillRect(262, -258, 3, 30); x.fillRect(276, -248, 3, 20); x.beginPath(); x.arc(263.5, -260, 3, 0, 7); x.fill();
+    const on = Math.sin(sec * 10) > 0; x.fillStyle = '#2b2f36'; rrect(x, 326, -186, 36, 10, 3); x.fill();
+    for (const [lx, ph] of [[334, on], [354, !on]]) { x.fillStyle = ph ? '#ffa21f' : '#a8580e'; rrect(x, lx - 7, -194, 14, 10, 4); x.fill(); if (ph) glow(x, lx, -190, 36, 'rgba(255,160,40,.8)', 0.7); }
+    /* telescoopmast met schotel en ontvanger */
+    const mh = 14 + dish * 84; x.fillStyle = '#3a3e46'; rrect(x, 80, -236, 44, 10, 3); x.fill();
+    for (let k = 0; k < 3; k++) { const sw = 14 - k * 3, sh2 = mh / 3; x.fillStyle = lg(102 - sw / 2, 0, 102 + sw / 2, 0, [[0, '#c8ccd4'], [1, '#7a808c']]); x.fillRect(102 - sw / 2, -236 - sh2 * (k + 1), sw, sh2 + 2); }
+    x.save(); x.translate(102, -236 - mh); x.rotate(-1.0 + dish * 0.55 + Math.sin(sec * 0.8) * 0.04 * dish);
+    x.fillStyle = '#5a5f6a'; x.fillRect(-4, -6, 8, 8);
+    x.fillStyle = lg(-56, -40, 56, 0, [[0, '#ffffff'], [0.6, '#dfe3ea'], [1, '#9aa0ac']]); x.beginPath(); x.ellipse(0, -10, 58, 24, 0, Math.PI, 0); x.closePath(); x.fill(); x.strokeStyle = '#7a808c'; x.lineWidth = 2; x.stroke();
+    x.strokeStyle = 'rgba(120,128,142,.5)'; x.lineWidth = 1.5; x.beginPath(); x.ellipse(0, -10, 40, 15, 0, Math.PI, 0); x.stroke();
+    x.fillStyle = '#c62f24'; x.font = `800 10px ${SANS}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BAEK', 0, -22);
+    x.strokeStyle = '#4a4e56'; x.lineWidth = 3; x.beginPath(); x.moveTo(-34, -12); x.lineTo(0, -52); x.lineTo(34, -12); x.stroke(); x.fillStyle = '#2b2f36'; rrect(x, -6, -62, 12, 14, 3); x.fill();
     x.restore();
     /* signaal uit de schotel */
-    if (dish > 0.9) { x.save(); x.strokeStyle = 'rgba(198,47,36,.6)'; x.lineWidth = 4; x.lineCap = 'round'; for (let k = 0; k < 3; k++) { const r = 30 + k * 22 + (sec * 40) % 22; x.globalAlpha *= 0.9 - k * 0.25; x.beginPath(); x.arc(102 + 40, -214 - mh - 60, r, -2.4, -1.2); x.stroke(); } x.restore(); }
+    if (dish > 0.9) { x.save(); x.lineCap = 'round'; for (let k = 0; k < 3; k++) { const ph = ((sec * 0.9) + k / 3) % 1; x.strokeStyle = `rgba(198,47,36,${0.75 * (1 - ph)})`; x.lineWidth = 5; x.beginPath(); x.arc(150, -236 - mh - 40, 20 + ph * 80, -1.2, -0.3); x.stroke(); } x.restore(); }
+    x.restore();
   }
   function crowd(x0, w, h, t, col, a, o = {}) {
     /* eerst ondoorzichtig op een eigen laag, dan in één keer doorzichtig erop: geen donkere vlekken waar mensen overlappen */

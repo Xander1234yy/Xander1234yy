@@ -220,7 +220,6 @@ body.anemb>:not(#anBox){display:none!important}
 body.anemb{padding:8px;overflow:auto}
 body.anemb #anBox h2{margin-top:4px}
 body.anemb .anemb-nood{margin-top:10px}body.anemb .anemb-nood button{margin:0}
-body.anemb #anDbl{max-height:none;height:332px}body.anemb #anDbl button{flex:none}
 /* zakbediening (telefoon in je zak): alleen één reuzeknop VOLGENDE + TERUG */
 body.zak nav.views,body.zak #vCtl,body.zak #vMore,body.zak #vSet,body.zak #phoneBar{display:none!important}
 #zakBox{display:none}
@@ -777,9 +776,6 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
         if (on && zw) { const cur = (ZS.find(([q]) => q === T.zaal.scene) || [, ''])[1], nn = (ZS.find(([q]) => q === zw) || [, zw])[1] + (zw === 'act' && T.zaal.act ? ` (${T.zaal.act})` : ''); setH(vb, `<b>▶ VERDER</b><span>Zaal-tv: ${esc(nn)}</span><small>Nu: ${esc(cur)} · vloeiend door naar de volgende animatie</small>`); }
         else if (on) { const nz = D.nz || ['', -1, ''], pl = nz[1] >= 0 && ZL[nz[1]] ? ` (${ZL[nz[1]]})` : '';
           setH(vb, `<b>▶ VOLGENDE</b><span>${D.idx + 2}. ${esc(D.next)}</span><small>${nz[0] ? `Zaal-tv: ${esc(nz[2] || nz[0])}${esc(pl)}` : 'Geen animatie'}</small>`); } } }
-    if (EMB) { const D = T.db, el = $('#anDbl');
-      if (el && D && D.list) { const h = D.list.map((t, k) => `<button data-dbj="${k}" class="${k === D.idx ? 'cur' : k < D.idx ? 'done' : ''}"${D.cols && D.cols[k] ? ` style="border-left:8px solid ${esc(D.cols[k])}"` : ''}>${k + 1}. ${esc(t.split(' · ').join(' › '))}</button>`).join('');
-        if (el.dataset.h !== h) { const first = !el.dataset.h, moved = el.dataset.i !== String(D.idx); el.innerHTML = h; el.dataset.h = h; el.dataset.i = String(D.idx); const c = el.querySelector('.cur'); if (c && (first || moved)) { const f0 = el.firstElementChild; el.scrollTop = Math.max(0, c.offsetTop - f0.offsetTop - 2 * 48); } } } }
     if (ZAK) { const D = T.db, vb = $('#volgB'), zn = (k) => (ZS.find(([q]) => q === k) || [, k || ''])[1];
       setH($('#zakNow'), D ? `<b>${D.idx + 1}/${D.n} ${esc(D.t || '')}</b><br>Op het scherm: ${esc(zn(T.zaal && T.zaal.scene))}` : 'Geen draaiboek');
       if (vb.hidden) { vb.hidden = false; vb.disabled = true; setH(vb, '<b>■ EINDE</b><span>Dit was het laatste punt</span>'); } else vb.disabled = false; }
@@ -882,12 +878,9 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     const box = document.createElement('div'); box.id = 'anBox';
     const zh = [...document.querySelectorAll('h2')].find((h) => h.textContent.trim() === 'ZAAL-TV' && h.nextElementSibling?.id === 'znow');
     ['#zhRow', '#akkRow', '#rekRow'].map((q) => $(q)).concat([zh], ['#znow', '#zaal', '#zordBar', '#zordEdit', '#zloc', '#zprins', '#zpts', '#zpp', '#zaal2w'].map((q) => $(q))).forEach((el) => { if (el) box.appendChild(el); });
-    /* noodknoppen (LOGO = tikken, PAUZE = vasthouden) en het draaiboek om mee te scrollen */
+    /* noodknoppen (LOGO = tikken, PAUZE = vasthouden) */
     const nood = document.createElement('div'); nood.className = 'grid anemb-nood'; nood.style.gridTemplateColumns = '1fr 1fr';
     [$('#panic'), $('#pauzeB')].forEach((el) => { if (el) nood.appendChild(el); }); box.appendChild(nood);
-    const dh = document.createElement('h2'); dh.textContent = 'DRAAIBOEK · TIK OM ERHEEN TE SPRINGEN'; box.appendChild(dh);
-    const dl = document.createElement('div'); dl.id = 'anDbl'; dl.className = 'dbl'; box.appendChild(dl);
-    dl.addEventListener('click', (e) => { const b = e.target.closest('[data-dbj]'); if (b) { send('db', +b.dataset.dbj); haptic(15); } });
     document.body.prepend(box); document.body.classList.add('anemb');
     /* spatie en pijltjes gaan naar de regie (VOLGENDE/terug), ook als je net op een knop hier hebt geklikt */
     const K = ['Space', 'ArrowRight', 'ArrowLeft', 'PageUp', 'PageDown'];
