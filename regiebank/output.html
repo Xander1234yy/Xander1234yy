@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Regiebank – kabel-uitgang</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@600;700&family=Ultra&display=swap" rel="stylesheet" />
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;object-fit:contain}
+p{position:fixed;inset:auto 0 40%;margin:0;text-align:center;color:#666;font:15px -apple-system,system-ui,sans-serif}
+</style>
+</head>
+<body>
+<span style="position:fixed;left:-99px;font-family:Ultra">.</span><span style="position:fixed;left:-99px;font:700 10px 'IBM Plex Sans Condensed'">.</span>
+<canvas id="c" width="1280" height="720"></canvas>
+<p id="m" hidden>Geen verbinding met de regie. Open dit venster via Uitvoer → Uitvoervenster.</p>
+<script src="anim.js"></script>
+<script>
+{
+  const c = document.getElementById('c'), x = c.getContext('2d', { alpha: false }), m = document.getElementById('m');
+  x.imageSmoothingQuality = 'high';
+  const zaal = location.hash === '#zaal', KEY = 'regiebank-zaal-laatst';
+  /* ===== zaal-tv: kan niet op zwart vallen =====
+     Dit venster tekent de animaties zelf en onthoudt steeds de laatste stand van de regie.
+     Valt de regie weg (herladen, vastgelopen, per ongeluk dicht), dan loopt de animatie hier gewoon door.
+     Gaat een animatie fout, dan komt het logo in beeld in plaats van zwart. */
+  let snap = null, snapT = 0, saveT = 0, lastFrame = 0, errN = 0;
+  try { snap = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { snap = null; }
+  function regie() {
+    try {
+      const op = window.opener;
+      /* alleen de stand van een regie die echt draait (niet halverwege het opstarten na een herlaad) */
+      if (op && !op.closed && op.regiebankZaalLive && op.regiebankZaal) return op;
+    } catch (e) { /* regie is aan het herladen */ }
+    return null;
+  }
+  function drawZaal() {
+    const now = Date.now(), op = regie(), z = window.rbZ || { w: 1920, h: 1080 };
+    if (c.width !== z.w || c.height !== z.h) { c.width = z.w; c.height = z.h; }
+    if (op && now - snapT > 400) {
+      try { snap = JSON.parse(JSON.stringify(op.regiebankZaal)); snapT = now; } catch (e) { /* oude stand houden */ }
+      if (now - saveT > 3000) { saveT = now; try { localStorage.setItem(KEY, JSON.stringify(snap)); } catch (e) { /* */ } }
+    }
+    const tries = [];
+    if (op) tries.push(() => op.ZaalAnim.draw(x, c.width, c.height, now, op.regiebankZaal));
+    if (snap && window.ZaalAnim) tries.push(() => ZaalAnim.draw(x, c.width, c.height, now, snap));
+    if (window.ZaalAnim) tries.push(() => ZaalAnim.draw(x, c.width, c.height, now, { on: true, scene: 'logo', t0: now - 8000, prev: '' }));
+    for (const f of tries) {
+      try { x.save(); f(); x.restore(); errN = 0; return; } catch (e) { try { x.restore(); } catch (e2) { /* */ } if (++errN < 5) console.warn('zaal: val terug', e); }
+    }
+    /* laatste redmiddel: rustig vlak met de naam, nooit zwart */
+    x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#fbf3e6'; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = '#c8102e'; x.font = `700 ${c.height * 0.08}px Ultra, Georgia, serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('JEUGZITTING BAEK', c.width / 2, c.height / 2);
+  }
+  function render() {
+    lastFrame = performance.now();
+    if (zaal) { drawZaal(); m.hidden = true; return; }
+    /* de regie zet zelf elk beeld hierin; alleen als dat stopt (regie herladen) halen we het zelf op */
+    if (Date.now() - (window.rbLast || 0) < 400) { m.hidden = true; return; }
+    let src = null;
+    try { src = window.opener && !window.opener.closed ? (location.hash === '#mv' ? window.opener.regiebankMV : window.opener.regiebankOutput) : null; } catch (e) { src = null; }
+    if (src) {
+      if (c.width !== src.width || c.height !== src.height) { c.width = src.width; c.height = src.height; }
+      x.drawImage(src, 0, 0); m.hidden = true; }
+    else { x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); m.hidden = false; }
+  }
+  function frame() { requestAnimationFrame(frame); try { render(); } catch (e) { console.warn(e); } }
+  requestAnimationFrame(frame);
+  /* waakhond: als de beeldlus om wat voor reden ook stilvalt, blijft dit toch tekenen */
+  setInterval(() => { if (performance.now() - lastFrame > 600) { try { render(); } catch (e) { /* */ } } }, 250);
+  window.addEventListener('error', (e) => { e.preventDefault && e.preventDefault(); });
+  window.addEventListener('unhandledrejection', (e) => { e.preventDefault(); });
+  try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) { /* */ }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) { /* */ } });
+  document.addEventListener('click', () => {
+    const r = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+    if (r) try { const p = r.call(document.documentElement); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  });
+}
+</script>
+</body>
+</html>
