@@ -4976,7 +4976,7 @@ const DB_LIMB = {
   'Het plan: reporters op pad': ['efkes later', 'op paad', 'onderweg', 'reportes'],
   'BG belt CLD': ['beld', 'zuie', 'zuje'],
   'Postduif: best verklede': ['bès verkleid', 'bes verkleid', 'verkleide', 'kostuum', 'doef', 'duuf'],
-  'Act 1 · Valkenburg · Auwt Wieverbal': ['valkeberg', 'valkebörg', 'valkeburg', 'wiever'],
+  'Act 1 · Valkenburg · Auwt Wieverbal': ['vallekeberg', 'valkeberg', 'valkebörg', 'valkeburg', 'wiever'],
   'Act 2 · Venlo · Boerebroelof': ['broelof', 'boerebrulof', 'boerebroelf', 'venloo'],
   'Brief: best verklede': ['bès verkleid', 'bes verkleid', 'verkleide', 'kostuum'],
   'Act 3 · Sittard · Appelsienesjmiete': ['zittert', 'sitterd', 'zitterd', 'appelsiene', 'sjmiete'],
