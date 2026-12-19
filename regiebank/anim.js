@@ -1348,7 +1348,7 @@
     const li = clamp(st.loc | 0, 0, 4), loc = LOCS[li], s = h / 1080, sec = u;
     const full = String(st.act || loc.act), name = full.split('·').pop().trim(), num = (full.match(/act\s*\d+/i) || [''])[0];
     /* camera: zoomt in het begin langzaam uit, daarna ademt hij zacht mee */
-    const cz = 1 + 0.14 * (1 - eOut(seg(u, 0, 3))) + 0.012 * Math.sin(sec * 0.5);
+    const cz = 1 + 0.14 * (1 - eOut(seg(u, 0, 3))) + 0.012 * (0.5 + 0.5 * Math.sin(sec * 0.5)); /* nooit kleiner dan 1: anders komt er een randje in beeld */
     x.save(); x.translate(w / 2, h / 2); x.scale(cz, cz); x.translate(-w / 2, -h / 2);
     if (li === 3) { ACTA[3](x, w, h, sec, s, false); const j = ACTA[3](x, w, h, sec, s, true); if (j > 0) { x.save(); x.globalAlpha = 0.35 * j; x.translate(26 * s * j, 0); ACTA[3](x, w, h, sec, s, true); x.restore(); } }
     else ACTA[li](x, w, h, sec, s);
