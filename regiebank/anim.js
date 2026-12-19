@@ -1144,7 +1144,7 @@
     for (let i = 0; i < 16; i++) { const q = (sec * 0.35 + rnd(i + 50)) % 1, hx = ix + Math.sin(q * 9 + i) * 40 * s - q * 60 * s, hy = py + ph * 0.42 - q * ph * 0.38; x.save(); x.globalAlpha = (1 - q) * 0.9; x.fillStyle = ['#ff2d55', '#ff7aa8', '#ffd23f', '#ffffff'][i % 4]; heart(x, hx, hy, (14 + rnd(i) * 12) * s * (0.6 + q)); x.restore(); }
     /* onderschrift en muziek-balk */
     x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = `700 ${30 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText('@jeugzittingbaek', px + 30 * s, py + ph * 0.86);
-    x.font = `500 ${24 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText('Mèt z\'n allen dansen! #danswedstrijd #allewiel', px + 30 * s, py + ph * 0.9, pw - 140 * s);
+    x.font = `500 ${24 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText('Met z\'n allen dansen! #danswedstrijd #allewiel', px + 30 * s, py + ph * 0.9, pw - 140 * s);
     { const tx = TX('♫ Allewiel · Jeugzitting Baek · '), mw = x.measureText(tx).width, off = (sec * 70 * s) % mw; x.save(); x.beginPath(); x.rect(px + 30 * s, py + ph * 0.925, pw - 150 * s, 40 * s); x.clip(); x.fillText(tx + tx + tx, px + 30 * s - off, py + ph * 0.945); x.restore(); }
     { const dx2 = px + pw - 70 * s, dy2 = py + ph * 0.92; x.save(); x.translate(dx2, dy2); x.rotate(sec * 2); x.fillStyle = '#222'; x.beginPath(); x.arc(0, 0, 32 * s, 0, 7); x.fill(); x.fillStyle = GOLD; x.beginPath(); x.arc(0, 0, 12 * s, 0, 7); x.fill(); x.restore(); }
     /* bovenbalk van het scherm */
