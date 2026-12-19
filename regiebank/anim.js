@@ -2903,9 +2903,9 @@
     st = st || {};
     TXO = st.txo && typeof st.txo === 'object' ? st.txo : {}; txHook(x);
     if (st.scene !== 'intro' && st.prev !== 'intro') stopIntro();
-    else if (st.scene !== 'intro' && (t - (st.t0 || 0)) > 450) stopIntro();
-    if (st.scene !== 'ident' && !(st.prev === 'ident' && (t - (st.t0 || 0)) < 450)) stopIdent();
-    const tc0 = st.t0 || 0, tr = ZTR_OF(st, st.scene), bmp = bumpOf(st), tc = tc0 + (bmp ? BD : 0), dur = tr === 'confetti' ? 900 : tr === 'flits' ? 550 : tr === 'cut' ? 1 : 450, fade = (t - tc) / dur;
+    else if (st.scene !== 'intro' && (t - (st.t0 || 0)) > 800) stopIntro();
+    if (st.scene !== 'ident' && !(st.prev === 'ident' && (t - (st.t0 || 0)) < 800)) stopIdent();
+    const tc0 = st.t0 || 0, tr = ZTR_OF(st, st.scene), bmp = bumpOf(st), tc = tc0 + (bmp ? BD : 0), dur = tr === 'confetti' ? 900 : tr === 'flits' ? 550 : tr === 'cut' ? 1 : 750, fade = (t - tc) / dur;
     /* tekst aangepast terwijl de animatie loopt: oude tekst zacht laten overvloeien in de nieuwe (animatie loopt gewoon door) */
     const tx = st.tx && t - st.tx.t < 600 && !(st.prev && fade < 1) ? st.tx : null;
     if (bmp && t - tc0 < BUMP) {
@@ -2924,8 +2924,10 @@
       for (let i = 0; i < 160; i++) { const v = rnd(i), yy = v * h, bx = ex + sl / 2 - v * sl + (rnd(i + 1) - 0.5) * 90 * s, r = (6 + rnd(i + 2) * 10) * s;
         x.save(); x.translate(bx, yy); x.rotate(rnd(i + 3) * 6 + t / 200); x.fillStyle = cols[i % cols.length]; x.fillRect(-r, -r * 0.45, r * 2, r * 0.9); x.restore(); }
     } else if (st.prev && fade < 1 && tr !== 'cut') {
+      /* zachte overvloeier zoals op tv: rustig in en uit, de nieuwe animatie zoomt een klein beetje mee in */
+      const k = eInOut(clamp(fade, 0, 1)), zm = 1 + 0.035 * (1 - k);
       scene(x, w, h, t, st, st.prev, st.prevT0 || 0);
-      x.save(); x.globalAlpha = clamp(fade, 0, 1); scene(x, w, h, t, st, st.scene, tc); x.restore();
+      x.save(); x.globalAlpha = k; x.translate(w / 2, h / 2); x.scale(zm, zm); x.translate(-w / 2, -h / 2); scene(x, w, h, t, st, st.scene, tc); x.restore();
     } else if (tx) {
       scene(x, w, h, t, { ...st, ...tx.old }, st.scene, tc);
       x.save(); x.globalAlpha = eOut(clamp((t - tx.t) / 600, 0, 1)); scene(x, w, h, t, st, st.scene, tc); x.restore();

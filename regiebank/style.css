@@ -713,3 +713,17 @@ body.animonly.anset .anpad{display:none}
 .an-prog.done i{background:#424242}.an-prog.loop i{width:100%!important;background:repeating-linear-gradient(90deg,#0d47a1 0 20px,#1565c0 20px 40px)}
 .an-prog span{position:relative;display:block;padding:0 12px;line-height:34px;font:700 15px system-ui;color:#fff}
 body.animonly.anq #outForm>.card:not([data-g="beeld"]){display:none}
+
+/* tijdlijn van het draaiboek + kijkje naar de volgende animatie */
+.an-tl{display:flex;gap:3px;padding:5px;background:var(--panel);border:1px solid #000;border-radius:6px;overflow:hidden}
+.an-tl button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 2px;background:#262626;border:1px solid #3a3a3a;border-radius:4px;color:#bbb;cursor:pointer;font:700 13px system-ui}
+.an-tl button i{font-style:normal;font-weight:500;font-size:10px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#888}
+.an-tl button.done{background:#1a1a1a;color:#555;border-color:#262626}.an-tl button.done i{color:#444}
+.an-tl button.now{flex-grow:2.6;background:#b71c1c;border-color:#ff5252;color:#fff;box-shadow:0 0 10px rgba(255,82,82,.6)}.an-tl button.now i{color:#ffe0e0}
+.an-tl button.nx{flex-grow:1.8;background:#1b3d1d;border-color:#4caf50;color:#c8f0c9}.an-tl button.nx i{color:#a5d6a7}
+.an-tl button:hover{border-color:#fff}
+.an-nx{position:relative;flex:none;height:118px;aspect-ratio:16/9;background:#000;border:2px solid #4caf50;border-radius:8px;overflow:hidden}
+.an-nx canvas{width:100%;height:100%;display:block}
+.an-nxl{position:absolute;left:5px;top:5px;background:#1b5e20;color:#fff;font:800 10px system-ui;letter-spacing:.12em;padding:2px 6px;border-radius:3px}
+.an-nxn{position:absolute;left:0;right:0;bottom:0;padding:3px 6px;background:rgba(0,0,0,.7);color:#fff;font:700 12px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.an-nx.none{border-color:#444}.an-nx.none .an-nxl{background:#444}

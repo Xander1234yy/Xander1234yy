@@ -3244,10 +3244,41 @@ function anProg() {
 function anDraw() {
   if (!anOn()) return;
   const c = $('#anC'), x = c.getContext('2d'), zi = zaalIn();
-  if (zi >= 0) x.drawImage(genCanvas(zi), 0, 0, c.width, c.height);
+  /* scherp op het scherm van de Mac: het beeld net zo groot tekenen als het getoond wordt (retina meegeteld, max 1080p) */
+  if (frameNo % 30 === 0) { const pw = Math.min(1920, Math.round((c.clientWidth || 1280) * (window.devicePixelRatio || 1) / 16) * 16); if (pw >= 640 && pw !== c.width) { c.width = pw; c.height = Math.round(pw * 9 / 16); } }
+  const gc = zi >= 0 ? genCanvas(zi) : null;
+  if (gc && gc.width >= c.width) { x.imageSmoothingQuality = 'high'; x.drawImage(gc, 0, 0, c.width, c.height); }
   else if (window.ZaalAnim) { x.save(); try { ZaalAnim.draw(x, c.width, c.height, Date.now(), S.zaal); } catch (e) { /* */ } x.restore(); }
-  if (frameNo % 8 === 0) anInfo();
+  if (frameNo % 8 === 0) { anInfo(); anTl(); }
   if (frameNo % 3 === 0) anProg();
+  if (frameNo % 4 === 0) anNxDraw();
+}
+/* tijdlijn: alle draaiboekpunten als blokjes; waar je nu bent licht rood op, het volgende groen */
+function anTl() {
+  const el = $('#anTl'); if (!el) return;
+  const sig = DRAAIBOEK.map((p) => p.t).join('|');
+  if (el.dataset.sig !== sig) {
+    el.dataset.sig = sig; el.textContent = '';
+    DRAAIBOEK.forEach((p, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.title = `${i + 1}. ${p.t}${p.z ? ' · animatie: ' + anScene(p.z) : ''}`; const n = document.createElement('span'); n.textContent = i + 1; const t = document.createElement('i'); t.textContent = p.t; b.append(n, t); el.append(b); });
+    el.dataset.idx = '';
+  }
+  if (el.dataset.idx === String(DB_.idx)) return; el.dataset.idx = DB_.idx;
+  [...el.children].forEach((b, i) => { b.className = i < DB_.idx ? 'done' : i === DB_.idx ? 'now' : i === DB_.idx + 1 ? 'nx' : ''; });
+}
+$('#anTl').addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (!b) return; const f = DB_.follow; DB_.follow = true; dbGo(+b.dataset.i); DB_.follow = f; anInfo(true); anTl(); });
+/* kijkje vooruit: de volgende animatie klein laten spelen (los van wat er naar buiten gaat) */
+function anNxDraw() {
+  const c = $('#anNxC'); if (!c || !window.ZaalAnim?.preview) return;
+  const z = S.zaal, r = zNextOf(z.scene), verder = r && zHandOf(z.scene) && !zIsHidden(r.next), nx = DRAAIBOEK[DB_.idx + 1];
+  const k = verder ? r.next : nx?.z || '', box = c.parentElement, x = c.getContext('2d'), now = Date.now();
+  box.classList.toggle('none', !k);
+  const lbl = k ? anScene(k) : nx ? 'geen animatie bij dit punt' : 'einde draaiboek';
+  if ($('#anNxN').textContent !== lbl) $('#anNxN').textContent = lbl;
+  if (!k) { x.fillStyle = '#111'; x.fillRect(0, 0, c.width, c.height); return; }
+  if (box.dataset.k !== k) { box.dataset.k = k; box.dataset.t0 = now; }
+  /* steeds het stuk van 1 tot 7 seconden herhalen: dan staat er altijd iets in beeld */
+  const t0 = now - 1000 - ((now - +box.dataset.t0) % 6000);
+  x.save(); try { ZaalAnim.preview(x, c.width, c.height, now, { ...S.zaal, scene: k, prev: '', t0, tx: null }); } catch (e) { x.fillStyle = '#111'; x.fillRect(0, 0, c.width, c.height); } x.restore();
 }
 /* in 'alleen beeld': instellingen als uitschuifpaneel rechts (standaard op Uitvoer) */
 $('#setBtn').addEventListener('click', () => {

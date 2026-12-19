@@ -44,9 +44,10 @@
   <main class="app">
     <section id="anView" class="anview" hidden aria-label="Alleen animaties">
       <div class="an-top"><b>🎬 ALLEEN ANIMATIES</b><span id="anOut" class="an-out"></span><button id="anWin" class="sbtn">📺 Naar tv / ATEM</button><button id="anZak" class="sbtn" title="Telefoon als afstandsbediening: één grote knop VOLGENDE">📱 Zakbediening</button><button id="anQ" class="sbtn" title="Beeldkwaliteit: resolutie, beelden per seconde, lichte modus, grafische chip">⚙ Kwaliteit</button><button id="anSet" class="sbtn" title="Draaiboek en alle instellingen van de animaties (teksten, namen, plaatsen)">📋 Draaiboek</button><button id="anBack" class="sbtn" title="Terug naar de volledige regie">✕ Volledige regie</button></div>
+      <div id="anTl" class="an-tl" aria-label="Tijdlijn van het draaiboek: klik om erheen te springen"></div>
       <div class="an-stage"><canvas id="anC" width="1280" height="720" aria-label="Dit gaat nu naar buiten"></canvas><span class="an-lbl">DIT GAAT NAAR BUITEN</span><span id="anNow" class="an-now"></span></div>
       <div class="an-prog" id="anProg"><i id="anProgI"></i><span id="anProgT"></span></div>
-      <div class="an-ctl"><button id="anPrev" class="an-prev" title="Vorig punt (←)">◀</button><button id="anNext" class="an-next"><b>▶ VOLGENDE</b><span id="anNextT"></span><small>Spatie of →</small></button></div>
+      <div class="an-ctl"><button id="anPrev" class="an-prev" title="Vorig punt (←)">◀</button><button id="anNext" class="an-next"><b>▶ VOLGENDE</b><span id="anNextT"></span><small>Spatie of →</small></button><div class="an-nx" title="Zo ziet de volgende animatie eruit"><canvas id="anNxC" width="384" height="216"></canvas><span class="an-nxl">HIERNA</span><span id="anNxN" class="an-nxn"></span></div></div>
     </section>
     <iframe id="anPad" class="anpad" title="Animatieknoppen" hidden></iframe>
     <section class="mv-wrap">
