@@ -4554,7 +4554,6 @@ function frame2(now) {
   if (!done) { compose(pgmX, W, H, curT, true); compose(pvwX, PW, PH, curT, false); }
   if (mvNow && !anOn()) drawMv(curT, mvGpu);
   anDraw();
-  if (frameNo % 3 === 0) atemAnimTick();
   rpCapture(now);
   if (paneOn('dir') && frameNo % 6 === 0) updateDirLive();
   if (live.gl && frameNo % 20 === 0) placeGLC();
@@ -5101,7 +5100,6 @@ function dbGo(i, why) {
   if (live.oefa) { live.oefa.until = Date.now() + oefDur(i); live.oefa.left = oefDur(i); }
   if (PR.follow && !live.probe) prSwitch(i);
   const it = DRAAIBOEK[i];
-  if (DB_.follow && it.atem && why !== 'test') live.aaHold = Date.now();
   if (DB_.follow && it.z) { if (it.loc != null) { S.zaal.loc = it.loc; zActSync(); } if (it.z === 'tekst' && it.tx) S.zaal.text = it.tx; zaalGo(it.z); }
   if (DB_.follow && it.atem && why !== 'test') { try { atemTake(it.atem); } catch (e) { /* */ } }
   camArm(i);
@@ -7095,28 +7093,6 @@ async function atemCmd(k, n) {
 async function atemTake(n) {
   if (!ATEM.on || !(n >= 1 && n <= 8) || live.atem.pgm === n) return;
   if (await atemPress(1, n - 1)) setTimeout(() => atemPress(2, 1).then((ok) => { if (ok) { logEv(`ATEM (draaiboek): ${n} ${atemName(n)} live`); setTimeout(atemPoll, 600); } }), 120);
-}
-/* ATEM volgt de animaties: start er een animatie, dan gaat de Mac-ingang (8) live; is hij klaar, dan terug naar de camera van daarvoor.
-   Logo = rustbeeld (geen animatie). Wachtscherm, draaiend logo en slotbeeld lopen eindeloos: die blijven staan.
-   Heeft de ATEM-bediener intussen zelf iets anders gekozen, dan blijft Regiebank er af. */
-const AA = { t0: 0, back: 0, mine: false };
-const AA_STAY = ['welkom', 'draailogo', 'slot'];
-function atemAnimTick() {
-  if (!ATEM.on || live.atem.ok !== true || live.probe) return;
-  const z = S.zaal, mac = ATEM.mac | 0, now = Date.now(); if (!(mac >= 1 && mac <= 8) || !z.t0) return;
-  if (z.t0 !== AA.t0) {
-    AA.t0 = z.t0;
-    if (now - (live.aaHold || 0) < 2000) { AA.mine = false; return; } // draaiboekpunt met een eigen ATEM-camera: die gaat voor
-    if (z.scene === 'logo') { atemAnimBack(); return; }
-    if (now - z.t0 > 3000) return; // oude stand na herladen: niets doen
-    if (live.atem.pgm !== mac) { AA.back = live.atem.pgm; atemTake(mac); }
-    AA.mine = true; return;
-  }
-  if (AA.mine && !AA_STAY.includes(z.scene) && zDoneNow(z.scene, now) && !zMore(z.scene)) atemAnimBack();
-}
-function atemAnimBack() {
-  const mac = ATEM.mac | 0, b = AA.back; AA.mine = false;
-  if (live.atem.pgm === mac && b >= 1 && b <= 8 && b !== mac) atemTake(b);
 }
 async function atemPoll() {
   if (!ATEM.on || live.atem.busy) return;
