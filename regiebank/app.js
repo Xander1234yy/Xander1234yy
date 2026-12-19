@@ -6272,13 +6272,14 @@ async function offlineReport() {
     const txt = await (await fetch('sw.js', { cache: 'no-store' })).text(), m = /const CORE = \[([\s\S]*?)\];/.exec(txt);
     core = m ? [...m[1].matchAll(/'([^']+)'/g)].map((x) => new URL(x[1], location.href).href) : [];
     const cn = (/const CACHE = '([^']+)'/.exec(txt) || [])[1], c = cn && await caches.open(cn);
-    if (c) { for (const u of core) if (await c.match(u, { ignoreVary: true })) have++; fonts = (await c.keys()).filter((r) => /fonts\.gstatic\.com/.test(r.url)).length; }
+    if (c) { for (const u of core) if (await c.match(u, { ignoreVary: true })) have++; for (const u of core) if (/\/fonts\//.test(u) && await c.match(u, { ignoreVary: true })) fonts++; }
   } catch (e) { /* */ }
   const sw = !!navigator.serviceWorker?.controller;
   add(sw && core.length && have === core.length ? 'ok' : sw && have >= core.length - 2 ? 'warn' : 'bad', 'Regie start zonder internet', !sw ? 'Offline-opslag nog niet actief: herlaad de regie één keer' : `${have} van ${core.length} bestanden staan op deze Mac`);
   add(fonts ? 'ok' : 'warn', 'Lettertypes', fonts ? 'Opgeslagen op deze Mac' : 'Nog niet opgeslagen: herlaad de regie één keer met internet');
   add('ok', 'Werkt altijd zonder internet', 'Kabel-camera\'s, tv-uitgang (HDMI), zaal-tv, animaties, opnemen, draaiboek, noodknop, video\'s en de intro');
   add('warn', 'iPhone-camera\'s en iPad', 'Hebben internet nodig om te verbinden. Al verbonden? Dan blijven ze meestal werken zolang de wifi in de zaal aan blijft. Koppel ze dus vóór de show');
+  add('warn', 'Zakbediening op je telefoon', 'Heeft internet nodig (wifi of 4G op de telefoon). Zonder internet: gewoon spatie of → op de Mac');
   add('warn', 'Draaiboek-meeluisteren', 'De spraakherkenning van Chrome heeft internet nodig; zonder internet gewoon met › of de iPad verder');
   if (S.stream?.url) add('bad', 'Livestream', 'Stopt zonder internet; de opname op de Mac loopt gewoon door');
   return R;
