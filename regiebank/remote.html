@@ -153,8 +153,8 @@ body.lost #vCtl,body.lost #vSet,body.lost #vMore{opacity:.45}
 @keyframes holdfill{to{width:100%}}
 /* meer */
 nav.views{grid-template-columns:1fr 1fr 1fr}
-.dbl{display:flex;flex-direction:column;gap:4px;max-height:46vh;overflow:auto}
-.dbl button{height:44px;text-align:left;padding:0 12px;text-transform:none;font-size:15px}
+.dbl{display:flex;flex-direction:column;gap:4px;max-height:332px;overflow:auto;scroll-snap-type:y mandatory}
+.dbl button{flex:none;scroll-snap-align:start;height:44px;text-align:left;padding:0 12px;text-transform:none;font-size:15px}
 .dbl button.cur{background:radial-gradient(ellipse at 50% 40%,#ffe39a,#ffb21a 50%,#c77c00);color:#2a1a00}
 .dbl button.done{opacity:.55}
 .aud{display:grid;grid-template-columns:110px 1fr 54px 70px 70px;gap:6px;align-items:center;margin:6px 0}
@@ -220,7 +220,7 @@ body.anemb>:not(#anBox){display:none!important}
 body.anemb{padding:8px;overflow:auto}
 body.anemb #anBox h2{margin-top:4px}
 body.anemb .anemb-nood{margin-top:10px}body.anemb .anemb-nood button{margin:0}
-body.anemb #anDbl{max-height:none;height:46vh}body.anemb #anDbl button{flex:none}
+body.anemb #anDbl{max-height:none;height:332px}body.anemb #anDbl button{flex:none}
 /* zakbediening (telefoon in je zak): alleen één reuzeknop VOLGENDE + TERUG */
 body.zak nav.views,body.zak #vCtl,body.zak #vMore,body.zak #vSet,body.zak #phoneBar{display:none!important}
 #zakBox{display:none}
@@ -779,7 +779,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
           setH(vb, `<b>▶ VOLGENDE</b><span>${D.idx + 2}. ${esc(D.next)}</span><small>${nz[0] ? `Zaal-tv: ${esc(nz[2] || nz[0])}${esc(pl)}` : 'Geen animatie'}</small>`); } } }
     if (EMB) { const D = T.db, el = $('#anDbl');
       if (el && D && D.list) { const h = D.list.map((t, k) => `<button data-dbj="${k}" class="${k === D.idx ? 'cur' : k < D.idx ? 'done' : ''}"${D.cols && D.cols[k] ? ` style="border-left:8px solid ${esc(D.cols[k])}"` : ''}>${k + 1}. ${esc(t.split(' · ').join(' › '))}</button>`).join('');
-        if (el.dataset.h !== h) { const first = !el.dataset.h, moved = el.dataset.i !== String(D.idx); el.innerHTML = h; el.dataset.h = h; el.dataset.i = String(D.idx); const c = el.querySelector('.cur'); if (c && (first || moved)) el.scrollTop = Math.max(0, c.offsetTop - el.offsetTop - el.clientHeight / 3); } } }
+        if (el.dataset.h !== h) { const first = !el.dataset.h, moved = el.dataset.i !== String(D.idx); el.innerHTML = h; el.dataset.h = h; el.dataset.i = String(D.idx); const c = el.querySelector('.cur'); if (c && (first || moved)) { const f0 = el.firstElementChild; el.scrollTop = Math.max(0, c.offsetTop - f0.offsetTop - 2 * 48); } } } }
     if (ZAK) { const D = T.db, vb = $('#volgB'), zn = (k) => (ZS.find(([q]) => q === k) || [, k || ''])[1];
       setH($('#zakNow'), D ? `<b>${D.idx + 1}/${D.n} ${esc(D.t || '')}</b><br>Op het scherm: ${esc(zn(T.zaal && T.zaal.scene))}` : 'Geen draaiboek');
       if (vb.hidden) { vb.hidden = false; vb.disabled = true; setH(vb, '<b>■ EINDE</b><span>Dit was het laatste punt</span>'); } else vb.disabled = false; }
