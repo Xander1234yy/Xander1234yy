@@ -238,6 +238,26 @@
       E(2.2, 0.5, (t) => { let a = 0; for (const [m, d] of M) { S.beep(t + a, mtof(m), d * 0.9, 0.13); a += d; } }, 0.5, 6.4);
       P(6.5, (t) => { noise(t, 0.03, { vol: 0.3, f: 2500, q: 2 }); S.bell(t + 0.08, 1318, 0.08); });
     },
+    /* route: busje toetert bij vertrek en bij elke plaats een belletje, aan het eind een fanfaretje */
+    route: (P) => {
+      P(0.2, (t) => S.whoosh(t, 0.5, 0.18)); P(0.6, (t) => S.pop(t, 650, 0.22));
+      P(1.1, (t) => { S.beep(t, 523, 0.12, 0.12); S.beep(t + 0.16, 523, 0.2, 0.12); });
+      [1, 2, 3, 4, 5].forEach((k) => P(1.2 + k * 1.6, (t) => { S.bell(t, [784, 880, 988, 1046, 1175][k - 1], 0.16); S.pop(t, 700, 0.15); }));
+      P(9.4, (t) => S.fanfare(t, JINGLE, 0.14));
+    },
+    /* best verkleed: tromgeroffel, dan bekken, fanfare en applaus */
+    verkleed: (P) => {
+      P(0.1, (t) => S.drumroll(t, 2.5, 0.24));
+      P(2.6, (t) => { S.crash(t, 0.3); S.kick(t, 0.7); S.fanfare(t + 0.05, TATA, 0.17); S.popper(t + 0.1, 0.35); });
+      P(3.4, (t) => S.applause(t, 4.5, 0.2));
+    },
+    /* aftreden: zachte akkoorden, klokjes bij het lint, en een warm applaus */
+    aftreden: (P) => {
+      P(0.2, (t) => { S.chord(t, [60, 64, 67, 72], 3, 0.05); S.whoosh(t, 0.8, 0.12); });
+      P(1.4, (t) => { S.bell(t, 784, 0.16); S.bell(t + 0.2, 1046, 0.14); S.sparkle(t + 0.3, 0.06, 8, 1); });
+      P(1.9, (t) => S.fanfare(t, JINGLE, 0.14));
+      P(2.6, (t) => S.applause(t, 5, 0.16));
+    },
     meter: (P) => { P(0, (t) => { S.bell(t, 988, 0.15); S.bell(t + 0.15, 1318, 0.15); }); }, // daarna stil: de microfoon meet de zaal
     videobel: (P, st, R, E) => { E(1.4, 0.3, (t) => S.ring(t, 0.14), 0.3, 3.2); E(1.4, 1.0, (t) => S.ring(t, 0.14), 1.0, 3.2); P(3.2, (t) => { S.marimba(t, 72, 0.2); S.marimba(t + 0.09, 79, 0.2); S.marimba(t + 0.18, 84, 0.22); }); },
     raket: (P) => {
