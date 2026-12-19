@@ -1275,7 +1275,12 @@
       P([[660, 1000], [705, 998], [712, 1040], [690, 1056], [652, 1048]], '#f7c04a', OL, 3);
       if (!ref) { lsLeds(x, lsBez([760, 384], [860, 390], [960, 405], [1060, 424], 12), 18, ['#ffd23f', '#ff5fc0'], sec);
         lsLeds(x, [[672, 405], [640, 450], [622, 540], [606, 640], [570, 720], [500, 772], [430, 770]].map((p, k, a) => p), 15, ['#7dff8a', '#ffffff'], sec, 2);
-        lsLeds(x, lsBez([872, 800], [940, 812], [1010, 812], [1082, 800], 8), 14, ['#ffb03a', '#ffffff'], sec, 4); }
+        lsLeds(x, lsBez([872, 800], [940, 812], [1010, 812], [1082, 800], 8), 14, ['#ffb03a', '#ffffff'], sec, 4);
+        lsLeds(x, lsBez([870, 765], [940, 770], [1010, 770], [1085, 760], 9), 13, ['#5fd8ff', '#ffffff'], sec, 1);
+        lsLeds(x, lsBez([810, 530], [900, 542], [990, 552], [1065, 560], 8), 13, ['#ffe066', '#ff5fc0'], sec, 6);
+        lsLeds(x, T.slice(0, 11), 13, ['#ff7ad9', '#ffffff', '#ffd23f'], sec, 3);
+        lsLeds(x, [[698, 440], [722, 398], [760, 380], [800, 392], [822, 430], [826, 480], [806, 530], [770, 556], [724, 548]], 11, ['#ffffff', '#ff9ad8'], sec, 5);
+        for (const [lx, ly] of [[1078, 440], [660, 1000]]) glow(x, lx, ly, 60, '#ffd23f', 0.35 + 0.15 * Math.sin(sec * 3)); }
       x.restore();
     },
     /* draakwagen, punt voor punt naar de foto (gespiegeld, rijdt naar rechts): turquoise kop met gele hoorn en roze kam, oranje snuit en perzik gezicht; daarachter de groene vogel met oranje snavel en tandjes, roze vogeltje bovenop, groen hagedisje met roze speer en de rode paddenstoel */
@@ -1338,6 +1343,10 @@
         lsLeds(x, lsBez([1175, 930], [1330, 900], [1560, 900], [1722, 930], 16), 13, ['#b07aff', '#ffffff', '#5fd8ff'], sec);
         lsLeds(x, lsBez([1184, 520], [1220, 400], [1350, 380], [1412, 562], 10), 12, ['#ff7ad9', '#ffe066'], sec, 3);
         lsLeds(x, lsBez([1466, 740], [1490, 520], [1680, 500], [1724, 690], 10), 12, ['#7aff8a', '#ffb03a'], sec, 5);
+        lsLeds(x, lsBez([1150, 700], [1200, 760], [1300, 760], [1400, 700], 9), 12, ['#ffe066', '#ffffff'], sec, 2);
+        lsLeds(x, lsBez([1236, 700], [1220, 820], [1240, 920], [1300, 960], 7), 12, ['#5fffc8', '#ff7ad9'], sec, 4);
+        lsLeds(x, lsBez([1480, 880], [1540, 905], [1640, 910], [1700, 870], 7), 12, ['#ffb03a', '#ffffff'], sec, 1);
+        glow(x, 1244, 384, 46, '#fff2a0', 0.5 + 0.2 * Math.sin(sec * 4)); glow(x, 1530, 430, 34, '#ffe066', 0.4);
         x.restore(); }
     },
     /* vleugelwagen, punt voor punt naar de foto: bladertak links, paarse achtervleugel, turquoise 'hand' voorop, grote middenvleugel met bloemblaadjes, medaillon met gouden adelaar en gestreepte toren */
@@ -1346,7 +1355,7 @@
       const fl = Math.sin(sec * 1.4) * 3;
       const cell = (cx, cy, rx, ry, rot, c) => { x.save(); x.translate(cx, cy); x.rotate(rot); const g = x.createRadialGradient(0, 0, 0, 0, 0, Math.max(rx, ry)); g.addColorStop(0, lsMix(c, '#ffffff', 0.45)); g.addColorStop(1, c); x.fillStyle = g; x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, 7); x.fill(); x.strokeStyle = '#f4f8ff'; x.lineWidth = 3; x.stroke(); x.restore(); };
       const wing = (pts, cells, inner = '#1a0f26') => { lsPath(x, pts); x.fillStyle = inner; x.fill(); x.save(); lsPath(x, pts); x.clip(); cells(); x.restore();
-        lsPath(x, pts); x.lineJoin = 'round'; x.strokeStyle = '#ff5a14'; x.lineWidth = 22; x.stroke(); x.strokeStyle = '#ffb02a'; x.lineWidth = 12; x.stroke(); x.strokeStyle = '#ffe866'; x.lineWidth = 4; x.stroke(); };
+        lsPath(x, pts); x.lineJoin = 'round'; if (!ref) { x.shadowColor = '#ff7a1a'; x.shadowBlur = 28; } x.strokeStyle = '#ff5a14'; x.lineWidth = 22; x.stroke(); x.shadowBlur = 0; x.strokeStyle = '#ffb02a'; x.lineWidth = 12; x.stroke(); x.strokeStyle = '#ffe866'; x.lineWidth = 4; x.stroke(); };
       /* rode stellingbuizen en de gestreepte toren achteraan */
       x.strokeStyle = '#b8303a'; x.lineWidth = 9; for (const [a, b, c, d] of [[245, 180, 660, 172], [250, 235, 400, 230], [330, 240, 335, 330], [620, 180, 625, 300], [560, 190, 560, 300]]) { x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.stroke(); }
       for (let k = 0; k < 7; k++) { x.fillStyle = k % 2 ? '#141414' : '#f0f0ec'; x.fillRect(530 + k * 16, 92, 16, 110); } x.fillStyle = '#e8e0c8'; x.fillRect(526, 80, 116, 14); x.fillStyle = '#c8a040'; x.beginPath(); x.ellipse(560, 140, 14, 18, 0, 0, 7); x.fill();
@@ -1387,6 +1396,11 @@
       if (!ref) { x.save(); x.scale(0.7, 0.7); x.translate(-400, -662);
         lsLeds(x, [[396, 66], [382, 140], [384, 260], [392, 380], [414, 470], [452, 540], [504, 598], [566, 640]].flatMap((p, k, a) => k < a.length - 1 ? [p, [(p[0] + a[k + 1][0]) / 2, (p[1] + a[k + 1][1]) / 2]] : [p]), 16, ['#ff9a2e', '#ffe066'], sec);
         lsLeds(x, Array.from({ length: 16 }, (_, k) => [690 + Math.cos(k / 16 * Math.PI * 2) * 94, 390 + Math.sin(k / 16 * Math.PI * 2) * 184]), 14, ['#5fd8ff', '#ffffff', '#ff9a2e'], sec, 2);
+        lsLeds(x, [[205, 575], [192, 470], [200, 380], [222, 300], [246, 236], [232, 160], [218, 86], [262, 120], [302, 190], [332, 270]], 13, ['#ff5fc0', '#ffe066'], sec, 4);
+        lsLeds(x, [[312, 372], [296, 440], [300, 520], [326, 588], [380, 632], [460, 652], [560, 655]], 13, ['#5fffe8', '#ffffff'], sec, 6);
+        lsLeds(x, [[530, 92], [562, 92], [594, 92], [626, 92], [642, 140], [642, 200]], 11, ['#ffffff', '#ffd23f'], sec, 1);
+        for (const [a, b] of [[160, 72], [104, 128], [62, 186], [22, 250], [6, 304], [34, 352]]) led(x, a, b, 12, '#b8ff6a', 0.6 + 0.4 * Math.sin(sec * 4 + a));
+        glow(x, 690, 410, 120, '#ffd23f', 0.3 + 0.1 * Math.sin(sec * 2));
         x.restore(); }
     },
     /* piratenschip, punt voor punt naar de foto: houten zijwand met ballonnen, mast met rode vlag en touwen, rode bakstenen toren met houten balkon en spitsboograam, opgaande boeg met galerij, lantaarn en groene patrijspoort; de romp (op de foto achter de mensen) is erbij getekend */
@@ -1442,6 +1456,10 @@
       if (!ref) { x.save(); x.scale(0.4, 0.4); x.translate(-1100, -900);
         lsLeds(x, Array.from({ length: 22 }, (_, k) => [300 + k * 72, 702]), 18, ['#ffd23a', '#ff3a2a', '#ffffff'], sec);
         lsLeds(x, Array.from({ length: 10 }, (_, k) => [1158 + k * 31, 300]), 16, ['#ffd23a', '#ff9a2e'], sec, 3);
+        for (const [a, b] of [[330, 545], [520, 545], [1150, 372], [1300, 300]]) lsLeds(x, Array.from({ length: 9 }, (_, k) => [lerp(905, a, (k + 1) / 10), lerp(110, b, (k + 1) / 10)]), 15, ['#ffd23a', '#ff3a2a', '#5fd8ff', '#ffffff'], sec, a);
+        lsLeds(x, [[1440, 500], [1520, 500], [1630, 500], [1700, 496], [1780, 476], [1874, 460], [2010, 440]], 15, ['#ffffff', '#ffd23a'], sec, 2);
+        for (let k = 0; k < 10; k++) led(x, 440 + k * 140, 776, 26, '#ffc860', 0.55 + 0.2 * Math.sin(sec * 2 + k));
+        glow(x, 1330, 600, 70, '#ffd27a', 0.55); led(x, 905, 92, 26, '#ff3a2a', Math.sin(sec * 6) > 0 ? 1 : 0.3);
         x.restore(); }
     },
   ];
@@ -1777,6 +1795,11 @@
         /* het lichtbeeld: een van de vier nagetekende praalwagens */
         const n0 = Math.floor(sec * 9);
         for (const [wi, at] of ST.draw) { x.save(); x.translate(px + FW * at, dk); x.scale(s, s); LS_WAGEN[wi](x, sec, ref); x.restore(); }
+        /* aanlichting: warme spots vanaf het dek die de wagen van onderen verlichten */
+        if (!ref) { x.save(); x.globalCompositeOperation = 'lighter';
+          for (const [, at] of ST.draw) { const ux = px + FW * at, ug = x.createRadialGradient(ux, dk + 20 * s, 0, ux, dk - 60 * s, 300 * s); ug.addColorStop(0, 'rgba(255,220,160,.32)'); ug.addColorStop(0.5, 'rgba(255,190,120,.12)'); ug.addColorStop(1, 'rgba(255,190,120,0)'); x.fillStyle = ug; x.fillRect(ux - 320 * s, dk - 380 * s, 640 * s, 400 * s);
+            for (const [sx, c] of [[-0.42, '255,90,200'], [0.42, '90,200,255']]) { const bx = ux + sx * 260 * s, cg = x.createLinearGradient(0, dk, 0, dk - 360 * s); cg.addColorStop(0, `rgba(${c},.22)`); cg.addColorStop(1, `rgba(${c},0)`); x.fillStyle = cg; x.beginPath(); x.moveTo(bx - 10 * s, dk); x.lineTo(bx + 10 * s, dk); x.lineTo(bx - sx * 260 * s + 60 * s, dk - 360 * s); x.lineTo(bx - sx * 260 * s - 60 * s, dk - 360 * s); x.closePath(); x.fill(); led(x, bx, dk - 4 * s, 18 * s, c === '255,90,200' ? '#ff5ac8' : '#5ac8ff', 0.9); } }
+          x.restore(); }
         /* lichtslingers langs de rand en de rok, lopend licht */
         x.save(); x.globalCompositeOperation = 'lighter';
         for (let k = 0, nL = Math.round(ST.fw / 14); k <= nL; k++) { const lx = px + k * FW / nL, on = ((k + n0) % 4) ? 0.9 : 0.35; led(x, lx, dk - 4 * s, 13 * s, P.c[k % P.c.length], on); }
