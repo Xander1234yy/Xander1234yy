@@ -36,11 +36,17 @@
       <button id="atemBtn" class="tbtn atem" title="ATEM Mini Extreme koppelen (via Companion)">ATEM</button>
       <button id="winBtn" class="tbtn" title="Programmabeeld in een apart venster, om naar de tv (HDMI) te slepen">Tv-venster</button>
       <button id="fullBtn" class="tbtn" title="Programma schermvullend">Volledig</button>
+      <button id="anOnlyBtn" class="tbtn" title="Alleen animaties: de Mac stuurt alleen de animaties uit (naar tv of ATEM-ingang 8) en je bedient alles hier, zonder iPad">🎬 Alleen animaties</button>
       <button id="mvOnlyBtn" class="tbtn" title="Alleen de multiview op dit scherm; bedienen met de iPad (afstandsbediening)">Alleen beeld</button>
     </div>
   </header>
 
   <main class="app">
+    <section id="anView" class="anview" hidden aria-label="Alleen animaties">
+      <div class="an-top"><b>🎬 ALLEEN ANIMATIES</b><span id="anOut" class="an-out"></span><button id="anWin" class="sbtn">📺 Animaties naar tv / ATEM</button><button id="anBack" class="sbtn">Terug naar volledige regie</button></div>
+      <div class="an-stage"><canvas id="anC" width="1280" height="720" aria-label="Dit gaat nu naar buiten"></canvas><span class="an-lbl">DIT GAAT NAAR BUITEN</span><span id="anNow" class="an-now"></span></div>
+      <div class="an-ctl"><button id="anPrev" class="an-prev" title="Vorig punt (←)">◀</button><button id="anNext" class="an-next"><b>▶ VOLGENDE</b><span id="anNextT"></span><small>Spatie of →</small></button></div>
+    </section>
     <section class="mv-wrap">
       <canvas id="mv" aria-label="Multiview: preview, programma en ingangen"></canvas>
       <div id="outMon" class="outmon" hidden aria-label="Wat er nu echt op de tv staat"></div>

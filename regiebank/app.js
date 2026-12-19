@@ -3152,6 +3152,7 @@ $('#pauzeBtn').addEventListener('click', () => pauzeSet(!live.pauze));
 $('#fullBtn').addEventListener('click', openFs);
 /* alleen beeld: de Mac toont alleen de multiview, bedienen doe je op de iPad (afstandsbediening) */
 function setMvOnly(on) {
+  if (on && document.body.classList.contains('animonly')) setAnOnly(false);
   document.body.classList.toggle('mvonly', on);
   if (!on) { document.body.classList.remove('drawer'); $('#setBtn').classList.remove('on'); }
   $('#mvOnlyBtn').classList.toggle('on', on);
@@ -3160,6 +3161,55 @@ function setMvOnly(on) {
   requestAnimationFrame(() => { sizeMv(); updateTbar(); });
 }
 $('#mvOnlyBtn').addEventListener('click', () => setMvOnly(!document.body.classList.contains('mvonly')));
+/* ---- alleen animaties: de Mac stuurt alleen de animaties uit (zaal-tv-venster → tv of ATEM-ingang 8), alles bedienen op de Mac, geen iPad nodig ---- */
+const anOn = () => document.body.classList.contains('animonly');
+function setAnOnly(on) {
+  if (on && document.body.classList.contains('mvonly')) setMvOnly(false);
+  document.body.classList.toggle('animonly', on); $('#anView').hidden = !on; $('#anOnlyBtn').classList.toggle('on', on);
+  try { localStorage.setItem('regiebank-view', on ? 'an' : ''); } catch (e) { /* */ }
+  if (on) {
+    if (!DB_.follow) { DB_.follow = true; dbSave(); }
+    $('.tab[data-tab="keys"]')?.click();
+    if (!(live.outs || []).some((o) => !o.win.closed && o.zaal)) toast('Klik op "📺 Animaties naar tv / ATEM" om het animatiebeeld op de HDMI-uitgang te zetten');
+    logEv('Alleen animaties aan');
+  } else logEv('Alleen animaties uit');
+  live.anInfo = ''; anInfo(true);
+  requestAnimationFrame(() => { sizeMv(); updateTbar(); });
+}
+$('#anOnlyBtn').addEventListener('click', () => setAnOnly(!anOn()));
+$('#anBack').addEventListener('click', () => setAnOnly(false));
+$('#anWin').addEventListener('click', () => openWin('zaal'));
+$('#anNext').addEventListener('click', () => { dbVolgende(); anInfo(true); });
+$('#anPrev').addEventListener('click', () => { const f = DB_.follow; DB_.follow = true; dbGo(DB_.idx - 1); DB_.follow = f; anInfo(true); });
+window.addEventListener('keydown', (e) => {
+  if (!anOn() || e.metaKey || e.ctrlKey || e.altKey || e.target.matches?.('input, select, textarea, [contenteditable]')) return;
+  if (!$('#ask').hidden || !$('#dbEd').hidden || !$('#txEd').hidden || !$('#chk').hidden || !$('#sr').hidden) return;
+  if (e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'PageDown') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) $('#anNext').click(); }
+  else if (e.code === 'ArrowLeft' || e.code === 'PageUp') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) $('#anPrev').click(); }
+}, true);
+const anScene = (k) => (window.ZaalAnim?.SCENES.find(([q]) => q === k) || [, k || ''])[1];
+function anInfo(force) {
+  if (!anOn()) return;
+  const z = S.zaal, r = zNextOf(z.scene), verder = r && zHandOf(z.scene) && !zIsHidden(r.next);
+  const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1];
+  const zo = (live.outs || []).some((o) => !o.win.closed && o.zaal);
+  const key = [z.scene, z.t0, DB_.idx, verder, zo, DRAAIBOEK.length].join('|');
+  if (!force && key === live.anInfo) return; live.anInfo = key;
+  $('#anNow').textContent = `Nu: ${anScene(z.scene)}${it ? ` · punt ${DB_.idx + 1}. ${it.t}` : ''}`;
+  const b = $('#anNext');
+  b.classList.toggle('verder', !!verder); b.classList.toggle('end', !verder && !nx);
+  b.querySelector('b').textContent = verder ? '▶ VERDER' : nx ? '▶ VOLGENDE' : '■ EINDE';
+  $('#anNextT').textContent = verder ? `Animatie: ${anScene(r.next)}` : nx ? `${DB_.idx + 2}. ${nx.t}${nx.z ? ` · animatie: ${anScene(nx.z)}` : ' · geen animatie'}` : 'Dit was het laatste punt';
+  const o = $('#anOut'); o.className = 'an-out ' + (zo ? 'ok' : 'bad');
+  o.textContent = zo ? '● Animatiebeeld staat op de tv / ATEM' : '○ Animatiebeeld nog niet naar buiten: klik op 📺';
+}
+function anDraw() {
+  if (!anOn()) return;
+  const c = $('#anC'), x = c.getContext('2d'), zi = zaalIn();
+  if (zi >= 0) x.drawImage(genCanvas(zi), 0, 0, c.width, c.height);
+  else if (window.ZaalAnim) { x.save(); try { ZaalAnim.draw(x, c.width, c.height, Date.now(), S.zaal); } catch (e) { /* */ } x.restore(); }
+  if (frameNo % 8 === 0) anInfo();
+}
 /* in 'alleen beeld': instellingen als uitschuifpaneel rechts (standaard op Uitvoer) */
 $('#setBtn').addEventListener('click', () => {
   const on = !document.body.classList.contains('drawer');
@@ -3176,7 +3226,7 @@ function showPadHint(on) {
 }
 $('#padBtn').addEventListener('click', () => showPadHint($('#mvHint').hidden));
 $('#mvHintClose').addEventListener('click', () => { live.ctlSeen = true; showPadHint(false); });
-try { if (localStorage.getItem('regiebank-view') === 'mv') setTimeout(() => setMvOnly(true), 0); } catch (e) { /* */ }
+try { const v = localStorage.getItem('regiebank-view'); if (v === 'mv') setTimeout(() => setMvOnly(true), 0); else if (v === 'an') setTimeout(() => setAnOnly(true), 0); } catch (e) { /* */ }
 $('#rplBtn').addEventListener('click', () => act('replay'));
 $('#winBtn').addEventListener('click', () => openWin());
 $('#fsClose').addEventListener('click', closeFs);
@@ -4495,7 +4545,8 @@ function frame2(now) {
     } catch (e) { console.warn('GPU-weergave faalt, terug naar CPU', e); live.gl = null; }
   }
   if (!done) { compose(pgmX, W, H, curT, true); compose(pvwX, PW, PH, curT, false); }
-  if (mvNow) drawMv(curT, mvGpu);
+  if (mvNow && !anOn()) drawMv(curT, mvGpu);
+  anDraw();
   rpCapture(now);
   if (paneOn('dir') && frameNo % 6 === 0) updateDirLive();
   if (live.gl && frameNo % 20 === 0) placeGLC();
