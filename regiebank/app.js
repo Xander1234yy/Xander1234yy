@@ -55,6 +55,10 @@ const S = {
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
 const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'myA', 'myc', 'papa', 'ppman', 'pps', 'kfoto', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide', 'zhand', 'rek', 'rekp', 'rekd', 'akk', 'akkok', 'akh', 'akl', 'akl0'];
+/* ATEM Mini Extreme (via Companion): instellingen; de rest staat onderaan bij de ATEM-koppeling */
+const ATEM = { on: false, url: 'http://127.0.0.1:8000', label: 'atem', page: 10, mac: 8, names: ['Camera 1', 'Camera 2', 'Camera 3', 'Camera 4', 'Camera 5', 'Camera 6', 'Camera 7', 'Mac (Regiebank)'] };
+try { const e = JSON.parse(localStorage.getItem('regiebank-atem') || 'null'); if (e && typeof e === 'object') { Object.assign(ATEM, e); ATEM.names = Array.from({ length: 8 }, (_, i) => String((e.names || [])[i] ?? ATEM.names[i]).slice(0, 24)); } } catch (e) { /* */ }
+const atemSave = () => { try { localStorage.setItem('regiebank-atem', JSON.stringify(ATEM)); } catch (e) { /* */ } };
 const zLen = (k) => (k === 'credits' ? 3000 : k === 'ztr' || k === 'znext' ? 800 : k === 'zhide' ? 400 : k === 'wmsg' ? 300 : 120);
 const live = { tvs: {}, zoom: [], zt: [], log: [], replies: {}, rp: { frames: [], busy: 0, last: 0, play: null }, src: [], logo: null, ac: null, nodes: {}, recorder: null, isoRecs: [], recStart: 0, recs: [], memRecs: [], devices: [], media: [], pcs: {}, sig: null, macro: null, mrec: null, whip: null, gl: null, sting: null, ask: [], wake: null };
 let room = '';
@@ -1099,7 +1103,7 @@ function sendTally(force) {
   const msg = {
     type: 'tally', pgm, pvw, names: S.inputs.map((x) => x.name),
     bus: { pgm: S.pgm, pvw: S.pvw }, pvwNo: SAFE.on && !hasSignal(S.pvw), keyers: Object.fromEntries(KEYERS.map((k) => [k, S[k].on])),
-    ftb: S.ftb.on, dskOut: dskOutSec(), panic: !!live.panic, bwa: BW.src >= 0 && !BW.done && !BW.cancel ? live.bwAlarm : null, pauze: !!live.pauze, test: !!live.test, ...(Date.now() - (live.ctlLast || 0) < 20000 && typeof ctlTally === 'function' ? ctlTally() : {}), db: typeof dbTally === 'function' ? dbTally() : null, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
+    ftb: S.ftb.on, atem: typeof atemTally === 'function' ? atemTally() : null, dskOut: dskOutSec(), panic: !!live.panic, bwa: BW.src >= 0 && !BW.done && !BW.cancel ? live.bwAlarm : null, pauze: !!live.pauze, test: !!live.test, ...(Date.now() - (live.ctlLast || 0) < 20000 && typeof ctlTally === 'function' ? ctlTally() : {}), db: typeof dbTally === 'function' ? dbTally() : null, rec: !!live.recorder, pres: { idx: S.pres.idx, n: live.slides.length, name: S.pres.name },
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(curP() * 100) / 100, pt: !!live.pt, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
@@ -4922,7 +4926,7 @@ try {
     localStorage.setItem('regiebank-dbeigen', JSON.stringify(out));
   }
 } catch (e) { /* */ }
-try { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.length) DRAAIBOEK.splice(0, DRAAIBOEK.length, ...e.filter((x) => x && typeof x.t === 'string').map((x) => ({ id: String(x.id || ''), t: x.t.slice(0, 80), n: String(x.n || '').slice(0, 300), z: String(x.z || ''), ...(x.loc >= 0 ? { loc: x.loc | 0 } : {}), ...(typeof x.tx === 'string' && x.tx.trim() ? { tx: x.tx.trim().slice(0, 90) } : {}), ...(x.cam && x.cam.i >= 0 ? { cam: { i: x.cam.i | 0, k: x.cam.k == null ? -1 : x.cam.k | 0, w: ['end', 'sec'].includes(x.cam.w) ? x.cam.w : 'start', s: clamp(+x.cam.s || 10, 0.5, 600), b: clamp(+x.cam.b || 0, 0, 600), h: ['mix', 'cut', 'pvw'].includes(x.cam.h) ? x.cam.h : 'mix' } } : {}), w: Array.isArray(x.w) ? x.w.map(String).slice(0, 20) : [] }))); } catch (e) { /* */ }
+try { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.length) DRAAIBOEK.splice(0, DRAAIBOEK.length, ...e.filter((x) => x && typeof x.t === 'string').map((x) => ({ id: String(x.id || ''), t: x.t.slice(0, 80), n: String(x.n || '').slice(0, 300), z: String(x.z || ''), ...(x.loc >= 0 ? { loc: x.loc | 0 } : {}), ...(typeof x.tx === 'string' && x.tx.trim() ? { tx: x.tx.trim().slice(0, 90) } : {}), ...(x.atem >= 1 && x.atem <= 8 ? { atem: x.atem | 0 } : {}), ...(x.cam && x.cam.i >= 0 ? { cam: { i: x.cam.i | 0, k: x.cam.k == null ? -1 : x.cam.k | 0, w: ['end', 'sec'].includes(x.cam.w) ? x.cam.w : 'start', s: clamp(+x.cam.s || 10, 0.5, 600), b: clamp(+x.cam.b || 0, 0, 600), h: ['mix', 'cut', 'pvw'].includes(x.cam.h) ? x.cam.h : 'mix' } } : {}), w: Array.isArray(x.w) ? x.w.map(String).slice(0, 20) : [] }))); } catch (e) { /* */ }
 /* eenmalig: punt 'Aftreden Bink en Senn' krijgt de animatie Eigen tekst, zodat je daar zelf een bedank-tekst intypt (ook in een zelf aangepast draaiboek, als daar nog applaus stond) */
 try { if (!localStorage.getItem('regiebank-aftrtx')) { DRAAIBOEK.forEach((x) => { if (x.id === 'aftr' && (x.z === 'applaus' || !x.z)) x.z = 'tekst'; }); if (localStorage.getItem('regiebank-dbeigen')) localStorage.setItem('regiebank-dbeigen', JSON.stringify(DRAAIBOEK)); localStorage.setItem('regiebank-aftrtx', '1'); } } catch (e) { /* */ }
 /* eenmalig: het punt 'Jeugraad als paparazzi' krijgt zijn eigen animatie (ook in een zelf aangepast draaiboek, als daar nog ALLEWIEL! stond) */
@@ -5039,6 +5043,7 @@ function dbGo(i, why) {
   if (PR.follow && !live.probe) prSwitch(i);
   const it = DRAAIBOEK[i];
   if (DB_.follow && it.z) { if (it.loc != null) { S.zaal.loc = it.loc; zActSync(); } if (it.z === 'tekst' && it.tx) S.zaal.text = it.tx; zaalGo(it.z); }
+  if (DB_.follow && it.atem && why !== 'test') { try { atemTake(it.atem); } catch (e) { /* */ } }
   camArm(i);
   logEv(`Draaiboek: ${it.t}${why === 'gehoord' ? ' (gehoord)' : ''}`);
   if (live.recorder) actRecStart(i);
@@ -5149,7 +5154,7 @@ function dbPrint() {
     const k = x.z, d = k ? zDurOf(k) : 0; if (d > 0) tot += d;
     const r = k ? zNextOf(k) : null, an = r && SC.get(r.next) ? ` → dan ${esc(SC.get(r.next))}` : '';
     const cues = (CUE.list[i] || []).map((q) => esc(S.inputs[q] ? `${q + 1} ${S.inputs[q].name}` : `In ${q + 1}`)).join(' › ');
-    return `<tr><td class="nr"${dbColOf(i) ? ` style="border-left:8px solid ${dbColOf(i)}"` : ''}>${i + 1}</td><td class="ok"></td><td><b>${esc(x.t)}</b><div class="n">${esc(x.n || '')}</div>${cues ? `<div class="cue">Beeld: ${cues}</div>` : ''}${x.cam && S.inputs[x.cam.i] ? `<div class="cue">🎥 ${esc(camWhen(x.cam, !!x.z))}: ${esc(camDesc(x.cam))}</div>` : ''}</td>
+    return `<tr><td class="nr"${dbColOf(i) ? ` style="border-left:8px solid ${dbColOf(i)}"` : ''}>${i + 1}</td><td class="ok"></td><td><b>${esc(x.t)}</b><div class="n">${esc(x.n || '')}</div>${cues ? `<div class="cue">Beeld: ${cues}</div>` : ''}${x.atem ? `<div class="cue">📺 ATEM ${x.atem} · ${esc(ATEM.names[x.atem - 1])}</div>` : ''}${x.cam && S.inputs[x.cam.i] ? `<div class="cue">🎥 ${esc(camWhen(x.cam, !!x.z))}: ${esc(camDesc(x.cam))}</div>` : ''}</td>
       <td class="z">${k ? `<img src="thumbs/${k}.jpg" alt=""><div><b>${esc(SC.get(k) || k)}</b>${x.loc >= 0 && ZLOC[x.loc] ? `<span>${ZLOC[x.loc]}</span>` : ''}<span class="d">${durT(k) ? '⏱ ' + durT(k) : ''}${an}</span></div>` : '<i>—</i>'}</td></tr>`;
   }).join('');
   const used = new Set(DRAAIBOEK.map((x) => x.z).filter(Boolean));
@@ -5356,10 +5361,10 @@ function renderDbEd() {
   $('#dbEdN').textContent = `${DRAAIBOEK.length} punten${localStorage.getItem('regiebank-dbeigen') ? ' · eigen versie' : ' · standaard'}`;
   $('#dbEdList').innerHTML = DRAAIBOEK.map((x, i) => `<div class="dbed-row ${i === DB_.idx ? 'on' : ''}" data-dbr="${i}"><b>${i + 1}</b>
     <input data-dbf="t" value="${esc(x.t)}" maxlength="80" aria-label="Titel" placeholder="Titel">
-    <textarea data-dbf="n" maxlength="300" rows="1" aria-label="Uitleg" placeholder="Uitleg voor de crew">${esc(x.n || '')}</textarea>
-    <input data-dbf="tx" value="${esc(x.tx || '')}" maxlength="90" aria-label="Tekst in beeld" placeholder="Tekst in beeld" ${x.z === 'tekst' ? '' : 'hidden'}>
+    <div class="dbcol"><textarea data-dbf="n" maxlength="300" rows="1" aria-label="Uitleg" placeholder="Uitleg voor de crew">${esc(x.n || '')}</textarea>
+    <input data-dbf="tx" value="${esc(x.tx || '')}" maxlength="90" aria-label="Tekst in beeld" placeholder="Tekst in beeld" ${x.z === 'tekst' ? '' : 'hidden'}></div>
     <select data-dbf="z" aria-label="Animatie"><option value="">— geen animatie —</option>${SC.map(([k, n]) => `<option value="${k}" ${x.z === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-    <select data-dbf="loc" aria-label="Plaats" ${ZLOC_Z.includes(x.z) ? '' : 'disabled'}><option value="-1">${ZLOC_Z.includes(x.z) ? '— plaats —' : '(geen plaats)'}</option>${ZLOCS.map((n, k) => `<option value="${k}" ${x.loc === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <div class="dbcol"><select data-dbf="loc" aria-label="Plaats" ${ZLOC_Z.includes(x.z) ? '' : 'disabled'}><option value="-1">${ZLOC_Z.includes(x.z) ? '— plaats —' : '(geen plaats)'}</option>${ZLOCS.map((n, k) => `<option value="${k}" ${x.loc === k ? 'selected' : ''}>${n}</option>`).join('')}</select><select data-dbf="atem" aria-label="ATEM-ingang"><option value="0">ATEM: niet wisselen</option>${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<option value="${n}" ${x.atem === n ? 'selected' : ''}>ATEM ${n} · ${esc(ATEM.names[n - 1])}</option>`).join('')}</select></div>
     ${dbCamHtml(i)}<span class="btns"><button data-dbe="up" title="Omhoog" ${i ? '' : 'disabled'}>↑</button><button data-dbe="down" title="Omlaag" ${i < DRAAIBOEK.length - 1 ? '' : 'disabled'}>↓</button><button data-dbe="ins" title="Nieuw punt hieronder">＋</button><button class="x" data-dbe="del" title="Weghalen">✕</button></span></div>`).join('');
 }
 /* ===== tekst-editor: elke tekst op de zaal-tv zelf aanpassen ===== */
@@ -5427,6 +5432,7 @@ $('#dbEd').addEventListener('change', (e) => {
   const it = DRAAIBOEK[+row.dataset.dbr]; if (!it) return;
   if (f === 't') it.t = e.target.value.trim().slice(0, 80) || 'Zonder titel';
   else if (f === 'n') it.n = e.target.value.trim().slice(0, 300);
+  else if (f === 'atem') { const v = +e.target.value | 0; if (v >= 1 && v <= 8) it.atem = v; else delete it.atem; }
   else if (f === 'tx') { const v = e.target.value.trim().slice(0, 90); if (v) it.tx = v; else delete it.tx; }
   else if (f === 'z') { it.z = e.target.value; if (!ZLOC_Z.includes(it.z)) delete it.loc; }
   else if (f === 'loc') { const v = +e.target.value; if (v >= 0) it.loc = v; else delete it.loc; }
@@ -6554,6 +6560,7 @@ function feSet(on) {
 
 /* ================= extra bediening vanaf de iPad ================= */
 function ctlExtra(a, v) {
+  if (a === 'atem' && Array.isArray(v)) { atemCmd(String(v[0]), +v[1]); return true; }
   if (a === 'aud' && Array.isArray(v)) {
     const [id, k, val] = v, c = id === 'master' ? null : id === 'mic' ? S.audio.mic : S.audio.ch[id];
     if (id === 'master' && k === 'db') S.audio.master = clamp(Math.round(+val || 0), -60, 10);
@@ -6996,6 +7003,109 @@ window.addEventListener('beforeunload', (e) => { if (live.recorder || live.whip)
 if (!navigator.mediaDevices?.getUserMedia) toast('Camera vereist https');
 if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').then((r) => setInterval(() => r.update().catch(() => {}), 300000)).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || document.getElementById('rbUpd')) return; const b = document.createElement('button'); b.id = 'rbUpd'; b.textContent = 'Nieuwe versie van de Regiebank – tik om te vernieuwen'; b.style.cssText = 'position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;padding:14px 20px;border-radius:12px;border:0;background:#f2b632;color:#1a1000;font:700 15px -apple-system,system-ui;box-shadow:0 6px 24px rgba(0,0,0,.5)'; b.onclick = () => location.reload(); document.body.appendChild(b); }); }
+/* ================= ATEM Mini Extreme via Bitfocus Companion (gratis) =================
+   Regiebank praat met Companion op deze Mac (HTTP-API). Companion praat met de ATEM.
+   Op één Companion-pagina staan de knoppen: rij 0 = Program 1-8, rij 1 = Preview 1-8, rij 2 = CUT, AUTO, FTB.
+   De stand van de ATEM (wat live staat) leest Regiebank uit de variabelen van Companion, ook als je op de ATEM zelf drukt. */
+live.atem = { pgm: 0, pvw: 0, ok: null, err: '', busy: false, ftb: false };
+const atemBase = () => String(ATEM.url || '').trim().replace(/\/+$/, '');
+const atemName = (n) => (n >= 1 && n <= 8 ? ATEM.names[n - 1] || `Ingang ${n}` : n ? `Bron ${n}` : '—');
+async function atemPress(row, col) {
+  if (!ATEM.on) { toast('ATEM-koppeling staat uit (knop ATEM in de bovenbalk)'); return false; }
+  try {
+    const r = await fetch(`${atemBase()}/api/location/${ATEM.page | 0}/${row}/${col}/press`, { method: 'POST', signal: AbortSignal.timeout?.(1500) });
+    if (!r.ok) { atemErr(r.status === 404 ? 'Companion kent die knop niet: staan de knoppen op de goede pagina?' : r.status === 403 ? 'Companion weigert: zet in Companion bij Settings de HTTP-API aan' : `Companion gaf fout ${r.status}`); return false; }
+    return true;
+  } catch (e) { atemErr(atemNetErr()); return false; }
+}
+const atemNetErr = () => `Geen verbinding met Companion op ${atemBase()}. Draait Companion op deze Mac? In Safari: gebruik het https-adres van Companion (zie uitleg) of open Regiebank in Chrome.`;
+function atemErr(m) { const was = live.atem.ok; live.atem.ok = false; live.atem.err = m; if (was !== false) { toast('ATEM: ' + m); logEv('ATEM: ' + m); } atemUi(); sendTally(true); }
+/* knoppen: soort = pgm | pvw | cut | auto | ftb, n = ingang 1-8 */
+async function atemCmd(k, n) {
+  n = n | 0;
+  const at = k === 'pgm' ? [0, n - 1] : k === 'pvw' ? [1, n - 1] : k === 'cut' ? [2, 0] : k === 'auto' ? [2, 1] : k === 'ftb' ? [2, 2] : null;
+  if (!at || ((k === 'pgm' || k === 'pvw') && (n < 1 || n > 8))) return;
+  if (await atemPress(...at)) {
+    if (k === 'pgm') live.atem.pgm = n; else if (k === 'pvw') live.atem.pvw = n;
+    logEv(`ATEM: ${k === 'pgm' ? 'live ' + n + ' ' + atemName(n) : k === 'pvw' ? 'preview ' + n + ' ' + atemName(n) : k.toUpperCase()}`);
+    atemUi(); sendTally(true); setTimeout(atemPoll, 150);
+  }
+}
+/* draaiboek: deze ingang met een zachte overgang live zetten (preview + AUTO) */
+async function atemTake(n) {
+  if (!ATEM.on || !(n >= 1 && n <= 8) || live.atem.pgm === n) return;
+  if (await atemPress(1, n - 1)) setTimeout(() => atemPress(2, 1).then((ok) => { if (ok) { logEv(`ATEM (draaiboek): ${n} ${atemName(n)} live`); setTimeout(atemPoll, 600); } }), 120);
+}
+async function atemPoll() {
+  if (!ATEM.on || live.atem.busy) return;
+  live.atem.busy = true;
+  try {
+    const get = (v) => fetch(`${atemBase()}/api/variable/${encodeURIComponent(ATEM.label || 'atem')}/${v}/value`, { signal: AbortSignal.timeout?.(1500) }).then((r) => (r.ok ? r.text() : Promise.reject(r.status)));
+    const [p, v] = await Promise.all([get('pgm1_input_id'), get('pvw1_input_id')]);
+    const pg = +p | 0, pv = +v | 0, ch = pg !== live.atem.pgm || pv !== live.atem.pvw || live.atem.ok !== true;
+    live.atem.pgm = pg; live.atem.pvw = pv;
+    if (live.atem.ok !== true) { live.atem.ok = true; live.atem.err = ''; toast('ATEM verbonden via Companion ✓'); logEv('ATEM verbonden via Companion'); }
+    if (ch) { atemUi(); sendTally(true); }
+  } catch (e) {
+    atemErr(typeof e === 'number' ? (e === 404 ? `Companion kent de verbinding "${ATEM.label}" niet (of de ATEM is nog niet verbonden). Kijk bij Connections in Companion naar de naam (label).` : `Companion gaf fout ${e}`) : atemNetErr());
+  } finally { live.atem.busy = false; }
+}
+setInterval(atemPoll, 300);
+function atemTally() { try { return ATEM.on ? { on: 1, ok: live.atem.ok === true, pgm: live.atem.pgm, pvw: live.atem.pvw, names: ATEM.names } : null; } catch (e) { return null; } }
+function atemUi() {
+  const b = $('#atemBtn'); if (b) { b.classList.toggle('ok', ATEM.on && live.atem.ok === true); b.classList.toggle('err', ATEM.on && live.atem.ok === false); b.textContent = ATEM.on ? (live.atem.ok === true ? `ATEM ● ${live.atem.pgm || '–'}` : 'ATEM ⚠') : 'ATEM'; b.title = ATEM.on ? (live.atem.ok === true ? `ATEM verbonden · live: ${live.atem.pgm} ${atemName(live.atem.pgm)}` : live.atem.err || 'ATEM: verbinden…') : 'ATEM Mini Extreme koppelen (via Companion)'; }
+  const bank = $('#atemBank'); if (bank && !$('#atemEd').hidden) bank.innerHTML = atemBankHtml();
+  const s = $('#atemSt'); if (s && !$('#atemEd').hidden) { s.className = 'atem-st ' + (!ATEM.on ? '' : live.atem.ok === true ? 'ok' : live.atem.ok === false ? 'err' : ''); s.textContent = !ATEM.on ? 'Koppeling staat uit' : live.atem.ok === true ? `Verbonden ✓ · live: ${live.atem.pgm} ${atemName(live.atem.pgm)} · preview: ${live.atem.pvw} ${atemName(live.atem.pvw)}` : live.atem.err || 'Verbinden…'; }
+}
+function atemBankHtml() {
+  const row = (k, cur) => Array.from({ length: 8 }, (_, i) => `<button class="ab ${k} ${cur === i + 1 ? 'on' : ''}" data-atc="${k}:${i + 1}"><b>${i + 1}</b><small>${esc(atemName(i + 1))}</small></button>`).join('');
+  return `<div class="ab-l">PROGRAM</div><div class="ab-r">${row('pgm', live.atem.pgm)}</div><div class="ab-l">PREVIEW</div><div class="ab-r">${row('pvw', live.atem.pvw)}</div>
+    <div class="ab-l"></div><div class="ab-r ab-t"><button class="ab t" data-atc="cut:0">CUT</button><button class="ab t" data-atc="auto:0">AUTO</button><button class="ab t ftb" data-atc="ftb:0">FTB</button></div>`;
+}
+function renderAtem() {
+  const a = ATEM, wasOpen = [...document.querySelectorAll('#atemBody details')].map((d) => d.open);
+  $('#atemBody').innerHTML = `
+    <div class="row"><label>Koppeling</label><button class="sbtn ${a.on ? 'on' : ''}" data-ato="1">Aan</button><button class="sbtn ${a.on ? '' : 'on'}" data-ato="0">Uit</button><span id="atemSt" class="atem-st"></span></div>
+    <div id="atemBank" class="atem-bank"></div>
+    <p class="note">Rood = live op de ATEM, groen = preview. Drukken op de ATEM zelf zie je hier ook terug (en op de iPad). In het draaiboek kies je per punt welke ATEM-ingang live gaat.</p>
+    <details class="atem-d" ${a.on ? '' : 'open'}><summary>📺 ATEM-stand: Regiebank-beeld naar de ATEM</summary>
+      <div class="row"><button class="sbtn on" data-atw="1">Beeld schermvullend naar de HDMI-uitgang</button><span class="note">opent het schone programmabeeld (zonder menu's) op het tweede scherm = de ATEM</span></div>
+      <ol class="atem-ol"><li>HDMI-kabel van de Mac (of USB-C-naar-HDMI) naar <b>ingang ${a.mac}</b> van de ATEM.</li><li>Mac: Systeeminstellingen › Beeldschermen › de ATEM als <b>uitgebreid scherm</b> (niet synchroon), 1920×1080, 50 Hz.</li><li>Camera's met HDMI in ingang 1 t/m ${a.mac - 1 || 7}.</li><li>ATEM <b>HDMI OUT 1</b> naar de beamer/zaal-tv, <b>HDMI OUT 2</b> naar je eigen monitor en zet die op multiview.</li><li>Netwerkkabel van de ATEM naar dezelfde router/switch als de Mac (voor Companion).</li><li>Geluid: de mengtafel in een MIC-ingang van de ATEM; zet in de ATEM de Mac-ingang op AFV als het geluid van de filmpjes mee moet.</li><li>Klik hierboven op <b>Beeld schermvullend</b> en kijk of het op de multiview bij ingang ${a.mac} staat.</li></ol></details>
+    <details class="atem-d"><summary>⚙ Instellingen</summary>
+      <div class="row"><label>Companion-adres</label><input type="text" data-atf="url" value="${esc(a.url)}" placeholder="http://127.0.0.1:8000"></div>
+      <div class="row"><label>Naam verbinding</label><input type="text" data-atf="label" value="${esc(a.label)}" placeholder="atem"><label>Pagina</label><input type="number" data-atf="page" min="1" max="99" value="${a.page}"><label>Mac op ingang</label><input type="number" data-atf="mac" min="1" max="8" value="${a.mac}"></div>
+      <div class="row atem-names">${a.names.map((n, i) => `<label>${i + 1}</label><input type="text" data-atn="${i}" maxlength="24" value="${esc(n)}">`).join('')}</div></details>
+    <details class="atem-d"><summary>🧩 Eenmalig Companion klaarzetten (gratis, ±10 min)</summary><ol class="atem-ol">
+      <li>Download <b>Bitfocus Companion</b> (gratis) van bitfocus.io/companion en start het op deze Mac.</li>
+      <li>Companion › <b>Connections</b> › zoek <b>Blackmagic Design: ATEM</b> › Add. Vul het IP-adres van de ATEM in (staat in ATEM Software Control › Instellingen). Laat de naam (label) <b>${esc(a.label)}</b> staan.</li>
+      <li>Companion › <b>Buttons</b> › ga naar pagina <b>${a.page}</b>. Open rechts <b>Presets</b> › ATEM:<br>• bovenste rij (rij 0), knop 1 t/m 8: <b>Program</b> 1 t/m 8 erop slepen<br>• rij 1, knop 1 t/m 8: <b>Preview</b> 1 t/m 8<br>• rij 2: knop 1 <b>CUT</b>, knop 2 <b>AUTO</b>, knop 3 <b>Fade to black</b></li>
+      <li>Companion › <b>Settings</b> › HTTP-API (<i>HTTP Remote Control</i>) moet <b>aan</b> staan (staat standaard aan).</li>
+      <li>Hier de koppeling op <b>Aan</b> zetten. Klik op een Program-knop: de ATEM moet wisselen.</li>
+      <li>Gebruik je Safari en lukt het verbinden niet? Zet in Companion › Settings de <b>HTTPS</b>-webserver aan (zelf ondertekend), open één keer <i>https://127.0.0.1:8443</i> en accepteer het certificaat, en vul dat adres hierboven in. Of open Regiebank in Chrome.</li>
+      <li>Een Stream Deck werkt ook gewoon met dezelfde Companion-pagina.</li></ol></details>`;
+  if (wasOpen.length) document.querySelectorAll('#atemBody details').forEach((d, i) => { d.open = !!wasOpen[i]; });
+  atemUi();
+}
+function openAtem(on) { $('#atemEd').hidden = !on; if (on) renderAtem(); }
+$('#atemBtn')?.addEventListener('click', () => openAtem(true));
+$('#atemEd')?.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.atclose !== undefined) { openAtem(false); return; }
+  if (b.dataset.atc) { const [k, n] = b.dataset.atc.split(':'); atemCmd(k, +n); return; }
+  if (b.dataset.ato) { ATEM.on = b.dataset.ato === '1'; live.atem.ok = null; live.atem.err = ''; atemSave(); logEv(`ATEM-koppeling ${ATEM.on ? 'aan' : 'uit'}`); renderAtem(); sendTally(true); if (ATEM.on) atemPoll(); return; }
+  if (b.dataset.atw) { openWin(); return; }
+});
+$('#atemEd')?.addEventListener('change', (e) => {
+  const t = e.target, f = t.dataset.atf;
+  if (f === 'url') ATEM.url = t.value.trim() || 'http://127.0.0.1:8000';
+  else if (f === 'label') ATEM.label = t.value.trim() || 'atem';
+  else if (f === 'page') ATEM.page = clamp(+t.value | 0, 1, 99);
+  else if (f === 'mac') ATEM.mac = clamp(+t.value | 0, 1, 8);
+  else if (t.dataset.atn !== undefined) ATEM.names[+t.dataset.atn] = t.value.trim().slice(0, 24) || `Ingang ${+t.dataset.atn + 1}`;
+  else return;
+  live.atem.ok = null; atemSave(); renderAtem(); sendTally(true);
+});
+atemUi();
 window.__rb = { S, live, act, exec, DB, openWin, PR };
 Object.defineProperty(window, 'regiebankZaal', { get: () => S.zaal });
 /* voor het zaalvenster: alleen de stand overnemen als de regie echt draait (niet tijdens opstarten na herladen) */

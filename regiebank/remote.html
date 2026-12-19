@@ -213,6 +213,8 @@ button.pauzeb.on{height:64px;background:#f2b632!important;color:#1a1000!importan
 button.pauzeb.on small{color:#1a1000;opacity:.85}
 body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data-hap]):not([data-il]){opacity:.3;pointer-events:none}
 .cqd{position:absolute;top:3px;right:3px;min-width:9px;height:9px;border-radius:5px;font:700 8px/9px -apple-system,system-ui;color:#000;font-style:normal;padding:0 2px}
+@media(min-width:900px){.atemg{grid-template-columns:repeat(8,1fr)}}
+#atemW .grid{margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -331,6 +333,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
 <div id="vcBox" class="vcbox" hidden></div>
 <div class="zhrow adrow" id="adRow" hidden><span>Auto-regie:</span><button data-adv="uit">UIT</button><button data-adv="praat">🗣 PRATEN</button><button data-adv="act">💃 ACT</button></div>
 <div class="zhrow rekrow" id="rekRow" hidden><span id="rekTx">Aftellen rekken:</span><button data-rek="-60">−1 MIN</button><button data-rek="30">+30 S</button><button data-rek="60">+1 MIN</button><button data-rek="300">+5 MIN</button><button data-rek="pause" class="rekp">⏸ STIL</button><button data-rek="reset" class="rek0">ECHTE KLOK</button><span class="akkset">Op 0:12 wachten op akkoord:</span><button data-akk="aan">AAN</button><button data-akk="uit">UIT</button></div>
+<div id="atemW" hidden><h2 id="atemH">ATEM</h2><div class="grid bus atemg" id="atemP"></div><div class="grid bus atemg" id="atemV"></div><div class="grid tbtn"><button class="big" data-atc="cut:0">ATEM CUT</button><button class="big" data-atc="auto:0">ATEM AUTO</button><button class="big" data-atc="ftb:0">ATEM FTB</button></div></div>
 <h2>PROGRAMMA</h2><div id="pgm" class="grid bus"></div>
 <h2>PREVIEW</h2><div id="pvwNo" class="pvwno" hidden>⚠ PREVIEW HEEFT GEEN BEELD · CUT/AUTO vraagt nog een keer drukken</div><div id="pvw" class="grid bus"></div>
 <h2>OVERGANG</h2>
@@ -697,6 +700,10 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     if (!T) return;
     renderSet(); renderMore();
     busBtns('pgm', T.bus.pgm, 'pgm'); busBtns('pvw', T.bus.pvw, 'pvw');
+    { const at = T.atem; $('#atemW').hidden = !at; if (at) { const nm = at.names || [];
+      $('#atemH').textContent = at.ok ? `ATEM · live ${at.pgm || '–'} ${nm[at.pgm - 1] || ''}` : 'ATEM · ⚠ niet verbonden (kijk op de regie)';
+      const row = (k, cur, cls) => [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<button data-atc="${k}:${n}" class="${cur === n ? cls : ''}">${n}<small>${esc(nm[n - 1] || '')}</small></button>`).join('');
+      setH($('#atemP'), row('pgm', at.pgm, 'pgm')); setH($('#atemV'), row('pvw', at.pvw, 'pvw')); } }
     setH($('#keys'), KEYS.map(([k, n]) => `<button data-k="${k}" class="${T.keyers[k] ? 'on' : ''}">${n}</button>`).join(''));
     setH($('#macros'), (T.macros || []).map((m, i) => `<button data-m="${i}" class="${m ? '' : 'empty'}">M${i + 1}<small>${esc(m || 'leeg')}</small></button>`).join(''));
     setH($('#styles'), STYLES.map(([k, n]) => `<button data-st="${k}" class="${T.style === k ? 'on' : ''}">${n}</button>`).join(''));
@@ -791,6 +798,7 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
     const b = e.target.closest('button'); if (!b || b.id === 'go' || b.id === 'pAdd' || b.id === 'vGo' || b.id === 'zNameGo' || b.closest('nav.views') || b.closest('#vMore')) return;
     if (b.dataset.a && holdDone === b) { holdDone = null; return; } else if (b.dataset.a && danger(b.dataset.a)) { st('Houd de knop even ingedrukt (veiligheid)'); setTimeout(() => stNow(), 2500); return; }
     const d = b.dataset; lastBtn = b;
+    if (d.atc) { const [k, n] = d.atc.split(':'); send('atem', [k, +n]); return; }
     if (d.zsize) { zSz = { s: 'm', m: 'l', l: 's' }[zSz] || 'm'; try { localStorage.setItem('regiebank-zsize', zSz); } catch (err) {} haptic(15); render(); return; }
     if (d.zmode) { zMode = zMode === 'db' ? 'eigen' : 'db'; try { localStorage.setItem('regiebank-zmode', zMode); } catch (err) {} haptic(15); render(); return; }
     if (d.znl !== undefined && d.zs && !zEdit) { send('zaalset', ['loc', +d.znl]); send('zaal', d.zs); haptic(15); return; }

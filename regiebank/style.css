@@ -534,7 +534,7 @@ body.pauze::after{content:"⏸ PAUZESTAND · logo op alles · alle knoppen op sl
 
 .dbed-card,.wiz-card{max-width:1100px!important;max-height:92vh;display:flex;flex-direction:column}
 .dbed-list{overflow:auto;flex:1;min-height:200px;margin:6px 0;border-top:1px solid #333}
-.dbed-row{display:grid;grid-template-columns:30px 1fr 1.5fr 190px 130px 170px 128px;gap:6px;align-items:center;padding:5px 2px;border-bottom:1px solid #2a2a2a}
+.dbed-row{display:grid;grid-template-columns:30px 1fr 1.5fr 190px 170px 170px 128px;gap:6px;align-items:center;padding:5px 2px;border-bottom:1px solid #2a2a2a}
 .dbed-row.on{background:#2a2310}.dbed-row b{color:var(--amber);font-size:15px;text-align:center}
 .dbed-row input,.dbed-row select,.dbed-row textarea{background:#111;color:#eee;border:1px solid #444;border-radius:3px;padding:5px 6px;font-family:inherit;font-size:13px;line-height:1.3;width:100%}
 .dbed-row textarea{resize:vertical;min-height:34px}.dbed-row .btns{display:flex;gap:3px}.dbed-row .btns button{width:30px;height:30px;padding:0;background:#2b2b2b;color:#eee;border:1px solid #444;border-radius:3px;cursor:pointer;font-size:14px}
@@ -666,3 +666,20 @@ body.pauze::after{content:"⏸ PAUZESTAND · logo op alles · alle knoppen op sl
 .dbleg{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:12px;margin:4px 0 6px}
 .dbleg span{display:inline-flex;align-items:center;gap:5px}.dbleg i{width:12px;height:12px;border-radius:50%;display:inline-block}
 .dbleg .sbtn{margin-left:auto;padding:2px 8px}
+
+/* ATEM-koppeling */
+.tbtn.atem.ok{background:#173d22;color:#8ff0a4;border-color:#2c7a43}.tbtn.atem.err{background:#4a1414;color:#ffb4ab;border-color:#a33}
+.atem-card{max-width:980px!important;overflow:auto}
+.atem-card .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.atem-card .row label{color:#aaa;font-size:13px}
+.atem-card input[type=text],.atem-card input[type=number]{background:#111;color:#eee;border:1px solid #444;border-radius:3px;padding:6px;font:inherit;font-size:13px;min-width:70px}
+.atem-card input[data-atf=url]{min-width:260px}.atem-names input{width:105px}
+.atem-st{font-size:13px;color:#aaa;margin-left:8px}.atem-st.ok{color:#8ff0a4}.atem-st.err{color:#ffb4ab}
+.atem-bank{display:grid;grid-template-columns:80px 1fr;gap:6px;align-items:center;margin:10px 0}
+.ab-l{font-size:12px;letter-spacing:.12em;color:#aaa}.ab-r{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}.ab-r.ab-t{grid-template-columns:repeat(3,120px)}
+.ab{height:58px;background:#262626;color:#eee;border:1px solid #444;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+.ab b{font-size:20px}.ab small{font-size:11px;color:#bbb;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 3px}
+.ab.pgm.on{background:#c0221a;border-color:#ff5b4f;color:#fff}.ab.pvw.on{background:#1d7a34;border-color:#4fd36f;color:#fff}.ab.on small{color:#fff}
+.ab.t{font-weight:700;letter-spacing:.08em;font-size:15px}.ab.t:active,.ab:active{transform:translateY(1px)}.ab.ftb{color:#ffb4ab}
+.atem-d{margin:8px 0;border:1px solid #333;border-radius:4px;padding:6px 10px}.atem-d summary{cursor:pointer;font-weight:600;padding:4px 0}
+.atem-ol{margin:6px 0 6px 18px;font-size:13px;line-height:1.55;color:#ddd}.atem-ol li{margin:3px 0}
+.dbcol{display:flex;flex-direction:column;gap:4px;min-width:0}

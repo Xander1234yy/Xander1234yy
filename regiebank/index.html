@@ -33,6 +33,7 @@
       <button id="vidBtn" class="tbtn" title="Video of afbeelding importeren en op een ingang zetten">Video importeren</button><input type="file" id="vidFile" accept="video/*,image/*" hidden>
       <button id="padBtn" class="tbtn" title="QR-code om de iPad als bedieningspaneel te koppelen">iPad koppelen</button>
       <button id="setBtn" class="tbtn" title="Instellingen (uitvoer, tv, opnemen, ingangen, graphics) openen naast het beeld">Instellingen</button>
+      <button id="atemBtn" class="tbtn atem" title="ATEM Mini Extreme koppelen (via Companion)">ATEM</button>
       <button id="winBtn" class="tbtn" title="Programmabeeld in een apart venster, om naar de tv (HDMI) te slepen">Tv-venster</button>
       <button id="fullBtn" class="tbtn" title="Programma schermvullend">Volledig</button>
       <button id="mvOnlyBtn" class="tbtn" title="Alleen de multiview op dit scherm; bedienen met de iPad (afstandsbediening)">Alleen beeld</button>
@@ -152,6 +153,10 @@
       <p class="note">Alles wordt meteen bewaard. ↑ ↓ = verschuiven · ✕ = weghalen · ＋ = nieuw punt eronder. De camera's, autocue-tekst en eigen woorden per punt schuiven mee.</p>
       <div id="dbEdList" class="dbed-list"></div>
       <div class="row"><button class="sbtn" data-dbe="add">＋ Punt aan het eind</button><button class="sbtn" data-dbe="std">Terug naar het standaard-draaiboek</button><span style="flex:1"></span><button class="sbtn on" data-dbe="close">Klaar</button></div></div>
+  </div>
+  <div id="atemEd" class="ask" role="dialog" aria-labelledby="atemEdT" hidden>
+    <div class="ask-card dbed-card atem-card"><div class="chk-head"><b id="atemEdT">ATEM MINI EXTREME</b><span style="flex:1"></span><button class="sbtn" data-atclose>Sluiten</button></div>
+      <div id="atemBody"></div></div>
   </div>
   <div id="vcEd" class="ask" role="dialog" aria-labelledby="vcEdT" hidden>
     <div class="ask-card dbed-card vced-card"><div class="chk-head"><b id="vcEdT">VIRTUELE CAMERAMAN</b><span style="flex:1"></span><button class="sbtn" data-vcclose>Sluiten</button></div>
