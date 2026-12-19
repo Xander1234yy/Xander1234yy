@@ -23,7 +23,7 @@
   const SCENES = [
     ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['ident', 'EBU-intro'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['paparazzi', 'Jeugraad paparazzi'], ['live', 'Live vanoet…'], ['kaart', 'Ansichtkaart'], ['act', 'Act-animatie'], ['opkomst', 'Opkomst'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Pottentaot/kluis + uitroepen'], ['applaus', 'Applaus'], ['tekst', 'Eigen tekst'], ['eigen', 'Eigen animatie'],
-    ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['raket', 'Raket naar de maan'], ['slot', 'Slotbeeld'],
+    ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['raket', 'Raket naar de maan'], ['volkslied', 'Volkslied (vlag hijsen)'], ['slot', 'Slotbeeld'],
   ];
   const img = new Image(); img.src = 'zaal-logo.png';
   try { document.fonts?.load(`80px ${SLAB}`); } catch (e) { /* */ }
@@ -940,6 +940,120 @@
     if (v > 2) rain(x, w, h, t, 70, true);
   };
   /* applaus */
+  /* ===== volkslied: de Limburgse vlag wordt langzaam gehesen en wappert daarna boven het heuvelland ===== */
+  const VL_HIJS = 20; // seconden van onder tot boven in de mast
+  let vlFlag = null;
+  function vlLion(g, s) {
+    /* klimmende rode leeuw (naar links kijkend), in een vak van 100 bij 100 */
+    g.save(); g.scale(s / 100, s / 100); g.fillStyle = '#c8102e'; g.beginPath();
+    g.moveTo(38, 8); g.bezierCurveTo(30, 6, 22, 10, 20, 18); g.lineTo(12, 18); g.lineTo(18, 24); g.lineTo(10, 28); g.lineTo(20, 30);
+    g.bezierCurveTo(22, 36, 28, 38, 34, 36); g.lineTo(30, 44); g.lineTo(16, 40); g.lineTo(12, 34); g.lineTo(8, 40); g.lineTo(14, 46); g.lineTo(30, 52);
+    g.lineTo(34, 60); g.bezierCurveTo(30, 66, 26, 74, 24, 82); g.lineTo(16, 86); g.lineTo(22, 90); g.lineTo(34, 88); g.lineTo(38, 76); g.lineTo(46, 70);
+    g.lineTo(54, 80); g.lineTo(50, 92); g.lineTo(58, 94); g.lineTo(64, 84); g.lineTo(62, 70); g.bezierCurveTo(70, 66, 76, 56, 74, 46);
+    g.bezierCurveTo(82, 40, 92, 30, 90, 16); g.bezierCurveTo(96, 12, 94, 4, 88, 6); g.bezierCurveTo(90, 12, 86, 14, 84, 18); g.bezierCurveTo(84, 28, 76, 36, 70, 38);
+    g.bezierCurveTo(66, 30, 60, 26, 56, 26); g.lineTo(58, 18); g.lineTo(50, 22); g.lineTo(52, 12); g.lineTo(44, 16); g.lineTo(46, 6); g.closePath(); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(30, 17, 2.6, 0, 7); g.fill();
+    g.restore();
+  }
+  function vlFlagCv(fw, fh) {
+    const W2 = Math.ceil(fw), H2 = Math.ceil(fh);
+    if (vlFlag && vlFlag.width === W2 && vlFlag.height === H2) return vlFlag;
+    const c = vlFlag || document.createElement('canvas'); c.width = W2; c.height = H2; const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, W2, H2 * 0.45); g.fillStyle = '#1f4fa3'; g.fillRect(0, H2 * 0.45, W2, H2 * 0.1); g.fillStyle = '#f5c400'; g.fillRect(0, H2 * 0.55, W2, H2 * 0.45 + 1);
+    g.save(); g.translate(W2 * 0.06, H2 * 0.03); vlLion(g, H2 * 0.38); g.restore();
+    return (vlFlag = c);
+  }
+  /* alle vijf de skylines (Valkeberg, Venlo, Sittard, Mestreech, Baek) samen als één panorama aan de horizon */
+  const vlSkyC = {};
+  function vlSilPiece(li) {
+    const k = 'p' + li; if (vlSkyC[k]) return vlSkyC[k];
+    const c = document.createElement('canvas'); c.width = 1920; c.height = 1080; const g = c.getContext('2d'), bb = B2(g);
+    g.fillStyle = '#000'; g.beginPath(); SIL[li](g, bb); g.globalAlpha = 1;
+    /* ramen en details als aparte laag (die gaan straks warm oplichten) */
+    const d = document.createElement('canvas'); d.width = 1920; d.height = 1080; const gd = d.getContext('2d'), bd = B2(gd);
+    gd.fillStyle = gd.strokeStyle = '#000'; gd.beginPath(); SILD[li](gd, bd); gd.fill(); gd.globalCompositeOperation = 'destination-in'; gd.drawImage(c, 0, 0);
+    const px = g.getImageData(0, 0, 1920, 1080).data; let x0 = 1920, x1 = 0, y0 = 1080;
+    for (let y = 0; y < 1080; y += 2) for (let x = 0; x < 1920; x += 2) if (px[(y * 1920 + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; }
+    return (vlSkyC[k] = { c, d, x0, x1: Math.max(x0 + 2, x1), y0: Math.min(y0, 1078) });
+  }
+  function vlSky(w, h) {
+    const key = w + 'x' + h; if (vlSkyC[key]) return vlSkyC[key];
+    const s = h / 1080, base = h * 0.815;
+    const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    const back = mk(), front = mk(), lite = mk(), gb = back.getContext('2d'), gf = front.getContext('2d'), gl = lite.getContext('2d');
+    /* Valkeberg, Venlo links · Baek groot in het midden · Sittard, Mestreech rechts */
+    const PL = [[0, 0.1, 0.36, back], [1, 0.3, 0.38, front], [3, 0.9, 0.36, back], [2, 0.71, 0.38, front], [4, 0.5, 0.5, front]];
+    for (const [li, cx, sc0] of PL) {
+      const p = vlSilPiece(li), pw = p.x1 - p.x0, sc = sc0 * s, dx = w * cx - (p.x0 + pw / 2) * sc, dy = base - 1080 * sc;
+      const L = PL.find((q) => q[0] === li)[3], g = L.getContext('2d');
+      g.drawImage(p.c, dx, dy, 1920 * sc, 1080 * sc);
+      gl.drawImage(p.d, dx, dy, 1920 * sc, 1080 * sc);
+    }
+    /* kleuren: achterste rij nevelig blauw, voorste rij diep nachtblauw, ramen warm goud */
+    const tint = (g, col) => { g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; };
+    tint(gb, '#4a5b86'); tint(gf, '#1b2240');
+    { const gg = gl.createLinearGradient(0, base - 300 * s, 0, base); gg.addColorStop(0, '#ffe3a0'); gg.addColorStop(1, '#ffb347'); gl.globalCompositeOperation = 'source-in'; gl.fillStyle = gg; gl.fillRect(0, 0, w, h); }
+    return (vlSkyC[key] = { back, front, lite, base });
+  }
+  SC.volkslied = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = t / 1000, sky = vlSky(w, h), base = sky.base;
+    const k = seg(u, 1, 1 + VL_HIJS), up = eOut(seg(u, 1 + VL_HIJS * 0.85, 1 + VL_HIJS + 2)); // up: de vlag is boven
+    /* avondlucht: diep blauw boven, gouden gloed aan de horizon (wordt warmer als de vlag stijgt) */
+    { const g = x.createLinearGradient(0, 0, 0, base); g.addColorStop(0, '#0e1838'); g.addColorStop(0.45, '#2c3a6e'); g.addColorStop(0.78, '#c0716a'); g.addColorStop(1, '#f7c27a'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+    { const gx = w * 0.5, gy = base, g = x.createRadialGradient(gx, gy, 0, gx, gy, w * 0.55); g.addColorStop(0, `rgba(255,214,140,${0.55 + 0.35 * k})`); g.addColorStop(0.35, 'rgba(255,170,110,.22)'); g.addColorStop(1, 'rgba(255,170,110,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+    /* sterren die zachtjes twinkelen */
+    for (let i = 0; i < 90; i++) { const a = (0.25 + 0.75 * Math.abs(Math.sin(sec * (0.4 + rnd(i) * 1.2) + i))) * (1 - rnd(i + 7) * 0.4); x.globalAlpha = a * 0.8; x.fillStyle = '#fff6dc'; x.beginPath(); x.arc(rnd(i + 1) * w, rnd(i + 2) * h * 0.45, (0.7 + rnd(i + 3) * 1.6) * s, 0, 7); x.fill(); }
+    x.globalAlpha = 1;
+    /* lichtbundels vanaf de horizon */
+    x.save(); x.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 5; i++) { const ang = -Math.PI / 2 + Math.sin(sec * 0.25 + i * 1.7) * 0.5 + (i - 2) * 0.22, bx = w * (0.18 + i * 0.16), L2 = h * 1.1, sp = 0.05;
+      const g = x.createLinearGradient(bx, base, bx + Math.cos(ang) * L2, base + Math.sin(ang) * L2); g.addColorStop(0, 'rgba(255,220,160,.16)'); g.addColorStop(1, 'rgba(255,220,160,0)');
+      x.fillStyle = g; x.beginPath(); x.moveTo(bx, base); x.lineTo(bx + Math.cos(ang - sp) * L2, base + Math.sin(ang - sp) * L2); x.lineTo(bx + Math.cos(ang + sp) * L2, base + Math.sin(ang + sp) * L2); x.fill(); }
+    x.restore();
+    /* skylines: achterste rij, voorste rij, en de ramen gaan één voor één aan */
+    x.drawImage(sky.back, 0, 0); x.drawImage(sky.front, 0, 0);
+    x.save(); x.globalAlpha = 0.25 + 0.75 * eOut(seg(u, 0.3, 1 + VL_HIJS * 0.6)); x.globalCompositeOperation = 'lighter'; x.drawImage(sky.lite, 0, 0); x.restore();
+    /* grond met een gouden rand */
+    { const g = x.createLinearGradient(0, base, 0, h); g.addColorStop(0, '#141a33'); g.addColorStop(1, '#070a18'); x.fillStyle = g; x.fillRect(0, base - 1, w, h - base + 1); }
+    { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(242,182,50,0)'); g.addColorStop(0.5, 'rgba(242,182,50,.9)'); g.addColorStop(1, 'rgba(242,182,50,0)'); x.fillStyle = g; x.fillRect(0, base, w, 3 * s); }
+    /* mast: gepolijst met een gouden knop */
+    const mx = w * 0.2, top = h * 0.085, foot = base + 40 * s, fh = 310 * s, fw = fh * 1.5;
+    x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.ellipse(mx, foot, 46 * s, 9 * s, 0, 0, 7); x.fill();
+    { const g = x.createLinearGradient(mx - 8 * s, 0, mx + 8 * s, 0); g.addColorStop(0, '#8d95a8'); g.addColorStop(0.4, '#ffffff'); g.addColorStop(1, '#6d7488'); x.fillStyle = g; x.fillRect(mx - 7 * s, top, 14 * s, foot - top); }
+    { const g = x.createRadialGradient(mx - 5 * s, top - 12 * s, 2 * s, mx, top - 6 * s, 18 * s); g.addColorStop(0, '#fff3c0'); g.addColorStop(0.5, GOLD); g.addColorStop(1, '#9a6a10'); x.fillStyle = g; x.beginPath(); x.arc(mx, top - 6 * s, 16 * s, 0, 7); x.fill(); }
+    /* hijsen: rustig, met een klein schokje bij elke trek aan het touw */
+    const kk = clamp(eInOut(k) + Math.sin(k * Math.PI * 22) * 0.004 * (1 - k) * (k > 0 ? 1 : 0), 0, 1);
+    const fy = lerp(foot - fh - 40 * s, top + 12 * s, kk);
+    x.strokeStyle = 'rgba(220,220,230,.6)'; x.lineWidth = 2 * s; x.beginPath(); x.moveTo(mx + 10 * s, top); x.lineTo(mx + 10 * s, foot - 50 * s); x.stroke();
+    /* gloed achter de vlag als hij boven is */
+    if (up > 0) { const cx = mx + fw * 0.5, cy = fy + fh * 0.5, g = x.createRadialGradient(cx, cy, 0, cx, cy, fw * 0.95); g.addColorStop(0, `rgba(255,226,160,${0.35 * up})`); g.addColorStop(1, 'rgba(255,226,160,0)'); x.fillStyle = g; x.fillRect(cx - fw, cy - fw, fw * 2, fw * 2); }
+    /* de vlag wappert in stroken; hoe hoger, hoe meer wind */
+    const wind = 0.25 + 0.75 * eOut(k), fc = vlFlagCv(fw, fh), n = Math.max(48, Math.round(fw / 3.5)), sw = fc.width / n;
+    for (let i = 0; i < n; i++) {
+      const q = i / n, ph = q * 7.5 - sec * 4.2, dy = (Math.sin(ph) * 22 + Math.sin(ph * 0.53 + 1) * 10) * s * q * wind, droop = (1 - wind) * q * q * fh * 0.55;
+      const sq = 1 - (1 - wind) * q * 0.35, px = mx + 9 * s + i * sw * sq, py = fy + dy + droop, hh = fh * (1 - (1 - wind) * q * 0.25);
+      x.drawImage(fc, i * sw, 0, sw + 0.6, fc.height, px, py, sw * sq + 1.2, hh);
+      const shade = Math.cos(ph) * 0.2 * wind * (0.3 + q); x.fillStyle = shade > 0 ? `rgba(255,248,225,${shade})` : `rgba(10,15,40,${-shade * 1.3})`; x.fillRect(Math.round(px), py, Math.max(1, Math.round(px + sw * sq) - Math.round(px)), hh);
+    }
+    /* gouden lichtdeeltjes die opstijgen zodra de vlag boven is */
+    if (up > 0) { x.save(); x.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 46; i++) { const q = (sec * (0.05 + rnd(i) * 0.05) + rnd(i + 11)) % 1, px = w * rnd(i + 3) + Math.sin(sec * 0.8 + i) * 30 * s, py = base - q * h * 0.75, r = (1.5 + rnd(i + 5) * 3) * s;
+        x.globalAlpha = up * Math.sin(q * Math.PI) * 0.8; const g = x.createRadialGradient(px, py, 0, px, py, r * 4); g.addColorStop(0, '#fff1c4'); g.addColorStop(1, 'rgba(255,200,90,0)'); x.fillStyle = g; x.beginPath(); x.arc(px, py, r * 4, 0, 7); x.fill(); }
+      x.restore(); }
+    /* titel in goud, met sierlijnen; komt rustig op als de vlag halverwege is */
+    const ta = eOut(seg(u, 1 + VL_HIJS * 0.45, 1 + VL_HIJS * 0.8)), tx0 = w * 0.75;
+    if (ta > 0) { x.save(); x.globalAlpha = ta; const dy0 = (1 - ta) * 24 * s;
+      x.font = `700 ${26 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${12 * s}px`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f7d58a'; x.fillText('BAEKER HOFKAPEL SPEELT', tx0, h * 0.17 + dy0);
+      const gold = x.createLinearGradient(0, -h * 0.05, 0, h * 0.05); gold.addColorStop(0, '#fff0b8'); gold.addColorStop(0.5, GOLD); gold.addColorStop(1, '#c4861c');
+      slab(x, 'LIMBURG', tx0, h * 0.255 + dy0, h * 0.105, gold, { max: w * 0.36, dc: '#5e3d06' });
+      slab(x, 'MIEN VADERLAND', tx0, h * 0.355 + dy0, h * 0.062, '#fbf3e6', { max: w * 0.38, dc: '#3a2a10' });
+      const lw = w * 0.13 * ta; x.strokeStyle = '#f2b632'; x.lineWidth = 2 * s; x.beginPath(); x.moveTo(tx0 - lw - 30 * s, h * 0.415 + dy0); x.lineTo(tx0 - 30 * s, h * 0.415 + dy0); x.moveTo(tx0 + 30 * s, h * 0.415 + dy0); x.lineTo(tx0 + lw + 30 * s, h * 0.415 + dy0); x.stroke();
+      x.fillStyle = GOLD; x.save(); x.translate(tx0, h * 0.415 + dy0); x.rotate(Math.PI / 4); x.fillRect(-7 * s, -7 * s, 14 * s, 14 * s); x.restore();
+      x.restore(); }
+    /* plaatsnamen zacht onder de skylines */
+    const na = eOut(seg(u, 2, 5)) * 0.85; if (na > 0) { x.save(); x.globalAlpha = na; x.font = `600 ${19 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${7 * s}px`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#c9a85e';
+      [['VALKEBERG', 0.1], ['VENLO', 0.3], ['BAEK', 0.5], ['SITTARD', 0.71], ['MESTREECH', 0.9]].forEach(([nm, cx]) => x.fillText(nm, w * cx, base + 44 * s)); x.restore(); }
+  };
   SC.applaus = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = t / 1000, word = String(st.aword || '').trim() || 'APPLAUS!';
     rays(x, w / 2, h * 0.45, Math.hypot(w, h), t, 22, 'rgba(192,64,42,.08)', 1);
