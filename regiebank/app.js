@@ -2077,12 +2077,13 @@ function zSecRaw(k) { const p = String(S.zaal.znext || '').split(';').find((q) =
 function zNextOf(k) {
   const p = String(S.zaal.znext || '').split(';').find((q) => q.split(':')[0] === k);
   /* ansichtkaart gaat standaard vanzelf door naar Live vanoet en daarna naar de act-animatie (zelfde plaats, bv. Venlo › Boerebroelof), tenzij je iets anders kiest */
-  if (!p) return k === 'kaart' ? { next: 'live', sec: null } : k === 'live' ? { next: 'act', sec: null } : null;
+  if (!p) return k === 'kaart' ? { next: 'live', sec: null } : k === 'live' ? { next: 'act', sec: null } : k === 'volkslied' ? { next: 'nieuws', sec: null } : null;
   const [, next, sec] = p.split(':'); if (!next) return null;
   return { next, sec: sec === '' || sec == null ? null : +sec };
 }
 /* ansichtkaart → Live vanoet → act: standaard tik je zelf door (VOLGENDE/VERDER), met dezelfde vloeiende overgang. 'auto' = vanzelf na de ingestelde tijd. Tijdens de oefenavond loopt het vanzelf. */
-const zHandOf = (k) => (k === 'kaart' || k === 'live') && S.zaal.zhand !== 'auto' && !live.oefa;
+/* volkslied: de vlag blijft wapperen tot het lied uit is, dan tik jij VERDER (hoe lang de Hofkapel speelt weet alleen jij) */
+const zHandOf = (k) => !live.oefa && (k === 'volkslied' || ((k === 'kaart' || k === 'live') && S.zaal.zhand !== 'auto'));
 function zVerder() {
   const z = S.zaal, r = zNextOf(z.scene); if (!r || !zHandOf(z.scene) || zIsHidden(r.next) || !window.ZaalAnim?.SCENES.some(([q]) => q === r.next)) return false;
   if (live.pauze) { pauzeWarn(); return true; }
@@ -4939,7 +4940,7 @@ const DRAAIBOEK = [
   { id: 'elf', t: 'Aftellen naar 14.11', n: 'Klok telt af; om 14.11 u knal + ALLEWIEL! · Elmar&Co, HK, Bink en Senn, JR en grote prins klaar achter', z: 'elfelf', w: [] },
   { id: 'aftrap', t: 'Aftrap Jeugzitting', n: '14.11 u · BG + CLD zichtbaar in hun kamertje (Den Haag en Beek, muur met brievenbus ertussen) · FF + SS interviewen in de zaal', z: 'intro', w: ['welkom', 'jeugzitting', 'aftrap'] },
   { id: 'brief', t: 'Brief uit Den Haag', n: 'CLD schrijft en verzegelt de brief en maakt hem vast aan de postduif (aan een stok, roekoe-geluid) · de duivenmelker lokt de duif en levert de brief bij BG · BG piekert en stelt zich voor', z: 'brief', w: ['brief', 'den haag', 'postduif', 'duivenmelker', 'roekoe'] },
-  { id: 'loos', t: 'Wat is loos in Baek', n: 'Elmar&Co, Bink en Senn + FF/SS komen op · Hofkapel speelt het Limburgs Volkslied · ‘Wordt de Vastelaovend afgeschaft?’ · FF+SS: ‘Wat is uw eerste reactie?’ · Bink: ‘Snel, de andere paparazzi komen eraan!’', z: 'nieuws', w: ['afgeschaft', 'elmar', 'wat is er loos', 'volkslied'] },
+  { id: 'loos', t: 'Wat is loos in Baek', n: 'Elmar&Co, Bink en Senn + FF/SS komen op · Hofkapel speelt het Limburgs Volkslied · ‘Wordt de Vastelaovend afgeschaft?’ · FF+SS: ‘Wat is uw eerste reactie?’ · Bink: ‘Snel, de andere paparazzi komen eraan!’', z: 'volkslied', w: ['afgeschaft', 'elmar', 'wat is er loos', 'volkslied'] },
   { id: 'jr', t: 'Jeugraad als paparazzi', n: 'Elmar roept de Jeugraad op (oude camera’s, flitsers, verrekijkers, de echte grote camera) · daarna de grote prins naar voren · Bink en Senn = hoofdpaparazzi, blijven bij BG', z: 'paparazzi', w: ['jeugdraad', 'jeugraad', 'paparazzi', 'hoofdpaparazzi'] },
   { id: 'plan', t: 'Het plan: reporters op pad', n: 'BG nodigt CLD uit in Beek en stuurt FF+SS naar de locaties (via de stream) · Elmar gaat naar huis: ‘bel me maar’ · Elmar&Co, grote prins en FF+SS verlaten de bühne · act 1 klaarstaan', z: 'logo', w: ['op pad', 'op stap', 'reporters', 'locaties'] },
   { id: 'bel1', t: 'BG belt CLD', n: 'BG belt CLD over het plan, zij komt naar het zuiden · CLD gaat onderlangs naar de andere kant · kantoor minister opruimen, act 1 klaarzetten · BG tegen Bink en Senn: alleen goede verhalen! · CLD komt binnen bij BG', z: 'videobel', w: ['belt', 'zuiden', 'livestreams'] },
@@ -5050,6 +5051,8 @@ try {
 } catch (e) { /* */ }
 try { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.length) DRAAIBOEK.splice(0, DRAAIBOEK.length, ...e.filter((x) => x && typeof x.t === 'string').map((x) => ({ id: String(x.id || ''), t: x.t.slice(0, 80), n: String(x.n || '').slice(0, 300), z: String(x.z || ''), ...(x.loc >= 0 ? { loc: x.loc | 0 } : {}), ...(typeof x.tx === 'string' && x.tx.trim() ? { tx: x.tx.trim().slice(0, 90) } : {}), ...(x.atem >= 1 && x.atem <= 8 ? { atem: x.atem | 0 } : {}), ...(x.cam && x.cam.i >= 0 ? { cam: { i: x.cam.i | 0, k: x.cam.k == null ? -1 : x.cam.k | 0, w: ['end', 'sec'].includes(x.cam.w) ? x.cam.w : 'start', s: clamp(+x.cam.s || 10, 0.5, 600), b: clamp(+x.cam.b || 0, 0, 600), h: ['mix', 'cut', 'pvw'].includes(x.cam.h) ? x.cam.h : 'mix' } } : {}), w: Array.isArray(x.w) ? x.w.map(String).slice(0, 20) : [] }))); } catch (e) { /* */ }
 /* eenmalig: punt 'Aftreden Bink en Senn' krijgt de animatie Eigen tekst, zodat je daar zelf een bedank-tekst intypt (ook in een zelf aangepast draaiboek, als daar nog applaus stond) */
+/* eenmalig: bij 'Wat is loos in Baek' speelt de Hofkapel het Limburgs volkslied: eerst de vlag, daarna (VERDER) Wat is loos in Baek */
+try { if (!localStorage.getItem('regiebank-volkslied')) { DRAAIBOEK.forEach((x) => { if (x.id === 'loos' && x.z === 'nieuws') x.z = 'volkslied'; }); if (localStorage.getItem('regiebank-dbeigen')) localStorage.setItem('regiebank-dbeigen', JSON.stringify(DRAAIBOEK)); localStorage.setItem('regiebank-volkslied', '1'); } } catch (e) { /* */ }
 try { if (!localStorage.getItem('regiebank-aftrtx')) { DRAAIBOEK.forEach((x) => { if (x.id === 'aftr' && (x.z === 'applaus' || !x.z)) x.z = 'tekst'; }); if (localStorage.getItem('regiebank-dbeigen')) localStorage.setItem('regiebank-dbeigen', JSON.stringify(DRAAIBOEK)); localStorage.setItem('regiebank-aftrtx', '1'); } } catch (e) { /* */ }
 /* eenmalig: het punt 'Jeugraad als paparazzi' krijgt zijn eigen animatie (ook in een zelf aangepast draaiboek, als daar nog ALLEWIEL! stond) */
 try { if (!localStorage.getItem('regiebank-papa1')) { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.some((x) => x && x.id === 'jr' && x.z === 'allewiel')) { e.forEach((x) => { if (x && x.id === 'jr' && x.z === 'allewiel') x.z = 'paparazzi'; }); localStorage.setItem('regiebank-dbeigen', JSON.stringify(e)); DRAAIBOEK.forEach((x) => { if (x.id === 'jr' && x.z === 'allewiel') x.z = 'paparazzi'; }); } localStorage.setItem('regiebank-papa1', '1'); } } catch (e) { /* */ }
