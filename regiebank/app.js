@@ -3217,12 +3217,28 @@ function anInfo(force) {
   const o = $('#anOut'); o.className = 'an-out ' + (zo ? 'ok' : 'bad');
   o.textContent = zo ? '● Staat op de tv / ATEM' : '○ Nog niet naar buiten: klik op 📺';
 }
+/* voortgangsbalk: hoe lang loopt de animatie nog */
+const AN_LOOP = ['welkom', 'draailogo', 'slot', 'logo'];
+function anProg() {
+  const z = S.zaal, k = z.scene, el = $('#anProg'); if (!el || !k) return;
+  const nm = anScene(k), dur = zDurOf(k), t = Math.max(0, zEl()), r = zNextOf(k), more = typeof zMore === 'function' && zMore(k), nx = more ? anScene(r.next) : '';
+  let w = 0, txt = '', cls = '';
+  if (AN_LOOP.includes(k)) { cls = 'loop'; txt = `${nm} · loopt door tot je iets anders kiest`; }
+  else if (dur > 0) {
+    const done = zDoneNow(k); w = Math.min(1, t / dur);
+    if (done) { cls = 'done'; w = 1; txt = more ? `${nm} klaar · ${zHandOf(k) ? 'druk VERDER voor' : 'zo meteen'}: ${nx}` : `${nm} klaar · blijft staan`; }
+    else txt = `${nm} · nog ${Math.ceil(dur - t)} s${more ? ` · daarna ${nx}` : ''}`;
+  } else { const d2 = zDoneNow(k); cls = d2 ? 'done' : 'loop'; w = d2 ? 1 : 0; txt = d2 ? `${nm} klaar · blijft staan` : k === 'elfelf' ? `${nm} · telt af naar ${z.tgt || '14:11'}` : `${nm} · jij tikt het tempo`; }
+  el.className = 'an-prog ' + cls; $('#anProgI').style.width = (w * 100).toFixed(1) + '%';
+  if ($('#anProgT').textContent !== txt) $('#anProgT').textContent = txt;
+}
 function anDraw() {
   if (!anOn()) return;
   const c = $('#anC'), x = c.getContext('2d'), zi = zaalIn();
   if (zi >= 0) x.drawImage(genCanvas(zi), 0, 0, c.width, c.height);
   else if (window.ZaalAnim) { x.save(); try { ZaalAnim.draw(x, c.width, c.height, Date.now(), S.zaal); } catch (e) { /* */ } x.restore(); }
   if (frameNo % 8 === 0) anInfo();
+  if (frameNo % 3 === 0) anProg();
 }
 /* in 'alleen beeld': instellingen als uitschuifpaneel rechts (standaard op Uitvoer) */
 $('#setBtn').addEventListener('click', () => {
