@@ -712,3 +712,4 @@ body.animonly.anset .anpad{display:none}
 .an-prog i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#1b5e20,#43a047)}
 .an-prog.done i{background:#424242}.an-prog.loop i{width:100%!important;background:repeating-linear-gradient(90deg,#0d47a1 0 20px,#1565c0 20px 40px)}
 .an-prog span{position:relative;display:block;padding:0 12px;line-height:34px;font:700 15px system-ui;color:#fff}
+body.animonly.anq #outForm>.card:not([data-g="beeld"]){display:none}

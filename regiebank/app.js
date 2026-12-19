@@ -3167,7 +3167,7 @@ function setAnOnly(on) {
   if (on && document.body.classList.contains('mvonly')) setMvOnly(false);
   document.body.classList.toggle('animonly', on); $('#anView').hidden = !on; $('#anOnlyBtn').classList.toggle('on', on);
   const pad = $('#anPad'); pad.hidden = !on; if (on && !pad.src) pad.src = 'remote.html?an=1#local';
-  if (!on) { document.body.classList.remove('anset'); $('#anSet').classList.remove('on'); }
+  if (!on) { document.body.classList.remove('anset', 'anq'); $('#anSet').classList.remove('on'); $('#anQ').classList.remove('on'); }
   try { localStorage.setItem('regiebank-view', on ? 'an' : ''); } catch (e) { /* */ }
   if (on) {
     if (!DB_.follow) { DB_.follow = true; dbSave(); }
@@ -3187,7 +3187,16 @@ $('#zakQr').addEventListener('click', (e) => {
   else if (e.target.closest('[data-zakcopy]')) navigator.clipboard?.writeText(zakLink()).then(() => toast('Link gekopieerd'), () => toast(zakLink()));
 });
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#zakQr').hidden) { e.preventDefault(); e.stopImmediatePropagation(); $('#zakQr').hidden = true; } }, true);
-$('#anSet').addEventListener('click', () => { const on = !document.body.classList.contains('anset'); document.body.classList.toggle('anset', on); $('#anSet').classList.toggle('on', on); if (on && paneOn('keys')) renderKeysPane(); });
+function anSide(k) {
+  const B = document.body, cur = B.classList.contains('anset') ? (B.classList.contains('anq') ? 'q' : 'db') : '';
+  const want = cur === k ? '' : k;
+  B.classList.toggle('anset', !!want); B.classList.toggle('anq', want === 'q');
+  $('#anSet').classList.toggle('on', want === 'db'); $('#anQ').classList.toggle('on', want === 'q');
+  const tab = $(`.tab[data-tab="${want === 'q' ? 'out' : 'keys'}"]`); if (tab && !tab.classList.contains('on')) tab.click();
+  if (want === 'q') renderOut(); else if (want === 'db' && paneOn('keys')) renderKeysPane();
+}
+$('#anSet').addEventListener('click', () => anSide('db'));
+$('#anQ').addEventListener('click', () => anSide('q'));
 $('#anWin').addEventListener('click', () => openWin('zaal'));
 $('#anNext').addEventListener('click', () => { dbVolgende(); anInfo(true); });
 $('#anPrev').addEventListener('click', () => { const f = DB_.follow; DB_.follow = true; dbGo(DB_.idx - 1); DB_.follow = f; anInfo(true); });
@@ -4238,7 +4247,7 @@ function renderOut() {
     <p class="note">Wordt elke seconde opgeslagen. Valt de iPad uit, dan blijft de opname tot dat moment bewaard. ${esc(storageTxt)}</p>
     <div class="recs">${live.recs.map((r, k) => `<div class="row rec-row"><span class="note" style="flex:1 1 100%">${esc(r.name)} · ${r.dur ? Math.round(r.dur) + ' s' : '—'} · ${mb(r.size || r.blob?.size || 0)}${r.done ? '' : ' · <span class="warn">bezig</span>'}</span>${r.done ? `<button class="sbtn" data-share="${k}">Bewaar / deel</button><button class="sbtn" data-dl="${k}">Download</button><button class="sbtn x" data-delrec="${k}">Verwijder</button>` : ''}</div>`).join('') || '<p class="note">Nog geen opnames.</p>'}</div>
   </div>
-  <div class="card"><h3>Beeld</h3>
+  <div class="card" data-g="beeld"><h3>Beeld</h3>
     <div class="row"><label>Resolutie</label><button class="sbtn ${S.res === '720' ? 'on' : ''}" data-res="720">720p</button><button class="sbtn ${S.res === '1080' ? 'on' : ''}" data-res="1080">1080p</button><button class="sbtn ${S.res === '2160' ? 'on' : ''}" data-res="2160">4K</button><button class="sbtn ${S.res === '4320' ? 'on' : ''}" data-res="4320">8K</button></div>
     <div class="row"><label>Beelden/sec</label>${[25, 30, 60].map((f) => `<button class="sbtn ${S.fps === f ? 'on' : ''}" data-fps="${f}">${f}</button>`).join('')}<span class="note">${live.perfMs ? `regie gebruikt ${Math.round(live.perfMs / (10 / S.fps))}% van de tijd per beeld` : ''}</span></div>
     <div class="row"><label>Mac-camera</label><button class="sbtn ${S.macCam ? 'on' : ''}" data-maccam="1">${S.macCam ? 'Aan' : 'Uit'}</button><span class="note">De ingebouwde camera van de laptop. Uit = sneller; gebruik een kabel- of iPhone-camera.</span></div>
