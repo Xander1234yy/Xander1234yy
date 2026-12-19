@@ -23,7 +23,7 @@
   const SCENES = [
     ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['ident', 'EBU-intro'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['paparazzi', 'Jeugraad paparazzi'], ['live', 'Live vanoet…'], ['kaart', 'Ansichtkaart'], ['act', 'Act-animatie'], ['opkomst', 'Opkomst'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Pottentaot/kluis + uitroepen'], ['applaus', 'Applaus'], ['tekst', 'Eigen tekst'], ['eigen', 'Eigen animatie'],
-    ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['raket', 'Raket naar de maan'], ['volkslied', 'Volkslied (vlag hijsen)'], ['gsm', 'Gsm: burgemeister belt'], ['dans', 'Danswedstrijd'], ['route', 'Reporters op pad (route)'], ['verkleed', 'Best verkleed'], ['aftreden', 'Aftreden (mutsen + merci)'], ['slot', 'Slotbeeld'],
+    ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['raket', 'Raket naar de maan'], ['volkslied', 'Volkslied (vlag hijsen)'], ['gsm', 'Gsm: burgemeister belt'], ['dans', 'Danswedstrijd'], ['slot', 'Slotbeeld'],
   ];
   const img = new Image(); img.src = 'zaal-logo.png';
   try { document.fonts?.load(`80px ${SLAB}`); } catch (e) { /* */ }
@@ -1160,132 +1160,6 @@
       x.fillStyle = '#e9d7ff'; x.font = `700 ${24 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText('JEUGZITTING BAEK', w * 0.18, h * 0.64);
       x.restore(); }
   };
-  /* ===== route: de reporters gaan op pad, een busje rijdt over de kaart langs alle vijf plaatsen ===== */
-  const RT_ORD = [4, 0, 1, 2, 3, 4], RT_T0 = 1.2, RT_SEG = 1.6;
-  SC.route = (x, w, h, t, st, u) => {
-    const s = h / 1080, sec = t / 1000;
-    { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#dff0ff'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.save(); x.globalAlpha = eOut(seg(u, 0, 0.8)) * 0.8; x.fillStyle = g; x.fillRect(0, 0, w, h); x.restore(); }
-    const slide = eOut(seg(u, 0, 0.8)), MH = h * 0.92, MP = limMap(MH), mx = w * 0.06 - (1 - slide) * w * 0.5, my = h * 0.04;
-    x.drawImage(MP.c, mx - MP.pad, my - MP.pad);
-    const cp = (li) => { const c = LIM.cities[LOCS[li].n]; return [mx + c[0] * MH, my + c[1] * MH]; };
-    /* de route: gebogen stukjes tussen de plaatsen, ze verschijnen achter het busje aan */
-    const qp = (A, B, q) => { const cx = (A[0] + B[0]) / 2 + (B[1] - A[1]) * 0.3, cy = (A[1] + B[1]) / 2 - (B[0] - A[0]) * 0.3; return [(1 - q) ** 2 * A[0] + 2 * (1 - q) * q * cx + q * q * B[0], (1 - q) ** 2 * A[1] + 2 * (1 - q) * q * cy + q * q * B[1]]; };
-    const prog = clamp((u - RT_T0) / RT_SEG, 0, RT_ORD.length - 1), done = Math.floor(prog);
-    x.save(); x.strokeStyle = R; x.lineWidth = 7 * s; x.setLineDash([18 * s, 13 * s]); x.lineDashOffset = -t / 25; x.lineCap = 'round';
-    for (let k = 0; k < RT_ORD.length - 1; k++) { const f = clamp(prog - k, 0, 1); if (f <= 0) break; const A = cp(RT_ORD[k]), B = cp(RT_ORD[k + 1]); x.beginPath(); x.moveTo(A[0], A[1]); for (let i = 1; i <= 30 * f; i++) { const p = qp(A, B, i / 30); x.lineTo(p[0], p[1]); } x.stroke(); }
-    x.restore();
-    /* stipjes met naam; een plaats krijgt een vlaggetje zodra het busje er is geweest */
-    const SIDE = { 0: [1, 0.6], 1: [1, 0], 2: [1, 0], 3: [-1, 0.6], 4: [-1, -0.4] };
-    x.save(); x.textBaseline = 'middle';
-    LOCS.forEach((l, i) => { const [px, py] = cp(i), vis = RT_ORD.indexOf(i, i === 4 ? 1 : 0), hit = i === 4 ? u > RT_T0 : prog >= vis, da = eOut(seg(u, 0.5, 1));
-      if (da <= 0) return; x.globalAlpha = da;
-      x.fillStyle = hit ? R : G; x.beginPath(); x.arc(px, py, (hit ? 10 : 7) * s, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 3 * s; x.stroke();
-      const [sd, dy] = SIDE[i]; x.font = `700 ${(hit ? 26 : 22) * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = sd > 0 ? 'left' : 'right';
-      const lx = px + sd * 18 * s, ly = py + dy * 22 * s, nm = TX(l.k || l.d || l.n); x.lineWidth = 7 * s; x.strokeStyle = CR; x.lineJoin = 'round'; x.strokeText(nm, lx, ly); x.fillStyle = hit ? R : INK; x.fillText(nm, lx, ly); });
-    x.restore();
-    /* het reportersbusje rijdt mee, schudt een beetje en heeft een schotel op het dak */
-    if (u > RT_T0 - 0.4) {
-      const k = Math.min(done, RT_ORD.length - 2), f = prog - k, A = cp(RT_ORD[k]), B = cp(RT_ORD[k + 1]), e = eInOut(clamp(f, 0, 1)), [vx, vy] = qp(A, B, e), dir = B[0] >= A[0] ? 1 : -1;
-      const z = s * 1.05, bob = Math.abs(Math.sin(sec * 14)) * 3 * z * (f > 0 && f < 1 ? 1 : 0);
-      x.save(); x.translate(vx, vy - 34 * z - bob); x.scale(dir, 1);
-      x.fillStyle = 'rgba(0,0,0,.25)'; x.beginPath(); x.ellipse(0, 34 * z + bob, 44 * z, 7 * z, 0, 0, 7); x.fill();
-      x.fillStyle = '#ffffff'; x.strokeStyle = INK; x.lineWidth = 3 * z; rrect(x, -44 * z, -22 * z, 88 * z, 46 * z, 10 * z); x.fill(); x.stroke();
-      x.fillStyle = R; x.fillRect(-42 * z, 6 * z, 84 * z, 8 * z);
-      x.fillStyle = '#9fd4ff'; rrect(x, 18 * z, -16 * z, 20 * z, 16 * z, 4 * z); x.fill(); x.stroke();
-      x.fillStyle = INK; x.font = `800 ${13 * z}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.save(); x.scale(dir, 1); x.fillText('LIVE', -8 * z * dir, -7 * z); x.restore();
-      for (const wx of [-24, 24]) { x.fillStyle = INK; x.beginPath(); x.arc(wx * z, 25 * z, 9 * z, 0, 7); x.fill(); x.fillStyle = '#bbb'; x.beginPath(); x.arc(wx * z, 25 * z, 3.5 * z, 0, 7); x.fill(); }
-      x.strokeStyle = INK; x.lineWidth = 3 * z; x.beginPath(); x.moveTo(-14 * z, -22 * z); x.lineTo(-14 * z, -32 * z); x.stroke();
-      x.save(); x.translate(-14 * z, -34 * z); x.rotate(-0.5 + Math.sin(sec * 2) * 0.15); x.fillStyle = '#e8e8e8'; x.beginPath(); x.ellipse(0, 0, 14 * z, 6 * z, 0, Math.PI, 0); x.fill(); x.stroke(); x.restore();
-      x.restore();
-    }
-    /* tekst rechts: titel, de reporters, en het lijstje dat afgevinkt wordt */
-    const tx = w * 0.43, mw = w * 0.52;
-    const a1 = eBack(seg(u, 0.3, 0.8)); if (a1 > 0) slab(x, 'OP PAD!', tx, h * 0.16, h * 0.13, R, { align: 'left', s: lerp(1.5, 1, a1), max: mw, r: -0.03 });
-    const a2 = eOut(seg(u, 0.6, 1.1)); if (a2 > 0) { x.save(); x.globalAlpha = a2; x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = `700 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${3 * s}px`; x.fillStyle = O; x.fillText(TX(st.rep || 'Freddy Flits & Sofie Sensatie').toUpperCase(), tx, h * 0.27, mw); x.restore(); }
-    for (let i = 0; i < 5; i++) { const ai = eOut(seg(u, 0.9 + i * 0.12, 1.3 + i * 0.12)); if (ai <= 0) continue; const l = LOCS[i], yy = h * (0.37 + i * 0.105), hit = prog >= i + 1;
-      x.save(); x.globalAlpha = ai; x.translate((1 - ai) * 60 * s, 0);
-      x.fillStyle = hit ? R : 'rgba(43,43,43,.12)'; x.beginPath(); x.arc(tx + 30 * s, yy, 28 * s, 0, 7); x.fill();
-      x.fillStyle = hit ? '#fff' : INK; x.font = font(30 * s); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(hit ? '✓' : String(i + 1), tx + 30 * s, yy + 2 * s);
-      x.textAlign = 'left'; x.font = font(44 * s); x.fillStyle = hit ? R : INK; x.fillText(TX(l.k || l.d || l.n), tx + 80 * s, yy - 4 * s, mw * 0.5);
-      x.font = `600 ${28 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillStyle = 'rgba(43,43,43,.75)'; x.fillText(TX(String(st.acts?.[i] || l.act).replace(/^Act \d+ · /, '')), tx + 80 * s + Math.min(mw * 0.5, (x.font = font(44 * s), x.measureText(TX(l.k || l.d || l.n)).width)) + 24 * s, yy, mw * 0.42);
-      x.restore(); }
-  };
-  /* ===== best verkleed: tromgeroffel, dan een podium met de winnaars (jongen en meisje, namen typ je zelf) ===== */
-  SC.verkleed = (x, w, h, t, st, u) => {
-    const s = h / 1080, sec = t / 1000, REV = 2.6, rv = u >= REV;
-    x.fillStyle = '#1a1030'; x.fillRect(0, 0, w, h);
-    { const g = x.createRadialGradient(w / 2, h * 0.7, 0, w / 2, h * 0.7, w * 0.6); g.addColorStop(0, rv ? '#5a2a6e' : '#2d1a48'); g.addColorStop(1, 'rgba(26,16,48,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
-    /* gordijnen aan de zijkant */
-    for (const sd of [-1, 1]) { const g = x.createLinearGradient(0, 0, w * 0.16, 0); g.addColorStop(0, '#7a0f1c'); g.addColorStop(1, '#b3202f'); x.save(); x.translate(sd < 0 ? 0 : w, 0); x.scale(sd < 0 ? 1 : -1, 1); x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.lineTo(w * 0.14, 0); x.quadraticCurveTo(w * 0.06, h * 0.5, w * 0.1, h); x.lineTo(0, h); x.fill();
-      x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 4 * s; for (let i = 1; i < 5; i++) { x.beginPath(); x.moveTo(w * 0.028 * i, 0); x.quadraticCurveTo(w * 0.02 * i, h * 0.5, w * 0.024 * i, h); x.stroke(); } x.restore(); }
-    /* zoekende spots tijdens het roffelen, daarna recht op de winnaars */
-    const spots = rv ? [w * 0.33, w * 0.67] : [w / 2 + Math.sin(sec * 2.6) * w * 0.25, w / 2 + Math.sin(sec * 2.1 + 2) * w * 0.25];
-    spots.forEach((sx2) => { x.save(); x.globalCompositeOperation = 'lighter'; const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,240,200,.32)'); g.addColorStop(1, 'rgba(255,240,200,.05)'); x.fillStyle = g; x.beginPath(); x.moveTo(sx2 - 18 * s, 0); x.lineTo(sx2 + 18 * s, 0); x.lineTo(sx2 + 210 * s, h * 0.74); x.lineTo(sx2 - 210 * s, h * 0.74); x.fill();
-      x.fillStyle = 'rgba(255,240,200,.18)'; x.beginPath(); x.ellipse(sx2, h * 0.74, 210 * s, 34 * s, 0, 0, 7); x.fill(); x.restore(); });
-    /* titel */
-    const ta = eBack(seg(u, 0.1, 0.6));
-    if (ta > 0) slab(x, 'BEST VERKLEED', w / 2, h * 0.15, h * 0.11, GOLD, { s: lerp(1.6, 1, ta), max: w * 0.66, dc: '#5e3d06' });
-    if (!rv) { const d = '.'.repeat(1 + Math.floor(sec * 3) % 3); x.save(); x.globalAlpha = eOut(seg(u, 0.5, 0.9)); x.font = font(70 * s); x.fillStyle = CR; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EN DE WINNAARS ZIJN' + d, w / 2, h * 0.45); x.restore(); }
-    /* podium met twee treden: jongen links, meisje rechts */
-    const pk = eBack(seg(u, REV, REV + 0.6));
-    if (pk > 0) {
-      const W2 = [[w * 0.33, 'JONGEN', st.vkJ, '#3fa9ff'], [w * 0.67, 'MEISJE', st.vkM, '#ff5fb0']];
-      W2.forEach(([cx, lab, nm, col], i) => { const ph = h * 0.2, py = h * 0.74 + (1 - pk) * h * 0.4;
-        { const g = x.createLinearGradient(0, py, 0, py + ph); g.addColorStop(0, '#f2c84b'); g.addColorStop(1, '#a8781c'); x.fillStyle = g; x.fillRect(cx - 190 * s, py, 380 * s, ph); x.fillStyle = '#ffe08a'; x.fillRect(cx - 190 * s, py, 380 * s, 10 * s); }
-        x.save(); x.font = font(60 * s); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#5e3d06'; x.fillText('1', cx, py + ph * 0.55); x.restore();
-        /* ster met kroontje erboven */
-        const sk = eBack(seg(u, REV + 0.3 + i * 0.2, REV + 0.8 + i * 0.2)); if (sk > 0) { x.save(); x.translate(cx, h * 0.47); x.rotate(Math.sin(sec * 1.4 + i) * 0.06); x.scale(sk, sk);
-          x.fillStyle = col; x.beginPath(); for (let k = 0; k < 10; k++) { const r = (k % 2 ? 70 : 160) * s, a = -Math.PI / 2 + k * Math.PI / 5; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fill(); x.lineWidth = 6 * s; x.strokeStyle = '#fff'; x.stroke();
-          x.fillStyle = GOLD; x.beginPath(); x.moveTo(-50 * s, -150 * s); x.lineTo(-50 * s, -200 * s); x.lineTo(-25 * s, -175 * s); x.lineTo(0, -215 * s); x.lineTo(25 * s, -175 * s); x.lineTo(50 * s, -200 * s); x.lineTo(50 * s, -150 * s); x.closePath(); x.fill(); x.strokeStyle = '#5e3d06'; x.lineWidth = 3 * s; x.stroke();
-          x.font = font(27 * s); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 6 * s; x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineJoin = 'round'; x.strokeText(lab, 0, 8 * s); x.fillStyle = '#fff'; x.fillText(lab, 0, 8 * s); x.restore(); }
-        /* naam (zelf getypt) op een bord onder de ster */
-        const na = eOut(seg(u, REV + 0.8 + i * 0.2, REV + 1.3 + i * 0.2)); if (na > 0 && nm) { x.save(); x.globalAlpha = na; x.font = font(46 * s); const tw = Math.min(x.measureText(TX(nm)).width, w * 0.3); x.fillStyle = CR; rrect(x, cx - tw / 2 - 26 * s, h * 0.655 - 36 * s, tw + 52 * s, 72 * s, 14 * s); x.fill(); x.fillStyle = R; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(TX(nm), cx, h * 0.657, w * 0.3); x.restore(); }
-      });
-      /* confetti */
-      for (let i = 0; i < 110; i++) { const q = ((u - REV) * (0.22 + rnd(i) * 0.2) + rnd(i + 9) * 0.2); if (q > 1.1) continue; const px = rnd(i + 3) * w + Math.sin(sec * 2 + i) * 30 * s, py = -30 * s + q * h; x.save(); x.translate(px, py); x.rotate(sec * 4 + i); x.fillStyle = [R, O, GOLD, G, '#ff5fb0', '#3fa9ff'][i % 6]; x.fillRect(-9 * s, -4 * s, 18 * s, 8 * s); x.restore(); }
-    }
-  };
-  /* ===== aftreden: twee prinsenmutsen op kussens, een gouden lint en MERCI, met de bedanktekst die je zelf typt ===== */
-  function prinsMuts(x, cx, cy, z, t, ph) {
-    const sec = t / 1000;
-    /* kussen */
-    x.save(); x.translate(cx, cy);
-    { const g = x.createLinearGradient(0, 30 * z, 0, 110 * z); g.addColorStop(0, '#c41e3a'); g.addColorStop(1, '#7a0f1c'); x.fillStyle = g; x.beginPath(); x.moveTo(-150 * z, 60 * z); x.quadraticCurveTo(-170 * z, 105 * z, -130 * z, 115 * z); x.lineTo(130 * z, 115 * z); x.quadraticCurveTo(170 * z, 105 * z, 150 * z, 60 * z); x.quadraticCurveTo(0, 30 * z, -150 * z, 60 * z); x.fill(); }
-    x.fillStyle = GOLD; for (const sd of [-1, 1]) { x.beginPath(); x.arc(sd * 148 * z, 112 * z, 10 * z, 0, 7); x.fill(); x.fillRect(sd * 148 * z - 3 * z, 112 * z, 6 * z, 22 * z); }
-    /* veren: wuivend wit met een gouden en rode */
-    [['#ffffff', -0.35, 1], ['#ffffff', 0.05, 1.08], [GOLD, 0.35, 0.9], [R, -0.12, 0.82]].forEach(([c, a, l], i) => { x.save(); x.translate(-30 * z, -40 * z); x.rotate(a + Math.sin(sec * 1.6 + ph + i) * 0.08);
-      x.fillStyle = c; x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(-40 * z * l, -60 * z * l, 10 * z * l, -170 * z * l, 70 * z * l, -190 * z * l); x.bezierCurveTo(50 * z * l, -120 * z * l, 40 * z * l, -50 * z * l, 0, 0); x.fill();
-      x.strokeStyle = 'rgba(0,0,0,.15)'; x.lineWidth = 2 * z; x.stroke(); x.restore(); });
-    /* de muts */
-    { const g = x.createLinearGradient(0, -70 * z, 0, 50 * z); g.addColorStop(0, '#e0303f'); g.addColorStop(1, '#8c1220'); x.fillStyle = g; x.beginPath(); x.moveTo(-110 * z, 45 * z); x.bezierCurveTo(-120 * z, -40 * z, -60 * z, -85 * z, 0, -85 * z); x.bezierCurveTo(60 * z, -85 * z, 120 * z, -40 * z, 110 * z, 45 * z); x.closePath(); x.fill(); }
-    { const g = x.createLinearGradient(0, 18 * z, 0, 52 * z); g.addColorStop(0, '#ffe08a'); g.addColorStop(1, '#a8781c'); x.fillStyle = g; rrect(x, -118 * z, 18 * z, 236 * z, 36 * z, 12 * z); x.fill(); }
-    x.fillStyle = '#fff6d6'; for (let i = 0; i < 7; i++) { x.beginPath(); x.arc((-90 + i * 30) * z, 36 * z, 5 * z, 0, 7); x.fill(); }
-    /* broche met elf-ster */
-    x.save(); x.translate(-30 * z, -30 * z); x.fillStyle = GOLD; x.beginPath(); for (let k = 0; k < 22; k++) { const r = (k % 2 ? 9 : 22) * z, a = -Math.PI / 2 + k * Math.PI / 11; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fill(); x.fillStyle = R; x.beginPath(); x.arc(0, 0, 7 * z, 0, 7); x.fill(); x.restore();
-    x.restore();
-  }
-  SC.aftreden = (x, w, h, t, st, u) => {
-    const s = h / 1080, sec = t / 1000;
-    { const g = x.createRadialGradient(w / 2, h * 0.45, 0, w / 2, h * 0.45, w * 0.7); g.addColorStop(0, '#3a1420'); g.addColorStop(1, '#12070b'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
-    rays(x, w / 2, h * 0.42, Math.hypot(w, h), t, 22, 'rgba(242,200,75,.06)', 1);
-    bokeh(x, w, h, sec, 'rgba(242,200,75,.5)', 18, s, 11);
-    /* de twee mutsen komen omhoog en zweven zacht */
-    [[w * 0.165, 0], [w * 0.835, 1]].forEach(([cx, i]) => { const k = eBack(seg(u, 0.2 + i * 0.25, 1.2 + i * 0.25)); if (k <= 0) return; prinsMuts(x, cx, lerp(h * 1.3, h * 0.55, k) + Math.sin(sec * 1.2 + i * 2) * 8 * s, s * 1.0, t, i * 1.7); });
-    /* gouden lint dat zich uitrolt met MERCI */
-    const rk = eOut(seg(u, 1.3, 2.2));
-    if (rk > 0) { const bw = w * 0.42 * rk, by = h * 0.25; x.save();
-      for (const sd of [-1, 1]) { x.fillStyle = '#a8781c'; x.beginPath(); x.moveTo(w / 2 + sd * (bw / 2 - 10 * s), by - 40 * s); x.lineTo(w / 2 + sd * (bw / 2 + 70 * s), by - 30 * s); x.lineTo(w / 2 + sd * (bw / 2 + 40 * s), by + 10 * s); x.lineTo(w / 2 + sd * (bw / 2 + 70 * s), by + 50 * s); x.lineTo(w / 2 + sd * (bw / 2 - 10 * s), by + 40 * s); x.fill(); }
-      const g = x.createLinearGradient(0, by - 60 * s, 0, by + 60 * s); g.addColorStop(0, '#ffe08a'); g.addColorStop(0.5, '#f2c84b'); g.addColorStop(1, '#c08b22'); x.fillStyle = g; x.fillRect(w / 2 - bw / 2, by - 60 * s, bw, 120 * s); x.restore();
-      if (rk > 0.6) slab(x, 'MERCI!', w / 2, by, h * 0.1, R, { s: lerp(1.4, 1, eBack(seg(u, 1.8, 2.3))), max: bw * 0.9, dc: '#5e0f18' }); }
-    /* de bedanktekst (zelf getypt in het draaiboek), anders een algemene zonder namen */
-    const ta = eOut(seg(u, 2.3, 3));
-    if (ta > 0) { const txt = TX(st.text || 'Merci jeugprins & adjudant'), f = fit(x, txt, w * 0.5, h * 0.3, h * 0.085); x.save(); x.globalAlpha = ta;
-      f.L.forEach((l, i) => slab(x, l, w / 2, h * 0.5 + (i - (f.L.length - 1) / 2) * f.size * 1.1 + (1 - ta) * 30 * s, f.size, i % 2 ? GOLD : CR, { max: w * 0.5, dc: '#5e3d06' })); x.restore(); }
-    const sa = eOut(seg(u, 3, 3.6));
-    if (sa > 0) { x.save(); x.globalAlpha = sa; x.font = `700 ${30 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${10 * s}px`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#e8c98a'; x.fillText('BEDANKT VOOR EEN PRACHTIG JAAR', w / 2, h * 0.86); x.restore(); }
-    /* gouden sterretjes die opvonken */
-    for (let i = 0; i < 40; i++) { const q = (sec * (0.12 + rnd(i) * 0.1) + rnd(i + 20)) % 1, px = rnd(i + 5) * w, py = h * (1 - q); x.save(); x.globalAlpha = Math.sin(q * Math.PI) * 0.8 * eOut(seg(u, 1, 2)); x.fillStyle = GOLD; x.translate(px, py); x.rotate(q * 6); x.fillRect(-3 * s, -3 * s, 6 * s, 6 * s); x.restore(); }
-  };
   SC.applaus = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = t / 1000, word = String(st.aword || '').trim() || 'APPLAUS!';
     rays(x, w / 2, h * 0.45, Math.hypot(w, h), t, 22, 'rgba(192,64,42,.08)', 1);
@@ -2347,83 +2221,49 @@
   let crowdCv = null;
   /* reportagebus (zijaanzicht, rijdt naar rechts), 0,0 = linksonder op de weg; ongeveer 420 breed en 260 hoog */
   function regieWagen(x, t, dish, rijdt) {
-    /* reportagebus (zijaanzicht, rijdt naar rechts): bak met zonnestralen-belettering zoals de titelkaart, cabine met chauffeur, telescoopmast met schotel */
-    const sec = t / 1000, wr = rijdt ? sec * 9 : 0, bump = rijdt ? Math.abs(Math.sin(sec * 11)) * 1.5 : 0, SANS = '"IBM Plex Sans Condensed", sans-serif';
-    const lg = (x0, y0, x1, y1, st) => { const g = x.createLinearGradient(x0, y0, x1, y1); st.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
-    /* schaduw op de grond */
-    const sh = x.createRadialGradient(215, 0, 10, 215, 0, 240); sh.addColorStop(0, 'rgba(40,30,20,.35)'); sh.addColorStop(1, 'rgba(40,30,20,0)'); x.fillStyle = sh; x.beginPath(); x.ellipse(215, 2, 240, 14, 0, 0, 7); x.fill();
+    /* reportagebus in dezelfde vlakke retrostijl als de titelkaart: vaste kleuren, donkerbruine omlijning, geen glans */
+    const sec = t / 1000, wr = rijdt ? sec * 9 : 0, bump = rijdt ? Math.abs(Math.sin(sec * 11)) * 1.2 : 0;
+    const INK = '#3a2a1a', CR = '#fbf3e2', RED = '#c62f24', YEL = '#f2b632', GRN = '#24492e', GRY = '#8f8676';
+    const shape = (fill, draw, lw = 3) => { x.beginPath(); draw(); x.fillStyle = fill; x.fill(); x.strokeStyle = INK; x.lineWidth = lw; x.lineJoin = 'round'; x.stroke(); };
+    x.fillStyle = 'rgba(58,42,26,.18)'; x.fillRect(0, -2, 430, 6);
     x.save(); x.translate(0, -bump);
-    /* chassis en treeplank */
-    x.fillStyle = '#2c3038'; rrect(x, 4, -40, 418, 16, 4); x.fill();
-    x.fillStyle = lg(0, -34, 0, -22, [[0, '#d6dae2'], [1, '#8a909c']]); rrect(x, 150, -36, 40, 8, 2); x.fill();
-    /* bak */
-    x.fillStyle = lg(0, -214, 0, -36, [[0, '#ffffff'], [0.75, '#eef0f4'], [1, '#c9ced8']]); rrect(x, 0, -214, 302, 180, 12); x.fill();
-    x.save(); rrect(x, 0, -214, 302, 180, 12); x.clip();
-    /* zonnestralen in crème en oranje, zoals de titelkaart */
-    x.save(); x.translate(150, -120); for (let k = 0; k < 18; k++) { x.rotate(Math.PI / 9); x.fillStyle = k % 2 ? 'rgba(242,182,50,.16)' : 'rgba(198,47,36,.06)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(260, -40); x.lineTo(260, 40); x.fill(); } x.restore();
-    /* golvende band onderaan in rood, geel en groen */
-    const band = (y0, amp, col) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, -34); x.lineTo(0, y0); for (let px = 0; px <= 302; px += 6) x.lineTo(px, y0 - Math.sin(px / 60 + 0.6) * amp - px * 0.06); x.lineTo(302, -34); x.fill(); };
-    band(-74, 8, '#24492e'); band(-60, 7, '#f2b632'); band(-50, 6, '#c62f24');
-    /* paneelnaden */
-    x.strokeStyle = 'rgba(120,128,142,.45)'; x.lineWidth = 1.5; for (const px of [100, 210]) { x.beginPath(); x.moveTo(px, -214); x.lineTo(px, -36); x.stroke(); }
+    /* mast en schotel achter de bus */
+    const mh = 10 + dish * 80;
+    shape(GRY, () => x.rect(96, -218 - mh, 10, mh + 4), 2.5);
+    x.save(); x.translate(101, -218 - mh); x.rotate(-1.3 + dish * 0.75);
+    shape(CR, () => { x.moveTo(-46, -30); x.quadraticCurveTo(0, 14, 46, -30); x.closePath(); });
+    x.strokeStyle = INK; x.lineWidth = 2.5; x.beginPath(); x.moveTo(0, -8); x.lineTo(0, -52); x.stroke(); shape(RED, () => x.arc(0, -54, 5, 0, 7), 2);
     x.restore();
-    x.strokeStyle = '#8a92a2'; x.lineWidth = 2; rrect(x, 0, -214, 302, 180, 12); x.stroke();
-    /* logo zoals de titelkaart: WAT IS (rood) LOOS (geel) IN BAEK? (groen) */
-    x.textBaseline = 'alphabetic'; x.textAlign = 'center'; x.lineJoin = 'round';
-    const tx = (str, px, py, sz, col, sw = 5) => { x.font = font(sz); x.strokeStyle = '#3a2a1a'; x.lineWidth = sw; x.strokeText(str, px + 2, py + 3); x.fillStyle = '#3a2a1a'; x.fillText(str, px + 2, py + 3); x.strokeStyle = '#fffaf0'; x.lineWidth = sw; x.strokeText(str, px, py); x.fillStyle = col; x.fillText(str, px, py); };
-    tx('WAT IS', 120, -166, 26, '#c62f24'); tx('LOOS', 120, -128, 40, '#f2b632', 6); tx('IN BAEK?', 120, -94, 26, '#24492e');
-    /* LIVE-lampje */
-    const lv = 0.6 + 0.4 * Math.abs(Math.sin(sec * 3)); x.fillStyle = '#c62f24'; rrect(x, 216, -200, 70, 26, 13); x.fill(); x.fillStyle = `rgba(255,255,255,${lv})`; x.beginPath(); x.arc(232, -187, 6, 0, 7); x.fill();
-    x.fillStyle = '#fff'; x.font = `800 15px ${SANS}`; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText('LIVE', 243, -186);
-    /* schuifdeur met raam en handgreep */
-    x.strokeStyle = '#8a92a2'; x.lineWidth = 2; rrect(x, 228, -166, 62, 128, 4); x.stroke();
-    x.fillStyle = lg(228, -160, 290, -110, [[0, '#2a3a52'], [1, '#121a28']]); rrect(x, 236, -158, 46, 40, 4); x.fill();
-    x.fillStyle = 'rgba(255,255,255,.25)'; x.beginPath(); x.moveTo(242, -156); x.lineTo(252, -156); x.lineTo(240, -124); x.lineTo(238, -124); x.fill();
-    x.fillStyle = '#6a707c'; rrect(x, 234, -100, 16, 5, 2); x.fill();
-    /* kabelluik met aansluitingen */
-    x.fillStyle = '#2b2f36'; rrect(x, 160, -86, 54, 24, 4); x.fill(); ['#f2b632', '#c62f24', '#4ab0e0', '#f2b632'].forEach((c, k) => { x.fillStyle = c; x.beginPath(); x.arc(170 + k * 11.5, -74, 3.5, 0, 7); x.fill(); });
-    /* kabel die naar buiten loopt als de bus stilstaat */
-    if (!rijdt) { x.strokeStyle = '#1e1e22'; x.lineWidth = 4; x.beginPath(); x.moveTo(181, -72); x.bezierCurveTo(176, -40, 150, -10, 120, -4); x.lineTo(-40, -4); x.stroke(); }
-    /* cabine */
-    x.fillStyle = lg(0, -176, 0, -36, [[0, '#ffffff'], [1, '#cfd4dc']]); x.beginPath(); x.moveTo(306, -176); x.lineTo(356, -176); x.quadraticCurveTo(378, -174, 392, -128); x.lineTo(418, -108); x.quadraticCurveTo(428, -100, 428, -78); x.lineTo(428, -36); x.lineTo(306, -36); x.closePath(); x.fill();
-    x.strokeStyle = '#8a92a2'; x.lineWidth = 2; x.stroke();
-    x.fillStyle = '#c62f24'; x.fillRect(306, -66, 122, 16); x.fillStyle = '#f2b632'; x.fillRect(306, -50, 122, 6); x.fillStyle = '#24492e'; x.fillRect(306, -44, 122, 4);
-    /* zijraam met chauffeur en voorruit */
-    x.fillStyle = lg(316, -166, 380, -116, [[0, '#a8d8ff'], [1, '#3a6490']]); x.beginPath(); x.moveTo(318, -166); x.lineTo(354, -166); x.quadraticCurveTo(368, -164, 382, -122); x.lineTo(318, -122); x.closePath(); x.fill();
-    x.fillStyle = 'rgba(20,24,34,.75)'; x.beginPath(); x.arc(346, -138, 10, 0, 7); x.fill(); x.fillRect(334, -128, 26, 8); x.fillStyle = '#c62f24'; x.fillRect(336, -150, 20, 5);
-    x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.moveTo(326, -162); x.lineTo(338, -162); x.lineTo(324, -126); x.lineTo(320, -126); x.fill();
-    x.fillStyle = '#8a92a2'; x.fillRect(312, -166, 4, 130);
-    x.fillStyle = '#2b2f36'; rrect(x, 300, -150, 12, 26, 3); x.fill(); x.fillRect(308, -130, 8, 4);
-    x.strokeStyle = '#6a707c'; x.lineWidth = 2; rrect(x, 324, -112, 92, 74, 4); x.stroke(); x.fillStyle = '#6a707c'; rrect(x, 330, -100, 14, 4, 2); x.fill();
-    /* koplamp met lichtbundel, knipperlicht, bumper */
-    x.fillStyle = '#fff6c8'; rrect(x, 416, -94, 12, 18, 4); x.fill(); glow(x, 424, -85, 30, 'rgba(255,240,190,.8)', 0.5);
-    x.fillStyle = '#ff8a1f'; rrect(x, 420, -72, 8, 8, 2); x.fill();
-    x.fillStyle = lg(0, -40, 0, -26, [[0, '#d6dae2'], [1, '#7a808c']]); rrect(x, 398, -40, 34, 14, 4); x.fill(); rrect(x, -6, -40, 18, 14, 4); x.fill();
-    x.fillStyle = '#c62f24'; rrect(x, -4, -150, 6, 22, 2); x.fill();
-    /* wielkasten en wielen met lichtmetalen velgen */
-    for (const wx of [72, 236, 362]) {
-      x.fillStyle = '#1a1c22'; x.beginPath(); x.arc(wx, -24, 34, Math.PI, 0); x.fill();
-      x.fillStyle = '#16161a'; x.beginPath(); x.arc(wx, -24, 28, 0, 7); x.fill(); x.strokeStyle = '#2e2e36'; x.lineWidth = 3; x.beginPath(); x.arc(wx, -24, 24, 0, 7); x.stroke();
-      x.fillStyle = lg(wx - 15, -39, wx + 15, -9, [[0, '#f0f2f6'], [1, '#8a909c']]); x.beginPath(); x.arc(wx, -24, 15, 0, 7); x.fill();
-      x.strokeStyle = '#6a707c'; x.lineWidth = 3.5; for (let k = 0; k < 5; k++) { const an = wr + k * Math.PI * 0.4; x.beginPath(); x.moveTo(wx + Math.cos(an) * 4, -24 + Math.sin(an) * 4); x.lineTo(wx + Math.cos(an) * 14, -24 + Math.sin(an) * 14); x.stroke(); }
-      x.fillStyle = '#c62f24'; x.beginPath(); x.arc(wx, -24, 4, 0, 7); x.fill(); }
-    /* dak: imperiaal, lampenbalk, antennes */
-    x.fillStyle = '#6a707c'; x.fillRect(8, -222, 286, 8); for (let k = 0; k < 8; k++) x.fillRect(14 + k * 39, -228, 4, 8); x.fillRect(10, -230, 282, 3);
-    x.fillStyle = '#2b2f36'; x.fillRect(262, -258, 3, 30); x.fillRect(276, -248, 3, 20); x.beginPath(); x.arc(263.5, -260, 3, 0, 7); x.fill();
-    const on = Math.sin(sec * 10) > 0; x.fillStyle = '#2b2f36'; rrect(x, 326, -186, 36, 10, 3); x.fill();
-    for (const [lx, ph] of [[334, on], [354, !on]]) { x.fillStyle = ph ? '#ffa21f' : '#a8580e'; rrect(x, lx - 7, -194, 14, 10, 4); x.fill(); if (ph) glow(x, lx, -190, 36, 'rgba(255,160,40,.8)', 0.7); }
-    /* telescoopmast met schotel en ontvanger */
-    const mh = 14 + dish * 84; x.fillStyle = '#3a3e46'; rrect(x, 80, -236, 44, 10, 3); x.fill();
-    for (let k = 0; k < 3; k++) { const sw = 14 - k * 3, sh2 = mh / 3; x.fillStyle = lg(102 - sw / 2, 0, 102 + sw / 2, 0, [[0, '#c8ccd4'], [1, '#7a808c']]); x.fillRect(102 - sw / 2, -236 - sh2 * (k + 1), sw, sh2 + 2); }
-    x.save(); x.translate(102, -236 - mh); x.rotate(-1.0 + dish * 0.55 + Math.sin(sec * 0.8) * 0.04 * dish);
-    x.fillStyle = '#5a5f6a'; x.fillRect(-4, -6, 8, 8);
-    x.fillStyle = lg(-56, -40, 56, 0, [[0, '#ffffff'], [0.6, '#dfe3ea'], [1, '#9aa0ac']]); x.beginPath(); x.ellipse(0, -10, 58, 24, 0, Math.PI, 0); x.closePath(); x.fill(); x.strokeStyle = '#7a808c'; x.lineWidth = 2; x.stroke();
-    x.strokeStyle = 'rgba(120,128,142,.5)'; x.lineWidth = 1.5; x.beginPath(); x.ellipse(0, -10, 40, 15, 0, Math.PI, 0); x.stroke();
-    x.fillStyle = '#c62f24'; x.font = `800 10px ${SANS}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BAEK', 0, -22);
-    x.strokeStyle = '#4a4e56'; x.lineWidth = 3; x.beginPath(); x.moveTo(-34, -12); x.lineTo(0, -52); x.lineTo(34, -12); x.stroke(); x.fillStyle = '#2b2f36'; rrect(x, -6, -62, 12, 14, 3); x.fill();
-    x.restore();
-    /* signaal uit de schotel */
-    if (dish > 0.9) { x.save(); x.lineCap = 'round'; for (let k = 0; k < 3; k++) { const ph = ((sec * 0.9) + k / 3) % 1; x.strokeStyle = `rgba(198,47,36,${0.75 * (1 - ph)})`; x.lineWidth = 5; x.beginPath(); x.arc(150, -236 - mh - 40, 20 + ph * 80, -1.2, -0.3); x.stroke(); } x.restore(); }
+    /* dakrek en antenne */
+    x.strokeStyle = INK; x.lineWidth = 3; x.beginPath(); x.moveTo(20, -214); x.lineTo(20, -222); x.lineTo(270, -222); x.lineTo(270, -214); x.moveTo(145, -222); x.lineTo(145, -214); x.stroke();
+    x.beginPath(); x.moveTo(250, -222); x.lineTo(250, -248); x.stroke();
+    /* zwaailicht op de cabine (vlak: aan = geel, uit = oranje) */
+    shape(Math.sin(sec * 8) > 0 ? YEL : '#d9772a', () => { x.moveTo(334, -178); x.lineTo(338, -190); x.lineTo(354, -190); x.lineTo(358, -178); x.closePath(); }, 2.5);
+    /* carrosserie: hoge bak met schuine motorkap, één geheel zoals een echte bestelbus */
+    shape(CR, () => { x.moveTo(6, -214); x.lineTo(300, -214); x.quadraticCurveTo(330, -214, 344, -178); x.lineTo(366, -122); x.lineTo(414, -104); x.quadraticCurveTo(428, -98, 428, -82); x.lineTo(428, -40); x.lineTo(0, -40); x.lineTo(0, -208); x.quadraticCurveTo(0, -214, 6, -214); x.closePath(); });
+    /* rode band met gele bies */
+    x.save(); x.beginPath(); x.moveTo(6, -214); x.lineTo(300, -214); x.quadraticCurveTo(330, -214, 344, -178); x.lineTo(366, -122); x.lineTo(414, -104); x.quadraticCurveTo(428, -98, 428, -82); x.lineTo(428, -40); x.lineTo(0, -40); x.lineTo(0, -208); x.closePath(); x.clip();
+    x.fillStyle = RED; x.fillRect(0, -78, 430, 26); x.fillStyle = YEL; x.fillRect(0, -84, 430, 6); x.restore();
+    x.strokeStyle = INK; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -84); x.lineTo(428, -84); x.moveTo(0, -52); x.lineTo(428, -52); x.stroke();
+    /* naam op de zijkant, in de letter van de titel */
+    x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round';
+    x.font = font(28); x.fillStyle = INK; x.fillText('WAT IS LOOS', 22, -146, 186); x.fillStyle = RED; x.fillText('WAT IS LOOS', 20, -149, 186);
+    x.font = font(28); x.fillStyle = INK; x.fillText('IN BAEK?', 22, -108, 186); x.fillStyle = GRN; x.fillText('IN BAEK?', 20, -111, 186);
+    /* schuifdeur en raam */
+    x.strokeStyle = INK; x.lineWidth = 2.5; x.strokeRect(222, -196, 62, 112); shape('#6f8fa8', () => x.rect(230, -188, 46, 36), 2.5); x.fillStyle = INK; x.fillRect(232, -128, 14, 4);
+    /* cabine: zijraam met stijl, deur, spiegel */
+    shape('#6f8fa8', () => { x.moveTo(304, -200); x.lineTo(322, -200); x.quadraticCurveTo(334, -198, 342, -176); x.lineTo(360, -128); x.lineTo(304, -128); x.closePath(); }, 2.5);
+    x.strokeStyle = INK; x.lineWidth = 2.5; x.beginPath(); x.moveTo(300, -206); x.lineTo(300, -84); x.moveTo(364, -122); x.lineTo(364, -84); x.stroke();
+    shape(INK, () => x.rect(366, -136, 8, 18), 1); x.fillStyle = INK; x.fillRect(312, -116, 14, 4);
+    /* koplamp en knipperlicht */
+    shape(YEL, () => x.rect(416, -100, 10, 12), 2); shape('#d9772a', () => x.rect(418, -84, 8, 6), 1.5);
+    /* bumpers */
+    shape(GRY, () => x.rect(404, -44, 28, 10), 2.5); shape(GRY, () => x.rect(-4, -44, 16, 10), 2.5);
+    /* wielen: zwart met crème velg en drie bouten die meedraaien */
+    for (const wx of [70, 240, 364]) {
+      x.fillStyle = CR; x.beginPath(); x.arc(wx, -36, 31, Math.PI, 0); x.fill();
+      shape('#2b221a', () => x.arc(wx, -26, 26, 0, 7)); shape(CR, () => x.arc(wx, -26, 12, 0, 7), 2.5);
+      x.fillStyle = INK; for (let k = 0; k < 3; k++) { const an = wr + k * 2.094; x.beginPath(); x.arc(wx + Math.cos(an) * 6, -26 + Math.sin(an) * 6, 2.2, 0, 7); x.fill(); } }
     x.restore();
   }
   function crowd(x0, w, h, t, col, a, o = {}) {
