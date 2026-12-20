@@ -3279,7 +3279,9 @@ function anNxDraw() {
   if (box.dataset.k !== k) { box.dataset.k = k; box.dataset.t0 = now; }
   /* steeds het stuk van 1 tot 7 seconden herhalen: dan staat er altijd iets in beeld */
   const t0 = now - 1000 - ((now - +box.dataset.t0) % 6000);
-  x.save(); try { ZaalAnim.preview(x, c.width, c.height, now, { ...S.zaal, scene: k, prev: '', t0, tx: null }); } catch (e) { x.fillStyle = '#111'; x.fillRect(0, 0, c.width, c.height); } x.restore();
+  /* de plaats (en tekst/lotnummer) van het volgende draaiboekpunt, niet die van nu: anders toont Baek de kaart van Mestreech */
+  const ov = !verder && nx ? { ...(nx.loc != null ? { loc: nx.loc } : {}), ...(nx.tx && nx.z === 'tekst' ? { text: nx.tx } : {}), ...(nx.tx && nx.z === 'loterij' ? { num: nx.tx.replace(/[^0-9]/g, '').slice(0, 6) } : {}) } : {};
+  x.save(); try { ZaalAnim.preview(x, c.width, c.height, now, { ...S.zaal, ...ov, scene: k, prev: '', t0, tx: null }); } catch (e) { x.fillStyle = '#111'; x.fillRect(0, 0, c.width, c.height); } x.restore();
 }
 /* in 'alleen beeld': instellingen als uitschuifpaneel rechts (standaard op Uitvoer) */
 $('#setBtn').addEventListener('click', () => {
