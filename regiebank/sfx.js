@@ -111,6 +111,13 @@
       P(1.3, (t) => S.crash(t, 0.2));
       for (let i = 0; i < 24; i++) { const tf = 0.3 + i * 0.27 + R(i) * 0.15; if (tf > 3 && R(i + 50) > 0.45) continue; P(tf, (t) => S.shutter(t, 0.22)); }
     },
+    /* postduif: fladderen en roekoe, het rolletje valt, perkament rolt open, tata bij BEST VERKLEDE, twee pops bij de rozetten, en de duif roekoet af en toe */
+    duif: (P) => {
+      P(0.05, (t) => S.whoosh(t, 0.9, 0.16)); P(0.4, (t) => coo(t, 0.2)); P(1.5, (t) => S.whoosh(t, 0.4, 0.12)); P(1.95, (t) => S.thud(t, 0.3));
+      P(2.2, (t) => noise(t, 0.65, { vol: 0.15, f: 2500, f2: 4500, q: 0.6, a: 0.2 })); P(2.85, (t) => S.fanfare(t, TATA, 0.15));
+      [3.45, 3.8].forEach((b) => P(b, (t) => { S.pop(t, 700, 0.22); S.sparkle(t + 0.05, 0.05, 5, 0.8); }));
+      [4.1, 7.3, 10.5, 13.7].forEach((b) => P(b, (t) => coo(t, 0.16)));
+    },
     /* ansichtkaart: zonder geluid (op verzoek) */
     kaart: () => {},
     live: (P) => {
