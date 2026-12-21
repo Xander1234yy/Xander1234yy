@@ -1,0 +1,184 @@
+1
+00:00:01,250 --> 00:00:04,740
+Dit is de ATEM Mini Extreme van Blackmagic Design.
+
+2
+00:00:05,120 --> 00:00:09,404
+Een compacte videomixer waarmee je in je eentje een productie met acht
+
+3
+00:00:09,404 --> 00:00:10,873
+camera's kunt schakelen.
+
+4
+00:00:12,223 --> 00:00:15,909
+Stel: je filmt een optreden met meerdere camera's.
+
+5
+00:00:16,289 --> 00:00:19,191
+Al die beelden komen binnen op één apparaat.
+
+6
+00:00:19,571 --> 00:00:23,690
+Jij kiest live welk beeld de kijker ziet. Dat is schakelen.
+
+7
+00:00:25,040 --> 00:00:27,305
+Aan de achterkant sluit je alles aan.
+
+8
+00:00:27,685 --> 00:00:33,414
+Er zijn acht HDMI-ingangen, voor camera's, laptops of spelcomputers.
+
+9
+00:00:33,794 --> 00:00:38,455
+Elke ingang wordt automatisch omgezet, dus je bronnen hoeven niet hetzelfde
+
+10
+00:00:38,455 --> 00:00:39,574
+formaat te hebben.
+
+11
+00:00:39,954 --> 00:00:44,742
+Twee HDMI-uitgangen sturen beeld naar een scherm of projector.
+
+12
+00:00:45,122 --> 00:00:50,750
+Daarnaast vind je netwerk, twee keer USB-C, twee microfooningangen en een
+
+13
+00:00:50,750 --> 00:00:52,215
+koptelefoonuitgang.
+
+14
+00:00:53,565 --> 00:00:57,531
+Schakelen doe je met de grote knoppen, één tot en met acht.
+
+15
+00:00:57,911 --> 00:01:01,109
+Met een harde overgang springt het beeld direct over.
+
+16
+00:01:01,489 --> 00:01:04,314
+Met de knop AUTO krijg je een vloeiende overgang.
+
+17
+00:01:04,694 --> 00:01:09,958
+Werk je liever met voorvertoning? Dan zet je het volgende beeld eerst klaar
+
+18
+00:01:09,958 --> 00:01:13,818
+in preview, groen, en daarna pas live in program, rood.
+
+19
+00:01:15,168 --> 00:01:17,372
+Met multiview houd je overzicht.
+
+20
+00:01:17,752 --> 00:01:22,799
+Je ziet tot zestien vensters op één scherm: alle camera's, maar ook je
+
+21
+00:01:22,799 --> 00:01:24,963
+audio, de stream en de opname.
+
+22
+00:01:26,313 --> 00:01:27,577
+Dan de effecten.
+
+23
+00:01:27,957 --> 00:01:31,467
+Chroma key vervangt een groen scherm door een andere achtergrond.
+
+24
+00:01:31,847 --> 00:01:35,880
+Met beeld in beeld zet je een klein venster over het hoofdbeeld.
+
+25
+00:01:36,260 --> 00:01:40,573
+En met SuperSource combineer je tot vier bronnen in één compositie.
+
+26
+00:01:41,923 --> 00:01:43,776
+Ook het geluid regel je hier.
+
+27
+00:01:44,156 --> 00:01:48,897
+Per kanaal stel je het volume in, en kies je of het geluid meeschakelt met
+
+28
+00:01:48,897 --> 00:01:49,537
+het beeld.
+
+29
+00:01:49,917 --> 00:01:54,843
+In de gratis software vind je ook een compressor, gate, limiter en
+
+30
+00:01:54,843 --> 00:01:55,589
+equalizer.
+
+31
+00:01:56,939 --> 00:02:00,842
+Klaar om uit te zenden? Dat kan op drie manieren.
+
+32
+00:02:01,222 --> 00:02:06,307
+Stream rechtstreeks via het netwerk, of via het internet van je telefoon.
+
+33
+00:02:06,687 --> 00:02:11,318
+Neem je programma op als MP4, op een USB-schijf.
+
+34
+00:02:11,698 --> 00:02:15,520
+Of sluit hem aan op je computer, die hem ziet als webcam.
+
+35
+00:02:16,870 --> 00:02:18,025
+Zo begin je.
+
+36
+00:02:18,405 --> 00:02:21,605
+Eén: sluit je camera's en de stroom aan.
+
+37
+00:02:21,985 --> 00:02:26,614
+Twee: hang een scherm aan een HDMI-uitgang en kies multiview.
+
+38
+00:02:26,994 --> 00:02:30,955
+Drie: verbind je computer en open ATEM Software Control.
+
+39
+00:02:31,335 --> 00:02:33,457
+Vier: controleer je geluid.
+
+40
+00:02:33,837 --> 00:02:37,493
+En vijf: maak een testopname voordat je live gaat.
+
+41
+00:02:38,843 --> 00:02:44,807
+Goed om te weten: hij werkt tot 1080p met zestig beelden per seconde, dus
+
+42
+00:02:44,807 --> 00:02:45,705
+niet in 4K.
+
+43
+00:02:46,085 --> 00:02:48,663
+En hij neemt alleen het eindprogramma op.
+
+44
+00:02:49,043 --> 00:02:54,848
+Wil je elke camera apart bewaren voor de montage? Kies dan een ISO-model.
+
+45
+00:02:56,198 --> 00:03:00,640
+Acht ingangen, één knop per camera, en alles in één kastje.
+
+46
+00:03:01,020 --> 00:03:04,292
+Sluit je camera's aan, en begin met schakelen.
+
