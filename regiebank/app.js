@@ -54,7 +54,7 @@ const S = {
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
-const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'myA', 'myc', 'papa', 'ppman', 'pps', 'kfoto', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide', 'zhand', 'rek', 'rekp', 'rekd', 'akk', 'akkok', 'akh', 'akl', 'akl0'];
+const ZAAL_KEYS = ['scene', 'pman', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'myA', 'myc', 'papa', 'ppman', 'pps', 'kfoto', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide', 'zhand', 'rek', 'rekp', 'rekd', 'akk', 'akkok', 'akh', 'akl', 'akl0', 'sjA', 'sjS', 'sjTa', 'sjTs', 'sjW'];
 /* ATEM Mini Extreme (via Companion): instellingen; de rest staat onderaan bij de ATEM-koppeling */
 const ATEM = { on: false, url: 'http://127.0.0.1:8000', label: 'atem', page: 10, mac: 8, names: ['Camera 1', 'Camera 2', 'Camera 3', 'Camera 4', 'Camera 5', 'Camera 6', 'Camera 7', 'Mac (Regiebank)'] };
 try { const e = JSON.parse(localStorage.getItem('regiebank-atem') || 'null'); if (e && typeof e === 'object') { Object.assign(ATEM, e); ATEM.names = Array.from({ length: 8 }, (_, i) => String((e.names || [])[i] ?? ATEM.names[i]).slice(0, 24)); } } catch (e) { /* */ }
@@ -1076,6 +1076,7 @@ function handleCtl(m) {
   else if (a === 'set') remoteSet(m.k, v);
   else if (a === 'zaal' && typeof v === 'string') { zaalGo(v); }
   else if (a === 'ptap') pTap(+v < 0 ? -1 : 1);
+  else if (a === 'sj') sjDo(String(v));
   else if (a === 'pppick') papaPick(v === 'terug' ? 'terug' : +v);
   else if (a === 'ppth') papaThumbSend();
   else if (a === 'zverder') zVerder();
@@ -1107,7 +1108,7 @@ function sendTally(force) {
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(curP() * 100) / 100, pt: !!live.pt, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
-    zn: ZN, zaal: { ...zDurTally(), myl: (S.zaal.my || []).map((a) => [a.id, String(a.n || 'Eigen animatie').slice(0, 40)]), myc: S.zaal.myc || '', ...papaTally(), act: String(S.zaal.act || window.ZaalAnim?.LOCS?.[S.zaal.loc | 0]?.act || '').slice(0, 60), scene: S.zaal.scene, oefen: !!S.zaal.oefen, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length },
+    zn: ZN, zaal: { ...zDurTally(), myl: (S.zaal.my || []).map((a) => [a.id, String(a.n || 'Eigen animatie').slice(0, 40)]), myc: S.zaal.myc || '', ...papaTally(), act: String(S.zaal.act || window.ZaalAnim?.LOCS?.[S.zaal.loc | 0]?.act || '').slice(0, 60), scene: S.zaal.scene, oefen: !!S.zaal.oefen, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length, sjA: +S.zaal.sjA || 0, sjS: +S.zaal.sjS || 0, sjW: !!S.zaal.sjW },
     vids: S.inputs.map((x, i) => {
       if (x.type !== 'video' && x.type !== 'playlist') return null;
       const el = live.src[i]?.el, d = el && isFinite(el.duration) ? el.duration : 0;
@@ -2061,7 +2062,8 @@ function zaalGo(scene) {
   if (typeof scene === 'string' && scene.startsWith('eigen:')) { const a = myGet(scene.slice(6)); if (!a) { toast('Deze eigen animatie bestaat niet meer'); return; } S.zaal.myA = myClean(a); S.zaal.myc = a.id; scene = 'eigen'; logEv(`Zaal-tv: eigen animatie "${a.n || ''}"`); }
   if (!window.ZaalAnim?.SCENES.some(([k]) => k === scene)) return;
   if (zIsHidden(scene)) { toast('Deze animatie is verwijderd. Zet hem eerst terug (met code).'); return; }
-  const z = S.zaal; z.prev = z.scene; z.prevT0 = z.t0; z.scene = scene; z.t0 = Date.now(); live.zedit = null;
+  const z = S.zaal; if (scene === 'sjmiete' && z.scene !== 'sjmiete') Object.assign(z, { sjA: 0, sjS: 0, sjTa: 0, sjTs: 0, sjW: 0 });
+  z.prev = z.scene; z.prevT0 = z.t0; z.scene = scene; z.t0 = Date.now(); live.zedit = null;
   if (scene === 'prins') z.ptap = [];
   if (scene === 'paparazzi') z.pps = [];
   if (scene === 'elfelf') akkNew();
@@ -2071,7 +2073,7 @@ function zaalGo(scene) {
 /* standaardduur: het moment dat de animatie 'klaar' is (seconden na de start) */
 /* standaardduur; de ansichtkaart duurt langer als er foto's van de plaats zijn */
 const zDefOf = (k, loc) => (k === 'kaart' && window.ZaalAnim?.kaartT ? ZaalAnim.kaartT({ ...S.zaal, loc: loc ?? S.zaal.loc }) : ZNEXT_DEF[k]);
-const ZNEXT_DEF = { volkslied: 21, gsm: 8, dans: 6, duif: 10, kaart: 8, welkom: 10, intro: 7, logo: 6, draailogo: 8, ident: 17, allewiel: 5, brief: 6, nieuws: 4.5, paparazzi: 7, live: 4.5, act: 7, opkomst: 6, timelapse: 4.5, loterij: 7, prins: 9, applaus: 5, tekst: 5, eigen: 6, elfelf: 4, brievenbus: 4.5, onthul: 9, meter: 15, videobel: 20, raket: 16, slot: 10 };
+const ZNEXT_DEF = { volkslied: 21, gsm: 8, dans: 6, duif: 10, sjmiete: 30, vrijthof: 40, kaart: 8, welkom: 10, intro: 7, logo: 6, draailogo: 8, ident: 17, allewiel: 5, brief: 6, nieuws: 4.5, paparazzi: 7, live: 4.5, act: 7, opkomst: 6, timelapse: 4.5, loterij: 7, prins: 9, applaus: 5, tekst: 5, eigen: 6, elfelf: 4, brievenbus: 4.5, onthul: 9, meter: 15, videobel: 20, raket: 16, slot: 10 };
 /* eigen duur (seconden) van een animatie, ook als er daarna niets vanzelf komt: 'scene:volgende:seconden' of 'scene::seconden' */
 function zSecRaw(k) { const p = String(S.zaal.znext || '').split(';').find((q) => q.split(':')[0] === k); if (!p) return null; const v = p.split(':')[2]; return v === '' || v == null || !isFinite(+v) ? null : +v; }
 function zNextOf(k) {
@@ -2140,6 +2142,21 @@ function pTap(d) {
   else if (!z.pman) { z.pman = '1'; toast('Tempo: zelf klikken'); }
   else if (z.ptap.length < 11) z.ptap.push(Date.now());
   else return;
+  if (paneOn('keys')) renderKeysPane();
+  save(); sendTally(true);
+}
+/* appelsienesjmiete: punten voor team Appel / team Sien, en op het eind WINNAAR: HEEL SITTARD! */
+function sjDo(op) {
+  const z = S.zaal; if (z.scene !== 'sjmiete') { if (op !== 'a+' && op !== 's+') return; zaalGo('sjmiete'); }
+  const now = Date.now();
+  if (op === 'a+') { z.sjA = (+z.sjA || 0) + 1; z.sjTa = now; z.sjW = 0; }
+  else if (op === 's+') { z.sjS = (+z.sjS || 0) + 1; z.sjTs = now; z.sjW = 0; }
+  else if (op === 'a-') { z.sjA = Math.max(0, (+z.sjA || 0) - 1); z.sjTa = 0; }
+  else if (op === 's-') { z.sjS = Math.max(0, (+z.sjS || 0) - 1); z.sjTs = 0; }
+  else if (op === 'win') z.sjW = z.sjW ? 0 : now;
+  else if (op === 'reset') Object.assign(z, { sjA: 0, sjS: 0, sjTa: 0, sjTs: 0, sjW: 0 });
+  else return;
+  if (op.endsWith('+')) window.RegieSfx?.sj?.('punt'); else if (op === 'win' && z.sjW) window.RegieSfx?.sj?.('win');
   if (paneOn('keys')) renderKeysPane();
   save(); sendTally(true);
 }
@@ -3871,6 +3888,11 @@ function zaalCard() {
     paparazzi: papaCard(z),
     videobel: `${f('caller', 'Wie belt', 50)}${f('csub', 'Onderregel', 70)}<div class="row"><label>Beeld</label><select data-zcall><option value="0">${z.callImg ? 'Foto (hieronder)' : 'Getekende minister'}</option>${S.inputs.map((x, i) => `<option value="${i + 1}" ${+z.callIn === i + 1 ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div><div class="row"><label>Foto</label><select data-zimg><option value="">Geen foto</option>${live.media.filter((m) => m.kind === 'image').map((m) => `<option value="${esc(m.id)}" ${z.callImg === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file">Nieuwe foto<input type="file" accept="image/*" data-zimgfile></span></div>${z.callImg ? `<div class="row"><label>Weergave</label><button class="sbtn ${z.callFace !== 'heel' ? 'on' : ''}" data-zcf="">Gezicht in poppetje</button><button class="sbtn ${z.callFace === 'heel' ? 'on' : ''}" data-zcf="heel">Hele foto</button></div>${z.callFace !== 'heel' ? vbSliders(z, 'c') : ''}` : ''}<div class="row"><label>Burgemeester</label><select data-zbimg><option value="">Getekend</option>${live.media.filter((m) => m.kind === 'image').map((m) => `<option value="${esc(m.id)}" ${z.bmImg === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file">Nieuwe foto<input type="file" accept="image/*" data-zbimgfile></span></div>${z.bmImg ? vbSliders(z, 'b') : ''}<div class="row"><label>Wie praat</label>${[['', 'Om de beurt'], ['min', 'Minister'], ['bm', 'Burgemeester'], ['stil', 'Stil']].map(([v, n]) => `<button class="sbtn ${(z.talkw || '') === v ? 'on' : ''}" data-ztw="${v}">${n}</button>`).join('')}</div><div class="row"><label>Indeling</label>${[['', 'Klein venster'], ['naast', 'Naast elkaar (even groot)']].map(([v, n]) => `<button class="sbtn ${(z.vbLay || '') === v ? 'on' : ''}" data-zvl="${v}">${n}</button>`).join('')}</div>${[['vbCs', 'Grootte minister', 0.6, 1.6], ...(z.vbLay === 'naast' ? [] : [['vbW', 'Venster burgemeester', 0.2, 0.55]]), ['vbBs', 'Grootte burgemeester', 0.6, 1.6]].map(([k, n, a, b]) => `<div class="row"><label>${n}</label><input type="range" min="${a}" max="${b}" step="0.01" value="${esc(z[k] || (k === 'vbW' ? '0.3' : '1'))}" data-zcfr="${k}" style="flex:1"></div>`).join('')}<div class="row"><canvas id="vbPrev" width="480" height="270" style="width:100%;border-radius:6px;background:#111"></canvas></div><p class="note">Schuif tot elk gezicht mooi in het hoofd past. <b>Mond</b> = de lijn tussen de lippen: daar gaat de mond open bij praten. Bij <b>Om de beurt</b> praten de minister en de burgemeester afwisselend en bewegen hun handen mee; wie praat krijgt een groen randje.</p><p class="note">Eerst gaat de telefoon over, na 3 seconden is er verbinding. Kies een camera (bv. de iPhone bij de minister) om haar live in beeld te hebben, of zet bij <b>Foto</b> een foto van haar: die beweegt licht mee alsof ze echt belt. De foto blijft alleen op deze laptop (media pool) en gaat niet op internet.</p>`,
     gsm: `${f('gsmWie', 'Wie wordt er gebeld', 14)}<p class="note">Een ouderwetse gsm gaat over (trilt, belt, groen schermpje met grove pixels): DE BURGEMEISTER BELT… ELMAR. Na 6,5 seconden: OPGENOMEN! en de teller loopt.</p>`,
+    sjmiete: `<div class="row"><label>Team Appel: ${+z.sjA || 0}</label><button class="sbtn" data-sj="a+">+1 APPEL</button><button class="sbtn" data-sj="a-">−1</button></div>
+      <div class="row"><label>Team Sien: ${+z.sjS || 0}</label><button class="sbtn" data-sj="s+">+1 SIEN</button><button class="sbtn" data-sj="s-">−1</button></div>
+      <div class="row"><label>Einde</label><button class="sbtn ${z.sjW ? 'on' : ''}" data-sj="win">WINNAAR: HEEL SITTARD!</button><button class="sbtn" data-sj="reset">0 – 0</button></div>
+      <p class="note">Scorebord voor de Appelsienesjmiete: tik een punt erbij (er valt een appel of sien in het bord), en na het grote sjmiete op WINNAAR: de winnaar is altijd heel Sittard. Kan ook vanaf de iPad. Begint op 0 – 0 als je de animatie start; ‘Opnieuw’ houdt de stand.</p>`,
+    vrijthof: `<p class="note">De harmonie zoekt het Vrijthof (0:00–0:40): een tubaspeler dwaalt over een plattegrondje van Maastricht, loopt twee keer vast (vraagtekens) en vindt na 38 seconden de wegwijzer ← VRIJTHOF · PODIUM →. Start hem tegelijk met de harmonie.</p>`,
     duif: `${f('vkJ', 'Jongen: hoe verkleed (van het formulier)', 30)}${f('vkM', 'Meisje: hoe verkleed (van het formulier)', 30)}<p class="note">De postduif brengt een rolletje (roekoe!), dat rolt open tot een perkament met BEST VERKLEDE en twee rozetten: JONGEN en MEISJE. Wat je hier typt komt onder de rozet; leeg = alleen de rozet. Daarna blijft de duif op de rol zitten tot je verder gaat.</p>`,
     dans: `<p class="note">Groot telefoonscherm zoals een dansfilmpje: kinderen dansen op de maat, hartjes stijgen op en de likes lopen op tot 1.111 en verder. Loopt door zolang er gedanst wordt.</p>`,
     volkslied: `<p class="note">Voor als de Hofkapel <b>Limburg mien Vaderland</b> speelt: de Limburgse vlag wordt in 20 seconden rustig gehesen boven het heuvelland en blijft daarna wapperen tot je iets anders kiest. Halverwege komt de titel in beeld.</p>`,
@@ -4047,6 +4069,7 @@ keyForm.addEventListener('click', (e) => {
   else if (ds.zppm !== undefined) { S.zaal.ppman = ds.zppm; zaalGo('paparazzi'); save(); sendTally(true); return; }
   else if (ds.zpm !== undefined) { S.zaal.pman = ds.zpm; zaalGo('prins'); save(); sendTally(true); return; }
   else if (ds.ztap !== undefined) { pTap(+ds.ztap); return; }
+  else if (ds.sj) { sjDo(ds.sj); return; }
   else if (ds.corner) S.dsk2.corner = ds.corner;
   else if (ds.wipe) S.trans.wipe = ds.wipe;
   else if (ds.dve) S.trans.dve = ds.dve;
@@ -4487,6 +4510,7 @@ function kbRun(id) {
   else if (a === 'pt') ptToggle(!live.pt);
   else if (a === 'zkaart') { zaalGo('kaart'); save(); sendTally(true); }
   else if (a === 'ptap') pTap(+v < 0 ? -1 : 1);
+  else if (a === 'sj') sjDo(String(v));
   else if (a === 'pppick') papaPick(v === 'terug' ? 'terug' : +v);
   else if (a === 'ppth') papaThumbSend();
   else if (a === 'pauze') pauzeSet(!live.pauze);

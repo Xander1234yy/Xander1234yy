@@ -118,6 +118,14 @@
       [3.45, 3.8].forEach((b) => P(b, (t) => { S.pop(t, 700, 0.22); S.sparkle(t + 0.05, 0.05, 5, 0.8); }));
       [4.1, 7.3, 10.5, 13.7].forEach((b) => P(b, (t) => coo(t, 0.16)));
     },
+    /* appelsienesjmiete: kort fanfaretje bij het bord; punten en winnaar klinken als je tikt */
+    sjmiete: (P) => { P(0.1, (t) => S.whoosh(t, 0.5, 0.18)); P(0.45, (t) => { S.kick(t, 0.6); S.stab(t, [67, 71, 74], 0.13, 0.3); }); P(0.9, (t) => S.fanfare(t, JINGLE, 0.14)); },
+    /* Vrijthof: zacht whoosh bij de kaart, vraag-toontjes bij het vastlopen, en een fanfare bij GEVONDEN (de harmonie speelt zelf de muziek) */
+    vrijthof: (P) => {
+      P(0.2, (t) => S.whoosh(t, 0.6, 0.15));
+      [8, 19.5, 33].forEach((b) => P(b, (t) => { S.beep(t, 660, 0.12, 0.1); S.beep(t + 0.18, 520, 0.12, 0.1); }));
+      P(38.2, (t) => { S.crash(t, 0.2); S.fanfare(t, JINGLE, 0.16); S.popper(t + 0.1, 0.3); });
+    },
     /* ansichtkaart: zonder geluid (op verzoek) */
     kaart: () => {},
     live: (P) => {
@@ -335,5 +343,11 @@
     noise(t + 1.15, 0.45, { vol: 0.13, f: 3500, f2: 400, q: 1.5, a: 0.25, ...o });
   }
   setInterval(bumpTick, 40);
-  window.RegieSfx = { get cfg() { return { ...cfg, mute: { ...cfg.mute } }; }, isMuted, setMute, setOn, setVol, test, SCORE: Object.keys(SCORE), _S: S, _ctx: ctx, _score: SCORE, renderScore, gfx };
+  /* appelsienesjmiete: een punt (plop + belletje) of de winnaar (tata, bekken, applaus) — los van de animatie, op het moment dat je tikt */
+  function sj(kind) {
+    if (!cfg.on || cfg.mute.sjmiete) return; const c = ctx(); if (!c || c.state !== 'running' || !master) return; if (!bus) newBus(); const t = c.currentTime + 0.02;
+    if (kind === 'win') { S.kick(t, 0.7); S.fanfare(t, TATA, 0.17); S.crash(t + 0.5, 0.25); S.applause(t + 0.6, 4, 0.2); }
+    else { S.pop(t, 520, 0.3); S.thud(t + 0.42, 0.35); S.bell(t + 0.5, 1046, 0.14); S.bell(t + 0.62, 1318, 0.12); }
+  }
+  window.RegieSfx = { get cfg() { return { ...cfg, mute: { ...cfg.mute } }; }, isMuted, setMute, setOn, setVol, test, SCORE: Object.keys(SCORE), _S: S, _ctx: ctx, _score: SCORE, renderScore, gfx, sj };
 })();
