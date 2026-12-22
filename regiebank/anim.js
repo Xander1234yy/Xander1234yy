@@ -1858,6 +1858,7 @@
     const ry = 0.045 * Math.sin(X / 1.92 * 2 * Math.PI), rz = 0.16 * Math.sin(X / 3.84 * 2 * Math.PI), n0 = 1280 * lens / 36;
     return (a, b) => { const x0 = 1.35 * a, y0 = -1.35 * 1.345, z0 = 1.35 * b, x1 = x0 * Math.cos(ry) + z0 * Math.sin(ry), z1 = -x0 * Math.sin(ry) + z0 * Math.cos(ry), D = [x1 * Math.cos(rz) - y0 * Math.sin(rz) - P[0], 7.3 + x1 * Math.sin(rz) + y0 * Math.cos(rz) - P[1], z + z1 - P[2]], d = D[0] * f[0] + D[1] * f[1] + D[2] * f[2], n = n0 / d; return [640 + n * (D[0] * r[0] + D[1] * r[1]), 360 - n * (D[0] * o[0] + D[1] * o[1] + D[2] * o[2])]; };
   }
+  const mwFoto = new Image(); mwFoto.src = 'huid/mooswief.jpg';
   SC.mooswief = (x, w, h, t, st, u) => {
     if (SEEN) { MW_TX.forEach(TX); return; }
     const s = h / 1080, sec = t / 1000, v = lfLus('mooswief', Math.max(u, 0.01), w, MW_LUS, MW_STAP);
@@ -1865,7 +1866,7 @@
       const [f, ox, oy] = lfVul(x, w, h, v), lot = TX('mooswief-lot').trim();
       if (lot) { const q = v.currentTime ?? (u < MW_LUS ? u : MW_LUS + ((u - MW_LUS) % MW_STAP)), pt = mwKaart(q), c = pt(0, 0.95), l = pt(-0.25, 0.95), r = pt(0.25, 0.95), o = pt(0, 1.05), b = pt(0, 0.85);
         x.save(); x.translate(ox, oy); x.scale(f, f); x.transform((r[0] - l[0]) / 50, (r[1] - l[1]) / 50, (b[0] - o[0]) / 20, (b[1] - o[1]) / 20, c[0], c[1]); x.font = font(27); const tw = x.measureText(lot).width, k = Math.min(1, 58 / tw); x.scale(k, k); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#b3121d'; x.fillText(lot, 0, 1.2); x.restore(); }
-    } else { x.fillStyle = '#26365f'; x.fillRect(0, 0, w, h); }
+    } else { x.fillStyle = '#26365f'; x.fillRect(0, 0, w, h); if (mwFoto.complete && mwFoto.naturalWidth) lfVul(x, w, h, mwFoto); } /* reserve als de film er (nog) niet is */
     /* boven: confetti uit de hoeken en vuurwerk in de lucht naast haar */
     const b = u - MW_BOVEN;
     if (b > 0) {
