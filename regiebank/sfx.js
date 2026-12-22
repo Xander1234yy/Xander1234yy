@@ -123,8 +123,8 @@
     /* Vrijthof: zacht whoosh bij de kaart, vraag-toontjes bij het vastlopen, en een fanfare bij GEVONDEN (de harmonie speelt zelf de muziek) */
     vrijthof: (P) => {
       P(0.2, (t) => S.whoosh(t, 0.6, 0.15));
-      [8, 19.5, 33].forEach((b) => P(b, (t) => { S.beep(t, 660, 0.12, 0.1); S.beep(t + 0.18, 520, 0.12, 0.1); }));
-      P(38.2, (t) => { S.crash(t, 0.2); S.fanfare(t, JINGLE, 0.16); S.popper(t + 0.1, 0.3); });
+      [9.2, 21.2].forEach((b) => P(b, (t) => { S.beep(t, 660, 0.12, 0.1); S.beep(t + 0.18, 520, 0.12, 0.1); }));
+      P(38, (t) => { S.crash(t, 0.2); S.fanfare(t, JINGLE, 0.16); S.popper(t + 0.1, 0.3); });
     },
     /* ansichtkaart: zonder geluid (op verzoek) */
     kaart: () => {},
