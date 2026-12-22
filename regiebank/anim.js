@@ -3559,8 +3559,8 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     for (let i = 0; i < 4; i++) { const q = A0[i]; if (q && q.img) out.push({ i, img: String(q.img), cap: q.cap == null || q.cap === '' ? ((LOCS[li].fc || [])[i] || '') : String(q.cap).trim(), cr: String(q.cr || '').trim(), boom: q.boom == null ? li === 0 && i === 3 : q.boom === '1' }); }
     return out;
   }
-  const KF_GR = 0.9; /* foto wordt groot voordat het gebouw instort */
-  const kaartT = (st) => { const li = clamp((st && st.loc) | 0, 0, LOCS.length - 1), L = kfList(st || {}, li), n = L.length, b = L.filter((q) => q.boom); b.forEach((q) => kfWarm(li, q)); return n ? Math.round((KAART_IN + KF_T0 + (n - 1) * KF_DT + (b.length ? 1.5 + b.length * (KF_GR + WT_T) : 2.4)) * 10) / 10 : 8; };
+  const KF_GR = 0.9, KF_KL = 1.1; /* foto wordt groot voordat het gebouw instort, en gaat daarna kapot terug naar zijn plek */
+  const kaartT = (st) => { const li = clamp((st && st.loc) | 0, 0, LOCS.length - 1), L = kfList(st || {}, li), n = L.length, b = L.filter((q) => q.boom); b.forEach((q) => kfWarm(li, q)); return n ? Math.round((KAART_IN + KF_T0 + (n - 1) * KF_DT + (b.length ? 1.5 + b.length * (KF_GR + WT_T + KF_KL) : 2.4)) * 10) / 10 : 8; };
   /* de simulatie alvast klaarzetten zodra de foto geladen is, dan hapert de kaart niet */
   function kfWarm(li, q) { const im = window.ZaalAnim && ZaalAnim.kfImg ? ZaalAnim.kfImg(li, q.i, q.img) : null; if (im && (im.naturalWidth || im.width) && !WT.has(im) && !kfWarm.b) { kfWarm.b = 1; setTimeout(() => { wtMake(im); kfWarm.b = 0; }, 30); } return im; }
   /* de toren op de foto stort in: eerst scheuren, dan zakt hij scheef weg en klapt van onder naar boven in elkaar,
@@ -3769,7 +3769,8 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     return { BK, PL, HL, T, V, B, AT, S2, pose, fly, g0, T0, H, HX, HB, HN, GR, Hs, gr, kz, PU, st, X, seg0 };
   }
   function wtDraw(R, t) {
-    const c = R.X, x = c.getContext('2d'); x.setTransform(WT_Q, 0, 0, WT_Q, 0, 0); x.imageSmoothingQuality = 'high'; x.globalAlpha = 1;
+    const c = R.X; if (R.klaar && t >= 9) return c; R.klaar = t >= 9; /* eindbeeld hoeft maar één keer getekend */
+    const x = c.getContext('2d'); x.setTransform(WT_Q, 0, 0, WT_Q, 0, 0); x.imageSmoothingQuality = 'high'; x.globalAlpha = 1;
     x.drawImage(R.PL, 0, 0);
     const beef = seg(t, 1.2, 1.5) * (1 - seg(t, 3.6, 4.3)) * 0.9; x.translate(Math.sin(t * 61) * beef, Math.sin(t * 47 + 1) * beef);
     if (beef > 0) x.drawImage(R.PL, 0, 0);
@@ -3798,13 +3799,13 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     { const z = seg(t, 1.8, 3.4) * (1 - seg(t, 4.2, 6.8)); if (z > 0) { x.fillStyle = `rgba(214,201,172,${0.17 * z})`; x.fillRect(-5, -5, WT_W + 10, WT_H + 10); } }
     return c;
   }
-  function polaroid(x, im, cx, cy, pw, rot, cap, cr, s, bm = 0, vh = 0.8, wt = null) {
+  function polaroid(x, im, cx, cy, pw, rot, cap, cr, s, bm = 0, vh = 0.8, wt = null, hoog = 0.12) {
     const ip = pw * 0.065, iw = pw - ip * 2, ih = iw * vh, ph = ip + ih + pw * 0.24;
     x.save(); x.translate(cx, cy); x.rotate(rot);
     x.shadowColor = 'rgba(0,0,0,.38)'; x.shadowBlur = 22 * s; x.shadowOffsetY = 10 * s; x.fillStyle = '#fbfaf5'; x.fillRect(-pw / 2, -ph / 2, pw, ph); x.shadowColor = 'transparent';
     const ix = -pw / 2 + ip, iy = -ph / 2 + ip;
     x.save(); x.beginPath(); x.rect(ix, iy, iw, ih); x.clip();
-    if (im && (im.naturalWidth || im.width)) { const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height, r = Math.max(iw / nw, ih / nh), dw = nw * r, dh = nh * r; const ox = ix + (iw - dw) / 2, oy = iy + (ih - dh) * (nh > nw * 1.05 ? 0.12 : 0.4); x.drawImage(im, ox, oy, dw, dh); /* staande foto (toren): bovenkant houden */
+    if (im && (im.naturalWidth || im.width)) { const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height, r = Math.max(iw / nw, ih / nh), dw = nw * r, dh = nh * r; const ox = ix + (iw - dw) / 2, oy = iy + (ih - dh) * (nh > nw * 1.05 ? hoog : 0.4); x.drawImage(im, ox, oy, dw, dh); /* staande foto (toren): bovenkant houden */
       if (wt) x.drawImage(wt, ox, oy, dw, dh); else if (bm > 0) kfBoom(x, im, ix, iy, iw, ih, ox, oy, r, bm); }
     else { const g = x.createLinearGradient(0, iy, 0, iy + ih); g.addColorStop(0, '#9fb4cc'); g.addColorStop(1, '#d9cfb8'); x.fillStyle = g; x.fillRect(ix, iy, iw, ih); }
     { const g = x.createLinearGradient(ix, iy, ix + iw, iy + ih); g.addColorStop(0, 'rgba(255,255,255,.22)'); g.addColorStop(0.45, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(ix, iy, iw, ih); }
@@ -3820,7 +3821,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     const ROT = [-0.07, 0.05, -0.035, 0.08];
     let bird = null, nb = 0; const groot = [];
     L.forEach((q, j) => {
-      if (q.boom) { q.bt = u - (KF_T0 + (n - 1) * KF_DT + 1.5 + nb++ * (KF_GR + WT_T)); }
+      if (q.boom) { q.bt = u - (KF_T0 + (n - 1) * KF_DT + 1.5 + nb++ * (KF_GR + WT_T + KF_KL)); }
       const p = u - (KF_T0 + j * KF_DT); if (p < 0) return;
       const im = ZA && ZA.kfImg ? ZA.kfImg(li, q.i, q.img) : null;
       const tx = w * (0.5 + (j - (n - 1) / 2) * 0.23), ty = h * 0.735, rot = ROT[j % 4], fromR = j % 2 === 0, dir = fromR ? -1 : 1;
@@ -3840,9 +3841,9 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
       }
     });
     /* het gebouw dat instort: de polaroid komt naar voren en wordt groot, met de hele foto in beeld */
-    groot.forEach(({ q, im, tx, ty, rot }) => { const k = eInOut(seg(q.bt, 0, KF_GR)), t2 = q.bt - KF_GR, R = im ? wtMake(im) : null, vh = lerp(0.8, R ? WT_H / WT_W : 0.8, k), PW = lerp(pw, h * (R ? 0.72 : 0.94), k);
+    groot.forEach(({ q, im, tx, ty, rot }) => { const t2 = q.bt - KF_GR, k = eInOut(seg(q.bt, 0, KF_GR)) * (1 - eInOut(seg(t2, WT_T, WT_T + KF_KL))), R = im ? wtMake(im) : null, vh = lerp(0.8, R ? WT_H / WT_W : 0.8, k), PW = lerp(pw, h * (R ? 0.72 : 0.94), k);
       x.fillStyle = `rgba(6,8,16,${0.62 * k})`; x.fillRect(0, 0, w, h);
-      polaroid(x, im, lerp(tx, w / 2, k), lerp(ty, h / 2, k) - Math.sin(k * Math.PI) * h * 0.03, PW, rot * (1 - k) - 0.012 * k, q.cap, q.cr, s * (1 + k), R ? 0 : clamp(t2 / 3.4, 0, 1), vh, R ? wtDraw(R, Math.max(0, t2)) : null); });
+      polaroid(x, im, lerp(tx, w / 2, k), lerp(ty, h / 2, k) - Math.sin(k * Math.PI) * h * 0.03, PW, rot * (1 - k) - 0.012 * k, q.cap, q.cr, s * (1 + k), R ? 0 : clamp(t2 / 3.4, 0, 1), vh, R ? wtDraw(R, clamp(t2, 0, 9)) : null, R && t2 > WT_T / 2 ? 0.78 : 0.12); });
     if (bird) duif(x, bird.x, bird.y, z, { f: bird.f, feet: bird.feet, dir: bird.dir, look: 0.3 });
   }
   SC.kaart = (x, w, h, t, st, u0) => {
