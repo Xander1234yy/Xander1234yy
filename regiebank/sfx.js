@@ -121,11 +121,11 @@
     /* appelsienesjmiete: kort fanfaretje bij het bord; punten en winnaar klinken als je tikt */
     sjmiete: (P) => { P(0.1, (t) => S.whoosh(t, 0.5, 0.18)); P(0.45, (t) => { S.kick(t, 0.6); S.stab(t, [67, 71, 74], 0.13, 0.3); }); P(0.9, (t) => S.fanfare(t, JINGLE, 0.14)); },
     /* Vrijthof: zacht whoosh bij de kaart, vraag-toontjes bij het vastlopen, en een fanfare bij GEVONDEN (de harmonie speelt zelf de muziek) */
-    merci: (P) => {
-      P(0.4, (t) => S.whoosh(t, 1.8, 0.2)); P(0.6, (t) => S.chord(t, [60, 64, 67, 72], 3, 0.05));
-      [2.3, 2.9].forEach((b, i) => { P(b, (t) => S.whoosh(t, 0.8, 0.12)); P(b + 1.05, (t) => { S.thud(t, 0.3); S.bell(t + 0.05, i ? 1046 : 784, 0.14); S.sparkle(t + 0.1, 0.06, 6, 0.8); }); P(b + 1.4, (t) => S.pop(t, 520 + i * 80, 0.2)); });
-      for (let i = 0; i < 6; i++) P(5.6 + i * 0.13, (t) => S.thud(t, 0.22));
-      P(6.45, (t) => { S.fanfare(t, JINGLE, 0.16); S.crash(t + 0.4, 0.2); S.popper(t + 0.1, 0.3); }); P(6.7, (t) => S.applause(t, 6, 0.24));
+    merci: (P) => { /* droneshow: opstijgen, steek van de Jeugprins, steek van de adjudant, MERCI! met vonkenregen */
+      P(0.1, (t) => S.chord(t, [48, 55, 60, 64], 5, 0.045)); P(1.1, (t) => S.whoosh(t, 2.4, 0.2)); [1.3, 1.7, 2.1, 2.5, 2.9].forEach((b) => P(b, (t) => S.sparkle(t, 0.05, 5, 0.8)));
+      P(3.5, (t) => { S.chord(t, [60, 64, 67, 72], 3.6, 0.06); S.bell(t, 784, 0.14); S.sparkle(t + 0.1, 0.07, 7, 0.8); }); P(3.8, (t) => S.pop(t, 520, 0.2));
+      P(7.2, (t) => { S.whoosh(t, 2.2, 0.18); S.sparkle(t + 0.6, 0.05, 6, 0.8); }); P(9.3, (t) => { S.chord(t, [62, 65, 69, 74], 3.6, 0.06); S.bell(t, 1046, 0.14); S.sparkle(t + 0.1, 0.07, 7, 0.8); }); P(9.4, (t) => S.pop(t, 600, 0.2));
+      P(12.8, (t) => { S.whoosh(t, 2.2, 0.22); S.sparkle(t + 0.6, 0.05, 6, 0.8); }); P(15, (t) => { S.fanfare(t, JINGLE, 0.16); S.crash(t + 0.1, 0.22); S.crackle(t + 0.4, 2.6, 0.08); }); P(15.5, (t) => S.applause(t, 6, 0.24));
     },
     vrijthof: (P) => {
       P(0.2, (t) => S.whoosh(t, 0.6, 0.15));
