@@ -4968,13 +4968,13 @@ keyForm.addEventListener('change', async (e) => {
 keyForm.addEventListener('input', (e) => { const d = e.target.dataset; if (d.kfcap === undefined && d.kfcr === undefined) return; const P = kfArr(kfLi()); if (d.kfcap !== undefined) P[+d.kfcap].cap = e.target.value.slice(0, 30); else P[+d.kfcr].cr = e.target.value.slice(0, 60); clearTimeout(live.kfT); live.kfT = setTimeout(save, 400); });
 /* voorbeeld van de foto's op de kaart: speelt het stuk met de duif steeds opnieuw af */
 (function kfPrevLoop() {
-  const c = document.getElementById('kfPrev');
+  let c = document.getElementById('kfPrev'); if (c && (anOn() || !c.clientWidth)) c = null;
   if (c && window.ZaalAnim) { const now = Date.now(), li = kfLi(), st = { ...S.zaal, scene: 'kaart', prev: '', loc: li }, per = Math.round(ZaalAnim.kaartT(st) * 1000 - 5000), t0 = now - (now % Math.max(3000, per)) - 5600; try { ZaalAnim.draw(c.getContext('2d'), c.width, c.height, now, { ...st, t0 }); } catch (e) { /* */ } }
   setTimeout(() => requestAnimationFrame(kfPrevLoop), c ? 40 : 500);
 })();
 /* voorbeeld in de paparazzi-kaart: speelt de animatie steeds opnieuw af */
 (function ppPrevLoop() {
-  const c = document.getElementById('ppPrev');
+  let c = document.getElementById('ppPrev'); if (c && (anOn() || !c.clientWidth)) c = null;
   if (c && window.ZaalAnim) { const now = Date.now(), liveP = S.zaal.scene === 'paparazzi', demo = { ...S.zaal, ppman: '' }, per = Math.round((ZaalAnim.papaT ? ZaalAnim.papaT(demo).dur : 7) * 1000 + 800), t0 = now - (now % per); try { ZaalAnim.draw(c.getContext('2d'), c.width, c.height, now, liveP ? { ...S.zaal, prev: '' } : { ...demo, scene: 'paparazzi', prev: '', t0 }); } catch (e) { /* */ } }
   setTimeout(() => requestAnimationFrame(ppPrevLoop), c ? 40 : 500);
 })();
