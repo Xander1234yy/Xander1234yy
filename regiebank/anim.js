@@ -2681,6 +2681,36 @@
   }
   const MIN_LOOK = { body: '#c0402a', skin: '#f2c9a5', hair: '#5a3a22' }, BM_LOOK = { body: '#2b3446', skin: '#f2c9a5', hair: '#3b2a1e', chain: true };
 
+  /* het kantoor van de minister wordt per gesprek feestelijker: 1 = een slinger, 2 = ballonnen en serpentines, 3 = alles vol met confetti */
+  const VBK = ['#d8323f', '#f2b51d', '#2f9a4a'];
+  function vbFeest(x, X, Y, W, H, n, sec, voor) {
+    if (!n) return;
+    const s = H / 900, slinger = (y0, zak, k0, sw) => {
+      const P = (q) => [X + q * W, Y + y0 * s + zak * s * 4 * q * (1 - q) + Math.sin(sec * 1.1 + q * 6 + k0) * 3 * s];
+      x.strokeStyle = '#5b4a3a'; x.lineWidth = 3 * s; x.beginPath(); for (let i = 0; i <= 40; i++) { const p = P(i / 40); i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]); } x.stroke();
+      const N = Math.max(6, Math.round(W / (86 * s)));
+      for (let i = 0; i < N; i++) { const a = P((i + 0.12) / N), b = P((i + 0.88) / N), mx = (a[0] + b[0]) / 2 + Math.sin(sec * 1.7 + i) * 4 * s, my = (a[1] + b[1]) / 2 + sw * s;
+        x.fillStyle = VBK[(i + k0) % 3]; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.lineTo(mx, my); x.closePath(); x.fill();
+        x.fillStyle = 'rgba(0,0,0,.13)'; x.beginPath(); x.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); x.lineTo(b[0], b[1]); x.lineTo(mx, my); x.closePath(); x.fill(); }
+    };
+    const ballon = (px, py, r, c, i) => { const bx = px + Math.sin(sec * 0.8 + i * 2) * 7 * s, by = py + Math.sin(sec * 1.1 + i) * 6 * s;
+      x.strokeStyle = 'rgba(70,60,60,.55)'; x.lineWidth = 2 * s; x.beginPath(); x.moveTo(bx, by + r * 1.2); x.bezierCurveTo(bx + 10 * s, by + r * 2.2, px - 12 * s, by + r * 3, px, py + r * 4.4); x.stroke();
+      x.fillStyle = c; x.beginPath(); x.moveTo(bx, by + r * 1.12); x.lineTo(bx - r * 0.13, by + r * 1.3); x.lineTo(bx + r * 0.13, by + r * 1.3); x.closePath(); x.fill();
+      x.beginPath(); x.moveTo(bx, by + r * 1.18); x.bezierCurveTo(bx - r * 0.75, by + r * 0.8, bx - r * 1.05, by + r * 0.1, bx - r * 0.96, by - r * 0.25); x.bezierCurveTo(bx - r * 0.8, by - r * 1.3, bx + r * 0.8, by - r * 1.3, bx + r * 0.96, by - r * 0.25); x.bezierCurveTo(bx + r * 1.05, by + r * 0.1, bx + r * 0.75, by + r * 0.8, bx, by + r * 1.18); x.fill();
+      const g = x.createRadialGradient(bx - r * 0.35, by - r * 0.45, r * 0.05, bx, by, r * 1.25); g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(0.22, 'rgba(255,255,255,.18)'); g.addColorStop(0.6, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.34)'); x.fillStyle = g; x.fill(); };
+    x.save(); x.beginPath(); x.rect(X, Y, W, H); x.clip();
+    if (!voor) {
+      if (n > 2) { const lg = x.createRadialGradient(X + W / 2, Y + H * 0.45, 0, X + W / 2, Y + H * 0.45, W * 0.7); lg.addColorStop(0, 'rgba(255,214,120,.55)'); lg.addColorStop(1, 'rgba(255,150,60,.22)'); x.fillStyle = lg; x.fillRect(X, Y, W, H); }
+      if (n > 1) for (let i = 0; i < (n > 2 ? 9 : 5); i++) { const px = X + W * (n > 2 ? [0.30, 0.40, 0.50, 0.60, 0.70, 0.79, 0.88, 0.95, 0.22][i] : [0.33, 0.67, 0.78, 0.90, 0.24][i]); x.strokeStyle = VBK[(i + 1) % 3]; x.lineWidth = 9 * s; x.beginPath(); const L = (250 + 170 * rnd(i + 4)) * s; for (let q = 0; q <= 40; q++) { const yy = Y + L * q / 40, xx = px + Math.sin(q * 0.75 + sec * 0.9 + i) * 15 * s; q ? x.lineTo(xx, yy) : x.moveTo(xx, yy); } x.stroke(); }
+      slinger(18, 62, 0, 74); if (n > 2) { slinger(96, 92, 1, 70); }
+      if (n > 1) { const T = [[0.10, 0.52, 62], [0.165, 0.44, 56], [0.225, 0.55, 58], [0.80, 0.46, 60], [0.865, 0.38, 64], [0.93, 0.48, 58]]; const E = n > 2 ? [[0.05, 0.66, 60], [0.29, 0.42, 50], [0.735, 0.36, 52], [0.97, 0.62, 60], [0.30, 0.66, 46], [0.71, 0.60, 48]] : []; [...E, ...T].forEach((b, i) => ballon(X + b[0] * W, Y + b[1] * H, b[2] * s, VBK[i % 3], i)); }
+    } else if (n > 2) {
+      for (let i = 0; i < 130; i++) { const z = 0.5 + rnd(i + 9), q = (rnd(i) + sec * (0.05 + 0.05 * rnd(i + 3)) * z) % 1, px = X + ((rnd(i + 1) + 0.03 * Math.sin(sec * 1.3 + i)) % 1) * W, py = Y + q * (H + 40 * s) - 20 * s; x.save(); x.translate(px, py); x.rotate(sec * (1 + rnd(i + 2) * 2) + i); x.scale(1, Math.cos(sec * (2 + 3 * rnd(i + 5)) + i)); x.fillStyle = [...VBK, '#ffffff', '#3a78c9'][i % 5]; x.fillRect(-8 * s * z, -5 * s * z, 16 * s * z, 10 * s * z); x.restore(); }
+      for (let i = 0; i < 90; i++) { x.save(); x.translate(X + rnd(i + 20) * W, Y + H - rnd(i + 21) * 16 * s); x.rotate(i); x.fillStyle = [...VBK, '#ffffff', '#3a78c9'][i % 5]; x.fillRect(-9 * s, -5 * s, 18 * s, 10 * s); x.restore(); }
+    }
+    x.restore();
+  }
+
   /* ===== 8. videobel met Den Haag ===== */
   SC.videobel = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = t / 1000, ring = 3.2, who = st.caller || 'Minister Christine Le Duc', sub = st.csub || 'Ministerie Vastelaoves Zaake · Den Haag';
@@ -2740,8 +2770,10 @@
       else {
         const g = x.createLinearGradient(0, vy, 0, vy + vh); g.addColorStop(0, '#d9e2ec'); g.addColorStop(1, '#b9c6d6'); x.fillStyle = g; x.fillRect(mx, vy, mw, vh);
         x.save(); x.translate(mx, vy); x.globalAlpha = 0.5; sil2(x, mw, vh, 'denhaag', '#33506e', 1, 0, false); x.restore();
+        vbFeest(x, mx, vy, mw, vh, st.vbFeest | 0, sec, false);
         vbDoll(x, mx + mw / 2, vy + vh, Math.min(125 * s, vh * 0.36) * cs, vy, sec, 0, mouth(0), aH * (spk === 0 ? 1 : 0), inDoll ? feed : null, { fx: st.cfx, fy: st.cfy, fz: st.cfz, my: st.cmy, mp: inDoll && !(+st.callIn) ? vbMouth(st.cmouth, st.callImg) : null }, MIN_LOOK);
       }
+      vbFeest(x, mx, vy, mw, vh, st.vbFeest | 0, sec, true);
       if (spk === 0 && a > 0) { x.save(); x.globalAlpha = a; x.strokeStyle = '#7ad3a0'; x.lineWidth = 6 * s; rrect(x, mx + 3 * s, vy + 3 * s, mw - 6 * s, vh - 6 * s, 18 * s); x.stroke(); x.restore(); }
       /* rijkslogo linksboven in beeld */
       { const LH = (nx ? 110 : 150) * s, lw0 = rijk(x, 0, 0, LH, INK, undefined, true); x.fillStyle = 'rgba(255,255,255,.92)'; rrect(x, mx + 24 * s, vy, lw0 + 44 * s, LH + 18 * s, 10 * s); x.fill(); rijk(x, mx + 46 * s, vy, LH, INK); }
