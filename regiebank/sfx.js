@@ -130,6 +130,11 @@
       P(7.2, (t) => { S.whoosh(t, 2.2, 0.18); S.sparkle(t + 0.6, 0.05, 6, 0.8); }); P(9.3, (t) => { S.chord(t, [62, 65, 69, 74], 3.6, 0.06); S.bell(t, 1046, 0.14); S.sparkle(t + 0.1, 0.07, 7, 0.8); }); P(9.4, (t) => S.pop(t, 600, 0.2));
       P(12.8, (t) => { S.whoosh(t, 2.2, 0.22); S.sparkle(t + 0.6, 0.05, 6, 0.8); }); P(15, (t) => { S.fanfare(t, JINGLE, 0.16); S.crash(t + 0.1, 0.22); S.crackle(t + 0.4, 2.6, 0.08); }); P(15.5, (t) => S.applause(t, 6, 0.24));
     },
+    /* Mooswief: bij elk sprongetje een toontje hoger, boven een korte fanfare met vuurwerk (de muziek komt uit de zaal) */
+    mooswief: (P) => {
+      for (let k = 0; k < 8; k++) P(0.44 + 0.98 * k, (t) => { S.whoosh(t, 0.5, 0.08); S.bell(t + 0.45, 392 * Math.pow(2, [0, 2, 4, 5, 7, 9, 11, 12][k] / 12), 0.1); });
+      P(8.3, (t) => { S.crash(t, 0.2); S.fanfare(t, JINGLE, 0.16); S.popper(t + 0.05, 0.35); }); P(9.2, (t) => S.firework(t, 0.25)); P(11, (t) => S.firework(t, 0.2));
+    },
     vrijthof: (P) => {
       P(0.2, (t) => S.whoosh(t, 0.6, 0.15));
       [9.2, 21.2].forEach((b) => P(b, (t) => { S.beep(t, 660, 0.12, 0.1); S.beep(t + 0.18, 520, 0.12, 0.1); }));
@@ -176,7 +181,7 @@
       if (li === 0) { E(0.5, 2.5, (t, k) => { S.kick(t, 0.45); if (k % 2) S.clap(t, 0.15); noise(t + 0.25, 0.04, { vol: 0.06, type: 'highpass', f: 7000 }); }, 2.5, END); E(4, 2.5, (t) => S.sparkle(t, 0.05, 5, 0.5), 2.5, END); }
       if (li === 1) { E(5, 3.2, (t) => S.kiss(t, 0.3), 3, END); E(5, 4.5, (t) => S.firework(t, 0.35), 4, END); }
       if (li === 2) { E(6, 2.5, (t) => S.whoosh(t, 1.1, 0.25), 2.5, END); E(6, 3.6, (t) => S.splat(t, 0.6), 3, END); }
-      if (li === 3) { E(4.5, 0, (t) => S.hik(t, 0.35), 4, END); const bass = [48, 55, 50, 55]; E(0.6, 2.4, (t, k) => { S.tuba(t, bass[k % 4], 0.18); S.snare(t + 0.3, 0.1); }, 2.4, END); }
+      if (li === 3) { const bass = [48, 55, 50, 55]; E(0.6, 2.4, (t, k) => { S.tuba(t, bass[k % 4], 0.18); S.snare(t + 0.3, 0.1); }, 2.4, END); }
       if (li === 4) { E(1.6, 2.6, (t) => S.firework(t, 0.4), 2.5, END); P(4, (t) => noise(t, 6, { vol: 0.06, type: 'lowpass', f: 300, f2: 900, a: 3 })); }
     },
     opkomst: (P, st, R, E) => {

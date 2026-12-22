@@ -21,7 +21,7 @@
     { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet', fc: ['Martinuskèrk', 'Kasteil Genbroek', 'Vleegveld', 'Aelsmuseum'] },
   ];
   const SCENES = [
-    ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['ident', 'EBU-intro'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['paparazzi', 'Jeugraad paparazzi'], ['live', 'Live vanoet…'], ['kaart', 'Ansichtkaart'], ['act', 'Act-animatie'], ['sjmiete', 'Appelsienesjmiete (scorebord)'], ['vrijthof', 'Waar is het Vrijthof?'], ['opkomst', 'Opkomst'],
+    ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['ident', 'EBU-intro'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['paparazzi', 'Jeugraad paparazzi'], ['live', 'Live vanoet…'], ['kaart', 'Ansichtkaart'], ['act', 'Act-animatie'], ['sjmiete', 'Appelsienesjmiete (scorebord)'], ['vrijthof', 'Waar is het Vrijthof?'], ['mooswief', 'Het Mooswief gaat omhoog'], ['opkomst', 'Opkomst'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Pottentaot/kluis + uitroepen'], ['applaus', 'Applaus'], ['merci', 'Merci oud-Jeugprins en Adjudant'], ['tekst', 'Eigen tekst'], ['eigen', 'Eigen animatie'],
     ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['raket', 'Raket naar de maan'], ['volkslied', 'Volkslied (vlag hijsen)'], ['gsm', 'Gsm: burgemeister belt'], ['dans', 'Danswedstrijd'], ['duif', 'Postduif: best verklede'], ['slot', 'Slotbeeld'],
   ];
@@ -61,6 +61,8 @@
   /* teksten met een eigen naam in de tekst-editor: sleutel = [omschrijving, standaardtekst, seconde waarop hij in beeld is] */
   const TXL = { 'WAAR IS HET VRIJTHOF?': ['Titel', 'WAAR IS HET VRIJTHOF?', 1.2], 'vrijthof-bord-1': ['Wegwijzer: bord 1 (boven)', 'VRIJTHOF', 8], 'vrijthof-bord-2': ['Wegwijzer: bord 2', 'VRIJTHOF', 8], 'vrijthof-bord-3': ['Wegwijzer: bord 3', 'VRIJTHOF', 8], 'vrijthof-bord-4': ['Wegwijzer: bord 4 (onder)', 'VRIJTHOF ?', 8], 'GEVONDEN!': ['Als ze het vinden', 'GEVONDEN!', 38.6], 'HET LAG AL DIE TIJD ACHTER HEN': ['Regel onderaan', 'HET LAG AL DIE TIJD ACHTER HEN', 39.4] };
   const VR_TX = Object.keys(TXL);
+  Object.assign(TXL, { 'HET MOOSWIEF GAAT OMHOOG!': ['Titel', 'HET MOOSWIEF GAAT OMHOOG!', 2], 'mooswief-lot': ['Lotnummer op het schort', '111', 2], 'NU KAN DE VASTELAOVEND BEGINNEN!': ['Als ze boven is', 'NU KAN DE VASTELAOVEND BEGINNEN!', 10] });
+  const MW_TX = Object.keys(TXL).slice(VR_TX.length);
   function TX(v) { if (!TXK(v)) return v; if (SEEN) SEEN.add(v); const o = TXO[v]; return typeof o === 'string' ? o : TXL[v] ? TXL[v][1] : v; }
   function txHook(x) {
     if (!x || x.__tx) return; const P = Object.getPrototypeOf(x); if (!P || !P.fillText) return; x.__tx = 1;
@@ -1514,7 +1516,7 @@
   }
   /* titel: letters vallen één voor één, eerst groot in het midden, dan naar boven; daarna glimt er licht overheen */
   let titleCv = null;
-  function actTitle(x, w, h, u, sec, txt, col, dc, s) {
+  function actTitle(x, w, h, u, sec, txt, col, dc, s, laag) {
     txt = TX(txt);
     if (!titleCv) titleCv = document.createElement('canvas');
     const size = 150 * s, c = titleCv; if (c.width !== w || c.height !== Math.round(size * 2.2)) { c.width = w; c.height = Math.round(size * 2.2); }
@@ -1534,7 +1536,7 @@
     });
     /* glimmend licht over de letters */
     const sh = ((sec * 0.35) % 1.6) - 0.3; if (u > 2.2 && sh < 1.1) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; const sx = lerp(-0.2, 1.2, sh) * w, gr = g.createLinearGradient(sx - 140 * s, 0, sx + 140 * s, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,.75)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; }
-    const mv = eOut(seg(u, 1.9, 2.6)), sc = lerp(1.12, 1, mv), cy = lerp(h * 0.45, h * 0.15, mv);
+    const mv = eOut(seg(u, 1.9, 2.6)), sc = lerp(1.12, laag ? 0.8 : 1, mv), cy = lerp(h * 0.45, h * (laag ? 0.835 : 0.15), mv);
     x.save(); x.translate(w / 2, cy); x.scale(sc, sc);
     x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 30 * s; x.shadowOffsetY = 10 * s;
     x.drawImage(c, -w / 2, -c.height / 2); x.restore();
@@ -1544,9 +1546,9 @@
     return land;
   }
   /** lint met 'ACT 4 · MESTREECH' onder de titel */
-  function actRibbon(x, w, h, u, txt, col, s) {
+  function actRibbon(x, w, h, u, txt, col, s, laag) {
     const k = eElastic(seg(u, 2.3, 3.3)); if (k <= 0) return;
-    x.save(); x.translate(w / 2, h * 0.285); x.scale(k, k);
+    x.save(); x.translate(w / 2, h * (laag ? 0.94 : 0.285)); x.scale(k, k);
     x.font = `700 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${7 * s}px`; const tw = x.measureText(txt).width + 60 * s, rh = 56 * s;
     x.fillStyle = shadeHex(col); for (const d of [-1, 1]) { x.beginPath(); x.moveTo(d * (tw / 2 - 10 * s), -rh / 2 + 12 * s); x.lineTo(d * (tw / 2 + 50 * s), -rh / 2 + 12 * s); x.lineTo(d * (tw / 2 + 30 * s), 12 * s); x.lineTo(d * (tw / 2 + 50 * s), rh / 2 + 12 * s); x.lineTo(d * (tw / 2 - 10 * s), rh / 2 + 12 * s); x.closePath(); x.fill(); }
     x.fillStyle = col; x.fillRect(-tw / 2, -rh / 2, tw, rh); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(-tw / 2, -rh / 2, tw, rh * 0.4);
@@ -1825,21 +1827,54 @@
   SC.act = (x, w, h, t, st, u) => {
     const li = clamp(st.loc | 0, 0, 4), loc = LOCS[li], s = h / 1080, sec = u;
     const full = String(st.act || loc.act), name = full.split('·').pop().trim(), num = (full.match(/act\s*\d+/i) || [''])[0];
+    /* Maastricht: de Zaate Hermenie geeft een concert op het Vrijthof (3D-film); de tekening hieronder is alleen nog reserve */
+    const film = li === 3 && u > 0 ? lfLus('concert', u, w, CC_LUS, CC_STAP) : null;
+    if (li === 3) { lfFilm('mooswief'); lfFilm('mooswief2'); }
     /* camera: zoomt in het begin langzaam uit, daarna ademt hij zacht mee */
     const cz = 1 + 0.14 * (1 - eOut(seg(u, 0, 3))) + 0.012 * (0.5 + 0.5 * Math.sin(sec * 0.5)); /* nooit kleiner dan 1: anders komt er een randje in beeld */
     x.save(); x.translate(w / 2, h / 2); x.scale(cz, cz); x.translate(-w / 2, -h / 2);
-    if (li === 3) { ACTA[3](x, w, h, sec, s, false); const j = ACTA[3](x, w, h, sec, s, true); if (j > 0) { x.save(); x.globalAlpha = 0.35 * j; x.translate(26 * s * j, 0); ACTA[3](x, w, h, sec, s, true); x.restore(); } }
+    if (film) { x.restore(); x.save(); lfVul(x, w, h, film); }
+    else if (li === 3) { ACTA[3](x, w, h, sec, s, false); const j = ACTA[3](x, w, h, sec, s, true); if (j > 0) { x.save(); x.globalAlpha = 0.35 * j; x.translate(26 * s * j, 0); ACTA[3](x, w, h, sec, s, true); x.restore(); } }
     else ACTA[li](x, w, h, sec, s);
     x.restore();
-    bokeh(x, w, h, sec, li === 2 ? '#fff3c4' : '#ffffff', 10, s, li * 20);
-    vignette(x, w, h, li === 2 || li === 1 ? 0.35 : 0.6);
+    if (film) { const g = x.createLinearGradient(0, h * 0.7, 0, h); g.addColorStop(0, 'rgba(20,10,24,0)'); g.addColorStop(1, 'rgba(20,10,24,.62)'); x.globalAlpha = seg(u, 1.6, 2.6); x.fillStyle = g; x.fillRect(0, h * 0.7, w, h * 0.3); x.globalAlpha = 1; }
+    else { bokeh(x, w, h, sec, li === 2 ? '#fff3c4' : '#ffffff', 10, s, li * 20); vignette(x, w, h, li === 2 || li === 1 ? 0.35 : 0.6); }
     /* titel, schokgolf, confetti en lint */
     const [tc, td] = ACT_COL[li];
-    actTitle(x, w, h, u, sec, name.toUpperCase(), tc, td, s);
+    actTitle(x, w, h, u, sec, name.toUpperCase(), tc, td, s, !!film);
     burst(x, w, h, t, st.t0 + 1500, 70, w * 0.05, h * 1.02, -1.1, 3, li === 4); burst(x, w, h, t, st.t0 + 1500, 70, w * 0.95, h * 1.02, -2.04, 4, li === 4);
-    actRibbon(x, w, h, u, `${num ? num.toUpperCase() + '  ·  ' : ''}${(loc.d || loc.n).toUpperCase()}`, ACT_RIB[li], s);
+    actRibbon(x, w, h, u, `${num ? num.toUpperCase() + '  ·  ' : ''}${(loc.d || loc.n).toUpperCase()}`, ACT_RIB[li], s, !!film);
     /* spotlight dat opengaat */
     const ir = seg(u, 0, 0.9); if (ir < 1) { x.save(); x.fillStyle = '#000'; x.beginPath(); x.rect(0, 0, w, h); const irr = Math.max(1, eOut(ir) * w * 0.8); x.moveTo(w / 2 + irr, h * 0.45); x.arc(w / 2, h * 0.45, irr, 0, Math.PI * 2, true); x.fill('evenodd'); x.restore(); }
+  };
+  /* ===== het Mooswief gaat omhoog (act 4): 3D-film, ze begint meteen te stijgen als jij drukt en danst daarna boven door ===== */
+  const CC_LUS = 5, CC_STAP = 3.84 * 8, MW_LUS = 8.44, MW_STAP = 3.84 * 10, MW_BOVEN = 8.2;
+  /* waar het kaartje met het lotnummer hangt: zelfde camera en beweging als in Blender (x = tijd in de Blender-scene) */
+  function mwKaart(q) {
+    const f0 = Math.floor(q * 25 + 0.02), fr = f0 < 211 ? f0 : 211 + (f0 - 211) % 96, X = (85 + fr) / 25, ss = (a, b) => { const v = clamp((X - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+    const m = ss(4, 11.6), P = [0.9 + 0.5 * m, -6.6 - 1.2 * m, 1.9 - 0.7 * m]; let f = [-P[0], 3 + 3 * m - P[1], 2.9 + 3.7 * m - P[2]]; let l = Math.hypot(...f); f = f.map((v) => v / l); l = Math.hypot(f[0], f[1]);
+    const r = [f[1] / l, -f[0] / l, 0], o = [r[1] * f[2], -r[0] * f[2], r[0] * f[1] - r[1] * f[0]], lv = clamp((X * 25 + 1 - 100) / 190, 0, 1), lens = 24 - 3 * lv * lv * (3 - 2 * lv);
+    let z = 1.75; for (let k = 0; k < 8; k++) z += 6.1 / 8 * ss(3.84 + 0.98 * k, 3.84 + 0.98 * k + 0.72); z += 0.07 * Math.abs(Math.sin(X / 0.96 * Math.PI));
+    const ry = 0.045 * Math.sin(X / 1.92 * 2 * Math.PI), rz = 0.16 * Math.sin(X / 3.84 * 2 * Math.PI), n0 = 1280 * lens / 36;
+    return (a, b) => { const x0 = 1.35 * a, y0 = -1.35 * 1.345, z0 = 1.35 * b, x1 = x0 * Math.cos(ry) + z0 * Math.sin(ry), z1 = -x0 * Math.sin(ry) + z0 * Math.cos(ry), D = [x1 * Math.cos(rz) - y0 * Math.sin(rz) - P[0], 7.3 + x1 * Math.sin(rz) + y0 * Math.cos(rz) - P[1], z + z1 - P[2]], d = D[0] * f[0] + D[1] * f[1] + D[2] * f[2], n = n0 / d; return [640 + n * (D[0] * r[0] + D[1] * r[1]), 360 - n * (D[0] * o[0] + D[1] * o[1] + D[2] * o[2])]; };
+  }
+  SC.mooswief = (x, w, h, t, st, u) => {
+    if (SEEN) { MW_TX.forEach(TX); return; }
+    const s = h / 1080, sec = t / 1000, v = lfLus('mooswief', Math.max(u, 0.01), w, MW_LUS, MW_STAP);
+    if (v) {
+      const [f, ox, oy] = lfVul(x, w, h, v), lot = TX('mooswief-lot').trim();
+      if (lot) { const q = v.currentTime ?? (u < MW_LUS ? u : MW_LUS + ((u - MW_LUS) % MW_STAP)), pt = mwKaart(q), c = pt(0, 0.95), l = pt(-0.25, 0.95), r = pt(0.25, 0.95), o = pt(0, 1.05), b = pt(0, 0.85);
+        x.save(); x.translate(ox, oy); x.scale(f, f); x.transform((r[0] - l[0]) / 50, (r[1] - l[1]) / 50, (b[0] - o[0]) / 20, (b[1] - o[1]) / 20, c[0], c[1]); x.font = font(27); const tw = x.measureText(lot).width, k = Math.min(1, 58 / tw); x.scale(k, k); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#b3121d'; x.fillText(lot, 0, 1.2); x.restore(); }
+    } else { x.fillStyle = '#26365f'; x.fillRect(0, 0, w, h); }
+    /* boven: confetti uit de hoeken en vuurwerk in de lucht naast haar */
+    const b = u - MW_BOVEN;
+    if (b > 0) {
+      if (b < 14) { x.save(); x.globalAlpha = 1 - seg(b, 11, 14); x.beginPath(); x.rect(0, 0, w * 0.41, h * 0.55); x.rect(w * 0.59, 0, w * 0.41, h * 0.55); x.clip(); for (let i = 0; i < 3; i++) firework(x, w, h, b, s, i, ['#ff4f6d', '#ffd23f', '#5fe08a']); x.restore(); }
+      for (let i = 0; i < 110; i++) { const q = b * (0.13 + rnd(i) * 0.12) - rnd(i + 9) * 0.5; if (q < 0 || q > 1.1) continue; x.save(); x.translate(rnd(i + 3) * w + Math.sin(sec * 2 + i) * 30 * s, -30 * s + q * h * 1.05); x.rotate(sec * 3 + i); x.scale(1, Math.cos(sec * 5 + i)); x.fillStyle = [R, GOLD, G, '#ffffff'][i % 4]; x.fillRect(-10 * s, -5 * s, 20 * s, 10 * s); x.restore(); }
+      burst(x, w, h, t, st.t0 + MW_BOVEN * 1000, 70, w * 0.03, h * 1.02, -1.1, 3); burst(x, w, h, t, st.t0 + MW_BOVEN * 1000, 70, w * 0.97, h * 1.02, -2.04, 4);
+    }
+    const regel = (tx, k) => { if (!(k > 0) || !tx.trim()) return; x.save(); x.translate(w / 2, h * 0.905); x.scale(k, k); x.font = font(72 * s); const mx = vrBalk(x, tx, 100 * s, 300 * s, w * 0.92, 124 * s); slab(x, tx, 0, 2 * s, 72 * s, GOLD, { max: mx }); x.restore(); };
+    if (b < 0.2) regel(TX('HET MOOSWIEF GAAT OMHOOG!'), eBack(seg(u, 0.3, 0.9)) * (1 - eIn(seg(b, -0.2, 0.15)))); else regel(TX('NU KAN DE VASTELAOVEND BEGINNEN!'), eBack(seg(b, 0.2, 0.8)));
   };
   /* ===== opkomst: Opgerig en de Baeker Hofkapel komen samen op ===== */
   const OPK = {
@@ -3472,6 +3507,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     const s = h / 1080, sec = t / 1000, gy = h * 0.83, FOUND = 38;
     if (SEEN) { VR_TX.forEach(TX); return; } /* tekst-editor: alle teksten op volgorde */
     const rond = st.vrman && !+st.vrT ? st.vrRond | 0 : 0, sp = st.vrman && +st.vrT ? 'vrijthof2' : 'vrijthof';
+    if (u > 8) { lfFilm('concert'); lfFilm('concert2'); } /* komt hierna */
     if (st.vrman && !+st.vrT) { lfParkeer('vrijthof2', VR_ZOEK); const F2 = lfFilms.vrijthof2; if (F2) F2.baas = null; }
     { const v = lfKlaar(sp) && u > 0 ? lfBeeld(sp, vrTijd(u), w, VR_PV) : (lfFilm(sp), null);
       if (v) { const iw = v.videoWidth || v.width, ih = v.videoHeight || v.height, f = Math.max(w / iw, h / ih); x.imageSmoothingQuality = 'low'; x.drawImage(v, (w - iw * f) / 2, (h - ih * f) / 2, iw * f, ih * f); vrBorden(x, v, v.currentTime ?? vrTijd(u), f, (w - iw * f) / 2, (h - ih * f) / 2, iw); vrTekst(x, w, h, u, sec, FOUND, true);
@@ -4145,6 +4181,14 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
   }
   /* tweede speler klaarzetten op het moment dat ze het vinden, zodat de knop meteen werkt */
   function lfParkeer(k, q) { if (window.ZaalAnim && ZaalAnim.lfTest) return; const F = lfFilm(k), v = F.v; if (F.ok && !F.baas && !v.seeking && Math.abs(v.currentTime - q) > 0.04) v.currentTime = q; }
+  /* film met een lus aan het eind (lus = begin van de lus, stap = lengte in het bestand). Twee spelers om en om, zodat het nooit hapert bij het terugspringen */
+  function lfLus(k, u, w, lus, stap) {
+    const r = Math.max(0, Math.floor((u - lus) / stap)), q = u < lus ? u : lus + ((u - lus) % stap), a = r % 2 ? k + '2' : k, b = r % 2 ? k : k + '2';
+    if (!lfKlaar(a)) { lfFilm(a); lfFilm(b); return null; }
+    lfFilm(b); { const B = lfFilms[b]; if (B && B.baas && performance.now() - B.baas.t > 900) B.baas = null; if (u > 1) lfParkeer(b, lus); }
+    return lfBeeld(a, q, w, lus + stap + 0.4);
+  }
+  const lfVul = (x, w, h, v) => { const iw = v.videoWidth || v.width, ih = v.videoHeight || v.height, f = Math.max(w / iw, h / ih); x.imageSmoothingQuality = 'low'; x.drawImage(v, (w - iw * f) / 2, (h - ih * f) / 2, iw * f, ih * f); return [f * iw / 1280, (w - iw * f) / 2, (h - ih * f) / 2]; };
   const lfKlaar = (k) => !!(window.ZaalAnim && ZaalAnim.lfTest) || !!lfFilm(k).ok;
   function lfKijk(x, R, t, z) {
     const L = R.L, k = R.k, P0 = LF_P0[k], q = t - P0; if (q < -0.6 || !lfKlaar(k)) { R.teken(x, t); return; }
