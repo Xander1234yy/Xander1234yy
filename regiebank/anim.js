@@ -2080,7 +2080,7 @@
     if (vid.dataset.t0 !== String(t0)) {
       vid.dataset.t0 = String(t0);
       try { vid.currentTime = Math.max(0, (Date.now() - t0) / 1000); } catch (e) { /* */ }
-      vid.muted = false;
+      vid.muted = !!window.__animStil;
       const p = vid.play(); if (p && p.catch) p.catch(() => { vid.muted = true; vid.play().catch(() => {}); });
     }
     return vid;
@@ -2848,7 +2848,7 @@
       identVid.dataset.t0 = String(t0);
       const off = (Date.now() - t0) / 1000;
       try { identVid.currentTime = Math.max(0, Math.min(off, 15.9)); } catch (e) { /* */ }
-      identVid.muted = false;
+      identVid.muted = !!window.__animStil;
       if (off < 16) { const p = identVid.play(); if (p && p.catch) p.catch(() => { identVid.muted = true; identVid.play().catch(() => {}); }); }
     }
     return identVid;

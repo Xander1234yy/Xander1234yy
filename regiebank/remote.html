@@ -215,6 +215,41 @@ body.pauze button:not(#pauzeB):not(.wait button):not(nav.views button):not([data
 .cqd{position:absolute;top:3px;right:3px;min-width:9px;height:9px;border-radius:5px;font:700 8px/9px -apple-system,system-ui;color:#000;font-style:normal;padding:0 2px}
 @media(min-width:900px){.atemg{grid-template-columns:repeat(8,1fr)}}
 #atemW .grid{margin-bottom:6px}
+/* iPad: alleen animaties, zelfde indeling als op de Mac */
+#aniBox{display:none}
+body.ani{padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left))}
+body.ani nav.views,body.ani #vCtl,body.ani #vMore,body.ani #vSet,body.ani #phoneBar{display:none!important}
+body.ani #aniBox{display:grid;gap:8px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);height:calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+#aniBox header{grid-column:1/3;margin:0}#aniBox header b{color:#f2b632;white-space:nowrap}#aniBox header button{height:36px;padding:0 12px;font-size:12px}
+#aniUit{font-size:12px;font-weight:700;color:#ff8a80;white-space:nowrap}#aniUit.ok{color:#6fdc7a}
+#aniTl{grid-column:1/3;display:flex;gap:3px}
+#aniTl button{flex:1 1 0;min-width:0;height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 1px;border:1px solid #3a3a3a;border-radius:5px;background:#262626;color:#bbb;font:700 15px -apple-system,system-ui;overflow:hidden}
+#aniTl i{font-style:normal;font-weight:500;font-size:10px;max-width:100%;overflow:hidden;white-space:nowrap;color:#888}
+#aniTl .done{background:#1a1a1a;color:#5c5c5c;border-color:#262626}#aniTl .done i{color:#4a4a4a}
+#aniTl .now{flex-grow:3.4;background:#b71c1c;border-color:#ff5252;color:#fff}#aniTl .now i{color:#ffe0e0}
+#aniTl .nx{flex-grow:2.2;background:#1b3d1d;border-color:#4caf50;color:#c8f0c9}#aniTl .nx i{color:#a5d6a7}
+#aniL{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+#aniSt{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#000;border-radius:6px;overflow:hidden}
+#aniC{max-width:100%;max-height:100%;aspect-ratio:16/9;display:block;box-shadow:0 0 0 3px #d32f2f}
+#aniSt span{position:absolute;left:8px;top:8px;background:#d32f2f;color:#fff;font:800 11px -apple-system,system-ui;letter-spacing:.1em;padding:3px 8px;border-radius:3px}
+#aniPr{position:relative;height:32px;background:#1c1c1c;border-radius:6px;overflow:hidden;flex:none}
+#aniPr i{position:absolute;left:0;top:0;bottom:0;width:0;background:#2e7d32}#aniPr.done i{background:#424242}#aniPr.loop i{background:#1565c0}
+#aniPr span{position:relative;display:block;padding:0 12px;line-height:32px;font-weight:700;font-size:14px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#aniCt{display:flex;gap:8px;height:124px;flex:none}
+#aniCt .zakprev{width:84px;height:auto!important;font-size:28px!important}
+#aniCt #volgB{flex:1;width:auto;min-width:0;margin:0;justify-content:center;border-radius:8px}#aniCt #volgB b{font-size:26px}#aniCt #volgB span{font-size:16px}
+#aniCt #volgB:disabled{background:#2a2a2a;border-color:#444;color:#888}#aniCt #volgB.zakhit{filter:brightness(1.5)}
+#aniNx{position:relative;height:100%;aspect-ratio:16/9;background:#000;border:2px solid #4caf50;border-radius:8px;overflow:hidden;flex:none}#aniNx canvas{width:100%;height:100%;display:block}
+#aniNx b,#aniNx span{position:absolute;left:0;font:800 10px -apple-system,system-ui;color:#fff;padding:3px 6px}#aniNx b{top:0;background:#1b5e20;letter-spacing:.1em}#aniNx span{bottom:0;right:0;background:rgba(0,0,0,.72);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#aniCt #volgB span,#aniCt #volgB small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#aniCt #volgB.verder small{display:none}
+body.ani #rbPairBtn{left:auto!important;right:calc(150px + env(safe-area-inset-right))!important;top:calc(6px + env(safe-area-inset-top))!important;bottom:auto!important;height:36px!important;min-height:0!important;padding:0 10px!important;font-size:11px!important}
+body.ani:has(#rbPairBtn:not([hidden])) #st{margin-right:262px}
+#aniR .znow button.zt span,#aniR .znow button.zt small{font-size:11px!important;letter-spacing:0!important;white-space:normal!important;min-width:0}
+#aniR{min-height:0;min-width:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#aniR .zgr:not(.znow){grid-template-columns:repeat(auto-fill,minmax(112px,1fr))!important}
+#aniR>h2{display:none}#aniR .aninood{margin-top:10px;grid-template-columns:1fr 1fr}#aniR .aninood button{margin:0;height:56px}
+@media(orientation:portrait){body.ani #aniBox{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr)}#aniBox header,#aniTl{grid-column:1}#aniTl i{display:none}#aniTl button{height:44px;font-size:12px}#aniSt{flex:none}#aniC{width:100%}}
+@media(max-width:700px){#aniNx{display:none}#aniTl{overflow-x:auto}#aniTl button{flex:0 0 38px}#aniTl .now,#aniTl .nx{flex:0 0 60px}}
 /* ingebed in de Mac-regie (Alleen animaties): alleen de zaal-tv-knoppen */
 body.anemb>:not(#anBox){display:none!important}
 body.anemb{padding:8px;overflow:auto}
@@ -239,7 +274,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
 <div id="prOv" class="prov" hidden><div id="prBig"></div><div id="prBar"><button data-ac="slower">−</button><span id="prSp"></span><button data-ac="faster">+</button><button data-ac="back">−10 s</button><button data-ac="play" id="prPlayO">▶</button><button data-ac="fwd">+10 s</button><button id="prClose">✕ SLUITEN</button></div></div>
 <div id="feOv" class="feov" role="alertdialog" hidden><b>VIER-OGEN</b><span id="feL"></span><em id="feS"></em><div><button id="feYes" class="fey">BEVESTIGEN</button><button id="feNo">WEIGEREN</button></div></div>
 <div id="lost" hidden></div>
-<nav class="views"><button id="tCtl" class="on">BEDIENEN</button><button id="tMore">MEER</button><button id="tSet">INSTELLINGEN</button></nav>
+<nav class="views"><button id="tCtl" class="on">BEDIENEN</button><button id="tMore">MEER</button><button id="tSet">INSTELLINGEN</button><button id="tAni">🎬 ALLEEN ANIMATIES</button></nav>
 <div id="vMore" class="set" hidden>
   <div>
     <div class="card"><h2>DRAAIBOEK · TIK OM ERHEEN TE SPRINGEN</h2><div id="dbl" class="dbl"></div></div>
@@ -410,6 +445,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const LOCAL = location.hash === '#local';
   const ZAK = new URLSearchParams(location.search).get('zak') === '1';
+  const ANI = new URLSearchParams(location.search).get('ani') === '1';
   const EMB = LOCAL && new URLSearchParams(location.search).get('an') === '1';
   const room = LOCAL ? 'local' : decodeURIComponent(location.hash.slice(1)).split('-')[0];
   let cid = '';
@@ -514,7 +550,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     if (m.ok === false) { haptic([60, 60, 60, 60, 60]); st('⏸ Pauzestand: alles staat op slot'); setTimeout(stNow, 2500); }
   }
   /* hartslag: de regie ziet zo dat de iPad verbonden is (startcontrole) */
-  const wantThumbs = () => document.visibilityState === 'visible' && !$('#vCtl').hidden;
+  const wantThumbs = () => !ANI && document.visibilityState === 'visible' && !$('#vCtl').hidden;
   /* iPad wakker houden (Safari 16.4+): opnieuw vragen na elke tik, bij terugkomen en elke 20 s */
   let wl = null, bat = null;
   async function wakeUp() { try { if (navigator.wakeLock && (!wl || wl.released) && document.visibilityState === 'visible') wl = await navigator.wakeLock.request('screen'); } catch (e) {} }
@@ -664,6 +700,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
   });
   $('#testBtn').addEventListener('click', () => send('test'));
   $('#tCtl').addEventListener('click', () => view(false));
+  $('#tAni').addEventListener('click', () => { location.href = 'remote.html?ani=1' + location.hash; });
   $('#tSet').addEventListener('click', () => view(true));
   const pairPaint = () => { const s = RBSignal.pairState(), e = $('#pairSt'); if (e) e.textContent = (s.online ? 'verbonden' : 'niet verbonden') + ' · ' + (s.remembered ? 'vaste wifi-koppeling bewaard' : 'nog geen vaste wifi-koppeling'); };
   setInterval(() => { if (!$('#vSet').hidden) pairPaint(); }, 1500); pairPaint();
@@ -737,7 +774,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     const z = T.zaal || {};
     if (z.zage !== undefined && (z.scene !== zAgeSc || Math.abs(zAge0 + (performance.now() - zAgeAt) / 1000 - z.zage) > 1.5)) { zAge0 = z.zage; zAgeAt = performance.now(); zAgeSc = z.scene; }
     { const zt = ([k, n]) => `<button data-zs="${k}" class="zt ${zEdit ? (zPick === k ? 'pick' : '') : z.scene === k ? 'on' : ''}"><img src="thumbs/${k}.jpg" alt="" decoding="async"><span>${n}</span>${zDurB(k)}${T && T.zn && T.zn[k] ? `<em>📝 ${esc(T.zn[k])}</em>` : ''}</button>`, all0 = zOrder(), plan = zMode === 'db' && !zEdit ? zDbPlan(z) : null, nm = new Map(ZS);
-      const all = plan ? plan.rest.map((k) => [k, nm.get(k)]) : all0, cut = ZWIDE.matches && zSz !== 's' ? Math.min(ZSPLIT + (zSz === 'm' ? 1 : 0) - (plan ? 3 : 0), all.length) : all.length;
+      const all = plan ? plan.rest.map((k) => [k, nm.get(k)]) : all0, cut = ZWIDE.matches && !ANI && zSz !== 's' ? Math.min(ZSPLIT + (zSz === 'm' ? 1 : 0) - (plan ? 3 : 0), all.length) : all.length;
       $('#znow').hidden = !plan;
       if (plan) { const big = (k, cls, extra, attrs, dur) => k ? `<button data-zs="${k}" ${attrs || ''} class="zt ${cls}"><img src="thumbs/${k}.jpg" alt="" decoding="async"><span>${esc(k === 'eigen' ? '🎬 ' + ((z.myl || []).find((m) => m[0] === z.myc) || [, 'EIGEN ANIMATIE'])[1] : nm.get(k) || k)}${extra ? `<small>${esc(extra)}</small>` : ''}${dur ? `<small class="zdur">${dur}</small>` : ''}</span></button>` : '<div></div>';
         const lo = (l) => (l >= 0 && ZL[l] ? ZL[l] : ''), nx = z.zwait ? [z.zwait, z.loc] : plan.next;
@@ -781,6 +818,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
         if (on && zw) { const cur = (ZS.find(([q]) => q === T.zaal.scene) || [, ''])[1], nn = (ZS.find(([q]) => q === zw) || [, zw])[1] + (zw === 'act' && T.zaal.act ? ` (${T.zaal.act})` : ''); setH(vb, `<b>▶ VERDER</b><span>Zaal-tv: ${esc(nn)}</span><small>Nu: ${esc(cur)} · vloeiend door naar de volgende animatie</small>`); }
         else if (on) { const nz = D.nz || ['', -1, ''], pl = nz[1] >= 0 && ZL[nz[1]] ? ` (${ZL[nz[1]]})` : '';
           setH(vb, `<b>▶ VOLGENDE</b><span>${D.idx + 2}. ${esc(D.next)}</span><small>${nz[0] ? `Zaal-tv: ${esc(nz[2] || nz[0])}${esc(pl)}` : 'Geen animatie'}</small>`); } } }
+    if (ANI) { const vb = $('#volgB'); if (vb.hidden) { vb.hidden = false; vb.disabled = true; setH(vb, '<b>■ EINDE</b><span>Dit was het laatste punt</span>'); } else vb.disabled = false; }
     if (ZAK) { const D = T.db, vb = $('#volgB'), zn = (k) => (ZS.find(([q]) => q === k) || [, k || ''])[1];
       setH($('#zakNow'), D ? `<b>${D.idx + 1}/${D.n} ${esc(D.t || '')}</b><br>Op het scherm: ${esc(zn(T.zaal && T.zaal.scene))}` : 'Geen draaiboek');
       if (vb.hidden) { vb.hidden = false; vb.disabled = true; setH(vb, '<b>■ EINDE</b><span>Dit was het laatste punt</span>'); } else vb.disabled = false; }
@@ -878,6 +916,54 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     /* per ongeluk twee keer tikken: binnen 1,5 s telt maar één keer */
     let zakT = 0; $('#volgB').addEventListener('click', (e) => { const n = Date.now(); if (n - zakT < 1500) { e.stopImmediatePropagation(); e.preventDefault(); return; } zakT = n; const b = e.currentTarget; b.classList.add('zakhit'); setTimeout(() => b.classList.remove('zakhit'), 250); }, true);
     try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
+  }
+  if (ANI) {
+    /* iPad: hetzelfde scherm als 'Alleen animaties' op de Mac. Het beeld wordt hier zelf getekend (zelfde klok als de Mac), dus geen videolijn nodig */
+    window.__animStil = true; document.title = 'Regiebank – alleen animaties';
+    const box = document.createElement('div'); box.id = 'aniBox';
+    box.innerHTML = '<div id="aniTl"></div><div id="aniL"><div id="aniSt"><canvas id="aniC" width="1280" height="720"></canvas><span>DIT GAAT NAAR BUITEN</span></div><div id="aniPr"><i></i><span></span></div><div id="aniCt"><button class="zakprev" data-db="prev" aria-label="Vorig punt">◀</button><div id="aniNx"><canvas width="384" height="216"></canvas><b>HIERNA</b><span></span></div></div></div><div id="aniR"></div>';
+    const hd = $('header'); hd.querySelector('b').textContent = '🎬 ALLEEN ANIMATIES';
+    { const u = document.createElement('span'); u.id = 'aniUit'; hd.querySelector('b').after(u); const w = document.createElement('button'); w.textContent = 'ALLE KNOPPEN'; w.addEventListener('click', () => { location.href = 'remote.html' + location.hash; }); hd.append(w); }
+    box.prepend(hd); document.body.prepend(box);
+    const R = $('#aniR'); ['#zhRow', '#akkRow', '#rekRow', '#bwa', '#znow', '#zsj', '#zpp', '#zprins', '#zpts', '#zaal', '#zaal2w', '#zordBar', '#zordEdit', '#zloc'].forEach((q) => { const el = $(q); if (el) R.append(el); });
+    const nood = document.createElement('div'); nood.className = 'grid aninood'; nood.append($('#panic'), $('#pauzeB')); R.append(nood);
+    const vb = $('#volgB'); $('#aniCt').insertBefore(vb, $('#aniNx')); document.body.classList.add('ani');
+    let tik = 0; vb.addEventListener('click', (e) => { const n = Date.now(); if (n - tik < 700) { e.stopImmediatePropagation(); e.preventDefault(); return; } tik = n; vb.classList.add('zakhit'); setTimeout(() => vb.classList.remove('zakhit'), 250); }, true);
+    window.addEventListener('keydown', (e) => { if (e.target.matches?.('input, textarea, select')) return; if (['Space', 'ArrowRight', 'PageDown'].includes(e.code)) { e.preventDefault(); if (!e.repeat && !vb.disabled) vb.click(); } else if (['ArrowLeft', 'PageUp'].includes(e.code)) { e.preventDefault(); if (!e.repeat) send('db', 'prev'); } });
+    $('#aniTl').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { send('db', +b.dataset.i); haptic(15); } });
+    const nm = (k) => { const q = ZS.find(([a]) => a === k); return q ? q[1] : k || ''; };
+    let off = null, seen = null, st0 = null, nxK = '', nxT = 0, fr = 0, last = 0, slow = 0;
+    const cv = $('#aniC'), cx = cv.getContext('2d'), nc = $('#aniNx canvas'), nx = nc.getContext('2d'), pr = $('#aniPr');
+    const upd = () => {
+      if (!T || T === seen || !T.zt || !T.zaal) return; seen = T;
+      /* klokverschil met de Mac: de snelste melding is de nauwkeurigste */
+      const o = Date.now() - T.zt.nu; off = off === null || Math.abs(o - off) > 3000 ? o : Math.min(o, off + 2);
+      st0 = { on: true }; for (const k in T.cfg || {}) if (k.startsWith('z.')) st0[k.slice(2)] = T.cfg[k];
+      Object.assign(st0, { scene: T.zaal.scene, t0: T.zt.t0, prev: T.zt.prev, prevT0: T.zt.prevT0 });
+      const u = $('#aniUit'); u.className = T.zt.uit ? 'ok' : ''; u.textContent = T.zt.uit ? '● Staat op de tv' : '○ Nog niet op de tv';
+      const D = T.db; if (!D) return;
+      setH($('#aniTl'), D.list.map((t, i) => `<button data-i="${i}" class="${i < D.idx ? 'done' : i === D.idx ? 'now' : i === D.idx + 1 ? 'nx' : ''}"><span>${i + 1}</span><i>${esc(t)}</i></button>`).join(''));
+    };
+    const balk = (now) => {
+      const z = T.zaal, d = z.zd ? z.zd[z.scene] : 0, t = Math.max(0, (now - T.zt.t0) / 1000), vast = ['welkom', 'draailogo', 'slot', 'logo'].includes(z.scene), n = nm(z.scene), na = z.zwait || z.zauto;
+      const k = !(d > 0) || vast ? 'loop' : t >= d ? 'done' : '', tx = vast ? `${n} · loopt door tot je iets anders kiest` : !(d > 0) ? n : t >= d ? `${n} klaar · ${na ? `${z.zwait ? 'tik VERDER voor' : 'zo meteen'} ${nm(na)}` : 'blijft staan'}` : `${n} · nog ${Math.ceil(d - t)} s${na ? ` · daarna ${nm(na)}` : ''}`;
+      pr.className = k; pr.firstChild.style.width = k ? '100%' : `${(t / d * 100).toFixed(1)}%`; if (pr.lastChild.textContent !== tx) pr.lastChild.textContent = tx;
+    };
+    const hierna = (now) => {
+      const D = T.db || {}, w = T.zaal.zwait, z = D.nz || ['', -1], k = w || z[0], id = `${k}|${D.idx}`;
+      const l = k ? nm(k) : D.next ? 'geen animatie' : 'einde draaiboek', e = $('#aniNx span'); if (e.textContent !== l) e.textContent = l;
+      if (!k) { nx.fillStyle = '#111'; nx.fillRect(0, 0, 384, 216); return; }
+      if (nxK !== id) { nxK = id; nxT = now; }
+      const ov = w ? {} : { ...(z[1] >= 0 ? { loc: z[1] } : {}), ...(T.zt.ntx && k === 'tekst' ? { text: T.zt.ntx } : {}), ...(T.zt.ntx && k === 'loterij' ? { num: T.zt.ntx.replace(/[^0-9]/g, '').slice(0, 6) } : {}) };
+      nx.save(); try { ZaalAnim.preview(nx, 384, 216, now, { ...st0, ...ov, scene: k, prev: '', t0: now - 1000 - ((now - nxT) % 6000), tx: null }); } catch (er) {} nx.restore();
+    };
+    const teken = (ts) => {
+      requestAnimationFrame(teken); if (ts - last < (slow > 20 ? 64 : 31) || !allowed || document.hidden) return; last = ts; upd(); if (!st0 || !window.ZaalAnim) return;
+      const now = Date.now() - off, a = performance.now(); if (fr++ % 30 === 0) { const w = Math.min(1280, Math.max(640, Math.round(cv.clientWidth * (window.devicePixelRatio || 1) / 16) * 16)); if (w !== cv.width) { cv.width = w; cv.height = w * 9 / 16; } }
+      cx.save(); try { ZaalAnim.draw(cx, cv.width, cv.height, now, st0); } catch (er) {} cx.restore();
+      if (fr % 5 === 0) { balk(now); hierna(now); } slow = slow * .95 + (performance.now() - a) * .05;
+    };
+    const s = document.createElement('script'); s.src = 'anim.js'; s.onload = () => requestAnimationFrame(teken); document.head.append(s);
   }
   if (LOCAL && new URLSearchParams(location.search).get('an') === '1') {
     /* ingebed in de Mac-regie (Alleen animaties): alleen de zaal-tv-knoppen, net als op de iPad */

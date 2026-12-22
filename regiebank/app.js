@@ -1108,7 +1108,7 @@ function sendTally(force) {
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(curP() * 100) / 100, pt: !!live.pt, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
-    zn: ZN, zaal: { ...zDurTally(), myl: (S.zaal.my || []).map((a) => [a.id, String(a.n || 'Eigen animatie').slice(0, 40)]), myc: S.zaal.myc || '', ...papaTally(), act: String(S.zaal.act || window.ZaalAnim?.LOCS?.[S.zaal.loc | 0]?.act || '').slice(0, 60), scene: S.zaal.scene, oefen: !!S.zaal.oefen, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length, sjA: +S.zaal.sjA || 0, sjS: +S.zaal.sjS || 0, sjW: !!S.zaal.sjW },
+    zn: ZN, zt: { nu: Date.now(), t0: S.zaal.t0 || 0, prev: S.zaal.prev || '', prevT0: S.zaal.prevT0 || 0, uit: (live.outs || []).some((o) => !o.win.closed && o.zaal), ntx: DRAAIBOEK[DB_.idx + 1]?.tx || '' }, zaal: { ...zDurTally(), myl: (S.zaal.my || []).map((a) => [a.id, String(a.n || 'Eigen animatie').slice(0, 40)]), myc: S.zaal.myc || '', ...papaTally(), act: String(S.zaal.act || window.ZaalAnim?.LOCS?.[S.zaal.loc | 0]?.act || '').slice(0, 60), scene: S.zaal.scene, oefen: !!S.zaal.oefen, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length, sjA: +S.zaal.sjA || 0, sjS: +S.zaal.sjS || 0, sjW: !!S.zaal.sjW },
     vids: S.inputs.map((x, i) => {
       if (x.type !== 'video' && x.type !== 'playlist') return null;
       const el = live.src[i]?.el, d = el && isFinite(el.duration) ? el.duration : 0;
@@ -3202,8 +3202,17 @@ function setAnOnly(on) {
 }
 $('#anOnlyBtn').addEventListener('click', () => setAnOnly(!anOn()));
 $('#anBack').addEventListener('click', () => setAnOnly(false));
-const zakLink = () => `${baseUrl()}remote.html?zak=1#${room}`;
-$('#anZak').addEventListener('click', () => { const d = $('#zakQr'); d.querySelector('.qr').innerHTML = qrSvg(zakLink()); d.querySelector('code').textContent = zakLink(); d.hidden = false; });
+let zakPad = false;
+const zakLink = () => `${baseUrl()}remote.html?${zakPad ? 'ani' : 'zak'}=1#${room}`;
+/* zelfde venster voor de telefoon (één grote knop) en de iPad (hetzelfde scherm als hier) */
+function zakShow(pad) {
+  zakPad = pad; const d = $('#zakQr');
+  d.querySelector('#zakQrT').textContent = pad ? '📲 IPAD: ALLEEN ANIMATIES' : '📱 ZAKBEDIENING';
+  d.querySelector('p').innerHTML = pad ? 'Scan met de iPad. Je krijgt hetzelfde scherm als hier: de tijdlijn, het beeld dat naar buiten gaat, <b>VOLGENDE</b> en alle animatieknoppen. Leg de iPad op zijn kant.' : 'Scan met je telefoon. Je krijgt één grote knop <b>VOLGENDE</b> en een knop <b>TERUG</b>, net als spatie en ← op de Mac. Per ongeluk twee keer tikken telt maar één keer.';
+  d.querySelector('.qr').innerHTML = qrSvg(zakLink()); d.querySelector('code').textContent = zakLink(); d.hidden = false;
+}
+$('#anZak').addEventListener('click', () => zakShow(false));
+$('#anPadQr').addEventListener('click', () => zakShow(true));
 $('#zakQr').addEventListener('click', (e) => {
   if (e.target.closest('[data-zakx]') || e.target === e.currentTarget) $('#zakQr').hidden = true;
   else if (e.target.closest('[data-zakcopy]')) navigator.clipboard?.writeText(zakLink()).then(() => toast('Link gekopieerd'), () => toast(zakLink()));
