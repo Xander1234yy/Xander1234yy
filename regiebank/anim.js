@@ -4050,6 +4050,8 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     const d = q < LF_PV / 2 ? eIn(seg(q, -0.6, 0.15)) : 1 - eOut(seg(q, LF_PV - 0.2, LF_PV + 0.65)), ts = q < 0 ? t : q < LF_PV ? P0 : t - LF_PV;
     x.save(); if (d > 0) { const o = lfDuik[k](R), f = 1 + 7 * d; x.translate(lerp(o[0], vx + vw / 2, d), lerp(o[1], vy + vh / 2, d)); x.scale(f, f); x.translate(-o[0], -o[1]); } R.teken(x, ts); x.restore();
   }
+  /* bedekt de film het hele scherm? dan hoeft de kaart erachter niet getekend te worden */
+  const lfDekt = (R, t) => { const q = t - LF_P0[R.k]; return q > 0.3 && q < LF_PV - 0.32 && lfKlaar(R.k) && !!lfBeeld(R.k, q); };
   /* schermvullend filmpje dat uit de foto groeit en er weer in terugzakt; r = plek van de foto [midden x, midden y, breedte, hoogte] */
   function lfVol(x, w, h, R, t, r) {
     const q = t - LF_P0[R.k]; if (q < -2.5) { lfFilm(R.k); return; }
@@ -4103,7 +4105,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     groot.forEach(({ q, im, tx, ty, rot }) => {
       if (q.leef) { const R = lfMaak(im), G = R.L, t2 = q.bt - KF_GR, k = eInOut(seg(q.bt, 0, KF_GR)) * (1 - eInOut(seg(t2, LF_T, LF_T + KF_KL))), v0 = G.h / G.w, vh = lerp(0.8, v0, k), PW = lerp(pw, Math.min(h * 0.94 / (0.205 + 0.87 * v0), w * 0.84), k);
         x.fillStyle = `rgba(6,8,16,${0.62 * k})`; x.fillRect(0, 0, w, h);
-        polaroid(x, im, lerp(tx, w / 2, k), lerp(ty, h / 2, k) - Math.sin(k * Math.PI) * h * 0.03, PW, rot * (1 - k) - 0.008 * k, q.cap, q.cr, s * (1 + k), 0, vh, null, 0.12, { R, k, t: clamp(t2, 0, 60), z: 1 + (G.z - 1) * eInOut(seg(t2, 0, 3.2)) * k, fx: G.fx, fy: G.fy }); lfVol(x, w, h, R, t2, [w / 2, h / 2 - PW * 0.055, PW * 0.87, PW * 0.87 * v0]); return; }
+        if (!lfDekt(R, t2)) polaroid(x, im, lerp(tx, w / 2, k), lerp(ty, h / 2, k) - Math.sin(k * Math.PI) * h * 0.03, PW, rot * (1 - k) - 0.008 * k, q.cap, q.cr, s * (1 + k), 0, vh, null, 0.12, { R, k, t: clamp(t2, 0, 60), z: 1 + (G.z - 1) * eInOut(seg(t2, 0, 3.2)) * k, fx: G.fx, fy: G.fy }); lfVol(x, w, h, R, t2, [w / 2, h / 2 - PW * 0.055, PW * 0.87, PW * 0.87 * v0]); return; }
       const t2 = q.bt - KF_GR, k = eInOut(seg(q.bt, 0, KF_GR)) * (1 - eInOut(seg(t2, WT_T, WT_T + KF_KL))), R = im ? wtMake(im) : null, vh = lerp(0.8, R ? WT_H / WT_W : 0.8, k), PW = lerp(pw, h * (R ? 0.72 : 0.94), k);
       x.fillStyle = `rgba(6,8,16,${0.62 * k})`; x.fillRect(0, 0, w, h);
       polaroid(x, im, lerp(tx, w / 2, k), lerp(ty, h / 2, k) - Math.sin(k * Math.PI) * h * 0.03, PW, rot * (1 - k) - 0.012 * k, q.cap, q.cr, s * (1 + k), R ? 0 : clamp(t2 / 3.4, 0, 1), vh, R ? wtDraw(R, clamp(t2, 0, 9)) : null, R && t2 > WT_T / 2 ? 0.78 : 0.12); });
