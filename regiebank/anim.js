@@ -3139,83 +3139,144 @@
         slab(x, TX('HEEL SITTARD!'), 0, 30 * s, 110 * s, '#fff', { max: w * 0.66, dc: DK }); x.restore(); }
     }
   };
-  /* ===== Maastricht: de harmonie zoekt het Vrijthof (0:00–0:40) — een tubaspeler dwaalt over een plattegrondje, op het eind: VRIJTHOF → PODIUM ===== */
-  function tubaMan(x, px, py, z, sec, walk, dir, look) {
+  /* ===== Maastricht: de harmonie zoekt het Vrijthof (0:00–0:40) — een tubaspeler loopt 's avonds door de oude straatjes,
+     staat bij een wegwijzer die alle kanten op wijst, loopt vast aan de Maas, rent terug… en het Vrijthof lag al die tijd achter hem ===== */
+  function tubaMan(x, px, py, z, sec, walk, dir, look, run) {
     x.save(); x.translate(px, py); x.scale(dir * z, z); x.lineJoin = 'round'; x.lineCap = 'round';
-    const IK = '#2b2b2b', st = walk ? Math.sin(sec * 9) : 0, bob = walk ? Math.abs(Math.cos(sec * 9)) * 4 : 0;
+    const IK = '#22202e', sp = run ? 15 : 9, st = walk ? Math.sin(sec * sp) : 0, bob = walk ? Math.abs(Math.cos(sec * sp)) * 5 : 0;
+    /* schaduw */
+    x.fillStyle = 'rgba(0,0,0,.25)'; x.beginPath(); x.ellipse(0, 92, 46, 9, 0, 0, 7); x.fill();
     x.translate(0, -bob);
-    /* benen */
-    x.strokeStyle = '#1d2a4a'; x.lineWidth = 14; for (const [lx, ph] of [[-12, 1], [12, -1]]) { x.beginPath(); x.moveTo(lx, 30); x.lineTo(lx + st * ph * 12, 78 + bob); x.stroke(); x.fillStyle = IK; x.beginPath(); x.ellipse(lx + st * ph * 12 + 6, 82 + bob, 12, 6, 0, 0, 7); x.fill(); }
-    /* uniformjas */
-    x.fillStyle = '#24407a'; rrect(x, -30, -40, 60, 78, 16); x.fill(); x.fillStyle = GOLD; for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(0, -28 + i * 17, 3.5, 0, 7); x.fill(); }
-    x.fillStyle = '#c0402a'; x.fillRect(-30, 26, 60, 7);
-    /* hoofd met pet (kepi) */
-    x.fillStyle = '#f2c9a5'; x.beginPath(); x.arc(0, -62, 22, 0, 7); x.fill();
-    x.fillStyle = IK; x.beginPath(); x.arc(8 + look * 3, -64, 3.2, 0, 7); x.fill(); x.beginPath(); x.arc(-4 + look * 3, -64, 3.2, 0, 7); x.fill();
-    x.strokeStyle = IK; x.lineWidth = 2.5; x.beginPath(); x.arc(4, -54, 6, 0.3, Math.PI - 0.3); x.stroke();
-    x.fillStyle = '#24407a'; x.fillRect(-22, -98, 44, 22); x.fillStyle = IK; x.beginPath(); x.ellipse(10, -76, 22, 5, 0, 0, 7); x.fill(); x.fillStyle = GOLD; x.fillRect(-22, -82, 44, 5); x.beginPath(); x.arc(0, -90, 4, 0, 7); x.fill();
-    /* sousafoon: buis om het lijf, grote beker boven de schouder */
-    x.strokeStyle = '#d9a52a'; x.lineWidth = 13; x.beginPath(); x.ellipse(-4, 4, 40, 30, 0.2, 0.6, Math.PI * 2.1); x.stroke();
-    x.strokeStyle = '#f2c84b'; x.lineWidth = 5; x.beginPath(); x.ellipse(-4, 4, 40, 30, 0.2, 0.6, Math.PI * 2.1); x.stroke();
-    x.save(); x.translate(-30, -30); x.rotate(-0.5 + Math.sin(sec * 3) * 0.04);
-    x.fillStyle = '#d9a52a'; x.beginPath(); x.moveTo(-8, 0); x.lineTo(-30, -70); x.lineTo(30, -70); x.lineTo(8, 0); x.closePath(); x.fill();
-    x.fillStyle = '#f2c84b'; x.beginPath(); x.ellipse(0, -70, 32, 12, 0, 0, 7); x.fill(); x.fillStyle = '#7a5410'; x.beginPath(); x.ellipse(0, -70, 24, 7, 0, 0, 7); x.fill(); x.restore();
+    x.save(); x.translate(-22, -34); x.rotate(0.42 + Math.sin(sec * 3) * 0.03);
+    { const g = x.createLinearGradient(-36, 0, 36, 0); g.addColorStop(0, '#a8781c'); g.addColorStop(0.45, '#f2c84b'); g.addColorStop(0.6, '#fff0b0'); g.addColorStop(1, '#b8861c'); x.fillStyle = g; }
+    x.beginPath(); x.moveTo(-9, 0); x.quadraticCurveTo(-12, -52, -42, -104); x.lineTo(42, -104); x.quadraticCurveTo(12, -40, 9, 0); x.closePath(); x.fill();
+    x.fillStyle = '#f7d977'; x.beginPath(); x.ellipse(0, -104, 43, 13, 0, 0, 7); x.fill(); x.fillStyle = '#5e3d06'; x.beginPath(); x.ellipse(0, -104, 34, 8.5, 0, 0, 7); x.fill();
+    x.restore();
+    /* benen: donkere broek met rode bies */
+    for (const [lx, ph, bk] of [[-11, 1, 1], [11, -1, 0]]) { const fx = lx + st * ph * 16; x.strokeStyle = bk ? '#141b33' : '#1d2747'; x.lineWidth = 17; x.beginPath(); x.moveTo(lx, 34); x.lineTo(fx, 84 + bob); x.stroke(); x.strokeStyle = '#c0402a'; x.lineWidth = 3; x.beginPath(); x.moveTo(lx + 6, 36); x.lineTo(fx + 6, 82 + bob); x.stroke(); x.fillStyle = IK; x.beginPath(); x.ellipse(fx + 7, 89 + bob, 14, 6.5, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.ellipse(fx + 11, 87 + bob, 4, 1.6, 0, 0, 7); x.fill(); }
+    /* uniformjas met rode kraag, gouden knopen, witte riem en epauletten */
+    { const g = x.createLinearGradient(-32, 0, 32, 0); g.addColorStop(0, '#1c3268'); g.addColorStop(0.55, '#2c4c94'); g.addColorStop(1, '#1a2c5c'); x.fillStyle = g; }
+    x.beginPath(); x.moveTo(-30, -38); x.quadraticCurveTo(-36, 10, -28, 40); x.lineTo(28, 40); x.quadraticCurveTo(36, 10, 30, -38); x.quadraticCurveTo(0, -48, -30, -38); x.fill();
+    x.fillStyle = '#c0402a'; x.beginPath(); x.moveTo(-14, -42); x.lineTo(0, -28); x.lineTo(14, -42); x.lineTo(10, -46); x.lineTo(-10, -46); x.closePath(); x.fill();
+    x.fillStyle = '#f3efe4'; x.fillRect(-30, 18, 60, 7); x.fillStyle = GOLD; x.fillRect(-5, 17, 10, 9);
+    x.fillStyle = GOLD; for (let i = 0; i < 3; i++) { x.beginPath(); x.arc(0, -22 + i * 13, 3.2, 0, 7); x.fill(); }
+    for (const sx of [-1, 1]) { x.fillStyle = GOLD; x.beginPath(); x.ellipse(sx * 26, -40, 11, 5, sx * 0.2, 0, 7); x.fill(); x.strokeStyle = '#a8781c'; x.lineWidth = 1.5; for (let k = -2; k <= 2; k++) { x.beginPath(); x.moveTo(sx * 26 + k * 4, -36); x.lineTo(sx * 26 + k * 4, -30); x.stroke(); } }
+    /* hoofd: blozende wangen, snorretje */
+    x.fillStyle = '#f2c9a5'; x.beginPath(); x.arc(0, -64, 23, 0, 7); x.fill();
+    x.fillStyle = 'rgba(230,110,90,.35)'; x.beginPath(); x.arc(13, -56, 6, 0, 7); x.fill();
+    x.fillStyle = '#fff'; for (const ex of [-3, 11]) { x.beginPath(); x.ellipse(ex + look * 2, -67, 5, 5.5, 0, 0, 7); x.fill(); }
+    x.fillStyle = IK; for (const ex of [-3, 11]) { x.beginPath(); x.arc(ex + look * 3.5, -66.5, 2.8, 0, 7); x.fill(); }
+    x.fillStyle = '#e0a888'; x.beginPath(); x.ellipse(20, -60, 5, 4, 0, 0, 7); x.fill();
+    x.fillStyle = '#5a3a22'; x.beginPath(); x.moveTo(4, -52); x.quadraticCurveTo(12, -58, 22, -53); x.quadraticCurveTo(13, -48, 4, -52); x.fill();
+    /* kepi met klep, gouden band en pluim */
+    x.fillStyle = '#1c3268'; x.beginPath(); x.moveTo(-20, -80); x.lineTo(-16, -104); x.lineTo(18, -104); x.lineTo(22, -80); x.closePath(); x.fill();
+    x.fillStyle = GOLD; x.fillRect(-20, -86, 42, 5); x.beginPath(); x.arc(2, -95, 4, 0, 7); x.fill();
+    x.fillStyle = IK; x.beginPath(); x.moveTo(6, -80); x.quadraticCurveTo(24, -82, 32, -76); x.quadraticCurveTo(20, -74, 6, -77); x.fill();
+    x.fillStyle = '#c0402a'; x.beginPath(); x.ellipse(-12 + Math.sin(sec * 6) * 2, -116, 6, 13, -0.2, 0, 7); x.fill();
+    /* sousafoon: glanzende buis om het lijf, ventielen, witte handschoen, grote beker naar voren boven het hoofd */
+    const brass = (lw, col) => { x.strokeStyle = col; x.lineWidth = lw; x.beginPath(); x.ellipse(-6, 6, 44, 33, 0.18, 0.5, Math.PI * 2.05); x.stroke(); };
+    brass(16, '#b8861c'); brass(10, '#e2b33a'); brass(3, '#fff0b0');
+    x.fillStyle = '#c9971f'; for (let k = 0; k < 3; k++) { x.fillRect(16 + k * 7, -8, 5, 16); x.fillStyle = '#fff0b0'; x.fillRect(16 + k * 7, -12, 5, 4); x.fillStyle = '#c9971f'; }
+    x.fillStyle = '#f3efe4'; x.beginPath(); x.ellipse(26, 6, 10, 8, 0, 0, 7); x.fill();
     x.restore();
   }
+  /* een Maastrichts huis: baksteen met mergelbanden, trapgevel of klokgevel, verlichte ramen met luiken */
+  function mHuis(x, bx, gy, i, s, sec) {
+    const r = (k) => rnd(i * 13 + k), W = 220 * s, H = (300 + r(1) * 170) * s, top = gy - H;
+    const BR = ['#8e3b2a', '#a5492f', '#7a3324', '#94563a', '#b0603c'][Math.floor(r(2) * 5)], ML = '#e6dcc2', LUIK = ['#2e5e3a', '#7a2418', '#24407a'][Math.floor(r(3) * 3)];
+    x.fillStyle = BR; x.fillRect(bx, top, W, H);
+    /* gevel */
+    const gt = r(4);
+    x.beginPath();
+    if (gt < 0.45) { const st = 4, sw = W / (st * 2); x.moveTo(bx, top); for (let k = 0; k < st; k++) { x.lineTo(bx + k * sw, top - (k + 1) * 26 * s); x.lineTo(bx + (k + 1) * sw, top - (k + 1) * 26 * s); } for (let k = st; k > 0; k--) { x.lineTo(bx + W - (k) * sw, top - k * 26 * s); x.lineTo(bx + W - (k - 1) * sw, top - (k - 1) * 26 * s); } }
+    else if (gt < 0.75) { x.moveTo(bx, top); x.quadraticCurveTo(bx + W * 0.05, top - 60 * s, bx + W * 0.3, top - 70 * s); x.quadraticCurveTo(bx + W * 0.5, top - 130 * s, bx + W * 0.7, top - 70 * s); x.quadraticCurveTo(bx + W * 0.95, top - 60 * s, bx + W, top); }
+    else { x.moveTo(bx, top); x.lineTo(bx + W / 2, top - 90 * s); x.lineTo(bx + W, top); }
+    x.closePath(); x.fill();
+    /* mergelbanden */
+    x.fillStyle = ML; for (let k = 0; k < 3; k++) x.fillRect(bx, top + (k + 1) * H / 3.6, W, 8 * s); x.fillRect(bx, gy - 26 * s, W, 26 * s);
+    /* ramen */
+    const rows = Math.max(2, Math.floor(H / (110 * s))), cols = 2;
+    for (let ry = 0; ry < rows; ry++) for (let cx = 0; cx < cols; cx++) {
+      const wx = bx + W * (0.2 + cx * 0.42), wy = top + 30 * s + ry * (H - 120 * s) / rows, ww = W * 0.22, wh = 64 * s;
+      if (ry === rows - 1 && cx === (r(5) < 0.5 ? 0 : 1)) { x.fillStyle = '#3a2418'; rrect(x, wx, gy - 26 * s - 96 * s, ww, 96 * s, 10 * s); x.fill(); x.fillStyle = GOLD; x.beginPath(); x.arc(wx + ww * 0.8, gy - 75 * s, 3 * s, 0, 7); x.fill(); continue; }
+      const lit = r(10 + ry * 3 + cx) > 0.28, fl = lit ? 0.85 + Math.sin(sec * 2 + i + ry) * 0.05 : 0;
+      x.fillStyle = LUIK; x.fillRect(wx - 12 * s, wy, 10 * s, wh); x.fillRect(wx + ww + 2 * s, wy, 10 * s, wh);
+      x.fillStyle = ML; x.fillRect(wx - 4 * s, wy - 6 * s, ww + 8 * s, 6 * s); x.fillRect(wx - 4 * s, wy + wh, ww + 8 * s, 6 * s);
+      x.fillStyle = lit ? `rgba(255,${200 + Math.round(fl * 20)},120,${fl})` : '#2a2236'; x.fillRect(wx, wy, ww, wh);
+      if (lit) glow(x, wx + ww / 2, wy + wh / 2, 70 * s, '#ffcf6a', 0.25);
+      x.strokeStyle = '#efe6d0'; x.lineWidth = 3 * s; x.beginPath(); x.moveTo(wx + ww / 2, wy); x.lineTo(wx + ww / 2, wy + wh); x.moveTo(wx, wy + wh * 0.42); x.lineTo(wx + ww, wy + wh * 0.42); x.stroke();
+    }
+    /* naad tussen de huizen */
+    x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(bx + W - 3 * s, top, 3 * s, H);
+  }
   SC.vrijthof = (x, w, h, t, st, u) => {
-    const s = h / 1080, sec = t / 1000, M = (px, py) => [w / 2 + (px - 960) * s, py * s];
-    /* plattegrond */
-    x.fillStyle = '#f4ead2'; x.fillRect(0, 0, w, h);
-    x.strokeStyle = 'rgba(120,90,50,.08)'; x.lineWidth = 1; for (let gx = 0; gx < w; gx += 60 * s) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, h); x.stroke(); } for (let gy = 0; gy < h; gy += 60 * s) { x.beginPath(); x.moveTo(0, gy); x.lineTo(w, gy); x.stroke(); }
-    /* de Maas met een brug */
-    x.fillStyle = '#9cc3d8'; x.beginPath(); x.moveTo(...M(1560, 0)); x.bezierCurveTo(...M(1500, 300), ...M(1640, 700), ...M(1560, 1080)); x.lineTo(...M(1800, 1080)); x.bezierCurveTo(...M(1880, 700), ...M(1740, 300), ...M(1800, 0)); x.fill();
-    x.save(); x.globalAlpha = 0.5; x.strokeStyle = '#fff'; x.lineWidth = 3 * s; for (let i = 0; i < 6; i++) { const yy = ((i * 190 + sec * 30) % 1080); x.beginPath(); x.moveTo(...M(1630, yy)); x.lineTo(...M(1680, yy + 20)); x.stroke(); } x.restore();
-    x.fillStyle = '#c9b48a'; x.fillRect(...M(1500, 540), 360 * s, 34 * s); x.strokeStyle = '#8a7350'; x.lineWidth = 3 * s; x.strokeRect(...M(1500, 540), 360 * s, 34 * s);
-    x.font = font(40 * s); x.fillStyle = 'rgba(40,90,120,.6)'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.save(); x.translate(...M(1690, 300)); x.rotate(Math.PI / 2 - 0.1); x.fillText('MAAS', 0, 0); x.restore();
-    /* straatjes */
-    const ROADS = [[[1500, 557], [1250, 557], [1000, 640], [760, 640], [560, 520]], [[1250, 557], [1250, 330]], [[1000, 640], [1000, 900]], [[760, 640], [760, 980]], [[1250, 360], [900, 300], [640, 300]], [[1000, 820], [1380, 820]], [[560, 520], [300, 520]], [[640, 300], [640, 440]]];
-    x.lineCap = 'round'; x.lineJoin = 'round';
-    for (const col of [['#d8c8a4', 40], ['#fffaf0', 30]]) { x.strokeStyle = col[0]; x.lineWidth = col[1] * s; ROADS.forEach((r) => { x.beginPath(); r.forEach((p, i) => (i ? x.lineTo : x.moveTo).call(x, ...M(...p))); x.stroke(); }); }
-    /* huizenblokjes */
-    x.fillStyle = '#e2cfa8'; [[1300, 380, 160, 120], [1060, 380, 140, 200], [1300, 640, 160, 140], [800, 700, 150, 100], [1050, 690, 150, 100], [820, 380, 140, 200], [1080, 880, 260, 140], [420, 640, 280, 220]].forEach(([a, b, c, d]) => { x.fillRect(...M(a, b), c * s, d * s); });
-    /* het Vrijthof: plein met bomen, twee kerken */
-    x.fillStyle = '#efe1bd'; rrect(x, ...M(240, 380), 380 * s, 260 * s, 30 * s); x.fill(); x.strokeStyle = '#c9b48a'; x.lineWidth = 4 * s; x.stroke();
-    for (let i = 0; i < 9; i++) { const [tx, ty] = M(270 + i * 40, 615); x.fillStyle = '#7fa05a'; x.beginPath(); x.arc(tx, ty, 13 * s, 0, 7); x.fill(); }
-    { const [bx, by] = M(300, 400); x.fillStyle = '#e8dcc0'; x.fillRect(bx, by, 120 * s, 90 * s); x.fillStyle = '#b8a888'; x.fillRect(bx + 10 * s, by - 60 * s, 34 * s, 60 * s); x.fillRect(bx + 76 * s, by - 60 * s, 34 * s, 60 * s); x.fillStyle = '#5f6f5a'; for (const ox of [10, 76]) { x.beginPath(); x.moveTo(bx + ox * s, by - 60 * s); x.lineTo(bx + (ox + 17) * s, by - 92 * s); x.lineTo(bx + (ox + 34) * s, by - 60 * s); x.fill(); } }
-    { const [bx, by] = M(460, 400); x.fillStyle = '#e8dcc0'; x.fillRect(bx, by + 20 * s, 90 * s, 70 * s); x.fillStyle = '#c0402a'; x.fillRect(bx + 28 * s, by - 80 * s, 34 * s, 100 * s); x.beginPath(); x.moveTo(bx + 24 * s, by - 80 * s); x.lineTo(bx + 45 * s, by - 120 * s); x.lineTo(bx + 66 * s, by - 80 * s); x.fill(); }
-    x.font = font(38 * s); x.fillStyle = 'rgba(90,60,20,.55)'; x.textAlign = 'center'; x.fillText('VRIJTHOF', ...M(430, 560));
-    /* de dwaaltocht: punten met tijd; bij doodlopende straten een pauze met vraagtekens */
-    const P = [[1560, 557, 0], [1250, 557, 3.5], [1250, 360, 6], [1250, 340, 7.5], [1250, 340, 10], [1250, 360, 11.5], [900, 300, 15], [640, 300, 18], [640, 300, 20.5], [900, 300, 23], [1250, 360, 26.5], [1250, 557, 28.5], [1000, 640, 30.5], [1000, 820, 32], [1000, 820, 33.5], [1000, 640, 35], [760, 640, 36.5], [560, 520, 38.2]];
-    const FOUND = 38.2, uu = Math.min(u, FOUND);
-    let k = 0; while (k < P.length - 2 && uu > P[k + 1][2]) k++;
-    const A = P[k], B = P[k + 1], q = clamp((uu - A[2]) / Math.max(0.01, B[2] - A[2]), 0, 1), still = A[0] === B[0] && A[1] === B[1];
-    const mx = lerp(A[0], B[0], q), my = lerp(A[1], B[1], q);
-    /* stippellijn van waar hij al geweest is */
-    x.save(); x.setLineDash([2 * s, 18 * s]); x.lineWidth = 10 * s; x.strokeStyle = 'rgba(192,64,42,.6)'; x.beginPath(); x.moveTo(...M(P[0][0], P[0][1])); for (let i = 1; i <= k; i++) x.lineTo(...M(P[i][0], P[i][1])); x.lineTo(...M(mx, my)); x.stroke(); x.restore();
-    let dir = 1; for (let i = k; i >= 0; i--) { const a = P[i], b = P[i + 1]; if (b && a[0] !== b[0]) { dir = b[0] < a[0] ? -1 : 1; break; } }
-    const walking = !still && u < FOUND;
-    const [hx, hy] = M(mx, my);
-    /* muzieknootjes uit de tuba */
-    if (walking) for (let i = 0; i < 4; i++) { const ph = ((sec * 0.8 + i * 0.25) % 1); x.save(); x.globalAlpha = Math.sin(ph * Math.PI); x.fillStyle = '#24407a'; x.font = font(36 * s); x.textAlign = 'center'; x.fillText(i % 2 ? '♪' : '♫', hx - dir * (60 + ph * 60) * s, hy - (180 + ph * 120) * s + Math.sin(ph * 9 + i) * 10 * s); x.restore(); }
-    tubaMan(x, hx, hy - 70 * s, 1.25 * s, sec, walking, dir, still ? Math.sin(sec * 3) : 1);
-    /* vraagtekens als hij vastloopt */
-    if (still && u < FOUND) { const v = (uu - A[2]); for (let i = 0; i < 3; i++) { const a = clamp(v * 3 - i * 0.6, 0, 1); if (a <= 0) continue; slab(x, '?', hx + (i - 1) * 60 * s, hy - 240 * s - Math.sin(sec * 4 + i) * 10 * s - i % 2 * 20 * s, (70 + i * 10) * s * eBack(a), R, {}); } }
+    const s = h / 1080, sec = t / 1000, gy = h * 0.83, FOUND = 38;
+    /* waar loopt hij (wereld-x) en welke kant op */
+    const SEG = [[0, 9, 0, 2300], [9, 12.5, 2300, 2300], [12.5, 21, 2300, 4500], [21, 24, 4500, 4500], [24, 37.4, 4500, -1500], [37.4, 1e9, -1500, -1500]];
+    const sg = SEG.find((g) => u < g[1]) || SEG[SEG.length - 1], kq = clamp((u - sg[0]) / (sg[1] - sg[0]), 0, 1), sm = kq * kq * (3 - 2 * kq);
+    const X = lerp(sg[2], sg[3], sg[1] - sg[0] > 4 ? lerp(kq, sm, 0.5) : sm), moving = sg[2] !== sg[3];
+    const dir = u < 22.4 ? 1 : -1, run = u > 24 && u < 37.4, xm = w * 0.5 + (u < 22.4 ? -w * 0.12 : w * 0.12) * Math.min(1, u < 22.4 ? 1 : (u - 22.4) / 2);
+    const SX = (wx, par = 1) => xm + (wx - X) * s * par;
+    /* avondlucht */
+    { const g = x.createLinearGradient(0, 0, 0, gy); g.addColorStop(0, '#1b1838'); g.addColorStop(0.55, '#4a2d5a'); g.addColorStop(1, '#d9785a'); x.fillStyle = g; x.fillRect(0, 0, w, gy); }
+    for (let i = 0; i < 70; i++) { x.fillStyle = `rgba(255,255,255,${0.3 + 0.5 * Math.abs(Math.sin(sec * 1.3 + i))})`; x.fillRect(rnd(i) * w, rnd(i + 5) * h * 0.45, 2.4 * s, 2.4 * s); }
+    x.fillStyle = '#fff4d6'; x.beginPath(); x.arc(w * 0.82, h * 0.14, 46 * s, 0, 7); x.fill(); x.fillStyle = '#4a2d5a'; x.globalAlpha = 0.0; x.globalAlpha = 1; glow(x, w * 0.82, h * 0.14, 160 * s, '#fff4d6', 0.25);
+    /* verre daken (langzamer) */
+    x.fillStyle = '#2a1f40'; for (let k = -2; k < 14; k++) { const fx = ((k * 260 - X * 0.3 * s) % (w + 520) + w + 520) % (w + 520) - 260, fh = (120 + rnd(k + 40) * 120) * s; x.fillRect(fx, gy - 250 * s - fh, 262 * s, fh + 260 * s); x.beginPath(); x.moveTo(fx, gy - 250 * s - fh); x.lineTo(fx + 131 * s, gy - 330 * s - fh); x.lineTo(fx + 262 * s, gy - 250 * s - fh); x.fill(); }
+    /* het Vrijthof (links van het begin): plein met de Sint-Servaas en de rode Sint-Jan */
+    const VX = -1500;
+    if (SX(VX) > -w && SX(VX) < w * 2) {
+      const cx = SX(VX - 120), ry = gy;
+      /* Sint-Servaas: brede westbouw met twee torens */
+      x.fillStyle = '#cfc4a4'; x.fillRect(cx - 520 * s, ry - 420 * s, 360 * s, 420 * s);
+      for (const tx of [-520, -260]) { x.fillStyle = '#c2b694'; x.fillRect(cx + tx * s, ry - 600 * s, 100 * s, 200 * s); x.fillStyle = '#4e5f58'; x.beginPath(); x.moveTo(cx + (tx - 8) * s, ry - 600 * s); x.lineTo(cx + (tx + 50) * s, ry - 720 * s); x.lineTo(cx + (tx + 108) * s, ry - 600 * s); x.fill(); x.fillStyle = '#ffd88a'; x.fillRect(cx + (tx + 38) * s, ry - 560 * s, 24 * s, 60 * s); }
+      x.fillStyle = '#4e5f58'; x.beginPath(); x.moveTo(cx - 530 * s, ry - 420 * s); x.lineTo(cx - 340 * s, ry - 500 * s); x.lineTo(cx - 150 * s, ry - 420 * s); x.fill();
+      x.fillStyle = '#3a2418'; rrect(x, cx - 380 * s, ry - 170 * s, 80 * s, 170 * s, 40 * s); x.fill();
+      x.fillStyle = '#ffd88a'; for (const wx of [-470, -230]) { rrect(x, cx + wx * s, ry - 330 * s, 36 * s, 90 * s, 18 * s); x.fill(); }
+      /* Sint-Jan: rode gotische toren */
+      x.fillStyle = '#d8ccb0'; x.fillRect(cx - 120 * s, ry - 300 * s, 220 * s, 300 * s);
+      x.fillStyle = '#b8402e'; x.fillRect(cx - 50 * s, ry - 700 * s, 90 * s, 400 * s); x.fillStyle = '#9a3224'; x.fillRect(cx - 50 * s, ry - 700 * s, 14 * s, 400 * s);
+      x.fillStyle = '#b8402e'; x.beginPath(); x.moveTo(cx - 60 * s, ry - 700 * s); x.lineTo(cx - 5 * s, ry - 880 * s); x.lineTo(cx + 50 * s, ry - 700 * s); x.fill();
+      x.fillStyle = '#ffd88a'; for (let k = 0; k < 3; k++) { rrect(x, cx - 18 * s, ry - (660 - k * 110) * s, 26 * s, 64 * s, 13 * s); x.fill(); }
+      /* lichtjes over het plein */
+      for (let k = 0; k < 3; k++) { const ax = cx - 560 * s + k * 230 * s, bx2 = ax + 230 * s; for (let j = 0; j <= 12; j++) { const q = j / 12, lx = lerp(ax, bx2, q), ly = ry - 330 * s + Math.sin(q * Math.PI) * 50 * s; led(x, lx, ly, 5 * s, ['#ffd23f', '#ff5ac8', '#5fd8ff'][(j + k) % 3], 0.6 + 0.4 * Math.sin(sec * 4 + j)); } }
+      /* bomen */
+      for (let k = 0; k < 4; k++) { const tx = cx + (180 + k * 150) * s; x.fillStyle = '#4a3020'; x.fillRect(tx - 6 * s, ry - 120 * s, 12 * s, 120 * s); x.fillStyle = '#2f4a2a'; x.beginPath(); x.arc(tx, ry - 160 * s, 60 * s, 0, 7); x.fill(); for (let j = 0; j < 6; j++) led(x, tx + Math.cos(j * 1.2 + k) * 42 * s, ry - 160 * s + Math.sin(j * 1.9) * 36 * s, 4 * s, '#ffe9a0', 0.5 + 0.5 * Math.sin(sec * 3 + j + k)); }
+    }
+    /* de straat met huizen (tussen het plein en de Maas) */
+    const K0 = Math.floor((X - (xm / s) - 400) / 220), K1 = Math.ceil((X + (w - xm) / s + 400) / 220);
+    for (let k = K0; k <= K1; k++) { const wx = k * 220; if (wx < -1000 || wx > 4400) continue; mHuis(x, SX(wx), gy, k + 50, s, sec); }
+    /* de Maas met een kade en de brug in de verte */
+    if (SX(4620) < w) { const qx = SX(4620); x.fillStyle = '#1e2a4a'; x.fillRect(qx, gy - 6 * s, w - qx + 10, h - gy + 6 * s);
+      x.fillStyle = '#3a3050'; for (let k = 0; k < 6; k++) { x.beginPath(); x.arc(qx + (300 + k * 260) * s, gy - 40 * s, 110 * s, Math.PI, 0); x.lineTo(qx + (410 + k * 260) * s, gy - 40 * s); x.fill(); } x.fillRect(qx + 190 * s, gy - 175 * s, 1600 * s, 30 * s);
+      for (let k = 0; k < 14; k++) { x.fillStyle = `rgba(255,210,120,${0.25 + 0.2 * Math.sin(sec * 2 + k)})`; x.fillRect(qx + (40 + k * 110) * s + Math.sin(sec + k) * 8 * s, gy + (30 + (k % 4) * 34) * s, 60 * s, 4 * s); }
+      x.strokeStyle = '#2b2b2b'; x.lineWidth = 6 * s; x.beginPath(); x.moveTo(qx, gy - 60 * s); x.lineTo(qx + 2000 * s, gy - 60 * s); x.stroke(); for (let k = 0; k < 20; k++) { x.beginPath(); x.moveTo(qx + k * 60 * s, gy - 60 * s); x.lineTo(qx + k * 60 * s, gy); x.stroke(); }
+      x.font = font(60 * s); x.fillStyle = 'rgba(255,255,255,.25)'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('MAAS', qx + 600 * s, gy + 110 * s); }
+    /* kasseien */
+    { const ex = Math.min(w, SX(4620)); x.fillStyle = '#4a4458'; x.fillRect(0, gy, ex, h - gy); x.fillStyle = '#5a536a'; for (let r2 = 0; r2 < 5; r2++) for (let k = -2; k < 30; k++) { const cx = ((k * 70 + (r2 % 2) * 35) * s - (X * s) % (70 * s)), cy = gy + (14 + r2 * 34) * s; if (cx > ex) continue; rrect(x, cx, cy, 60 * s, 26 * s, 10 * s); x.fill(); } }
+    /* vlaggetjes en lichtjes boven de straat */
+    for (let k = Math.floor((X - 1600) / 440); k <= Math.ceil((X + 1600) / 440); k++) { const ax = SX(k * 440), bx2 = SX(k * 440 + 440), yy = gy - 470 * s; if (k * 440 < -1000 || k * 440 > 4200) continue;
+      x.strokeStyle = 'rgba(30,20,30,.7)'; x.lineWidth = 2 * s; x.beginPath(); for (let j = 0; j <= 16; j++) { const q = j / 16; x.lineTo(lerp(ax, bx2, q), yy + Math.sin(q * Math.PI) * 60 * s); } x.stroke();
+      for (let j = 1; j < 16; j++) { const q = j / 16, fx = lerp(ax, bx2, q), fy = yy + Math.sin(q * Math.PI) * 60 * s; if (j % 2) { x.fillStyle = [R, GOLD, G][(j + k) % 3]; x.beginPath(); x.moveTo(fx - 12 * s, fy); x.lineTo(fx + 12 * s, fy); x.lineTo(fx + Math.sin(sec * 3 + j) * 3 * s, fy + 30 * s); x.fill(); } else led(x, fx, fy + 4 * s, 5 * s, '#ffe9a0', 0.55 + 0.45 * Math.sin(sec * 5 + j + k)); } }
+    /* de wegwijzer die alle kanten op wijst */
+    { const px = SX(2560); if (px > -300 * s && px < w + 300 * s) { const py = gy;
+      x.fillStyle = '#5a4030'; x.fillRect(px - 8 * s, py - 420 * s, 16 * s, 420 * s);
+      [[-1, 0, -0.08, 'VRIJTHOF'], [1, 1, 0.06, 'VRIJTHOF'], [-1, 2, 0.2, 'VRIJTHOF?']].forEach(([d2, k, rot, tx]) => { x.save(); x.translate(px, py - (390 - k * 74) * s); x.rotate(rot + Math.sin(sec * 2 + k) * 0.02); x.scale(d2, 1);
+        x.fillStyle = CR; x.beginPath(); x.moveTo(0, -28 * s); x.lineTo(230 * s, -28 * s); x.lineTo(268 * s, 0); x.lineTo(230 * s, 28 * s); x.lineTo(0, 28 * s); x.closePath(); x.fill(); x.strokeStyle = R; x.lineWidth = 4 * s; x.stroke();
+        x.scale(d2, 1); x.font = font(30 * s); x.fillStyle = R; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(tx, d2 * 120 * s, 2 * s, 210 * s); x.restore(); }); } }
+    /* tubaspeler met muzieknootjes */
+    const walking = moving && u < FOUND, look = !moving ? Math.sin(sec * 2.6) : dir > 0 ? 1 : 1;
+    if (walking || u >= FOUND) for (let i = 0; i < 5; i++) { const ph = (sec * (run ? 1.2 : 0.7) + i * 0.2) % 1; x.save(); x.globalAlpha = Math.sin(ph * Math.PI); x.fillStyle = u >= FOUND ? GOLD : '#fff4d6'; x.font = `${46 * s}px serif`; x.textAlign = 'center'; x.fillText(i % 2 ? '♪' : '♫', xm + dir * (50 + ph * 170) * s + Math.sin(ph * 8 + i) * 16 * s, gy - (400 + ph * 200) * s); x.restore(); }
+    tubaMan(x, xm, gy - 92 * 1.7 * s, 1.7 * s, sec, walking, dir, look, run);
+    /* vraagtekens */
+    if (!moving && u < FOUND) { const v = u - sg[0]; for (let i = 0; i < 3; i++) { const a = clamp(v * 2.5 - i * 0.45, 0, 1); if (a <= 0) continue; slab(x, '?', xm + (i - 1) * 70 * s, gy - 470 * s - Math.sin(sec * 4 + i) * 12 * s - (i % 2) * 24 * s, (80 + i * 14) * s * eBack(a), GOLD, {}); } }
     /* titel */
-    const ta = eBack(seg(u, 0.2, 0.8));
-    if (u < FOUND && ta > 0) { x.save(); x.translate(w / 2 - 520 * s, h * 0.9); x.rotate(-0.03); x.fillStyle = CR; rrect(x, -400 * s, -70 * s, 800 * s, 140 * s, 22 * s); x.fill(); x.lineWidth = 6 * s; x.strokeStyle = R; x.stroke(); slab(x, 'WAAR IS HET VRIJTHOF?', 0, 4 * s, 70 * s * ta, R, { max: 740 * s }); x.restore(); }
-    /* gevonden! */
-    if (u >= FOUND) {
-      const f = eBack(seg(u, FOUND, FOUND + 0.6));
-      for (let i = 0; i < 60; i++) { const qq = ((u - FOUND) * (0.25 + rnd(i) * 0.2) + rnd(i + 9) * 0.2); if (qq > 1.1) continue; x.save(); x.translate(rnd(i + 3) * w + Math.sin(sec * 2 + i) * 30 * s, -30 * s + qq * h); x.rotate(sec * 4 + i); x.fillStyle = [R, O, GOLD, G, '#24407a'][i % 5]; x.fillRect(-9 * s, -4 * s, 18 * s, 8 * s); x.restore(); }
-      /* wegwijzer */
-      x.save(); x.translate(...M(1000, 1000)); x.scale(f, f);
-      x.fillStyle = '#7a5410'; x.fillRect(-10 * s, -260 * s, 20 * s, 300 * s);
-      x.fillStyle = G; x.beginPath(); x.moveTo(-40 * s, -330 * s); x.lineTo(380 * s, -330 * s); x.lineTo(440 * s, -270 * s); x.lineTo(380 * s, -210 * s); x.lineTo(-40 * s, -210 * s); x.closePath(); x.fill(); x.lineWidth = 6 * s; x.strokeStyle = '#fff'; x.stroke();
-      x.font = font(54 * s); x.fillStyle = '#fff'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(TX('PODIUM →'), 0, -268 * s, 370 * s);
-      x.fillStyle = R; x.beginPath(); x.moveTo(40 * s, -200 * s); x.lineTo(-380 * s, -200 * s); x.lineTo(-440 * s, -140 * s); x.lineTo(-380 * s, -80 * s); x.lineTo(40 * s, -80 * s); x.closePath(); x.fill(); x.stroke();
-      x.fillStyle = '#fff'; x.textAlign = 'right'; x.fillText(TX('← VRIJTHOF'), 20 * s, -138 * s, 400 * s);
-      x.restore();
-      const g2 = eBack(seg(u, FOUND + 0.4, FOUND + 1)); if (g2 > 0) slab(x, TX('GEVONDEN!'), w / 2, h * 0.13, 110 * s * g2, R, { max: w * 0.7 });
+    if (u < FOUND) { const ta = eBack(seg(u, 0.3, 0.9)); if (ta > 0) { x.save(); x.translate(w / 2, h * 0.09); x.scale(ta, ta); x.fillStyle = 'rgba(20,14,34,.75)'; rrect(x, -420 * s, -56 * s, 840 * s, 112 * s, 56 * s); x.fill(); slab(x, 'WAAR IS HET VRIJTHOF?', 0, 4 * s, 64 * s, GOLD, { max: 760 * s }); x.restore(); } }
+    else {
+      const g2 = eBack(seg(u, FOUND, FOUND + 0.6));
+      for (let i = 0; i < 70; i++) { const qq = ((u - FOUND) * (0.22 + rnd(i) * 0.2) + rnd(i + 9) * 0.2); if (qq > 1.1) continue; x.save(); x.translate(rnd(i + 3) * w + Math.sin(sec * 2 + i) * 30 * s, -30 * s + qq * h); x.rotate(sec * 4 + i); x.fillStyle = [R, GOLD, G, '#ff5ac8', '#5fd8ff'][i % 5]; x.fillRect(-9 * s, -4 * s, 18 * s, 8 * s); x.restore(); }
+      if (g2 > 0) { x.save(); x.translate(w / 2, h * 0.13); x.scale(g2, g2); x.fillStyle = 'rgba(20,14,34,.75)'; rrect(x, -470 * s, -80 * s, 940 * s, 160 * s, 80 * s); x.fill(); slab(x, TX('GEVONDEN!'), 0, -6 * s, 100 * s, GOLD, { max: 820 * s }); x.restore();
+        const g3 = eOut(seg(u, FOUND + 0.7, FOUND + 1.2)); x.save(); x.globalAlpha = g3; x.font = `600 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = 'rgba(20,14,34,.75)'; rrect(x, w / 2 - 380 * s, h * 0.24 - 30 * s, 760 * s, 60 * s, 30 * s); x.fill(); x.fillStyle = '#fff4d6'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(TX('HET LAG AL DIE TIJD ACHTER HEM'), w / 2, h * 0.24, 720 * s); x.restore(); }
     }
   };
   /* klein polaroidje rechts op de kaart met een voorproefje van de act-animatie (die als derde komt) */
