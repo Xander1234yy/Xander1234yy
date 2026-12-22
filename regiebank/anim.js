@@ -3600,15 +3600,18 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
   function kfList(st, li) {
     const A0 = Array.isArray(st.kfoto) && Array.isArray(st.kfoto[li]) ? st.kfoto[li] : [], out = [];
     for (let i = 0; i < 4; i++) { const q = A0[i]; if (q && q.img) out.push({ i, img: String(q.img), cap: q.cap == null || q.cap === '' ? ((LOCS[li].fc || [])[i] || '') : String(q.cap).trim(), cr: String(q.cr || '').trim(), boom: q.boom == null ? li === 0 && i === 3 : q.boom === '1', leef: q.leef !== '0' }); }
-    { let een = 0; out.forEach((q) => { q.leef = q.leef && !q.boom && !een && kfLeef(li, q); if (q.leef) een = 1; }); }
+    { let een = 0; out.forEach((q) => { if (q.boom && !een && kfToren(li, q)) { q.boom = false; q.leef = q.duif = true; een = 1; return; } q.leef = q.leef && !q.boom && !een && kfLeef(li, q); if (q.leef) een = 1; }); }
     return out;
   }
+  /* is dit de foto van de Wilhelminatoren? dan loopt de instorting met het filmpje van de duif */
+  function kfToren(li, q) { const im = window.ZaalAnim && ZaalAnim.kfImg ? ZaalAnim.kfImg(li, q.i, q.img) : null; return im && WT.has(im) ? !!WT.get(im) : li === 0 && q.i === 3; }
+  const kfMaak = (q, im) => (q.duif ? duifMaak(im) : lfMaak(im));
   /* komt deze foto tot leven? zolang de foto nog laadt geldt de vaste plek */
   function kfLeef(li, q) { const im = window.ZaalAnim && ZaalAnim.kfImg ? ZaalAnim.kfImg(li, q.i, q.img) : null; return im && (im.naturalWidth || im.width) ? !!lfKind(im)?.k : LF_DEF[li] === q.i; }
   const KF_GR = 0.9, KF_KL = 1.1; /* foto wordt groot voordat het gebouw instort, en gaat daarna kapot terug naar zijn plek */
   const kaartT = (st) => { const li = clamp((st && st.loc) | 0, 0, LOCS.length - 1), L = kfList(st || {}, li), n = L.length, b = L.filter((q) => q.boom), lv = L.some((q) => q.leef); L.forEach((q) => { if (q.boom || q.leef) kfWarm(li, q); }); return n ? Math.round((KAART_IN + KF_T0 + (n - 1) * KF_DT + (b.length || lv ? 1.5 + b.length * (KF_GR + WT_T + KF_KL) + (lv ? KF_GR + LF_T + KF_KL : 0) : 2.4)) * 10) / 10 : 8; };
   /* de simulatie alvast klaarzetten zodra de foto geladen is, dan hapert de kaart niet */
-  function kfWarm(li, q) { const im = window.ZaalAnim && ZaalAnim.kfImg ? ZaalAnim.kfImg(li, q.i, q.img) : null; if (im && (im.naturalWidth || im.width) && !kfWarm.b && (q.leef ? lfKind(im).k && !lfKind(im).R : !WT.has(im))) { kfWarm.b = 1; setTimeout(() => { if (q.leef) lfMaak(im); else wtMake(im); kfWarm.b = 0; }, 30); } return im; }
+  function kfWarm(li, q) { const im = window.ZaalAnim && ZaalAnim.kfImg ? ZaalAnim.kfImg(li, q.i, q.img) : null; if (im && (im.naturalWidth || im.width) && !kfWarm.b && (q.leef && !q.duif ? lfKind(im).k && !lfKind(im).R : !WT.has(im))) { kfWarm.b = 1; setTimeout(() => { if (q.leef && !q.duif) lfMaak(im); else wtMake(im); kfWarm.b = 0; }, 30); } return im; }
   /* de toren op de foto stort in: eerst scheuren, dan zakt hij scheef weg en klapt van onder naar boven in elkaar,
      met brokken in de kleur van de steen, een opwaaiende stofwolk die langzaam wegtrekt en een puinhoop op de voet */
   const KF_SKY = new WeakMap(), KF_CUT = new WeakMap();
@@ -3870,6 +3873,8 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     return m;
   }
   function lfMaak(im) { const m = lfKind(im); if (!m || !m.k) return null; if (!m.R) { try { m.R = LFB[m.k](im, LF[m.k]); m.R.L = LF[m.k]; m.R.k = m.k; } catch (e) { m.k = ''; m.R = null; } } return m.R; }
+  /* Wilhelminatoren: de foto staat heel, dan zit je als duif op de toren, en daarna is hij op de foto ingestort. Zonder filmpje stort hij gewoon op de foto in */
+  function duifMaak(im) { const W = wtMake(im); if (!W) return null; return W.duif ||= { k: 'duif', L: { w: WT_W, h: WT_H, z: 1, fx: 0.5, fy: 0.3 }, teken(x, t) { const p = LF_P0.duif; x.drawImage(wtDraw(W, clamp(!lfKlaar('duif') ? t : t <= p ? t * 0.7 : 5.2 + (t - p), 0, 9)), 0, 0, WT_W, WT_H); } }; }
   const lfPad = (x, P) => { x.beginPath(); P.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.closePath(); };
   const lfGlow = (x, cx, cy, r, col, a) => { if (a <= 0) return; const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(0.25, `rgba(${col},${a * 0.38})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); };
   /* water: rijen van de foto schuiven zacht heen en weer, dichterbij groter */
@@ -4028,8 +4033,8 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     },
   };
   /* 'in de huid': de foto duikt het ding in en een 3D-filmpje vult het hele scherm (stuurhut, spits van Fortuna, meeuw, vliegtuigraampje) */
-  const LF_P0 = { boot: 3.4, stad: 3.3, brug: 2.1, vlieg: 4.3 }, lfFilms = {};
-  const lfDuik = { boot: (R) => R.waarT(3.4), stad: () => [560, 225], brug: () => [290, 205], vlieg: () => [560, 82] };
+  const LF_P0 = { boot: 3.4, stad: 3.3, brug: 2.1, vlieg: 4.3, duif: 2 }, lfFilms = {};
+  const lfDuik = { boot: (R) => R.waarT(3.4), stad: () => [560, 225], brug: () => [290, 205], vlieg: () => [560, 82], duif: () => [252, 175] };
   /* het filmpje wordt eerst helemaal opgehaald, zodat het in de zaal nooit hapert op het netwerk */
   function lfFilm(k) {
     if (lfFilms[k]) return lfFilms[k];
@@ -4090,7 +4095,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
   const kfAcht = new Map(); let kfAlleenAchter = false;
   function kfGroot(x, w, h, R, t2, k, im, tx, ty, rot, q, pw, s) {
     const G = R.L, v0 = G.h / G.w, vh = lerp(0.8, v0, k), PW = lerp(pw, Math.min(h * 0.94 / (0.205 + 0.87 * v0), w * 0.84), k);
-    if (!lfDekt(R, t2, w)) polaroid(x, im, lerp(tx, w / 2, k), lerp(ty, h / 2, k) - Math.sin(k * Math.PI) * h * 0.03, PW, rot * (1 - k) - 0.008 * k, q.cap, q.cr, s * (1 + k), 0, vh, null, 0.12, { R, k, t: clamp(t2, 0, 60), z: 1 + (G.z - 1) * eInOut(seg(t2, 0, 3.2)) * k, fx: G.fx, fy: G.fy });
+    if (!lfDekt(R, t2, w)) polaroid(x, im, lerp(tx, w / 2, k), lerp(ty, h / 2, k) - Math.sin(k * Math.PI) * h * 0.03, PW, rot * (1 - k) - 0.008 * k, q.cap, q.cr, s * (1 + k), 0, vh, null, q.duif && t2 > LF_T / 2 ? 0.78 : 0.12, { R, k, t: clamp(t2, 0, 60), z: 1 + (G.z - 1) * eInOut(seg(t2, 0, 3.2)) * k, fx: G.fx, fy: G.fy });
     lfVol(x, w, h, R, t2, [w / 2, h / 2 - PW * 0.055, PW * 0.87, PW * 0.87 * v0]);
   }
   function kaartFotos(x, w, h, t, st, li, u) {
@@ -4113,7 +4118,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
       } else {
         const k = seg(p, 0.65, 1.15), [px0, py0] = grip(hx, hy);
         if (k < 1) { const ke = eOut(k); polaroid(x, im, lerp(px0, tx, ke), lerp(py0, ty, k * k), pw * lerp(0.55, 1, ke), lerp(0, rot, ke) + Math.sin(k * Math.PI * 2.5) * 0.18 * (1 - k), q.cap, q.cr, s); }
-        else if ((q.boom || (q.leef && im && lfMaak(im))) && q.bt > 0) groot.push({ q, im, tx, ty, rot });
+        else if ((q.boom || (q.leef && im && kfMaak(q, im))) && q.bt > 0) groot.push({ q, im, tx, ty, rot });
         else { const b = seg(p, 1.15, 1.45), sq = Math.sin(b * Math.PI) * 0.035; polaroid(x, im, tx, ty, pw * (1 + sq), rot, q.cap, q.cr, s); }
         const k2 = seg(p, 0.65, 1.45);
         if (k2 < 1) { const ke = k2 * k2; bird = { x: lerp(hx, fromR ? -w * 0.2 : w * 1.2, ke), y: lerp(hy, -h * 0.25, ke) - Math.sin(k2 * Math.PI) * h * 0.05, dir, f: Math.sin(sec * 26), feet: false }; }
@@ -4121,7 +4126,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     });
     /* het gebouw dat instort: de polaroid komt naar voren en wordt groot, met de hele foto in beeld */
     groot.forEach(({ q, im, tx, ty, rot }) => {
-      if (q.leef) { const R = lfMaak(im), t2 = q.bt - KF_GR, k = eInOut(seg(q.bt, 0, KF_GR)) * (1 - eInOut(seg(t2, LF_T, LF_T + KF_KL)));
+      if (q.leef) { const R = kfMaak(q, im), t2 = q.bt - KF_GR, k = eInOut(seg(q.bt, 0, KF_GR)) * (1 - eInOut(seg(t2, LF_T, LF_T + KF_KL)));
         x.fillStyle = `rgba(6,8,16,${0.62 * k})`; x.fillRect(0, 0, w, h); if (kfAlleenAchter) return;
         const B = t2 > LF_T && t2 < LF_T + 0.5 ? kfAcht.get([w, h, li, Math.round(sec * 4 - (u + KAART_IN) * 4)].join()) : null; if (B) { x.save(); x.globalAlpha *= 1 - (t2 - LF_T) / 0.5; x.drawImage(B, 0, 0, w, h); x.restore(); }
         kfGroot(x, w, h, R, t2, k, im, tx, ty, rot, q, pw, s); return; }
@@ -4133,7 +4138,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
   SC.kaart = (x, w, h, t, st, u0) => {
     const li = clamp(st.loc | 0, 0, LOCS.length - 1), th = THEME[li], s = h / 1080, sec = t / 1000;
     /* vult het filmpje het hele scherm, dan niets tekenen wat er toch achter verstopt zit (scheelt heel veel rekenwerk) */
-    { const L = kfList(st, li), q = L.find((o) => o.leef), ZA = window.ZaalAnim, im = q && ZA && ZA.kfImg ? ZA.kfImg(li, q.i, q.img) : null, R = im ? lfMaak(im) : null;
+    { const L = kfList(st, li), q = L.find((o) => o.leef), ZA = window.ZaalAnim, im = q && ZA && ZA.kfImg ? ZA.kfImg(li, q.i, q.img) : null, R = im ? kfMaak(q, im) : null;
       if (R) { const t2 = Math.max(0, u0 - KAART_IN) - (KF_T0 + (L.length - 1) * KF_DT + 1.5 + L.filter((o) => o.boom).length * (KF_GR + WT_T + KF_KL)) - KF_GR; if (lfDekt(R, t2, w)) { lfVol(x, w, h, R, t2, [w / 2, h / 2, w, h]); return; }
         /* staat de foto groot in beeld, dan de donkere achtergrond maar een keer tekenen en daarna hergebruiken */
         if (t2 >= 0.02 && !kfAlleenAchter) { const key = [w, h, li, Math.round(sec * 4 - u0 * 4)].join(); let B = kfAcht.get(key);
