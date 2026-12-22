@@ -2075,7 +2075,7 @@ function zaalGo(scene) {
 const zDefOf = (k, loc) => (k === 'kaart' && window.ZaalAnim?.kaartT ? ZaalAnim.kaartT({ ...S.zaal, loc: loc ?? S.zaal.loc }) : ZNEXT_DEF[k]);
 /* eigen animatie die bij een act hoort: Sittard = scorebord, Maastricht = Vrijthof */
 const ACT_EXTRA = { 2: ['sjmiete', 'Scorebord Appelsienesjmiete'], 3: ['vrijthof', 'Waar is het Vrijthof?'] };
-const ZNEXT_DEF = { merci: 20, volkslied: 21, gsm: 8, dans: 6, duif: 10, sjmiete: 30, vrijthof: 40, kaart: 8, welkom: 10, intro: 7, logo: 6, draailogo: 8, ident: 17, allewiel: 5, brief: 6, nieuws: 4.5, paparazzi: 7, live: 4.5, act: 7, opkomst: 6, timelapse: 4.5, loterij: 7, prins: 9, applaus: 5, tekst: 5, eigen: 6, elfelf: 4, brievenbus: 4.5, onthul: 9, meter: 15, videobel: 20, raket: 16, slot: 10 };
+const ZNEXT_DEF = { merci: 20, volkslied: 21, gsm: 8, dans: 6, duif: 10, sjmiete: 30, vrijthof: 40, kaart: 8, welkom: 10, intro: 7, logo: 6, draailogo: 8, ident: 17, allewiel: 5, brief: 8, nieuws: 4.5, paparazzi: 7, live: 4.5, act: 7, opkomst: 6, timelapse: 4.5, loterij: 7, prins: 9, applaus: 5, tekst: 5, eigen: 6, elfelf: 4, brievenbus: 4.5, onthul: 9, meter: 15, videobel: 20, raket: 16, slot: 10 };
 /* eigen duur (seconden) van een animatie, ook als er daarna niets vanzelf komt: 'scene:volgende:seconden' of 'scene::seconden' */
 function zSecRaw(k) { const p = String(S.zaal.znext || '').split(';').find((q) => q.split(':')[0] === k); if (!p) return null; const v = p.split(':')[2]; return v === '' || v == null || !isFinite(+v) ? null : +v; }
 function zNextOf(k) {
@@ -3233,7 +3233,7 @@ $('#anNext').addEventListener('click', () => { dbVolgende(); anInfo(true); });
 $('#anPrev').addEventListener('click', () => { const f = DB_.follow; DB_.follow = true; dbGo(DB_.idx - 1); DB_.follow = f; anInfo(true); });
 window.addEventListener('keydown', (e) => {
   if (!anOn() || e.metaKey || e.ctrlKey || e.altKey || e.target.matches?.('input, select, textarea, [contenteditable]')) return;
-  if (!$('#ask').hidden || !$('#dbEd').hidden || !$('#txEd').hidden || !$('#chk').hidden || !$('#sr').hidden) return;
+  if (!$('#ask').hidden || !$('#dbEd').hidden || !$('#txEd').hidden || !$('#chk').hidden || !$('#vul').hidden || !$('#sr').hidden) return;
   if (e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'PageDown') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) $('#anNext').click(); }
   else if (e.code === 'ArrowLeft' || e.code === 'PageUp') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) $('#anPrev').click(); }
 }, true);
@@ -4912,7 +4912,7 @@ if (window.ZaalAnim) ZaalAnim.papaImg = (i, id) => (papaPics[i] && papaPics[i].i
 const KF_N = 4, KF_L = 5;
 function kfArr(li) {
   const z = S.zaal; if (!Array.isArray(z.kfoto)) z.kfoto = [];
-  for (let l = 0; l < KF_L; l++) { const a0 = Array.isArray(z.kfoto[l]) ? z.kfoto[l] : []; z.kfoto[l] = Array.from({ length: KF_N }, (_, i) => ({ img: String(a0[i]?.img || ''), cap: String(a0[i]?.cap ?? '').slice(0, 30), cr: String(a0[i]?.cr || '').slice(0, 60), boom: a0[i]?.boom == null ? (l === 0 && i === 3 ? '1' : '') : a0[i].boom === '1' ? '1' : '' })); }
+  for (let l = 0; l < KF_L; l++) { const a0 = Array.isArray(z.kfoto[l]) ? z.kfoto[l] : []; z.kfoto[l] = Array.from({ length: KF_N }, (_, i) => ({ img: String(a0[i]?.img || ''), cap: String(a0[i]?.cap ?? '').slice(0, 30), cr: String(a0[i]?.cr || '').slice(0, 60), boom: a0[i]?.boom == null ? (l === 0 && i === 3 ? '1' : '') : a0[i].boom === '1' ? '1' : '', leef: a0[i]?.leef === '0' ? '0' : '' })); }
   z.kfoto.length = KF_L; return li == null ? z.kfoto : z.kfoto[li];
 }
 const kfPics = Array.from({ length: KF_L }, () => Array.from({ length: KF_N }, () => ({ id: '', img: null, url: '' })));
@@ -4925,19 +4925,22 @@ function kfCard() {
   return `<details class="kffoto" ${live.kfOpen ? 'open' : ''}><summary>📷 Foto's van de plaatsen (${tot.reduce((a, b) => a + b, 0)} van ${KF_N * KF_L})</summary>
     <div class="row"><span class="sbtn file" title="Een bestand met alle foto's van alle plaatsen tegelijk (regiebank-kaartfotos.json)">📦 Alle foto's in één keer laden<input type="file" accept=".json,application/json" data-kfpack></span></div>
     <div class="row"><label>Plaats</label>${LO.map((l, i) => `<button class="sbtn ${li === i ? 'on' : ''}" data-kfloc="${i}">${esc(l.n)} ${tot[i] ? `(${tot[i]})` : ''}</button>`).join('')}</div>
-    <p class="note">Na ‘Groete vanoet ${esc(LO[li]?.n || '')}’ komt de postduif terug en laat hij één voor één een polaroid met een foto op de kaart vallen (nu ${n || 'geen'}; vakjes zonder foto slaat hij over). Met 💥 stort het gebouw midden op die foto in elkaar, nadat de polaroid is geland. De kaart duurt dan ${String(zDefOf('kaart', li)).replace('.', ',')} s. Leeg bijschrift = de naam die grijs in het vakje staat. De foto's blijven alleen op deze laptop. Hier een plaats kiezen speelt niets af.</p>
-    ${P.map((q, i) => `<div class="row"><label>${i + 1}</label><select data-kfimg="${i}" style="flex:1;min-width:0"><option value="">Geen foto</option>${imgs.map((m) => `<option value="${esc(m.id)}" ${q.img === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file" title="Foto kiezen">📷<input type="file" accept="image/*" data-kffile="${i}"></span><button class="sbtn ${q.boom ? 'on' : ''}" data-kfboom="${i}" title="Het gebouw midden op de foto stort in elkaar">💥 Stort in</button></div>
+    <p class="note">Na ‘Groete vanoet ${esc(LO[li]?.n || '')}’ komt de postduif terug en laat hij één voor één een polaroid met een foto op de kaart vallen (nu ${n || 'geen'}; vakjes zonder foto slaat hij over). Met 💥 stort het gebouw midden op die foto in elkaar, nadat de polaroid is geland. Met ✨ wordt de foto groot en komt hij even tot leven (Venlo: het bootje vaart weg, Sittard: avond in het stadion, Maastricht: avond op de Maasbrug, Baek: een vliegtuig stijgt op). De kaart duurt dan ${String(zDefOf('kaart', li)).replace('.', ',')} s. Leeg bijschrift = de naam die grijs in het vakje staat. De foto's blijven alleen op deze laptop. Hier een plaats kiezen speelt niets af.</p>
+    ${P.map((q, i) => `<div class="row"><label>${i + 1}</label><select data-kfimg="${i}" style="flex:1;min-width:0"><option value="">Geen foto</option>${imgs.map((m) => `<option value="${esc(m.id)}" ${q.img === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file" title="Foto kiezen">📷<input type="file" accept="image/*" data-kffile="${i}"></span><button class="sbtn ${q.boom ? 'on' : ''}" data-kfboom="${i}" title="Het gebouw midden op de foto stort in elkaar">💥 Stort in</button>${window.ZaalAnim?.leeft?.(kfPics[li]?.[i]?.img) ? `<button class="sbtn ${q.leef === '0' ? '' : 'on'}" data-kfleef="${i}" title="Deze foto wordt groot en komt even tot leven">✨ Leeft</button>` : ''}</div>
     <div class="row"><label></label><input type="text" data-kfcap="${i}" maxlength="30" placeholder="${esc(fc[i] || 'Bijschrift')}" value="${esc(q.cap)}" style="flex:1;min-width:0"></div>`).join('')}
     <div class="row"><canvas id="kfPrev" width="480" height="270" style="width:100%;border-radius:6px;background:#111"></canvas></div></details>`;
 }
 const kfLi = () => clamp(live.kfLoc ?? (S.zaal.loc | 0), 0, KF_L - 1);
 keyForm.addEventListener('click', (e) => { const b = e.target.closest?.('[data-kfboom]'); if (!b) return; const q = kfArr(kfLi())[+b.dataset.kfboom]; q.boom = q.boom ? '' : '1'; save(); renderKeysPane(); });
+keyForm.addEventListener('click', (e) => { const b = e.target.closest?.('[data-kfleef]'); if (!b) return; const q = kfArr(kfLi())[+b.dataset.kfleef]; q.leef = q.leef === '0' ? '' : '0'; save(); renderKeysPane(); });
 keyForm.addEventListener('click', (e) => { const b = e.target.closest?.('[data-kfloc]'); if (!b) return; live.kfLoc = +b.dataset.kfloc; live.kfOpen = true; renderKeysPane(); });
 keyForm.addEventListener('toggle', (e) => { if (e.target.classList?.contains('kffoto')) live.kfOpen = e.target.open; }, true);
 /* fotopakket: één bestand met per plaats 4 foto's (+ bijschrift en 💥) in één keer in de vakjes zetten */
 keyForm.addEventListener('change', async (e) => {
   if (e.target.dataset.kfpack === undefined) return;
-  const f = e.target.files?.[0]; if (!f) return;
+  const f = e.target.files?.[0]; if (!f) return; await kfPak(f); live.kfOpen = true; renderKeysPane();
+});
+async function kfPak(f) {
   let P; try { P = JSON.parse(await f.text()); } catch (err) { toast('Dit is geen fotopakket van de Regiebank'); return; }
   if (!P || !Array.isArray(P.loc)) { toast('Dit is geen fotopakket van de Regiebank'); return; }
   toast("Foto's laden… even geduld (±15 s)"); let n = 0;
@@ -4952,8 +4955,8 @@ keyForm.addEventListener('change', async (e) => {
       } catch (err) { /* */ }
     }
   }
-  kfLoad(); save(); live.kfOpen = true; renderKeysPane(); toast(`${n} foto's in de ansichtkaarten gezet ✓ (alleen op deze laptop bewaard)`);
-});
+  kfLoad(); save(); toast(`${n} foto's in de ansichtkaarten gezet ✓ (alleen op deze laptop bewaard)`);
+}
 keyForm.addEventListener('change', async (e) => {
   const d = e.target.dataset; if (d.kfimg === undefined && d.kffile === undefined && d.kfcap === undefined && d.kfcr === undefined) return;
   const P = kfArr(kfLi());
@@ -6212,6 +6215,7 @@ function checks() {
   add(live.test ? 'warn' : 'ok', 'Testbeeld en toon', live.test ? 'Staat nu op programma, met piep. Zet uit voor de show' : 'Kleurenbalk met piep: stel vooraf tv/beamer (randen, scherpte, kleur) en het geluid af', live.test ? ['Testbeeld uit', 'test'] : ['Testbeeld + toon', 'test']);
   add(live.panic || S.ftb.on ? 'bad' : 'ok', 'Noodknop en zwart', live.panic ? 'De noodknop staat aan' : S.ftb.on ? 'Het beeld staat op zwart (FTB)' : 'Allebei uit', live.panic ? ['Terug naar de show', 'panic'] : S.ftb.on ? ['Zwart uit', 'ftb'] : null);
   add(DB_.idx === 0 ? 'ok' : 'warn', 'Draaiboek', DB_.idx === 0 ? 'Staat op het begin' : `Staat op stap ${DB_.idx + 1}: ${DRAAIBOEK[DB_.idx].t}`, DB_.idx === 0 ? null : ['Naar het begin', 'db0']);
+  { const v = vulLijst().filter((q) => !q.geheim && !q.v); add(v.length ? 'warn' : 'ok', 'Nog invullen', v.length ? v.map((q) => `${q.p} ${q.t}`).join(' · ') : 'Alle namen, nummers en foto\'s staan erin', ['📝 Invullen', 'vul']); }
   const pr = live.probeRep, prBad = pr ? pr.rep.filter((r) => !r[0]).length : 0;
   add(pr && !prBad && !pr.stopped ? 'ok' : 'warn', 'Proefdraai', !pr ? 'Nog niet gedaan (1 minuut)' : prBad ? `${prBad} punt(en) mislukt` : pr.stopped ? 'Afgebroken' : `Gelukt om ${hhmm(pr.t)}`, pr && !prBad && !pr.stopped ? null : ['Probeermodus', 'probe']);
   return C;
@@ -6221,6 +6225,55 @@ function chkSummary(C) {
   return { st: bad ? 'bad' : warn ? 'warn' : 'ok', bad, warn, txt: bad ? `${bad} ${bad > 1 ? 'PROBLEMEN' : 'PROBLEEM'}${warn ? ` · ${warn} LET OP` : ''}` : warn ? `${warn} LET OP` : 'ALLES KLAAR' };
 }
 let chkLast = '';
+/* ===== lijstje 'Nog invullen': alles wat nog leeg is op één scherm, meteen in te vullen ===== */
+function vulLijst() {
+  const L = [], z = S.zaal, add = (o) => L.push(o), gehad = {};
+  const veld = (p, z0, k, t, leeg, ph, x = {}) => { if (gehad[k]) return; gehad[k] = 1; add({ id: `z:${k}`, p, z: z0, t, v: String(z[k] || ''), leeg, ph, max: k === 'pname' ? 40 : k[0] === 'b' ? 24 : 30, ...x }); };
+  DRAAIBOEK.forEach((it, i) => {
+    const p = i + 1;
+    if (it.z === 'loterij') add({ id: `d:${i}`, p, z: it.z, t: `Lotnummer (${it.t.replace(/^Loterijnummer\W*/, '') || 'Venlo'})`, v: String(it.tx || ''), leeg: `Leeg = het nummer van de zaal-tv${z.num ? ` (nu ${z.num})` : ''}`, ph: 'bv. 123', max: 6, num: 1 });
+    if (it.z === 'duif') { veld(p, it.z, 'vkJ', 'Best verklede jongen: als wat?', 'Leeg = alleen de rozet JONGEN', 'bv. piraat'); veld(p, it.z, 'vkM', 'Best verkleed meisje: als wat?', 'Leeg = alleen de rozet MEISJE', 'bv. piraat'); }
+    if (it.z === 'merci') { veld(p, it.z, 'bdP', 'Naam oud-Jeugprins', 'Leeg = er staat alleen OUD-JEUGPRINS', 'Voornaam'); veld(p, it.z, 'bdA', 'Naam oud-Adjudant', 'Leeg = er staat alleen OUD-ADJUDANT', 'Voornaam'); }
+    if (it.z === 'prins' || it.z === 'onthul') veld(p, it.z, 'pname', `Naam nieuwe ${z.ptitle || 'Jeugprins'}`, 'Leeg = ? ? ?', 'Naam', { geheim: 1 });
+    if (it.z === 'tekst' && !it.tx && !z.text) add({ id: `d:${i}`, p, z: it.z, t: `Tekst bij ‘${it.t}’`, v: '', leeg: 'Leeg = er staat niets', ph: 'Tekst', max: 90 });
+    if (ZLOC_Z.includes(it.z) && it.loc != null && !gehad[`k${it.loc}`]) { gehad[`k${it.loc}`] = 1; const n = ((Array.isArray(z.kfoto) && z.kfoto[it.loc]) || []).filter((q) => q && q.img).length; add({ id: `k:${it.loc}`, p, z: 'kaart', t: `Foto's ${ZLOCS[it.loc]}`, v: n ? `${n} van ${KF_N}` : '', leeg: 'Leeg = de ansichtkaart zonder foto\'s', foto: 1 }); }
+  });
+  return L;
+}
+function renderVul() {
+  const L = vulLijst(), open = L.filter((q) => !q.geheim && !q.v), klaar = L.filter((q) => !q.geheim && q.v), gh = L.filter((q) => q.geheim);
+  const rij = (q) => `<li class="${q.v ? 'ok' : q.geheim ? 'gh' : 'warn'}"><i>${q.v ? '✓' : q.geheim ? '🔒' : '!'}</i><b title="Punt ${q.p} van het draaiboek">${q.p}</b><label for="vul-${q.id}">${esc(q.t)}<small>${esc(q.v && !q.geheim ? '' : q.leeg)}</small></label>${q.foto ? `<span class="sbtn file vulf" title="Kies tot ${KF_N} foto's tegelijk, of het bestand met alle foto's (regiebank-kaartfotos.json)">📷 ${q.v ? esc(q.v) : 'Kiezen'}<input type="file" accept="image/*,.json,application/json" multiple data-vulfoto="${q.id.slice(2)}"></span>` : `<input id="vul-${q.id}" data-vul="${q.id}" type="text" ${q.num ? 'inputmode="numeric"' : ''} maxlength="${q.max}" value="${esc(q.v)}" placeholder="${esc(q.ph)}" autocomplete="off"><button class="sbtn" data-vulok="${q.id}">✓</button>`}</li>`;
+  $('#vulSum').textContent = open.length ? `${open.length} LEEG` : 'ALLES INGEVULD'; $('#vulSum').className = `chksum ${open.length ? 'warn' : 'ok'}`;
+  $('#vulList').innerHTML = `${open.length ? `<h4>NOG LEEG</h4><ul>${open.map(rij).join('')}</ul>` : ''}${gh.length ? `<h4>GEHEIM · PAS VLAK VOOR HET MOMENT</h4><ul>${gh.map(rij).join('')}</ul><div class="row vult"><span>Wie wordt er uitgeroepen?</span>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${S.zaal.ptitle === v ? 'on' : ''}" data-vult="${v}">${v}</button>`).join('')}</div>` : ''}${klaar.length ? `<h4>KLAAR</h4><ul>${klaar.map(rij).join('')}</ul>` : ''}`;
+}
+function vulBadge() { const n = vulLijst().filter((q) => !q.geheim && !q.v).length, b = $('#anVul'); const t = n ? `📝 Invullen (${n})` : '📝 Ingevuld ✓'; if (b.textContent !== t) b.textContent = t; b.classList.toggle('vol', !n); }
+function vulZet(id, v) {
+  v = String(v ?? '').trim();
+  const q = vulLijst().find((o) => o.id === id); if (!q || q.v === v) return;
+  if (id[0] === 'd') { const i = +id.slice(2), it = DRAAIBOEK[i]; if (q.num) v = v.replace(/[^0-9]/g, '').slice(0, 6); if (v) it.tx = v.slice(0, 90); else delete it.tx; if (i === DB_.idx && q.num && v) { if (!live.numDb) live.numMan = S.zaal.num; live.numDb = true; S.zaal.num = v; save(); } dbEdSave(false); }
+  else zaalText(id.slice(2), v.slice(0, q.max));
+  if (paneOn('keys')) renderKeysPane(); vulBadge();
+}
+function openVul(on) { $('#vul').hidden = !on; if (on) { renderVul(); const f = $('#vulList li.warn input[data-vul]'); if (f) f.focus(); } else vulBadge(); }
+$('#anVul').addEventListener('click', () => openVul(true));
+$('#vulClose').addEventListener('click', () => openVul(false));
+$('#vul').addEventListener('click', (e) => {
+  if (e.target.id === 'vul') { openVul(false); return; }
+  const d = e.target.closest('button')?.dataset; if (!d) return;
+  if (d.vulok !== undefined) { vulZet(d.vulok, document.getElementById(`vul-${d.vulok}`)?.value); renderVul(); $('#vulList li.warn input[data-vul]')?.focus(); }
+  if (d.vult) { S.zaal.ptitle = d.vult; save(); sendTally(true); if (paneOn('keys')) renderKeysPane(); renderVul(); }
+});
+$('#vul').addEventListener('change', async (e) => {
+  const l = e.target.dataset.vulfoto; if (l === undefined) return;
+  const F = [...(e.target.files || [])], pak = F.find((f) => /\.json$/i.test(f.name));
+  if (pak) await kfPak(pak);
+  else { let i = kfArr(+l).findIndex((q) => !q.img), n = 0; if (i < 0) i = 0; for (const f of F.filter((g) => /^image\//.test(g.type)).slice(0, KF_N)) { try { const m = await addMedia(f); if (m && m.id) { kfArr(+l)[(i + n) % KF_N].img = m.id; n++; } } catch (er) { /* */ } } kfLoad(); save(); toast(n ? `${n} foto${n > 1 ? "'s" : ''} bij ${ZLOCS[+l]} gezet ✓` : 'Dat lukte niet: kies een foto (jpg of png)'); }
+  renderVul(); vulBadge();
+});
+$('#vul').addEventListener('change', (e) => { const id = e.target.dataset.vul; if (id === undefined) return; vulZet(id, e.target.value); });
+$('#vul').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); openVul(false); return; } if (e.key !== 'Enter' || !e.target.dataset.vul) return; e.preventDefault(); vulZet(e.target.dataset.vul, e.target.value); renderVul(); $('#vulList li.warn input[data-vul]')?.focus(); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#vul').hidden) { e.preventDefault(); e.stopImmediatePropagation(); openVul(false); } }, true);
+setInterval(vulBadge, 2000);
 function renderChk() {
   const C = checks(), sm = chkSummary(C);
   const h = C.map((c, k) => `<li class="${c.st}"><i>${c.st === 'ok' ? '✓' : '!'}</i><b>${esc(c.t)}</b><span>${esc(c.d)}</span>${c.a ? `<button data-chk="${c.a[1]}">${esc(c.a[0])}</button>` : '<em></em>'}</li>`).join('');
@@ -6250,6 +6303,7 @@ $('#chk').addEventListener('click', (e) => {
   if (k === 'dnd') { try { localStorage.setItem('regiebank-dnd', new Date().toDateString()); } catch (er) { /* */ } }
   if (k === 'clk') clkCheck().then(() => { chkLast = ''; renderChk(); });
   else if (k === 'win') openWin();
+  else if (k === 'vul') { openChk(false); openVul(true); }
   else if (k === 'inputs') tab('inputs');
   else if (k === 'audio') tab('audio');
   else if (k === 'pad') { openChk(false); showPadHint(true); }
@@ -6327,7 +6381,7 @@ function setLock(on) {
   $('#lockOv').addEventListener('pointerdown', (e) => { e.preventDefault(); warn(); });
   window.addEventListener('keydown', (e) => {
     if (!live.locked || e.key === 'Escape' || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
-    if (!$('#chk').hidden || !$('#ask').hidden || window.RBPin?.open()) return;
+    if (!$('#chk').hidden || !$('#vul').hidden || !$('#ask').hidden || window.RBPin?.open()) return;
     e.preventDefault(); e.stopImmediatePropagation(); warn();
   }, true);
 }
@@ -6438,7 +6492,7 @@ $('#srList').addEventListener('click', (e) => { const li = e.target.closest('li[
 $('#sr').addEventListener('pointerdown', (e) => { if (e.target.id === 'sr') srOpen(false); });
 window.addEventListener('keydown', (e) => {
   if (!SR_.open) {
-    if (live.locked || e.target.matches?.('input, select, textarea') || !$('#chk').hidden || !$('#ask').hidden) return;
+    if (live.locked || e.target.matches?.('input, select, textarea') || !$('#chk').hidden || !$('#vul').hidden || !$('#ask').hidden) return;
     if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey) || e.key === '/' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); e.stopImmediatePropagation(); srOpen(true); }
     return;
   }

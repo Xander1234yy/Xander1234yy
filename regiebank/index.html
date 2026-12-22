@@ -42,7 +42,7 @@
 
   <main class="app">
     <section id="anView" class="anview" hidden aria-label="Alleen animaties">
-      <div class="an-top"><b>🎬 ALLEEN ANIMATIES</b><span id="anOut" class="an-out"></span><button id="anWin" class="sbtn">📺 Naar tv / ATEM</button><button id="anPadQr" class="sbtn" title="iPad met hetzelfde scherm als hier: tijdlijn, beeld, VOLGENDE en alle animatieknoppen">📲 iPad</button><button id="anZak" class="sbtn" title="Telefoon als afstandsbediening: één grote knop VOLGENDE">📱 Zakbediening</button><button id="anQ" class="sbtn" title="Beeldkwaliteit: resolutie, beelden per seconde, lichte modus, grafische chip">⚙ Kwaliteit</button><button id="anSet" class="sbtn" title="Draaiboek en alle instellingen van de animaties (teksten, namen, plaatsen)">📋 Draaiboek</button><button id="anBack" class="sbtn" title="Terug naar de volledige regie">✕ Volledige regie</button></div>
+      <div class="an-top"><b>🎬 ALLEEN ANIMATIES</b><span id="anOut" class="an-out"></span><button id="anWin" class="sbtn">📺 Naar tv / ATEM</button><button id="anVul" class="sbtn anvul" title="Alles wat nog leeg is: lotnummers, namen, foto's. Meteen in te vullen">📝 Nog invullen</button><button id="anPadQr" class="sbtn" title="iPad met hetzelfde scherm als hier: tijdlijn, beeld, VOLGENDE en alle animatieknoppen">📲 iPad</button><button id="anZak" class="sbtn" title="Telefoon als afstandsbediening: één grote knop VOLGENDE">📱 Zakbediening</button><button id="anQ" class="sbtn" title="Beeldkwaliteit: resolutie, beelden per seconde, lichte modus, grafische chip">⚙ Kwaliteit</button><button id="anSet" class="sbtn" title="Draaiboek en alle instellingen van de animaties (teksten, namen, plaatsen)">📋 Draaiboek</button><button id="anBack" class="sbtn" title="Terug naar de volledige regie">✕ Volledige regie</button></div>
       <div id="anTl" class="an-tl" aria-label="Tijdlijn van het draaiboek: klik om erheen te springen"></div>
       <div class="an-stage"><canvas id="anC" width="1280" height="720" aria-label="Dit gaat nu naar buiten"></canvas><span class="an-lbl">DIT GAAT NAAR BUITEN</span><span id="anNow" class="an-now"></span></div>
       <div class="an-prog" id="anProg"><i id="anProgI"></i><span id="anProgT"></span></div>
@@ -146,6 +146,12 @@
     <div class="ask-card"><b>OP WELKE INGANG?</b><p id="vidAskName"></p>
       <div id="vidAskBtns" class="vidgrid"></div>
       <div class="row"><button id="vidAskNo" class="sbtn">Annuleren</button></div></div>
+  </div>
+  <div id="vul" class="ask" role="dialog" aria-labelledby="vulTitle" hidden>
+    <div class="ask-card chk-card vul-card"><div class="chk-head"><b id="vulTitle">NOG INVULLEN</b><span id="vulSum" class="chksum"></span></div>
+      <p class="note">Typ en druk op Enter of ✓: het staat er meteen in. Het getal is het punt in het draaiboek.</p>
+      <div id="vulList"></div>
+      <div class="row"><button id="vulClose" class="sbtn on">Klaar</button></div></div>
   </div>
   <div id="chk" class="ask" role="dialog" aria-labelledby="chkTitle" hidden>
     <div class="ask-card chk-card"><div class="chk-head"><b id="chkTitle">STARTCONTROLE</b><span id="chkSum" class="chksum"></span></div>
