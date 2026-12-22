@@ -3324,7 +3324,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     }
   };
   /* ===== Maastricht: de harmonie zoekt het Vrijthof (0:00–0:40) — een tubaspeler loopt 's avonds door de oude straatjes,
-     staat bij een wegwijzer die alle kanten op wijst, loopt vast aan de Maas, rent terug… en het Vrijthof lag al die tijd achter hem ===== */
+     staat bij een wegwijzer die alle kanten op wijst, loopt vast aan de Maas, rent terug… en het Vrijthof lag al die tijd achter hen (3D-film met de hele kapel; de tekening is de reserve) ===== */
   function tubaMan(x, px, py, z, sec, walk, dir, look, run) {
     x.save(); x.translate(px, py); x.scale(dir * z, z); x.lineJoin = 'round'; x.lineCap = 'round';
     const IK = '#22202e', sp = run ? 15 : 9, st = walk ? Math.sin(sec * sp) : 0, bob = walk ? Math.abs(Math.cos(sec * sp)) * 5 : 0;
@@ -3393,8 +3393,24 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     /* naad tussen de huizen */
     x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(bx + W - 3 * s, top, 3 * s, H);
   }
+  /* de letters over de film (of over de tekening als de film er niet is) */
+  function vrTekst(x, w, h, u, sec, FOUND, film) {
+    const s = h / 1080;
+    /* titel */
+    if (u < FOUND) { const ta = eBack(seg(u, 0.3, 0.9)) * (film ? 1 - eIn(seg(u, 6.2, 6.7)) + eBack(seg(u, 32.4, 33)) : 1); if (ta > 0) { x.save(); x.translate(w / 2, h * 0.09); x.scale(ta, ta); x.fillStyle = 'rgba(20,14,34,.75)'; rrect(x, -420 * s, -56 * s, 840 * s, 112 * s, 56 * s); x.fill(); slab(x, 'WAAR IS HET VRIJTHOF?', 0, 4 * s, 64 * s, GOLD, { max: 760 * s }); x.restore(); } }
+    else {
+      const g2 = eBack(seg(u, FOUND, FOUND + 0.6));
+      for (let i = 0; i < 70; i++) { const qq = ((u - FOUND) * (0.22 + rnd(i) * 0.2) + rnd(i + 9) * 0.2); if (qq > 1.1) continue; x.save(); x.translate(rnd(i + 3) * w + Math.sin(sec * 2 + i) * 30 * s, -30 * s + qq * h); x.rotate(sec * 4 + i); x.fillStyle = [R, GOLD, G, '#ff5ac8', '#5fd8ff'][i % 5]; x.fillRect(-9 * s, -4 * s, 18 * s, 8 * s); x.restore(); }
+      const gy2 = film ? 0.08 : 0.13, gs = film ? 0.72 : 1, sy = film ? 0.945 : 0.24; /* in de film blijven de torens vrij */
+      if (g2 > 0) { x.save(); x.translate(w / 2, h * gy2); x.scale(g2 * gs, g2 * gs); x.fillStyle = 'rgba(20,14,34,.75)'; rrect(x, -470 * s, -80 * s, 940 * s, 160 * s, 80 * s); x.fill(); slab(x, TX('GEVONDEN!'), 0, -6 * s, 100 * s, GOLD, { max: 820 * s }); x.restore();
+        const g3 = eOut(seg(u, FOUND + 0.7, FOUND + 1.2)); x.save(); x.globalAlpha = g3; x.font = `600 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = 'rgba(20,14,34,.75)'; rrect(x, w / 2 - 380 * s, h * sy - 30 * s, 760 * s, 60 * s, 30 * s); x.fill(); x.fillStyle = '#fff4d6'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(TX('HET LAG AL DIE TIJD ACHTER HEN'), w / 2, h * sy, 720 * s); x.restore(); }
+    }
+  }
   SC.vrijthof = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = t / 1000, gy = h * 0.83, FOUND = 38;
+    { const v = lfKlaar('vrijthof') && u > 0 ? lfBeeld('vrijthof', vrTijd(u), w, VR_PV) : (lfFilm('vrijthof'), null);
+      if (v) { const iw = v.videoWidth || v.width, ih = v.videoHeight || v.height, f = Math.max(w / iw, h / ih); x.imageSmoothingQuality = 'low'; x.drawImage(v, (w - iw * f) / 2, (h - ih * f) / 2, iw * f, ih * f); vrTekst(x, w, h, u, sec, FOUND, true); return; }
+      if (u < 1.2) { x.fillStyle = '#141022'; x.fillRect(0, 0, w, h); return; } }
     /* waar loopt hij (wereld-x) en welke kant op */
     const SEG = [[0, 9, 0, 2300], [9, 12.5, 2300, 2300], [12.5, 21, 2300, 4500], [21, 24, 4500, 4500], [24, 37.4, 4500, -1500], [37.4, 1e9, -1500, -1500]];
     const sg = SEG.find((g) => u < g[1]) || SEG[SEG.length - 1], kq = clamp((u - sg[0]) / (sg[1] - sg[0]), 0, 1), sm = kq * kq * (3 - 2 * kq);
@@ -3454,14 +3470,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     tubaMan(x, xm, gy - 92 * 1.7 * s, 1.7 * s, sec, walking, dir, look, run);
     /* vraagtekens */
     if (!moving && u < FOUND) { const v = u - sg[0]; for (let i = 0; i < 3; i++) { const a = clamp(v * 2.5 - i * 0.45, 0, 1); if (a <= 0) continue; slab(x, '?', xm + (i - 1) * 70 * s, gy - 470 * s - Math.sin(sec * 4 + i) * 12 * s - (i % 2) * 24 * s, (80 + i * 14) * s * eBack(a), GOLD, {}); } }
-    /* titel */
-    if (u < FOUND) { const ta = eBack(seg(u, 0.3, 0.9)); if (ta > 0) { x.save(); x.translate(w / 2, h * 0.09); x.scale(ta, ta); x.fillStyle = 'rgba(20,14,34,.75)'; rrect(x, -420 * s, -56 * s, 840 * s, 112 * s, 56 * s); x.fill(); slab(x, 'WAAR IS HET VRIJTHOF?', 0, 4 * s, 64 * s, GOLD, { max: 760 * s }); x.restore(); } }
-    else {
-      const g2 = eBack(seg(u, FOUND, FOUND + 0.6));
-      for (let i = 0; i < 70; i++) { const qq = ((u - FOUND) * (0.22 + rnd(i) * 0.2) + rnd(i + 9) * 0.2); if (qq > 1.1) continue; x.save(); x.translate(rnd(i + 3) * w + Math.sin(sec * 2 + i) * 30 * s, -30 * s + qq * h); x.rotate(sec * 4 + i); x.fillStyle = [R, GOLD, G, '#ff5ac8', '#5fd8ff'][i % 5]; x.fillRect(-9 * s, -4 * s, 18 * s, 8 * s); x.restore(); }
-      if (g2 > 0) { x.save(); x.translate(w / 2, h * 0.13); x.scale(g2, g2); x.fillStyle = 'rgba(20,14,34,.75)'; rrect(x, -470 * s, -80 * s, 940 * s, 160 * s, 80 * s); x.fill(); slab(x, TX('GEVONDEN!'), 0, -6 * s, 100 * s, GOLD, { max: 820 * s }); x.restore();
-        const g3 = eOut(seg(u, FOUND + 0.7, FOUND + 1.2)); x.save(); x.globalAlpha = g3; x.font = `600 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = 'rgba(20,14,34,.75)'; rrect(x, w / 2 - 380 * s, h * 0.24 - 30 * s, 760 * s, 60 * s, 30 * s); x.fill(); x.fillStyle = '#fff4d6'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(TX('HET LAG AL DIE TIJD ACHTER HEM'), w / 2, h * 0.24, 720 * s); x.restore(); }
-    }
+    vrTekst(x, w, h, u, sec, FOUND, false);
   };
   /* klein polaroidje rechts op de kaart met een voorproefje van de act-animatie (die als derde komt) */
   function teaser(x, cw, ch, u, li, S) {
@@ -4044,15 +4053,18 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
   }
   /* er is per film maar een speler. Het grootste beeld is de baas over de tijd; kleine voorbeelden kijken alleen mee,
      anders trekken ze de film steeds naar hun eigen moment. Bijsturen gaat zacht via de snelheid: springen in een film hapert. */
-  function lfBeeld(k, q, w = 0) {
+  /* de harmonie zoekt het Vrijthof: 43,84 s film, daarna juicht de kapel door in een lus (in het bestand 10x achter elkaar) */
+  const VR_LUS = 41.92, VR_PV = 63, VR_STAP = 1.92 * 10;
+  const vrTijd = (u) => (u < VR_LUS ? u : VR_LUS + ((u - VR_LUS) % VR_STAP));
+  function lfBeeld(k, q, w = 0, duur = LF_PV) {
     if (window.ZaalAnim && ZaalAnim.lfTest) return ZaalAnim.lfTest(k, q);
     const F = lfFilm(k), v = F.v; if (!F.ok) return null;
     const nu = performance.now(), begin = nu - q * 1000, b = F.baas;
     if (b && Math.abs(b.begin - begin) > 250 && nu - b.t < 600 && b.w > w) return v.readyState >= 2 ? v : null;
     const wissel = !b || Math.abs(b.begin - begin) > 250; F.baas = { begin, w: wissel ? w : Math.max(w, b.w), t: nu };
-    if (q > 0 && q < LF_PV - 0.1) {
+    if (q > 0 && q < duur - 0.1) {
       const mis = q - v.currentTime;
-      if (!v.seeking && Math.abs(mis) > (wissel ? 0.3 : 1.2) && nu - (F.sprong || 0) > (wissel ? 0 : 1500)) { F.sprong = nu; v.currentTime = clamp(q + 0.05, 0, LF_PV - 0.05); }
+      if (!v.seeking && Math.abs(mis) > (wissel ? 0.3 : 1.2) && nu - (F.sprong || 0) > (wissel ? 0 : 1500)) { F.sprong = nu; v.currentTime = clamp(q + 0.05, 0, duur - 0.05); }
       const r = Math.abs(mis) < 0.08 ? 1 : clamp(1 + mis * 0.35, 0.85, 1.2); if (Math.abs(v.playbackRate - r) > 0.03) v.playbackRate = r;
       if (v.paused) v.play().catch(() => {});
     } else { if (!v.paused) v.pause(); if (q <= 0 && v.currentTime > 0.05 && !v.seeking) v.currentTime = 0; }
@@ -4070,6 +4082,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
   const lfDekt = (R, t, w) => { const q = t - LF_P0[R.k]; return q > 0.3 && q < LF_PV - 0.32 && lfKlaar(R.k) && !!lfBeeld(R.k, q, w); };
   /* schermvullend filmpje dat uit de foto groeit en er weer in terugzakt; r = plek van de foto [midden x, midden y, breedte, hoogte] */
   function lfVol(x, w, h, R, t, r) {
+    if (R.k === 'brug') lfFilm('vrijthof'); /* alvast klaarzetten: komt hierna */
     const q = t - LF_P0[R.k]; if (q < -2.5) { lfFilm(R.k); return; }
     const g = eInOut(seg(q, -0.2, 0.28)) * (1 - eInOut(seg(q, LF_PV - 0.3, LF_PV + 0.18))), a = seg(q, -0.2, 0.02) * (1 - seg(q, LF_PV - 0.02, LF_PV + 0.18)), v = lfBeeld(R.k, q, w); if (!(a > 0) || !v) return;
     const cx = lerp(r[0], w / 2, g), cy = lerp(r[1], h / 2, g), W = lerp(r[2], w, g) + 1, H = lerp(r[3], h, g) + 1, iw = v.videoWidth || v.width, ih = v.videoHeight || v.height, f = Math.max(W / iw, H / ih);
