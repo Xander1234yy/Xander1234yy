@@ -121,6 +121,12 @@
     /* appelsienesjmiete: kort fanfaretje bij het bord; punten en winnaar klinken als je tikt */
     sjmiete: (P) => { P(0.1, (t) => S.whoosh(t, 0.5, 0.18)); P(0.45, (t) => { S.kick(t, 0.6); S.stab(t, [67, 71, 74], 0.13, 0.3); }); P(0.9, (t) => S.fanfare(t, JINGLE, 0.14)); },
     /* Vrijthof: zacht whoosh bij de kaart, vraag-toontjes bij het vastlopen, en een fanfare bij GEVONDEN (de harmonie speelt zelf de muziek) */
+    merci: (P) => {
+      P(0.4, (t) => S.whoosh(t, 1.8, 0.2)); P(0.6, (t) => S.chord(t, [60, 64, 67, 72], 3, 0.05));
+      [2.3, 2.9].forEach((b, i) => { P(b, (t) => S.whoosh(t, 0.8, 0.12)); P(b + 1.05, (t) => { S.thud(t, 0.3); S.bell(t + 0.05, i ? 1046 : 784, 0.14); S.sparkle(t + 0.1, 0.06, 6, 0.8); }); P(b + 1.4, (t) => S.pop(t, 520 + i * 80, 0.2)); });
+      for (let i = 0; i < 6; i++) P(5.6 + i * 0.13, (t) => S.thud(t, 0.22));
+      P(6.45, (t) => { S.fanfare(t, JINGLE, 0.16); S.crash(t + 0.4, 0.2); S.popper(t + 0.1, 0.3); }); P(6.7, (t) => S.applause(t, 6, 0.24));
+    },
     vrijthof: (P) => {
       P(0.2, (t) => S.whoosh(t, 0.6, 0.15));
       [9.2, 21.2].forEach((b) => P(b, (t) => { S.beep(t, 660, 0.12, 0.1); S.beep(t + 0.18, 520, 0.12, 0.1); }));
