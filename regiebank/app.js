@@ -2080,14 +2080,16 @@ const ZNEXT_DEF = { merci: 20, volkslied: 21, gsm: 8, dans: 6, duif: 10, sjmiete
 function zSecRaw(k) { const p = String(S.zaal.znext || '').split(';').find((q) => q.split(':')[0] === k); if (!p) return null; const v = p.split(':')[2]; return v === '' || v == null || !isFinite(+v) ? null : +v; }
 function zNextOf(k) {
   const p = String(S.zaal.znext || '').split(';').find((q) => q.split(':')[0] === k);
+  /* Maastricht: na Live vanoet komt eerst het eigen punt 'Waar is het Vrijthof?', en daarna pas de act-animatie */
+  if (k === 'live' && (!p || p.split(':')[1] === 'act')) { const j = DRAAIBOEK.findIndex((x) => x.z === 'kaart' && x.loc === S.zaal.loc); if (j >= 0 && DRAAIBOEK[j + 1]?.z === 'vrijthof') return DB_.idx === j ? null : { next: 'vrijthof', sec: null }; }
   /* ansichtkaart gaat standaard vanzelf door naar Live vanoet en daarna naar de act-animatie (zelfde plaats, bv. Venlo › Boerebroelof), tenzij je iets anders kiest */
-  if (!p) return k === 'kaart' ? { next: 'live', sec: null } : k === 'live' ? { next: 'act', sec: null } : k === 'volkslied' ? { next: 'nieuws', sec: null } : null;
+  if (!p) return k === 'kaart' ? { next: 'live', sec: null } : k === 'live' ? { next: 'act', sec: null } : k === 'volkslied' ? { next: 'nieuws', sec: null } : k === 'vrijthof' ? { next: 'act', sec: null } : null;
   const [, next, sec] = p.split(':'); if (!next) return null;
   return { next, sec: sec === '' || sec == null ? null : +sec };
 }
 /* ansichtkaart → Live vanoet → act: standaard tik je zelf door (VOLGENDE/VERDER), met dezelfde vloeiende overgang. 'auto' = vanzelf na de ingestelde tijd. Tijdens de oefenavond loopt het vanzelf. */
 /* volkslied: de vlag blijft wapperen tot het lied uit is, dan tik jij VERDER (hoe lang de Hofkapel speelt weet alleen jij) */
-const zHandOf = (k) => !live.oefa && (k === 'volkslied' || ((k === 'kaart' || k === 'live') && S.zaal.zhand !== 'auto'));
+const zHandOf = (k) => !live.oefa && (k === 'volkslied' || k === 'vrijthof' || ((k === 'kaart' || k === 'live') && S.zaal.zhand !== 'auto'));
 function zVerder() {
   const z = S.zaal, r = zNextOf(z.scene); if (!r || !zHandOf(z.scene) || zIsHidden(r.next) || !window.ZaalAnim?.SCENES.some(([q]) => q === r.next)) return false;
   if (live.pauze) { pauzeWarn(); return true; }
@@ -4983,8 +4985,10 @@ const DRAAIBOEK = [
   { id: 'lot2', t: 'Loterijnummer', n: 'FF en SS zien een nummer op de rug van een kind en maken het lotnummer bekend · kinderen af zonder muziek · act 3 klaarstaan', z: 'loterij', w: ['loterijnummer', 'lotnummer', 'het nummer'] },
   { id: 'bv', t: 'Postduif: best verklede', n: 'Intermezzo: BG laaiend, oude traditie · CLD: wat heeft trouwen met carnaval te maken? · ‘beetje fake news is niet erg’ · postduif + duivenmelker (roekoe): best verklede jongen en meisje · CLD wil vertrekken, BG: ‘We zijn nog niet klaar!’', z: 'duif', w: ['verklede', 'verkleed', 'best verklede', 'verkleid'] },
   { id: 'a3', t: 'Act 3 · Sittard · Appelsienesjmiete', n: 'Introfilmpje Sittard · kisten, appelsienen, jurybordjes appel/sien · estafette, balanceren, het grote sjmiete · winnaar: heel Sittard! · ‘Lang leve de Vastelaovend, Allewiel!’ · polonaise op Viva Tirol · act 4 klaarstaan', z: 'kaart', loc: 2, w: ['sittard', 'appelsien', 'sinaasappel'] },
+  { id: 'sjm', t: 'Appelsienesjmiete · scorebord', n: 'Scorebord TEAM APPEL tegen TEAM SIEN, begint op 0 – 0 · tik +1 na elk spel: estafette, balanceren, het grote sjmiete · op het eind WINNAAR: heel Sittard!', z: 'sjmiete', loc: 2, w: ['scorebord', 'team appel', 'team sien', 'estafette'] },
   { id: 'im2', t: 'Intermezzo', n: 'CLD: wat is carnaval aan met eten gooien? · BG: niet Carnaval maar Vastelaovend! · muziek, eigen tradities, zelfs de hoofdstad Maastricht · BG schept op tegen Bink en Senn', z: 'videobel', w: ['vastelaovend', 'hoofdstad'] },
   { id: 'a4', t: 'Act 4 · Maastricht · Zaate hermenie', n: 'Introfilmpje Maastricht · harmonie speelt in de zaal, zoekt het Vrijthof, dan op het podium (0:00–0:40) · Mooswief omhoog op Snollebollekes (0:19–1:00) · lot 111 op het schort: 4e prijs · act 5 klaarstaan', z: 'kaart', loc: 3, w: ['maastricht', 'vrijthof', 'hermenie', 'harmonie', 'mooswief'] },
+  { id: 'vrijt', t: 'Waar is het Vrijthof?', n: 'Tegelijk starten met de harmonie in de zaal · na 38 seconden is het Vrijthof gevonden · daarna VERDER voor de act-animatie Zaate hermenie', z: 'vrijthof', loc: 3, w: ['vrijthof'] },
   { id: 'lot4', t: 'Loterijnummer · Maastricht', n: 'Lot 111 op het schort van het Mooswief: de 4e prijs! · iedereen applaus', z: 'loterij', tx: '111', w: ['lot 111', 'vierde prijs', '4e prijs'] },
   { id: 'im3', t: 'Intermezzo', n: 'BG: donkere straten, prachtige wagens en verlichting, de oudste lichtstoet · CLD benieuwd · Bink en Senn maken foto’s van de kluis: ‘daar weg!’', z: 'logo', w: ['wagens', 'donkere straten'] },
   { id: 'a5', t: 'Act 5 · Baek · Leechsjtoet', n: 'Introfilmpje Beek · dansact met glow in the dark + kort toneelstukje · lotnummer op de locomotief · act blijft op de bühne staan', z: 'kaart', loc: 4, w: ['leechstoet', 'lichtstoet', 'optocht'] },
@@ -5085,6 +5089,17 @@ try {
   }
 } catch (e) { /* */ }
 try { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.length) DRAAIBOEK.splice(0, DRAAIBOEK.length, ...e.filter((x) => x && typeof x.t === 'string').map((x) => ({ id: String(x.id || ''), t: x.t.slice(0, 80), n: String(x.n || '').slice(0, 300), z: String(x.z || ''), ...(x.loc >= 0 ? { loc: x.loc | 0 } : {}), ...(typeof x.tx === 'string' && x.tx.trim() ? { tx: x.tx.trim().slice(0, 90) } : {}), ...(x.atem >= 1 && x.atem <= 8 ? { atem: x.atem | 0 } : {}), ...(x.cam && x.cam.i >= 0 ? { cam: { i: x.cam.i | 0, k: x.cam.k == null ? -1 : x.cam.k | 0, w: ['end', 'sec'].includes(x.cam.w) ? x.cam.w : 'start', s: clamp(+x.cam.s || 10, 0.5, 600), b: clamp(+x.cam.b || 0, 0, 600), h: ['mix', 'cut', 'pvw'].includes(x.cam.h) ? x.cam.h : 'mix' } } : {}), w: Array.isArray(x.w) ? x.w.map(String).slice(0, 20) : [] }))); } catch (e) { /* */ }
+/* eenmalig: het scorebord (Sittard) en 'Waar is het Vrijthof?' (Maastricht) zijn eigen punten, ook in een zelf aangepast draaiboek */
+const DB_NEW2 = ['sjm', 'vrijt'];
+let DB_SHIFT2 = false;
+try {
+  if (!localStorage.getItem('regiebank-actpunten')) {
+    DB_SHIFT2 = localStorage.getItem('regiebank-dbver') === DB_VER;
+    [['a3', 'sjm'], ['a4', 'vrijt']].forEach(([na, id]) => { const k = DRAAIBOEK.findIndex((x) => x.id === na), it = DB_STD.find((x) => x.id === id); if (k >= 0 && !DRAAIBOEK.some((x) => x.id === id)) DRAAIBOEK.splice(k + 1, 0, { ...it, w: [...it.w] }); });
+    if (localStorage.getItem('regiebank-dbeigen')) localStorage.setItem('regiebank-dbeigen', JSON.stringify(DRAAIBOEK));
+    localStorage.setItem('regiebank-actpunten', '1');
+  }
+} catch (e) { /* */ }
 /* eenmalig: punt 'Aftreden Bink en Senn' krijgt de animatie Eigen tekst, zodat je daar zelf een bedank-tekst intypt (ook in een zelf aangepast draaiboek, als daar nog applaus stond) */
 /* eenmalig: 'BG belt Elmar' krijgt de gsm en de flashmob de danswedstrijd (ook in een zelf aangepast draaiboek, als daar nog de oude animatie stond) */
 try { if (!localStorage.getItem('regiebank-gsmdans')) { DRAAIBOEK.forEach((x) => { if (x.id === 'im4' && x.z === 'logo') x.z = 'gsm'; if (x.id === 'flash' && x.z === 'allewiel') x.z = 'dans'; }); const ins = (after, it) => { const k = DRAAIBOEK.findIndex((x) => x.id === after); if (k >= 0 && !DRAAIBOEK.some((x) => x.id === it.id)) DRAAIBOEK.splice(k + 1, 0, it); }; ins('a4', { id: 'lot4', t: 'Loterijnummer · Maastricht', n: 'Lot 111 op het schort van het Mooswief: de 4e prijs! · iedereen applaus', z: 'loterij', tx: '111', w: ['lot 111', 'vierde prijs', '4e prijs'] }); ins('a5', { id: 'lot5', t: 'Loterijnummer · Baek', n: 'Het lotnummer op de wagen (locomotief) · vul het nummer in bij ‘Tekst in beeld’ in het draaiboek, of bij de zaal-tv', z: 'loterij', w: ['locomotief', 'op de wagen'] }); if (localStorage.getItem('regiebank-dbeigen')) localStorage.setItem('regiebank-dbeigen', JSON.stringify(DRAAIBOEK)); localStorage.setItem('regiebank-gsmdans', '1'); } } catch (e) { /* */ }
@@ -5110,7 +5125,7 @@ function dbColSet(i, c) { const k = dbKey(DRAAIBOEK[i]); if (!k) return; if (DBC
 const DBCAT = [['Act', '#e53935'], ['Intermezzo', '#1e88e5'], ['Brief / loterij', '#fdd835'], ['Begin van de show', '#fb8c00'], ['Prins, adjudant, kluis', '#f2b632'], ['Muziek / flashmob', '#ec407a'], ['Bedankjes / slot', '#43a047'], ['Overig', '#26a69a']];
 function dbCatOf(x) {
   const t = String(x?.t || '').toLowerCase(), z = String(x?.z || '');
-  if (/^act\b/.test(t) || ['kaart', 'act', 'live'].includes(z)) return 0;
+  if (/^act\b/.test(t) || ['kaart', 'act', 'live', 'sjmiete', 'vrijthof'].includes(z)) return 0;
   if (/intermezzo/.test(t)) return 1;
   if (/brief|loterij|lootje/.test(t) || ['brief', 'brievenbus', 'loterij'].includes(z)) return 2;
   if (/prins|adjudant|kluis|aftreden/.test(t) || ['prins', 'onthul'].includes(z)) return 4;
@@ -6910,6 +6925,8 @@ function cueSave() { try { localStorage.setItem('regiebank-cue', JSON.stringify(
   } catch (e) { /* */ }
 })();
 /* alle beelden achter elkaar: [draaiboekpunt, ingang] */
+/* de twee nieuwe punten: eigen woorden, autocue, camera's en de plek in de show schuiven mee */
+if (DB_SHIFT2) { const oud = DRAAIBOEK.filter((x) => !DB_NEW2.includes(x.id)); dbPerIdx((k) => (oud[k] ? DRAAIBOEK.indexOf(oud[k]) : -1)); }
 function cueFlat() { const f = []; DRAAIBOEK.forEach((x, i) => (CUE.list[i] || []).forEach((s) => { if (S.inputs[s] && S.inputs[s].type !== 'none') f.push([i, s]); })); return f; }
 function cueArm(f) {
   if (!CUE || !CUE.on || live.probe) return;

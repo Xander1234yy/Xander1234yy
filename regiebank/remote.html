@@ -883,7 +883,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     /* ingebed in de Mac-regie (Alleen animaties): alleen de zaal-tv-knoppen, net als op de iPad */
     const box = document.createElement('div'); box.id = 'anBox';
     const zh = [...document.querySelectorAll('h2')].find((h) => h.textContent.trim() === 'ZAAL-TV' && h.nextElementSibling?.id === 'znow');
-    ['#zhRow', '#akkRow', '#rekRow'].map((q) => $(q)).concat([zh], ['#znow', '#zaal', '#zordBar', '#zordEdit', '#zloc', '#zprins', '#zpts', '#zpp', '#zaal2w'].map((q) => $(q))).forEach((el) => { if (el) box.appendChild(el); });
+    ['#zhRow', '#akkRow', '#rekRow'].map((q) => $(q)).concat([zh], ['#znow', '#zsj', '#zaal', '#zordBar', '#zordEdit', '#zloc', '#zprins', '#zpts', '#zpp', '#zaal2w'].map((q) => $(q))).forEach((el) => { if (el) box.appendChild(el); });
     /* noodknoppen (LOGO = tikken, PAUZE = vasthouden) */
     const nood = document.createElement('div'); nood.className = 'grid anemb-nood'; nood.style.gridTemplateColumns = '1fr 1fr';
     [$('#panic'), $('#pauzeB')].forEach((el) => { if (el) nood.appendChild(el); }); box.appendChild(nood);
