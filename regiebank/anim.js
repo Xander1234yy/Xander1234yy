@@ -3847,7 +3847,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
   }
   /* ===== levende foto's: in Venlo, Sittard, Maastricht en Baek komt één foto naar voren en komt tot leven (rustiger dan de toren) =====
      alles gebeurt met de pixels van de foto zelf; een andere foto wordt niet herkend en blijft gewoon een polaroid */
-  const LF_T = 7, LF_DEF = { 1: 3, 2: 3, 3: 1, 4: 2 };
+  const LF_T = 9.8, LF_DEF = { 1: 3, 2: 3, 3: 1, 4: 2 };
   const LF = {
     boot: { w: 1280, h: 853, sig: '67968a78a79b89b89b555778677667555334663653553443443433552552552552553552', fx: 0.74, fy: 0.62, z: 1.85 },
     stad: { w: 1200, h: 630, sig: '9aa9aa99a89967856789889978778789a77799989a89a999988666997aaa89a689777344', fx: 0.5, fy: 0.12, z: 1.12 },
@@ -3869,7 +3869,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     } catch (e) { /* */ }
     return m;
   }
-  function lfMaak(im) { const m = lfKind(im); if (!m || !m.k) return null; if (!m.R) { try { m.R = LFB[m.k](im, LF[m.k]); m.R.L = LF[m.k]; } catch (e) { m.k = ''; m.R = null; } } return m.R; }
+  function lfMaak(im) { const m = lfKind(im); if (!m || !m.k) return null; if (!m.R) { try { m.R = LFB[m.k](im, LF[m.k]); m.R.L = LF[m.k]; m.R.k = m.k; } catch (e) { m.k = ''; m.R = null; } } return m.R; }
   const lfPad = (x, P) => { x.beginPath(); P.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.closePath(); };
   const lfGlow = (x, cx, cy, r, col, a) => { if (a <= 0) return; const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(0.25, `rgba(${col},${a * 0.38})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); };
   /* water: rijen van de foto schuiven zacht heen en weer, dichterbij groter */
@@ -3893,7 +3893,8 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
       const wat = [[395, 495], [470, 488], [620, 494], [700, 502], [860, 520], [985, 538], [1100, 541], [1280, 546], [1280, 665], [1130, 640], [1000, 600], [880, 575], [760, 565], [640, 548], [540, 527], [440, 512]];
       const pad = [[1043, 540, 1], [1000, 552, 1.02], [900, 556, 0.96], [780, 543, 0.83], [680, 526, 0.69], [600, 512, 0.58], [530, 504, 0.5]];
       const waar = (k) => { const f = clamp(k, 0, 1) * (pad.length - 1), i = Math.min(pad.length - 2, Math.floor(f)), q = f - i, g = (n) => { const a = pad[Math.max(0, i - 1)][n], c = pad[i][n], d = pad[i + 1][n], e = pad[Math.min(pad.length - 1, i + 2)][n]; return c + 0.5 * q * (d - a + q * (2 * a - 5 * c + 4 * d - e + q * (3 * (c - d) + e - a))); }; return [g(0), g(1), g(2)]; };
-      return { teken(x, t) {
+      const kk0 = (v) => { const q = clamp((v - 0.5) / 6.6, 0, 1); return q * q * (1.6 - 0.6 * q); };
+      return { waarT: (t) => { const p = waar(kk0(t)); return [p[0], p[1] - 24]; }, leeg(x, t) { x.drawImage(P, 0, 0); lfWater(x, P, wat, W, 488, 665, t, 1.3); }, teken(x, t) {
         const kk = (v) => { const q = clamp((v - 0.5) / 6.6, 0, 1); return q * q * (1.6 - 0.6 * q); };
         x.drawImage(P, 0, 0); lfWater(x, P, wat, W, 488, 665, t, 1.3);
         const [bx, by, bs] = waar(kk(t)), wieg = Math.sin(t * 2.2) * 0.008, vaart = seg(t, 0.8, 2.2);
@@ -4000,7 +4001,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
       const BN = [[1330, 62, 940], [1210, 84, 800], [1070, 114, 680], [890, 134, 560], [640, 141, 450], [300, 134, 365], [-190, 121, 310]];
       const pos = (k) => { const f = clamp(k, 0, 1) * 6, i = Math.min(5, Math.floor(f)), q = f - i, g = (n) => { const a = BN[Math.max(0, i - 1)][n], c = BN[i][n], d = BN[i + 1][n], e = BN[Math.min(6, i + 2)][n]; return c + 0.5 * q * (d - a + q * (2 * a - 5 * c + 4 * d - e + q * (3 * (c - d) + e - a))); }; const Z = g(2); return [(g(0) - HX) * Z / f0, g(1), Z]; };
       const zon = (() => { const l = [-0.45, 0.75, -0.5], m = Math.hypot(...l); return l.map((q) => q / m); })();
-      return { teken(x, t) {
+      return { D, teken(x, t) {
         x.drawImage(D, 0, 0); const k = (t - 0.3) / 6.3; if (k <= 0 || k >= 1) return;
         const p = pos(clamp(k, 0, 1.12)), p2 = pos(clamp(k, 0, 0.99) + 0.005), p1 = pos(clamp(k, 0, 0.99)), v = [p2[0] - p1[0], (p2[1] - p1[1]) + 0.0, p2[2] - p1[2]], vl2 = Math.hypot(...v);
         if (!Number.isFinite(p[2])) return;
@@ -4023,6 +4024,92 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
       } };
     },
   };
+  /* 'in de huid': heel even kijk je door de ogen van het ding zelf (stuurhut, vuurpijl, meeuw, vliegtuigraampje) */
+  const LF_PV = 2.8, LF_P0 = { boot: 3.4, stad: 3.3, brug: 2.1, vlieg: 4.3 };
+  const lfDuik = { boot: (R) => R.waarT(3.4), stad: () => [560, 225], brug: () => [290, 205], vlieg: () => [560, 82] };
+  function lfKijk(x, R, t, z) {
+    const L = R.L, k = R.k, P0 = LF_P0[k], q = t - P0, ts = q < 0 ? t : q < LF_PV ? P0 : t - LF_PV;
+    /* het deel van de foto dat je ziet (door de zoom van de polaroid) */
+    const vw = L.w / z, vh = L.h / z, vx = L.w * L.fx * (1 - 1 / z), vy = L.h * L.fy * (1 - 1 / z);
+    const inn = eIn(seg(q, -0.55, 0.12)), uit = 1 - eOut(seg(q, LF_PV - 0.12, LF_PV + 0.6)), d = q < LF_PV / 2 ? inn : uit, pov = seg(q, -0.06, 0.12) * (1 - seg(q, LF_PV - 0.12, LF_PV + 0.06));
+    if (pov < 1) { x.save(); if (d > 0) { const o = lfDuik[k](R), f = 1 + 7 * d; x.translate(lerp(o[0], vx + vw / 2, d), lerp(o[1], vy + vh / 2, d)); x.scale(f, f); x.translate(-o[0], -o[1]); } R.teken(x, ts); x.restore(); }
+    if (pov > 0) { x.save(); x.globalAlpha *= pov; x.beginPath(); x.rect(vx, vy, vw, vh); x.clip(); x.translate(vx, vy); x.scale(vw / 1000, vw / 1000); LFH[k](x, R, clamp(q, 0, LF_PV), 1000 * vh / vw); x.restore(); }
+  }
+  /* camera op de foto: (cx,cy) komt in het midden, w = hoeveel foto-pixels breed */
+  const lfCam = (x, H, cx, cy, w, r, f) => { x.save(); x.translate(500, H / 2); x.rotate(r); x.scale(1000 / w, 1000 / w); x.translate(-cx, -cy); f(); x.restore(); };
+  const LFH = {
+    boot(x, R, q, H) {
+      const k = q / LF_PV, dein = Math.sin(q * 2.3), e = eInOut(k);
+      lfCam(x, H, lerp(620, 566, e), lerp(478, 468, e) + dein * 1.6, lerp(430, 215, Math.pow(k, 0.8)), dein * 0.022, () => R.leeg(x, q + 3));
+      const verf = (a, b, c, y0, y1) => { const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, a); g.addColorStop(0.5, b); g.addColorStop(1, c); return g; };
+      /* voordek met boeg, deint met de boot mee */
+      x.save(); x.translate(500, H); x.rotate(-dein * 0.008); x.translate(-500, -H + dein * 3);
+      lfPad(x, [[70, H + 30], [300, H - 190], [440, H - 252], [500, H - 268], [560, H - 252], [700, H - 190], [930, H + 30]]); x.fillStyle = '#141116'; x.fill();
+      x.beginPath(); x.moveTo(100, H + 30); x.bezierCurveTo(290, H - 175, 420, H - 240, 500, H - 256); x.bezierCurveTo(580, H - 240, 710, H - 175, 900, H + 30); x.closePath(); x.fillStyle = '#9e1f22'; x.fill();
+      x.beginPath(); x.moveTo(128, H + 30); x.bezierCurveTo(310, H - 160, 430, H - 222, 500, H - 238); x.bezierCurveTo(570, H - 222, 690, H - 160, 872, H + 30); x.closePath(); x.fillStyle = verf('#c9b48c', '#b3986a', '#8a7048', H - 238, H); x.fill();
+      x.save(); x.clip(); x.strokeStyle = 'rgba(60,38,14,.45)'; x.lineWidth = 2; for (let i = -9; i <= 9; i++) { x.beginPath(); x.moveTo(500 + i * 13, H - 245); x.lineTo(500 + i * 58, H + 30); x.stroke(); } x.restore();
+      x.strokeStyle = '#e9e4d6'; x.lineWidth = 5; x.lineCap = 'round'; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(500, H - 312); x.bezierCurveTo(500 + s * 90, H - 296, 500 + s * 250, H - 230, 500 + s * 400, H - 70); x.stroke(); for (const [a, b, c] of [[0, 312, 256], [150, 277, 196], [285, 205, 100]]) { x.beginPath(); x.moveTo(500 + s * a, H - b); x.lineTo(500 + s * a, H - c); x.stroke(); } }
+      { const g = x.createLinearGradient(462, 0, 538, 0); g.addColorStop(0, '#f2eee4'); g.addColorStop(1, '#9d998e'); x.fillStyle = g; x.fillRect(466, H - 176, 68, 40); x.fillStyle = '#3a3a40'; x.beginPath(); x.ellipse(500, H - 176, 34, 9, 0, 0, 7); x.fill(); }
+      x.restore();
+      /* stuurhut: houten raamstijlen en stuurwiel */
+      const hout = (P) => { lfPad(x, P); const g = x.createLinearGradient(P[0][0], 0, P[1][0], 0); g.addColorStop(0, '#2c170b'); g.addColorStop(0.45, '#7a4622'); g.addColorStop(0.7, '#5a3117'); g.addColorStop(1, '#241208'); x.fillStyle = g; x.fill(); };
+      hout([[-5, -5], [72, -5], [40, H + 5], [-5, H + 5]]); hout([[928, -5], [1005, -5], [1005, H + 5], [960, H + 5]]);
+      { const g = x.createLinearGradient(0, 0, 0, 58); g.addColorStop(0, '#241208'); g.addColorStop(0.7, '#6d3d1d'); g.addColorStop(1, '#2c170b'); x.fillStyle = g; x.fillRect(0, -5, 1000, 60); }
+      { const g = x.createLinearGradient(0, H - 48, 0, H); g.addColorStop(0, '#8a5229'); g.addColorStop(0.2, '#5a3117'); g.addColorStop(1, '#1f1007'); x.fillStyle = g; x.fillRect(0, H - 48, 1000, 60); }
+      x.save(); x.translate(500, H + 34); x.rotate(Math.sin(q * 1.7) * 0.28); for (let i = 0; i < 8; i++) { x.save(); x.rotate(i * Math.PI / 4 + 0.2); const g = x.createLinearGradient(-9, 0, 9, 0); g.addColorStop(0, '#3b1e0c'); g.addColorStop(0.4, '#a8683a'); g.addColorStop(1, '#3b1e0c'); x.fillStyle = g; x.fillRect(-6, -150, 12, 150); x.beginPath(); x.ellipse(0, -176, 10, 27, 0, 0, 7); x.fill(); x.restore(); } for (const [w, c] of [[30, '#2f170a'], [23, '#8a5229'], [7, '#c98a52']]) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.arc(0, 0, 136, 0, 7); x.stroke(); } x.fillStyle = '#c9a24a'; x.beginPath(); x.arc(0, 0, 34, 0, 7); x.fill(); x.restore();
+      { const g = x.createLinearGradient(70, 0, 560, H); g.addColorStop(0, 'rgba(255,255,255,.16)'); g.addColorStop(0.3, 'rgba(255,255,255,.02)'); g.addColorStop(0.36, 'rgba(255,255,255,.1)'); g.addColorStop(0.46, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(66, 55, 868, H - 103); }
+    },
+    stad(x, R, q, H) {
+      /* met de vuurpijl mee: van de middenstip recht omhoog, het stadion wordt snel kleiner */
+      const k = q / LF_PV, lont = seg(q, 0, 0.7), v = seg(q, 0.7, LF_PV), e = 1 - Math.pow(1 - v, 2.2), tr = (q < 0.7 ? 2 * lont : 7 * (1 - v)), jx = Math.sin(q * 71) * tr, jy = Math.cos(q * 57) * tr;
+      const w = lerp(190, 1040, e); x.save(); x.translate(jx, jy); lfCam(x, H, lerp(590, 600, e), lerp(222, 318, e), w, Math.sin(q * 2.2) * 0.16 * (1 - v * 0.8) * seg(w, 190, 330) * (1 - seg(w, 850, 1040)), () => R.teken(x, 3.29)); x.restore();
+      x.save(); x.globalCompositeOperation = 'lighter';
+      if (v > 0) { const c = [500, H * 0.52]; for (let i = 0; i < 60; i++) { const a = rnd(i + 11) * 6.283, p = (rnd(i + 77) + q * (1.5 + rnd(i))) % 1, r1 = 620 * (1 - p), len = 90 * (1 - v * 0.7) * (0.4 + r1 / 620); x.strokeStyle = `rgba(200,215,255,${0.3 * (1 - v) * r1 / 620})`; x.lineWidth = 2; x.beginPath(); x.moveTo(c[0] + Math.cos(a) * r1, c[1] + Math.sin(a) * r1); x.lineTo(c[0] + Math.cos(a) * (r1 + len), c[1] + Math.sin(a) * (r1 + len)); x.stroke(); } }
+      /* vonkenstaart onder je */
+      const vuur = Math.min(1, q * 4) * (1 - seg(v, 0.86, 1)); lfGlow(x, 500, H + 60, 420, '255,140,50', 0.75 * vuur * (0.85 + 0.15 * Math.sin(q * 60)));
+      for (let i = 0; i < 150; i++) { const l = 0.45 + rnd(i + 3) * 0.4, p = ((q + rnd(i + 200) * l) % l) / l, a = (rnd(i + 400) - 0.5) * 2.2, r = p * (200 + rnd(i + 500) * 260), sx = 500 + Math.sin(a) * r, sy = H - 6 - Math.cos(a) * r * 0.55 + p * p * 130; x.strokeStyle = `rgba(255,${200 - p * 110 | 0},${110 - p * 80 | 0},${vuur * (1 - p)})`; x.lineWidth = 3.4 * (1 - p) + 0.6; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx - Math.sin(a) * 16, sy + 9); x.stroke(); }
+      x.restore();
+      { const f = seg(q, LF_PV - 0.22, LF_PV); if (f > 0) { x.fillStyle = `rgba(255,244,214,${f})`; x.fillRect(0, 0, 1000, H); } }
+    },
+    brug(x, R, q, H) {
+      /* meeuw: zweeft over het water op de brug af, helt mee in de bocht; aan de zijkanten zijn eigen vleugels */
+      const k = q / LF_PV, e = eInOut(k), hel = Math.sin(k * 5.2 + 0.4) * 0.1, slag = q < 1.1 ? Math.sin(q * 11.5) : Math.sin(q * 11.5) * Math.max(0, 1 - (q - 1.1) * 3) + 0.1;
+      lfCam(x, H, lerp(420, 640, e) + Math.sin(q * 1.6) * 8, lerp(560, 400, e) + slag * 5, lerp(690, 370, e), hel, () => R.teken(x, 2.1 + q * 0.02 ));
+      /* eigen vleugels: van het lijf onderaan naar buiten gespreid; dekveren grijs, slagpennen met zwarte punt */
+      for (const s of [-1, 1]) {
+        x.save(); x.translate(500, H); x.scale(s, 1); const f = slag * 62 - s * hel * 90, pt = (u) => [lerp(120, 575, u), 34 - 205 * Math.sin(Math.min(1, u * 1.25) * 1.5) - f * u * u + 34 * seg(u, 0.7, 1) ** 2];
+        const N = 21; x.shadowColor = 'rgba(20,10,20,.35)'; x.shadowBlur = 10;
+        for (let i = 0; i <= N; i++) { const u = i / N, [px, py] = pt(u), hoek = lerp(0.1, -0.95, Math.pow(u, 1.5)), len = lerp(150, 215, u), br = lerp(27, 17, u);
+          x.save(); x.translate(px, py); x.rotate(hoek); const g = x.createLinearGradient(0, 0, 0, len), zw = u > 0.62; g.addColorStop(0, '#cfc3c0'); g.addColorStop(0.55, '#e9dccf'); g.addColorStop(zw ? 0.68 : 0.95, zw ? '#d8cbc2' : '#fff4e4'); g.addColorStop(zw ? 0.78 : 1, zw ? '#2a2429' : '#fff4e4'); g.addColorStop(1, zw ? '#1b171b' : '#fff4e4');
+          x.beginPath(); x.moveTo(-br * 0.6, -6); x.bezierCurveTo(-br * 1.05, len * 0.4, -br * 0.9, len * 0.86, 0, len); x.bezierCurveTo(br * 0.95, len * 0.86, br, len * 0.4, br * 0.6, -6); x.closePath(); x.fillStyle = g; x.fill(); x.shadowColor = 'transparent'; x.strokeStyle = 'rgba(90,70,70,.35)'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(0, 4); x.lineTo(0, len * 0.93); x.stroke(); x.restore(); }
+        /* dekveren en voorrand */
+        for (const [n, l, c1, c2] of [[19, 82, '#a79ca2', '#c9bdbc'], [23, 46, '#92878f', '#b4a8aa']]) for (let i = 0; i <= n; i++) { const u = i / n, [px, py] = pt(u); x.save(); x.translate(px, py); x.rotate(lerp(0.1, -0.95, Math.pow(u, 1.5))); const L = l * (1 - u * 0.35), g = x.createLinearGradient(0, 0, 0, L); g.addColorStop(0, c1); g.addColorStop(1, c2); x.fillStyle = g; x.beginPath(); x.ellipse(0, L * 0.42, 19, L * 0.6, 0, 0, 7); x.fill(); x.restore(); }
+        x.shadowColor = 'transparent'; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#b9aeb0'; x.lineWidth = 17; x.beginPath(); for (let i = 0; i <= 24; i++) { const [px, py] = pt(i / 24); i ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); x.strokeStyle = 'rgba(255,240,222,.75)'; x.lineWidth = 5; x.beginPath(); for (let i = 0; i <= 24; i++) { const [px, py] = pt(i / 24); i ? x.lineTo(px, py - 5) : x.moveTo(px, py - 5); } x.stroke();
+        x.restore();
+      }
+      /* snavel onderin, breed van zo dichtbij */
+      x.save(); x.translate(500, H + 14 + slag * 4); x.rotate(hel * 0.3); x.beginPath(); x.moveTo(-62, 20); x.bezierCurveTo(-50, -26, -22, -76, -3, -84); x.quadraticCurveTo(3, -87, 8, -80); x.bezierCurveTo(26, -68, 50, -26, 62, 20); x.closePath(); const g = x.createLinearGradient(-60, 0, 60, 0); g.addColorStop(0, '#8f5c12'); g.addColorStop(0.4, '#eab548'); g.addColorStop(0.52, '#f7d27a'); g.addColorStop(1, '#94600f'); x.fillStyle = g; x.fill(); x.strokeStyle = 'rgba(80,45,5,.5)'; x.lineWidth = 2; x.beginPath(); x.ellipse(-24, -14, 4, 11, 0.45, 0, 7); x.stroke(); x.beginPath(); x.ellipse(24, -14, 4, 11, -0.45, 0, 7); x.stroke(); x.restore();
+    },
+    vlieg(x, R, q, H) {
+      /* passagiersraampje: de vertrekhal zakt weg onder de vleugel */
+      const k = q / LF_PV, e = eInOut(k), tr = Math.sin(q * 43) * 1.3 * (1 - k * 0.6);
+      const B = 330, T = 22, O = H - 26; const raam = (g) => { x.beginPath(); x.roundRect(500 - B - g, T - g, 2 * (B + g), O - T + 2 * g, 150 + g); };
+      x.save(); raam(0); x.clip(); { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#5f97d6'); g.addColorStop(1, '#cfe2f3'); x.fillStyle = g; x.fillRect(0, 0, 1000, H); }
+      x.save(); x.translate(0, tr); lfCam(x, H, lerp(700, 560, e), lerp(330, 172, e), lerp(560, 860, e), lerp(-0.03, 0.12, e), () => { x.drawImage(R.D, 0, 0); x.save(); x.scale(1, -1); x.drawImage(R.D, 0, 0, R.L.w, 118, 0, 0, R.L.w, 118); x.restore(); }); x.restore();
+      /* flarden wolk schieten voorbij */
+      for (let i = 0; i < 6; i++) { const p = (q * (0.75 + rnd(i) * 0.5) + rnd(i + 60)) % 1.3, a = seg(k, 0.35, 0.75) * 0.5, cx = 1050 - p * 950, cy = H * (0.18 + rnd(i + 9) * 0.6), r = 130 + rnd(i + 4) * 90; x.save(); x.translate(cx, cy); x.scale(1.9, 0.6); const g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(-r, -r, 2 * r, 2 * r); x.restore(); }
+      /* vleugel met winglet in rood, geel en groen */
+      x.save(); x.translate(0, Math.sin(q * 7) * 2.4); x.beginPath(); x.moveTo(130, H * 0.98); x.lineTo(655, H * 0.545); x.lineTo(700, H * 0.55); x.lineTo(640, H * 0.7); x.lineTo(500, H * 1.1); x.lineTo(130, H * 1.1); x.closePath(); { const g = x.createLinearGradient(300, H * 0.75, 520, H); g.addColorStop(0, '#f4f6f9'); g.addColorStop(0.35, '#c3c9d1'); g.addColorStop(1, '#8d95a0'); x.fillStyle = g; } x.fill();
+      x.strokeStyle = 'rgba(70,78,90,.55)'; x.lineWidth = 2; for (const [a, b, c, d] of [[250, 0.99, 664, 0.6], [330, 1.08, 650, 0.665], [560, 0.63, 610, 0.75], [470, 0.71, 560, 0.93]]) { x.beginPath(); x.moveTo(a, H * b); x.lineTo(c, H * d); x.stroke(); }
+      const wl = [[655, 0.55], [700, 0.552], [742, 0.33], [716, 0.33]], pt = (f, s) => { const a = wl[s ? 1 : 0], b = wl[s ? 2 : 3]; return [lerp(a[0], b[0], f), H * lerp(a[1], b[1], f)]; }; ['#ce2028', '#f6be26', '#16803f'].forEach((c, i) => { x.fillStyle = c; lfPad(x, [pt(i / 3, 0), pt(i / 3, 1), pt((i + 1) / 3 + 0.004, 1), pt((i + 1) / 3 + 0.004, 0)]); x.fill(); }); x.restore();
+      { const g = x.createLinearGradient(180, 0, 700, H); g.addColorStop(0, 'rgba(255,255,255,.26)'); g.addColorStop(0.28, 'rgba(255,255,255,.03)'); g.addColorStop(0.34, 'rgba(255,255,255,.14)'); g.addColorStop(0.46, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 1000, H); } x.restore();
+      /* cabinewand met verzonken raamrand */
+      const wand = (g, f) => { x.beginPath(); x.rect(-5, -5, 1010, H + 10); x.roundRect(500 - B - g, T - g, 2 * (B + g), O - T + 2 * g, 150 + g); x.fillStyle = f; x.fill('evenodd'); };
+      { const g = x.createLinearGradient(150, 0, 850, H); g.addColorStop(0, '#8f949b'); g.addColorStop(0.5, '#d9dbde'); g.addColorStop(1, '#f7f7f5'); wand(0, g); } { const g = x.createLinearGradient(0, 0, 1000, H); g.addColorStop(0, '#f1f0ec'); g.addColorStop(0.5, '#e3e2de'); g.addColorStop(1, '#c4c4c3'); wand(17, g); }
+      x.strokeStyle = 'rgba(40,44,52,.55)'; x.lineWidth = 3; raam(0); x.stroke(); x.strokeStyle = 'rgba(90,92,98,.35)'; x.lineWidth = 2; raam(17); x.stroke();
+      x.fillStyle = 'rgba(120,122,128,.4)'; x.fillRect(66, 0, 2.5, H); x.fillRect(932, 0, 2.5, H);
+    },
+  };
   function polaroid(x, im, cx, cy, pw, rot, cap, cr, s, bm = 0, vh = 0.8, wt = null, hoog = 0.12, lf = null) {
     const ip = pw * 0.065, iw = pw - ip * 2, ih = iw * vh, ph = ip + ih + pw * (0.24 - (lf ? 0.1 * lf.k : 0));
     x.save(); x.translate(cx, cy); x.rotate(rot);
@@ -4030,7 +4117,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     const ix = -pw / 2 + ip, iy = -ph / 2 + ip;
     x.save(); x.beginPath(); x.rect(ix, iy, iw, ih); x.clip(); if (lf && lf.z > 1) { const zx = ix + iw * lf.fx, zy = iy + ih * lf.fy; x.translate(zx, zy); x.scale(lf.z, lf.z); x.translate(-zx, -zy); }
     if (im && (im.naturalWidth || im.width)) { const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height, r = Math.max(iw / nw, ih / nh), dw = nw * r, dh = nh * r; const ox = ix + (iw - dw) / 2, oy = iy + (ih - dh) * (nh > nw * 1.05 ? hoog : 0.4); x.drawImage(im, ox, oy, dw, dh); /* staande foto (toren): bovenkant houden */
-      if (lf) { x.save(); x.translate(ox, oy); x.scale(dw / lf.R.L.w, dh / lf.R.L.h); lf.R.teken(x, lf.t); x.restore(); } else if (wt) x.drawImage(wt, ox, oy, dw, dh); else if (bm > 0) kfBoom(x, im, ix, iy, iw, ih, ox, oy, r, bm); }
+      if (lf) { x.save(); x.translate(ox, oy); x.scale(dw / lf.R.L.w, dh / lf.R.L.h); lfKijk(x, lf.R, lf.t, lf.z); x.restore(); } else if (wt) x.drawImage(wt, ox, oy, dw, dh); else if (bm > 0) kfBoom(x, im, ix, iy, iw, ih, ox, oy, r, bm); }
     else { const g = x.createLinearGradient(0, iy, 0, iy + ih); g.addColorStop(0, '#9fb4cc'); g.addColorStop(1, '#d9cfb8'); x.fillStyle = g; x.fillRect(ix, iy, iw, ih); }
     { const g = x.createLinearGradient(ix, iy, ix + iw, iy + ih); g.addColorStop(0, 'rgba(255,255,255,.22)'); g.addColorStop(0.45, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(ix, iy, iw, ih); }
     x.restore(); x.strokeStyle = 'rgba(0,0,0,.12)'; x.lineWidth = 1.5 * s; x.strokeRect(ix, iy, iw, ih);
