@@ -58,7 +58,10 @@
   /* eigen teksten: elke tekst op de zaal-tv kan vervangen worden (st.txo = { 'origineel': 'nieuw' }). We vangen het tekenen van tekst af, zodat het voor alle animaties werkt. */
   let TXO = {}, SEEN = null;
   const TXK = (v) => typeof v === 'string' && /[A-Za-zÀ-ÿ].*[A-Za-zÀ-ÿ]/.test(v);
-  function TX(v) { if (!TXK(v)) return v; if (SEEN) SEEN.add(v); const o = TXO[v]; return typeof o === 'string' ? o : v; }
+  /* teksten met een eigen naam in de tekst-editor: sleutel = [omschrijving, standaardtekst, seconde waarop hij in beeld is] */
+  const TXL = { 'WAAR IS HET VRIJTHOF?': ['Titel', 'WAAR IS HET VRIJTHOF?', 1.2], 'vrijthof-bord-1': ['Wegwijzer: bord 1 (boven)', 'VRIJTHOF', 8], 'vrijthof-bord-2': ['Wegwijzer: bord 2', 'VRIJTHOF', 8], 'vrijthof-bord-3': ['Wegwijzer: bord 3', 'VRIJTHOF', 8], 'vrijthof-bord-4': ['Wegwijzer: bord 4 (onder)', 'VRIJTHOF ?', 8], 'GEVONDEN!': ['Als ze het vinden', 'GEVONDEN!', 38.6], 'HET LAG AL DIE TIJD ACHTER HEN': ['Regel onderaan', 'HET LAG AL DIE TIJD ACHTER HEN', 39.4] };
+  const VR_TX = Object.keys(TXL);
+  function TX(v) { if (!TXK(v)) return v; if (SEEN) SEEN.add(v); const o = TXO[v]; return typeof o === 'string' ? o : TXL[v] ? TXL[v][1] : v; }
   function txHook(x) {
     if (!x || x.__tx) return; const P = Object.getPrototypeOf(x); if (!P || !P.fillText) return; x.__tx = 1;
     x.fillText = function (v, ...a) { return P.fillText.call(this, TX(v), ...a); };
@@ -3394,22 +3397,56 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(bx + W - 3 * s, top, 3 * s, H);
   }
   /* de letters over de film (of over de tekening als de film er niet is) */
+  /* donker balkje dat meegroeit met de (zelf getypte) tekst; leeg = geen balkje */
+  function vrBalk(x, tx, pad, min, max, hoog) { const tw = x.measureText(tx).width, b = clamp(tw + pad, min, max); x.fillStyle = 'rgba(20,14,34,.75)'; rrect(x, -b / 2, -hoog / 2, b, hoog, hoog / 2); x.fill(); return b - pad; }
   function vrTekst(x, w, h, u, sec, FOUND, film) {
     const s = h / 1080;
     /* titel */
-    if (u < FOUND) { const ta = eBack(seg(u, 0.3, 0.9)) * (film ? 1 - eIn(seg(u, 6.2, 6.7)) + eBack(seg(u, 32.4, 33)) : 1); if (ta > 0) { x.save(); x.translate(w / 2, h * 0.09); x.scale(ta, ta); x.fillStyle = 'rgba(20,14,34,.75)'; rrect(x, -420 * s, -56 * s, 840 * s, 112 * s, 56 * s); x.fill(); slab(x, 'WAAR IS HET VRIJTHOF?', 0, 4 * s, 64 * s, GOLD, { max: 760 * s }); x.restore(); } }
+    if (u < FOUND) { const tx = TX('WAAR IS HET VRIJTHOF?'), ta = eBack(seg(u, 0.3, 0.9)) * (film ? 1 - eIn(seg(u, 6.2, 6.7)) + eBack(seg(u, 32.4, 33)) : 1); if (ta > 0 && tx.trim()) { x.save(); x.translate(w / 2, h * 0.09); x.scale(ta, ta); x.font = font(64 * s); const mx = vrBalk(x, tx, 80 * s, 300 * s, w * 0.92, 112 * s); slab(x, tx, 0, 4 * s, 64 * s, GOLD, { max: mx }); x.restore(); } }
     else {
       const g2 = eBack(seg(u, FOUND, FOUND + 0.6));
       for (let i = 0; i < 70; i++) { const qq = ((u - FOUND) * (0.22 + rnd(i) * 0.2) + rnd(i + 9) * 0.2); if (qq > 1.1) continue; x.save(); x.translate(rnd(i + 3) * w + Math.sin(sec * 2 + i) * 30 * s, -30 * s + qq * h); x.rotate(sec * 4 + i); x.fillStyle = [R, GOLD, G, '#ff5ac8', '#5fd8ff'][i % 5]; x.fillRect(-9 * s, -4 * s, 18 * s, 8 * s); x.restore(); }
-      const gy2 = film ? 0.08 : 0.13, gs = film ? 0.72 : 1, sy = film ? 0.945 : 0.24; /* in de film blijven de torens vrij */
-      if (g2 > 0) { x.save(); x.translate(w / 2, h * gy2); x.scale(g2 * gs, g2 * gs); x.fillStyle = 'rgba(20,14,34,.75)'; rrect(x, -470 * s, -80 * s, 940 * s, 160 * s, 80 * s); x.fill(); slab(x, TX('GEVONDEN!'), 0, -6 * s, 100 * s, GOLD, { max: 820 * s }); x.restore();
-        const g3 = eOut(seg(u, FOUND + 0.7, FOUND + 1.2)); x.save(); x.globalAlpha = g3; x.font = `600 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = 'rgba(20,14,34,.75)'; rrect(x, w / 2 - 380 * s, h * sy - 30 * s, 760 * s, 60 * s, 30 * s); x.fill(); x.fillStyle = '#fff4d6'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(TX('HET LAG AL DIE TIJD ACHTER HEN'), w / 2, h * sy, 720 * s); x.restore(); }
+      const gy2 = film ? 0.08 : 0.13, gs = film ? 0.72 : 1, sy = film ? 0.945 : 0.24, t1 = TX('GEVONDEN!'), t2 = TX('HET LAG AL DIE TIJD ACHTER HEN'); /* in de film blijven de torens vrij */
+      if (g2 > 0 && t1.trim()) { x.save(); x.translate(w / 2, h * gy2); x.scale(g2 * gs, g2 * gs); x.font = font(100 * s); const mx = vrBalk(x, t1, 150 * s, 420 * s, w * 0.92 / gs, 160 * s); slab(x, t1, 0, -6 * s, 100 * s, GOLD, { max: mx }); x.restore(); }
+      const g3 = eOut(seg(u, FOUND + 0.7, FOUND + 1.2)); if (g3 > 0 && t2.trim()) { x.save(); x.globalAlpha = g3; x.translate(w / 2, h * sy); x.font = `600 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; const mx = vrBalk(x, t2, 60 * s, 240 * s, w * 0.94, 60 * s); x.fillStyle = '#fff4d6'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t2, 4 * s, 0, mx); x.restore(); }
     }
+  }
+  /* wegwijzer in de film (7-13 s): zelf getypte tekst komt precies op de plek van het bord. Zelfde camerabaan als in Blender. [hoogte, draai, kant, kleur bij paal, kleur bij punt] */
+  const VRB = [[3.55, 0.16, -1, '#c3b8ae', '#cfc5ba'], [3.12, -0.12, 1, '#cec3b9', '#bab1aa'], [2.69, 0.05, -1, '#c7bdb4', '#d6cbc0'], [2.26, -0.22, 1, '#d0c5bb', '#bcb2aa']];
+  function vrBordPunt(q) {
+    const e = seg(q, 0, 6), m = e * e * (3 - 2 * e), P = [-0.9 + 1.1 * m, -6.5 + m, 1.35 + 0.35 * m];
+    let f = [0.45 - P[0], 1.5 - P[1], 2 - P[2]], l = Math.hypot(...f); f = f.map((v) => v / l); l = Math.hypot(f[0], f[1]);
+    const r = [f[1] / l, -f[0] / l, 0], o = [r[1] * f[2], -r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+    return ([z, ri, g], a, b) => { const k = 0.035 * g, x0 = g * a * Math.cos(k) + b * Math.sin(k), z0 = -g * a * Math.sin(k) + b * Math.cos(k), X = [1.75 + x0 * Math.cos(ri) - P[0], -0.29 + x0 * Math.sin(ri) - P[1], z + z0 - P[2]], d = X[0] * f[0] + X[1] * f[1] + X[2] * f[2], n = 1280 * 24 / 36 / d; return [640 + n * (X[0] * r[0] + X[1] * r[1]), 360 - n * (X[0] * o[0] + X[1] * o[1] + X[2] * o[2])]; };
+  }
+  let vrPx = null;
+  function vrBorden(x, v, tf, f, ox, oy, iw) {
+    if (tf < 6.8 || tf > 13.2 || !VR_TX.slice(1, 5).some((k) => TX(k) !== TXL[k][1])) return;
+    const pt = vrBordPunt(clamp(tf, 7, 12.99) - 7), k = iw / 1280;
+    /* rond de sceneovergang eerst kijken of het bord echt al (of nog) in beeld staat */
+    if (tf < 7.3 || tf > 12.7) { try { if (!vrPx) { vrPx = document.createElement('canvas'); vrPx.width = 3; vrPx.height = 1; } const c = vrPx.getContext('2d', { willReadFrequently: true }); [0, 2, 3].forEach((i, n) => { const p = pt(VRB[i], 1.36, 0); c.drawImage(v, (p[0] - 2) * k, (p[1] - 2) * k, 4 * k, 4 * k, n, 0, 1, 1); }); const d = c.getImageData(0, 0, 3, 1).data; for (let i = 0; i < 12; i += 4) if (d[i] < 165 || d[i + 1] < 155 || d[i + 2] < 145 || d[i] - d[i + 2] > 45) return; } catch (e) { return; } }
+    x.save(); x.translate(ox, oy); x.scale(f * k, f * k);
+    VRB.forEach((B, i) => {
+      const V = [[-0.095, -0.158], [1.41, -0.158], [1.64, 0], [1.41, 0.158], [-0.095, 0.158]].map(([a, b]) => pt(B, a, b)), a0 = pt(B, -0.1, 0), a1 = pt(B, 1.6, 0), gr = x.createLinearGradient(a0[0], a0[1], a1[0], a1[1]);
+      gr.addColorStop(0, B[3]); gr.addColorStop(1, B[4]); x.fillStyle = gr; x.beginPath(); V.forEach((p, n) => (n ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.closePath(); x.fill();
+      const tx = TX(VR_TX[i + 1]); if (!tx.trim()) return;
+      const c = pt(B, 0.68, 0), l = pt(B, 0.68 - 0.5 * B[2], 0), r = pt(B, 0.68 + 0.5 * B[2], 0), o = pt(B, 0.68, -0.1), b = pt(B, 0.68, 0.1);
+      x.save(); x.transform((r[0] - l[0]) / 100, (r[1] - l[1]) / 100, (o[0] - b[0]) / 20, (o[1] - b[1]) / 20, c[0], c[1]); /* 100 eenheden = 1 meter */
+      x.font = font(19); const tw = x.measureText(tx).width, q = Math.min(1, 132 / tw); x.scale(q, q); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#a92a28'; x.fillText(tx, 0, 0.6); x.restore();
+    });
+    x.restore();
   }
   SC.vrijthof = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = t / 1000, gy = h * 0.83, FOUND = 38;
-    { const v = lfKlaar('vrijthof') && u > 0 ? lfBeeld('vrijthof', vrTijd(u), w, VR_PV) : (lfFilm('vrijthof'), null);
-      if (v) { const iw = v.videoWidth || v.width, ih = v.videoHeight || v.height, f = Math.max(w / iw, h / ih); x.imageSmoothingQuality = 'low'; x.drawImage(v, (w - iw * f) / 2, (h - ih * f) / 2, iw * f, ih * f); vrTekst(x, w, h, u, sec, FOUND, true); return; }
+    if (SEEN) { VR_TX.forEach(TX); return; } /* tekst-editor: alle teksten op volgorde */
+    const rond = st.vrman && !+st.vrT ? st.vrRond | 0 : 0, sp = st.vrman && +st.vrT ? 'vrijthof2' : 'vrijthof';
+    if (st.vrman && !+st.vrT) { lfParkeer('vrijthof2', VR_ZOEK); const F2 = lfFilms.vrijthof2; if (F2) F2.baas = null; }
+    { const v = lfKlaar(sp) && u > 0 ? lfBeeld(sp, vrTijd(u), w, VR_PV) : (lfFilm(sp), null);
+      if (v) { const iw = v.videoWidth || v.width, ih = v.videoHeight || v.height, f = Math.max(w / iw, h / ih); x.imageSmoothingQuality = 'low'; x.drawImage(v, (w - iw * f) / 2, (h - ih * f) / 2, iw * f, ih * f); vrBorden(x, v, v.currentTime ?? vrTijd(u), f, (w - iw * f) / 2, (h - ih * f) / 2, iw); vrTekst(x, w, h, u, sec, FOUND, true);
+        /* nog niet gevonden: aan het eind zacht door donker en opnieuw gaan zoeken */
+        if (st.vrman && !+st.vrT) { const a = Math.max(seg(u, VR_ZOEK - 0.35, VR_ZOEK - 0.05), rond ? 1 - seg(u, 0.12, 0.5) : 0); if (a > 0) { x.save(); x.globalAlpha = a; x.fillStyle = '#141022'; x.fillRect(-2, -2, w + 4, h + 4); x.restore(); } }
+        return; }
+      if (lfKlaar(sp)) { x.fillStyle = '#141022'; x.fillRect(0, 0, w, h); if (u > 0.5) vrTekst(x, w, h, u, sec, FOUND, true); return; } /* de speler springt net: heel even donker */
       if (u < 1.2) { x.fillStyle = '#141022'; x.fillRect(0, 0, w, h); return; } }
     /* waar loopt hij (wereld-x) en welke kant op */
     const SEG = [[0, 9, 0, 2300], [9, 12.5, 2300, 2300], [12.5, 21, 2300, 4500], [21, 24, 4500, 4500], [24, 37.4, 4500, -1500], [37.4, 1e9, -1500, -1500]];
@@ -3461,7 +3498,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     /* de wegwijzer die alle kanten op wijst */
     { const px = SX(2560); if (px > -300 * s && px < w + 300 * s) { const py = gy;
       x.fillStyle = '#5a4030'; x.fillRect(px - 8 * s, py - 420 * s, 16 * s, 420 * s);
-      [[-1, 0, -0.08, 'VRIJTHOF'], [1, 1, 0.06, 'VRIJTHOF'], [-1, 2, 0.2, 'VRIJTHOF?']].forEach(([d2, k, rot, tx]) => { x.save(); x.translate(px, py - (390 - k * 74) * s); x.rotate(rot + Math.sin(sec * 2 + k) * 0.02); x.scale(d2, 1);
+      [[-1, 0, -0.08, VR_TX[1]], [1, 1, 0.06, VR_TX[2]], [-1, 2, 0.2, VR_TX[4]]].forEach(([d2, k, rot, tx]) => { x.save(); x.translate(px, py - (390 - k * 74) * s); x.rotate(rot + Math.sin(sec * 2 + k) * 0.02); x.scale(d2, 1);
         x.fillStyle = CR; x.beginPath(); x.moveTo(0, -28 * s); x.lineTo(230 * s, -28 * s); x.lineTo(268 * s, 0); x.lineTo(230 * s, 28 * s); x.lineTo(0, 28 * s); x.closePath(); x.fill(); x.strokeStyle = R; x.lineWidth = 4 * s; x.stroke();
         x.scale(d2, 1); x.font = font(30 * s); x.fillStyle = R; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(tx, d2 * 120 * s, 2 * s, 210 * s); x.restore(); }); } }
     /* tubaspeler met muzieknootjes */
@@ -4042,19 +4079,22 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     },
   };
   /* 'in de huid': de foto duikt het ding in en een 3D-filmpje vult het hele scherm (stuurhut, spits van Fortuna, meeuw, vliegtuigraampje) */
-  const LF_P0 = { boot: 3.4, stad: 3.3, brug: 2.1, vlieg: 4.3, duif: 2 }, lfFilms = {};
+  const LF_P0 = { boot: 3.4, stad: 3.3, brug: 2.1, vlieg: 4.3, duif: 2 }, lfFilms = {}, lfBlob = {};
   const lfDuik = { boot: (R) => R.waarT(3.4), stad: () => [560, 225], brug: () => [290, 205], vlieg: () => [560, 82], duif: () => [252, 175] };
   /* het filmpje wordt eerst helemaal opgehaald, zodat het in de zaal nooit hapert op het netwerk */
   function lfFilm(k) {
     if (lfFilms[k]) return lfFilms[k];
     const F = lfFilms[k] = { ok: 0, v: null }, mis = () => { setTimeout(() => { if (!F.ok) delete lfFilms[k]; }, 5000); };
-    fetch(`huid/${k}.mp4`).then((r) => { if (!r.ok) throw 0; return r.blob(); }).then((b) => { const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.onloadeddata = () => { F.ok = 1; }; v.onerror = mis; v.src = URL.createObjectURL(b.type ? b : new Blob([b], { type: 'video/mp4' })); v.load(); F.v = v; }).catch(mis);
+    (lfBlob[k.replace('2', '')] ||= fetch(`huid/${k.replace('2', '')}.mp4`).then((r) => { if (!r.ok) throw 0; return r.blob(); }).catch((e) => { delete lfBlob[k.replace('2', '')]; throw e; })).then((b) => { const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.onloadeddata = () => { F.ok = 1; }; v.onerror = mis; v.src = URL.createObjectURL(b.type ? b : new Blob([b], { type: 'video/mp4' })); v.load(); F.v = v; }).catch(mis);
     return F;
   }
   /* er is per film maar een speler. Het grootste beeld is de baas over de tijd; kleine voorbeelden kijken alleen mee,
      anders trekken ze de film steeds naar hun eigen moment. Bijsturen gaat zacht via de snelheid: springen in een film hapert. */
   /* de harmonie zoekt het Vrijthof: 43,84 s film, daarna juicht de kapel door in een lus (in het bestand 10x achter elkaar) */
   const VR_LUS = 41.92, VR_PV = 63, VR_STAP = 1.92 * 10;
+  /* zelf bepalen wanneer ze hem vinden (st.vrman): ze blijven zoeken (0 - VR_ZOEK in een lus) tot st.vrT, het moment van de knop. Dan staan ze op het Vrijthof en gaan 0,6 s later de lichten aan. */
+  const VR_ZOEK = 37.4;
+  const vrU = (st, t, u) => (!st.vrman ? u : +st.vrT ? VR_ZOEK + Math.max(0, (t - st.vrT) / 1000) : u % VR_ZOEK);
   const vrTijd = (u) => (u < VR_LUS ? u : VR_LUS + ((u - VR_LUS) % VR_STAP));
   function lfBeeld(k, q, w = 0, duur = LF_PV) {
     if (window.ZaalAnim && ZaalAnim.lfTest) return ZaalAnim.lfTest(k, q);
@@ -4071,6 +4111,8 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     clearTimeout(F.wacht); F.wacht = setTimeout(() => v.pause(), 700);
     return v.readyState >= 2 ? v : null;
   }
+  /* tweede speler klaarzetten op het moment dat ze het vinden, zodat de knop meteen werkt */
+  function lfParkeer(k, q) { if (window.ZaalAnim && ZaalAnim.lfTest) return; const F = lfFilm(k), v = F.v; if (F.ok && !F.baas && !v.seeking && Math.abs(v.currentTime - q) > 0.04) v.currentTime = q; }
   const lfKlaar = (k) => !!(window.ZaalAnim && ZaalAnim.lfTest) || !!lfFilm(k).ok;
   function lfKijk(x, R, t, z) {
     const L = R.L, k = R.k, P0 = LF_P0[k], q = t - P0; if (q < -0.6 || !lfKlaar(k)) { R.teken(x, t); return; }
@@ -4082,7 +4124,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
   const lfDekt = (R, t, w) => { const q = t - LF_P0[R.k]; return q > 0.3 && q < LF_PV - 0.32 && lfKlaar(R.k) && !!lfBeeld(R.k, q, w); };
   /* schermvullend filmpje dat uit de foto groeit en er weer in terugzakt; r = plek van de foto [midden x, midden y, breedte, hoogte] */
   function lfVol(x, w, h, R, t, r) {
-    if (R.k === 'brug') lfFilm('vrijthof'); /* alvast klaarzetten: komt hierna */
+    if (R.k === 'brug') { lfFilm('vrijthof'); lfFilm('vrijthof2'); } /* alvast klaarzetten: komt hierna */
     const q = t - LF_P0[R.k]; if (q < -2.5) { lfFilm(R.k); return; }
     const g = eInOut(seg(q, -0.2, 0.28)) * (1 - eInOut(seg(q, LF_PV - 0.3, LF_PV + 0.18))), a = seg(q, -0.2, 0.02) * (1 - seg(q, LF_PV - 0.02, LF_PV + 0.18)), v = lfBeeld(R.k, q, w); if (!(a > 0) || !v) return;
     const cx = lerp(r[0], w / 2, g), cy = lerp(r[1], h / 2, g), W = lerp(r[2], w, g) + 1, H = lerp(r[3], h, g) + 1, iw = v.videoWidth || v.width, ih = v.videoHeight || v.height, f = Math.max(W / iw, H / ih);
@@ -4292,6 +4334,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     /* 11 punten in eigen tempo: de tijd van de animatie volgt de tikken */
     if (name === 'prins' && st.pman && Array.isArray(st.ptap)) { u = manU(st.ptap, t, u); t0 = t - u * 1000; }
     else if (name === 'paparazzi' && st.ppman) { u = papaU(st, t, u); t0 = t - u * 1000; }
+    else if (name === 'vrijthof' && st.vrman) { const r = Math.floor(u / VR_ZOEK); u = vrU(st, t, u); t0 = t - u * 1000; st = { ...st, vrRond: r }; }
     bg(x, w, h, t);
     if (DECOR[name]) { x.save(); try { DECOR[name](x, w, h, t, u); } catch (e) { /* decor mag nooit de animatie breken */ } x.restore(); }
     /* een fout in één animatie mag nooit de zaal-tv of de regie op zwart zetten: dan het logo laten zien */
@@ -4366,7 +4409,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
   }
   function ZTR_OF(st, sc) { const m = String(st.ztr || '').split(';').map((p) => p.split(':')).find((p) => p[0] === sc); return m && ZTR.some((z) => z[0] === m[1]) ? m[1] : 'fade'; }
   /* voor de geluiden (sfx.js): dezelfde animatietijd als het beeld, ook bij de prins in eigen tempo */
-  const uOf = (st, t) => { const u = (t - (st.t0 || 0) - (bumpOf(st) ? BD : 0)) / 1000; return st.scene === 'prins' && st.pman && Array.isArray(st.ptap) ? manU(st.ptap, t, u) : st.scene === 'paparazzi' && st.ppman ? papaU(st, t, u) : u; };
+  const uOf = (st, t) => { const u = (t - (st.t0 || 0) - (bumpOf(st) ? BD : 0)) / 1000; return st.scene === 'prins' && st.pman && Array.isArray(st.ptap) ? manU(st.ptap, t, u) : st.scene === 'paparazzi' && st.ppman ? papaU(st, t, u) : st.scene === 'vrijthof' ? vrU(st, t, u) : u; };
   /* alle teksten van een animatie verzamelen (voor de tekst-editor): de animatie onzichtbaar op een paar momenten tekenen */
   let txCv = null;
   function texts(k, st) {
@@ -4381,5 +4424,5 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     TXO = keep; return [...set];
   }
   function preview(x, w, h, t, st) { TXO = st.txo && typeof st.txo === 'object' ? st.txo : {}; txHook(x); x.save(); scene(x, w, h, t, st, st.scene, st.t0 || 0); x.restore(); }
-  window.ZaalAnim = { leeft: (im) => (im ? lfKind(im)?.k || "" : ""), wagen: (x, f, sec, ref = false) => LS_WAGEN[f](x, sec, ref), texts, preview, draw, SCENES, papaT, kaartT, kfList, papaAll, MY, myInDur, myLines, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, bumpOf, BUMP_DELAY: BD, logoMark, rekOff, tgtAt };
+  window.ZaalAnim = { leeft: (im) => (im ? lfKind(im)?.k || "" : ""), wagen: (x, f, sec, ref = false) => LS_WAGEN[f](x, sec, ref), texts, TXL, VR_ZOEK, preview, draw, SCENES, papaT, kaartT, kfList, papaAll, MY, myInDur, myLines, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, bumpOf, BUMP_DELAY: BD, logoMark, rekOff, tgtAt };
 })();

@@ -295,7 +295,8 @@
       if (!fresh) return;
     }
     const sc = SCORE[st.scene]; if (!sc) { lastU = u + LOOK; return; }
-    const u0 = lastU, u1 = u + LOOK, base = c.currentTime;
+    const u1 = u + LOOK; if (st.scene === 'vrijthof' && u1 > lastU + 1.5) lastU = u; // GEVONDEN gedrukt: het stuk ertussen niet inhalen
+    const u0 = lastU, base = c.currentTime;
     if (u1 < u0 - 0.5) { lastU = u1; return; } // tijd sprong terug (prins: tik teruggenomen)
     const at = (tt) => base + Math.max(0, tt - u);
     const P = (tt, fn) => { if (tt > u0 && tt <= u1) try { fn(at(tt)); } catch (e) { /* */ } };

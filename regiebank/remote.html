@@ -815,7 +815,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
       else if (D) el.innerHTML = `<button data-db="prev">‹</button><div class="dbt"><span class="dbh"><b>${D.idx + 1}/${D.n}</b> ${dbTitle(D.t)}</span>${D.note ? `<small class="dbn">${esc(D.note)}</small>` : ''}${D.auto ? `<em class="dbauto">${D.autoH ? '👆 Daarna' : '⏭ Daarna vanzelf'}: ${esc(D.auto)}</em>` : ''}${D.next ? `<i>Hierna: ${esc(D.next.split(' · ').join(' › '))}</i>` : ''}${D.cue ? `<em class="cue">PVW ▸ ${esc(D.cue)}</em>` : ''}${D.sk ? `<i>${esc(D.sk)}</i>` : ''}${D.heard ? `<em>hoort: “${esc(D.heard.slice(-40))}”</em>` : ''}</div><button data-db="next">›</button><button data-db="mic" class="${D.listen ? 'mic on' : 'mic'}">🎤</button><button data-db="follow" class="${D.follow ? 'on' : ''}" title="Zaal-tv loopt mee">TV</button><button data-x="cue" class="${D.cueOn ? 'on' : ''}" title="Volgende beeld vanzelf klaar in preview">PVW</button>`;
       el.hidden = !D;
       { const vb = $('#volgB'), zw = T.zaal && T.zaal.zwait, on = D && !D.probe && !D.oefa && (D.next || zw); vb.hidden = !on; vb.classList.toggle('verder', !!(on && zw));
-        if (on && zw) { const cur = (ZS.find(([q]) => q === T.zaal.scene) || [, ''])[1], nn = (ZS.find(([q]) => q === zw) || [, zw])[1] + (zw === 'act' && T.zaal.act ? ` (${T.zaal.act})` : ''); setH(vb, `<b>▶ VERDER</b><span>Zaal-tv: ${esc(nn)}</span><small>Nu: ${esc(cur)} · vloeiend door naar de volgende animatie</small>`); }
+        if (on && zw) { const cur = (ZS.find(([q]) => q === T.zaal.scene) || [, ''])[1], nn = (ZS.find(([q]) => q === zw) || [, zw])[1] + (zw === 'act' && T.zaal.act ? ` (${T.zaal.act})` : ''); setH(vb, T.zaal.vrz ? '<b>★ GEVONDEN!</b><span>Druk als ze het Vrijthof vinden</span><small>Daarna VERDER voor de act</small>' : `<b>▶ VERDER</b><span>Zaal-tv: ${esc(nn)}</span><small>Nu: ${esc(cur)} · vloeiend door naar de volgende animatie</small>`); }
         else if (on) { const nz = D.nz || ['', -1, ''], pl = nz[1] >= 0 && ZL[nz[1]] ? ` (${ZL[nz[1]]})` : '';
           setH(vb, `<b>▶ VOLGENDE</b><span>${D.idx + 2}. ${esc(D.next)}</span><small>${nz[0] ? `Zaal-tv: ${esc(nz[2] || nz[0])}${esc(pl)}` : 'Geen animatie'}</small>`); } } }
     if (ANI) { const vb = $('#volgB'); if (vb.hidden) { vb.hidden = false; vb.disabled = true; setH(vb, '<b>■ EINDE</b><span>Dit was het laatste punt</span>'); } else vb.disabled = false; }
@@ -939,14 +939,14 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
       /* klokverschil met de Mac: de snelste melding is de nauwkeurigste */
       const o = Date.now() - T.zt.nu; off = off === null || Math.abs(o - off) > 3000 ? o : Math.min(o, off + 2);
       st0 = { on: true }; for (const k in T.cfg || {}) if (k.startsWith('z.')) st0[k.slice(2)] = T.cfg[k];
-      Object.assign(st0, { scene: T.zaal.scene, t0: T.zt.t0, prev: T.zt.prev, prevT0: T.zt.prevT0 });
+      Object.assign(st0, { scene: T.zaal.scene, t0: T.zt.t0, prev: T.zt.prev, prevT0: T.zt.prevT0, vrT: +T.zaal.vrT || 0, ...(T.zaal.vrx ? { txo: T.zaal.vrx } : {}) });
       const u = $('#aniUit'); u.className = T.zt.uit ? 'ok' : ''; u.textContent = T.zt.uit ? '● Staat op de tv' : '○ Nog niet op de tv';
       const D = T.db; if (!D) return;
       setH($('#aniTl'), D.list.map((t, i) => `<button data-i="${i}" class="${i < D.idx ? 'done' : i === D.idx ? 'now' : i === D.idx + 1 ? 'nx' : ''}"><span>${i + 1}</span><i>${esc(t)}</i></button>`).join(''));
     };
     const balk = (now) => {
       const z = T.zaal, d = z.zd ? z.zd[z.scene] : 0, t = Math.max(0, (now - T.zt.t0) / 1000), vast = ['welkom', 'draailogo', 'slot', 'logo'].includes(z.scene), n = nm(z.scene), na = z.zwait || z.zauto;
-      const k = !(d > 0) || vast ? 'loop' : t >= d ? 'done' : '', tx = vast ? `${n} · loopt door tot je iets anders kiest` : !(d > 0) ? n : t >= d ? `${n} klaar · ${na ? `${z.zwait ? 'tik VERDER voor' : 'zo meteen'} ${nm(na)}` : 'blijft staan'}` : `${n} · nog ${Math.ceil(d - t)} s${na ? ` · daarna ${nm(na)}` : ''}`;
+      const k = !(d > 0) || vast ? 'loop' : t >= d ? 'done' : '', tx = z.vrz ? 'Ze blijven zoeken · druk op GEVONDEN! als ze het Vrijthof vinden' : vast ? `${n} · loopt door tot je iets anders kiest` : !(d > 0) ? n : t >= d ? `${n} klaar · ${na ? `${z.zwait ? 'tik VERDER voor' : 'zo meteen'} ${nm(na)}` : 'blijft staan'}` : `${n} · nog ${Math.ceil(d - t)} s${na ? ` · daarna ${nm(na)}` : ''}`;
       pr.className = k; pr.firstChild.style.width = k ? '100%' : `${(t / d * 100).toFixed(1)}%`; if (pr.lastChild.textContent !== tx) pr.lastChild.textContent = tx;
     };
     const hierna = (now) => {
@@ -955,7 +955,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
       if (!k) { nx.fillStyle = '#111'; nx.fillRect(0, 0, 384, 216); return; }
       if (nxK !== id) { nxK = id; nxT = now; }
       const ov = w ? {} : { ...(z[1] >= 0 ? { loc: z[1] } : {}), ...(T.zt.ntx && k === 'tekst' ? { text: T.zt.ntx } : {}), ...(T.zt.ntx && k === 'loterij' ? { num: T.zt.ntx.replace(/[^0-9]/g, '').slice(0, 6) } : {}) };
-      nx.save(); try { ZaalAnim.preview(nx, 384, 216, now, { ...st0, ...ov, scene: k, prev: '', t0: now - 1000 - ((now - nxT) % 6000), tx: null }); } catch (er) {} nx.restore();
+      nx.save(); try { ZaalAnim.preview(nx, 384, 216, now, { ...st0, ...ov, scene: k, prev: '', t0: now - 1000 - ((now - nxT) % 6000), tx: null, vrman: '' }); } catch (er) {} nx.restore();
     };
     const teken = (ts) => {
       requestAnimationFrame(teken); if (ts - last < (slow > 20 ? 64 : 31) || !allowed || document.hidden) return; last = ts; upd(); if (!st0 || !window.ZaalAnim) return;
