@@ -63,6 +63,9 @@
   const VR_TX = Object.keys(TXL);
   Object.assign(TXL, { 'HET MOOSWIEF GAAT OMHOOG!': ['Titel', 'HET MOOSWIEF GAAT OMHOOG!', 2], 'mooswief-lot': ['Lotnummer op het schort', '111', 2], 'NU KAN DE VASTELAOVEND BEGINNEN!': ['Als ze boven is', 'NU KAN DE VASTELAOVEND BEGINNEN!', 10] });
   const MW_TX = Object.keys(TXL).slice(VR_TX.length);
+  /* merci: de bordjes voor en na de druk op AUWT! (st.mcT) */
+  const MC_TX = [['OUD-JEUGPRINS', 'merci-auwt-jeugprins'], ['OUD-ADJUDANT', 'merci-auwt-adjudant']];
+  Object.assign(TXL, { 'OUD-JEUGPRINS': ['Bordje links: eerst', 'JEUGPRINS', 5], 'merci-auwt-jeugprins': ['Bordje links: na de druk op AUWT!', 'AUWT JEUGPRINS', 5], 'OUD-ADJUDANT': ['Bordje rechts: eerst', 'ADJUDANT', 11], 'merci-auwt-adjudant': ['Bordje rechts: na de druk op AUWT!', 'AUWT ADJUDANT', 11] });
   function TX(v) { if (!TXK(v)) return v; if (SEEN) SEEN.add(v); const o = TXO[v]; return typeof o === 'string' ? o : TXL[v] ? TXL[v][1] : v; }
   function txHook(x) {
     if (!x || x.__tx) return; const P = Object.getPrototypeOf(x); if (!P || !P.fillText) return; x.__tx = 1;
@@ -3218,6 +3221,8 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     return (DRF.v = [rij(start), ...F.map(rij)]);
   }
   SC.merci = (x, w, h, t, st, u) => {
+    if (SEEN) MC_TX.flat().forEach(TX);
+    const ma = +st.mcT ? Math.max(0, (t - st.mcT) / 1000) : -1; /* seconden sinds AUWT! */
     const s = h / 1080, sec = t / 1000, ox = (w - 1920 * s) / 2, MU = h * 0.838;
     /* wisselmomenten: opstijgen, Jeugprins, adjudant, MERCI! */
     const TF = [[1.2, 3.6], [7.2, 9.4], [12.8, 15]], ML = 15, F = drFormaties();
@@ -3255,8 +3260,10 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
       if (k >= 1) steekEcht(x, W, sec + i, op); else { /* nog in het donker: via een klein hulpdoek dimmen */ const cw = Math.ceil(W * 1.2), ch = Math.ceil(W * 1.6), c = SK.dim || (SK.dim = document.createElement('canvas')); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; } const y = c.getContext('2d'); y.clearRect(0, 0, cw, ch); y.save(); y.translate(cw / 2, ch - 10 * s); steekEcht(y, W, sec + i, op); y.restore(); y.save(); y.globalCompositeOperation = 'source-atop'; y.fillStyle = `rgba(6,7,20,${(0.66 * (1 - k)).toFixed(3)})`; y.fillRect(0, 0, cw, ch); y.restore(); x.drawImage(c, -cw / 2, 10 * s - ch); }
       x.restore();
       const nm = String((i ? st.bdA : st.bdP) || '').trim(), pk = eBack(seg(u, i ? 9.4 : 3.8, i ? 9.9 : 4.3)); if (pk <= 0) return;
-      const PW = 520 * s, PH = (nm ? 134 : 88) * s; x.save(); x.translate(cx, MU + 88 * s); x.scale(pk, pk); const g = x.createLinearGradient(0, -PH / 2, 0, PH / 2); g.addColorStop(0, '#ffe08a'); g.addColorStop(0.5, '#e9ae35'); g.addColorStop(1, '#b67a16'); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 16 * s; x.shadowOffsetY = 6 * s; x.fillStyle = g; rrect(x, -PW / 2, -PH / 2, PW, PH, 12 * s); x.fill(); x.shadowColor = 'transparent'; x.strokeStyle = 'rgba(90,50,6,.55)'; x.lineWidth = 3 * s; rrect(x, -PW / 2 + 9 * s, -PH / 2 + 9 * s, PW - 18 * s, PH - 18 * s, 7 * s); x.stroke();
-      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#5a2f06'; x.font = `700 ${(nm ? 34 : 44) * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${5 * s}px`; x.fillText(i ? 'OUD-ADJUDANT' : 'OUD-JEUGPRINS', 0, nm ? -30 * s : 2 * s, PW - 50 * s); x.letterSpacing = '0px'; if (nm) slab(x, nm, 0, 25 * s, 54 * s, '#7a1a16', { max: PW - 50 * s, depth: 0 }); x.restore();
+      const PW = 520 * s, PH = (nm ? 134 : 88) * s; x.save(); x.translate(cx, MU + 88 * s); x.scale(pk, pk);
+      /* AUWT!: het bordje draait om, halverwege wisselt de tekst */
+      const fl = ma < 0 ? 0 : seg(ma, i * 0.18, 0.7 + i * 0.18), auwt = fl >= 0.5; if (fl > 0 && fl < 1) x.scale(1, Math.max(0.03, Math.abs(Math.cos(eInOut(fl) * Math.PI)))); const g = x.createLinearGradient(0, -PH / 2, 0, PH / 2); g.addColorStop(0, '#ffe08a'); g.addColorStop(0.5, '#e9ae35'); g.addColorStop(1, '#b67a16'); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 16 * s; x.shadowOffsetY = 6 * s; x.fillStyle = g; rrect(x, -PW / 2, -PH / 2, PW, PH, 12 * s); x.fill(); x.shadowColor = 'transparent'; x.strokeStyle = 'rgba(90,50,6,.55)'; x.lineWidth = 3 * s; rrect(x, -PW / 2 + 9 * s, -PH / 2 + 9 * s, PW - 18 * s, PH - 18 * s, 7 * s); x.stroke();
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#5a2f06'; x.font = `700 ${(nm ? 34 : 44) * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${5 * s}px`; x.fillText(MC_TX[i][auwt ? 1 : 0], 0, nm ? -30 * s : 2 * s, PW - 50 * s); x.letterSpacing = '0px'; if (nm) slab(x, nm, 0, 25 * s, 54 * s, '#7a1a16', { max: PW - 50 * s, depth: 0 }); x.restore();
     });
     /* de duif zit op de muur en kijkt omhoog */
     duif(x, w / 2, MU - 46 * s, 1.15 * s, { dir: u > 7.2 && u < ML ? 1 : -1, look: 0.5, lookY: -0.9, f: u > ML && u < ML + 1.6 ? Math.sin(sec * 20) * 0.6 : -0.15 });

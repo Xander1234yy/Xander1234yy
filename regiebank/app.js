@@ -43,7 +43,7 @@ const S = {
   brb: { on: false, a: 0, title: 'Zo terug', sub: 'De uitzending gaat zo verder', bg: '#101010' },
   zaal: { on: false, a: 0, scene: 'logo', t0: 0, prev: '', prevT0: 0, loc: 0, act: '', rep: 'Freddy Flits & Sofie Sensatie', brief: 'Vastelaovend wurd aafgesjaf!',
     nieuws: 'Breef oet Den Haag: Vastelaovend in gevaar!', tl: 'Efkes later…', num: '11', pman: '', ptap: [], ptitle: 'Jeugprins', pname: '', aword: 'APPLAUS!', applaus: '', text: 'Bedank alle vriewilligers van de jeugzitting', my: [], myA: null, myc: '',
-    tgt: '14:11', wtime: '', wmsg: 'Zet diene telefoon op stil|Pak get te drinke en gaot zitte|Allewiel!', post: 'En ’t bès verkleide kindj is…', mtitle: 'Klappemeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie Vastelaoves Zaake · Den Haag', callIn: 0, papa: [], ppman: '1', pps: [], vrman: '1', vrT: 0, vbFeest: 0, vbFm: '', callImg: '', callFace: '', cfx: '0.5', cfy: '0.4', cfz: '0.55', cmy: '0.52', bmImg: '', bfx: '0.5', bfy: '0.4', bfz: '0.55', bmy: '0.52', talkw: '', vbLay: '', vbW: '0.3', vbCs: '1', vbBs: '1', credits: '' },
+    tgt: '14:11', wtime: '', wmsg: 'Zet diene telefoon op stil|Pak get te drinke en gaot zitte|Allewiel!', post: 'En ’t bès verkleide kindj is…', mtitle: 'Klappemeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie Vastelaoves Zaake · Den Haag', callIn: 0, papa: [], ppman: '1', pps: [], vrman: '1', vrT: 0, mcT: 0, vbFeest: 0, vbFm: '', callImg: '', callFace: '', cfx: '0.5', cfy: '0.4', cfz: '0.55', cmy: '0.52', bmImg: '', bfx: '0.5', bfy: '0.4', bfz: '0.55', bmy: '0.52', talkw: '', vbLay: '', vbW: '0.3', vbCs: '1', vbBs: '1', credits: '' },
   audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
   macros: defMacros(),
   iso: false, res: '1080', gpu: true,
@@ -2066,6 +2066,7 @@ function zaalGo(scene) {
   z.prev = z.scene; z.prevT0 = z.t0; z.scene = scene; z.t0 = Date.now(); live.zedit = null;
   if (scene === 'prins') z.ptap = [];
   if (scene === 'vrijthof') z.vrT = 0;
+  if (scene === 'merci') z.mcT = 0;
   if (scene === 'videobel') z.vbFeest = vbFeestOf(DB_.idx);
   if (scene === 'paparazzi') z.pps = [];
   if (scene === 'elfelf') akkNew();
@@ -2102,7 +2103,16 @@ function vrVind(auto) {
   S.zaal.vrT = Date.now(); logEv(`Zaal-tv: het Vrijthof is gevonden${auto ? '' : ' (zelf gedrukt)'}`);
   if (paneOn('keys')) renderKeysPane(); if (typeof anInfo === 'function') anInfo(true); save(); sendTally(true); return true;
 }
+/* Merci: eerst staat er JEUGPRINS en ADJUDANT; eerste druk = AUWT erbij, daarna pas het volgende punt */
+const mcWacht = () => S.zaal.scene === 'merci' && !+S.zaal.mcT;
+function mcAuwt(auto) {
+  if (!mcWacht()) return false;
+  if (live.pauze) { pauzeWarn(); return true; }
+  S.zaal.mcT = Date.now(); logEv(`Zaal-tv: bordjes naar AUWT${auto ? '' : ' (zelf gedrukt)'}`);
+  if (typeof anInfo === 'function') anInfo(true); save(); sendTally(true); return true;
+}
 function zVerder() {
+  if (mcAuwt()) return true; if (S.zaal.scene === 'merci' && Date.now() - S.zaal.mcT < 1200) return true; /* dubbele tik */
   if (vrVind()) return true; if (S.zaal.scene === 'vrijthof' && S.zaal.vrman && Date.now() - S.zaal.vrT < 1200) return true; /* dubbele tik: niet meteen door */
   if (S.zaal.scene === 'mooswief' && S.zaal.prev === 'act' && Date.now() - S.zaal.t0 < 1500) return true; /* ook niet bij OMHOOG! */
   const z = S.zaal, r = zNextOf(z.scene); if (!r || !zHandOf(z.scene) || zIsHidden(r.next) || !window.ZaalAnim?.SCENES.some(([q]) => q === r.next)) return false;
@@ -2116,9 +2126,10 @@ const zDurOf = (k) => { const s0 = zSecRaw(k); return k === 'elfelf' && s0 == nu
 function zDurTally() {
   const z = S.zaal, zd = {}; for (const k of Object.keys(ZNEXT_DEF)) zd[k] = zDurOf(k);
   const r = zNextOf(z.scene), bd = window.ZaalAnim?.bumpOf?.(z) ? window.ZaalAnim.BUMP_DELAY : 0;
-  return { zd, zage: z.t0 ? Math.max(0, (Date.now() - z.t0 - bd) / 1000) : 0, zauto: r && !zIsHidden(r.next) ? r.next : '', zhand: S.zaal.zhand !== 'auto', zwait: r && zHandOf(z.scene) && !zIsHidden(r.next) ? r.next : '', ztgt: z.tgt || '14:11', vrman: z.vrman || '', vrT: +z.vrT || 0, vrz: vrZoekt(), ...(z.scene === 'vrijthof' || z.scene === 'mooswief' ? { vrx: Object.fromEntries(Object.keys(window.ZaalAnim?.TXL || {}).filter((t) => z.txo?.[t] != null).map((t) => [t, z.txo[t]])) } : {}) };
+  return { zd, zage: z.t0 ? Math.max(0, (Date.now() - z.t0 - bd) / 1000) : 0, zauto: r && !zIsHidden(r.next) ? r.next : '', zhand: S.zaal.zhand !== 'auto', zwait: r && zHandOf(z.scene) && !zIsHidden(r.next) ? r.next : '', ztgt: z.tgt || '14:11', vrman: z.vrman || '', vrT: +z.vrT || 0, vrz: vrZoekt(), mcT: +z.mcT || 0, mcz: mcWacht(), ...(z.scene === 'merci' || z.scene === 'vrijthof' || z.scene === 'mooswief' ? { vrx: Object.fromEntries(Object.keys(window.ZaalAnim?.TXL || {}).filter((t) => z.txo?.[t] != null).map((t) => [t, z.txo[t]])) } : {}) };
 }
 function zNextTick() {
+  if (live.oefa && mcWacht() && !live.pauze && zEl() > 17) mcAuwt(true);
   if (live.oefa && vrZoekt() && !live.pauze && zEl() > (window.ZaalAnim?.VR_ZOEK || 37.4) - 0.6) vrVind(true); /* oefenavond loopt vanzelf */
   const z = S.zaal, r = zNextOf(z.scene); if (!r || !z.t0 || live.pauze || live.znDone === z.t0) return;
   if (!window.ZaalAnim?.SCENES.some(([q]) => q === r.next) || zIsHidden(r.next) || zHandOf(z.scene)) return;
@@ -3263,13 +3274,13 @@ function anInfo(force) {
   const z = S.zaal, r = zNextOf(z.scene), verder = r && zHandOf(z.scene) && !zIsHidden(r.next);
   const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1];
   const zo = (live.outs || []).some((o) => !o.win.closed && o.zaal);
-  const key = [z.scene, z.t0, z.vrT, DB_.idx, verder, zo, DRAAIBOEK.length].join('|');
+  const key = [z.scene, z.t0, z.vrT, z.mcT, DB_.idx, verder, zo, DRAAIBOEK.length].join('|');
   if (!force && key === live.anInfo) return; live.anInfo = key;
   $('#anNow').textContent = `Nu: ${anScene(z.scene)}${it ? ` · punt ${DB_.idx + 1}. ${it.t}` : ''}`;
   const b = $('#anNext');
-  b.classList.toggle('verder', !!verder); b.classList.toggle('end', !verder && !nx);
-  b.querySelector('b').textContent = verder && vrZoekt() ? '★ GEVONDEN!' : verder && r.next === 'mooswief' ? '★ OMHOOG!' : verder ? '▶ VERDER' : nx ? '▶ VOLGENDE' : '■ EINDE';
-  $('#anNextT').textContent = verder && vrZoekt() ? 'Druk als ze het Vrijthof vinden · daarna VERDER' : verder && r.next === 'mooswief' ? 'Druk als het Mooswief omhoog gaat' : verder ? `Animatie: ${anScene(r.next)}` : nx ? `${DB_.idx + 2}. ${nx.t}${nx.z ? ` · animatie: ${anScene(nx.z)}` : ' · geen animatie'}` : 'Dit was het laatste punt';
+  const mc = mcWacht(); b.classList.toggle('verder', !!verder || mc); b.classList.toggle('end', !verder && !nx && !mc);
+  b.querySelector('b').textContent = mc ? '★ AUWT!' : verder && vrZoekt() ? '★ GEVONDEN!' : verder && r.next === 'mooswief' ? '★ OMHOOG!' : verder ? '▶ VERDER' : nx ? '▶ VOLGENDE' : '■ EINDE';
+  $('#anNextT').textContent = mc ? 'Bordjes: AUWT JEUGPRINS en AUWT ADJUDANT · daarna VOLGENDE' : verder && vrZoekt() ? 'Druk als ze het Vrijthof vinden · daarna VERDER' : verder && r.next === 'mooswief' ? 'Druk als het Mooswief omhoog gaat' : verder ? `Animatie: ${anScene(r.next)}` : nx ? `${DB_.idx + 2}. ${nx.t}${nx.z ? ` · animatie: ${anScene(nx.z)}` : ' · geen animatie'}` : 'Dit was het laatste punt';
   const o = $('#anOut'); o.className = 'an-out ' + (zo ? 'ok' : 'bad');
   o.textContent = zo ? '● Staat op de tv / ATEM' : '○ Nog niet naar buiten: klik op 📺';
 }
@@ -3285,6 +3296,7 @@ function anProg() {
   else if (dur > 0) {
     const done = zDoneNow(k); w = Math.min(1, t / dur);
     if (done) { cls = 'done'; w = 1; txt = more ? `${nm} klaar · ${zHandOf(k) ? 'druk VERDER voor' : 'zo meteen'}: ${nx}` : `${nm} klaar · blijft staan`; }
+    else if (t >= dur && k === 'merci') { cls = 'done'; w = 1; txt = mcWacht() ? 'Druk op AUWT! als ze afgetreden zijn' : `${nm} klaar · blijft staan`; }
     else txt = `${nm} · nog ${Math.ceil(dur - t)} s${more ? ` · daarna ${nx}` : ''}`;
   } else { const d2 = zDoneNow(k); cls = d2 ? 'done' : 'loop'; w = d2 ? 1 : 0; txt = d2 ? `${nm} klaar · blijft staan` : k === 'elfelf' ? `${nm} · telt af naar ${z.tgt || '14:11'}` : `${nm} · jij tikt het tempo`; }
   el.className = 'an-prog ' + cls; $('#anProgI').style.width = (w * 100).toFixed(1) + '%';
@@ -3925,7 +3937,7 @@ function zaalCard() {
       <p class="note">Scorebord voor de Appelsienesjmiete: tik een punt erbij (er valt een appel of sien in het bord), en na het grote sjmiete op WINNAAR: de winnaar is altijd heel Sittard. Kan ook vanaf de iPad. Begint op 0 – 0 als je de animatie start; ‘Opnieuw’ houdt de stand.</p>`,
     mooswief: `<p class="note">Het Mooswief gaat op het Vrijthof omhoog aan haar paal en danst daarna boven door tot je iets anders kiest. Ze begint meteen te stijgen als de animatie start: druk dus op ★ OMHOOG! op het moment dat ze in de zaal omhoog gaat. Het lotnummer op haar schort en de twee tekstregels pas je hieronder aan.</p><div class="row"><label>Teksten</label><button class="sbtn" data-txed="mooswief">✏ Lotnummer en teksten</button></div>`,
     vrijthof: `<p class="note">De hele Zaate Hermenie zoekt het Vrijthof (0:00–0:44): 25 muzikanten lopen achter de kaart aan door Maastricht, staan bij een wegwijzer die alle kanten op wijst, stoppen net op tijd voor de Maas, marcheren recht langs het Vrijthof en rennen elkaar voorbij. ${z.vrman ? 'Ze blijven zoeken tot jij op GEVONDEN! drukt (ook met de spatiebalk of op de iPad): dan gaan achter hen meteen de lichten aan.' : 'Na 38 seconden gaan achter hen vanzelf de lichten aan: GEVONDEN!'} Daarna blijven ze juichen tot je op VERDER drukt.</p><div class="row"><label>Gevonden</label><button class="sbtn ${z.vrman ? 'on' : ''}" data-zvrm="1">Zelf bepalen</button><button class="sbtn ${z.vrman ? '' : 'on'}" data-zvrm="">Vanzelf na 38 s</button></div>${z.vrman ? `<div class="row"><button class="sbtn zpunt" data-zvrf="1" ${vrZoekt() ? '' : 'disabled'}>★ GEVONDEN!</button></div>` : ''}<div class="row"><button class="sbtn on" data-txed="vrijthof">✏️ Teksten van deze animatie aanpassen</button></div>`,
-    merci: `${f('bdP', 'Naam oud-Jeugprins', 24)}${f('bdA', 'Naam oud-Adjudant', 24)}${f('bdR', 'Regel onder MERCI!', 40)}<p class="note">Bedankt de oud-Jeugprins en oud-Adjudant: een droneshow boven Baek tekent eerst de steek van de Jeugprins en dan die van de adjudant, en na 15 seconden MERCI! met een kloppend hart. Vooraan liggen de echte steken op een kussen met de naam eronder. Zonder naam staat er alleen OUD-JEUGPRINS en OUD-ADJUDANT. Regel leeg = VEUR ALLES. Blijft staan tot je verder gaat.</p>`,
+    merci: `${f('bdP', 'Naam oud-Jeugprins', 24)}${f('bdA', 'Naam oud-Adjudant', 24)}${f('bdR', 'Regel onder MERCI!', 40)}<p class="note">Bedankt de oud-Jeugprins en oud-Adjudant: een droneshow boven Baek tekent eerst de steek van de Jeugprins en dan die van de adjudant, en na 15 seconden MERCI! met een kloppend hart. Vooraan liggen de echte steken op een kussen met de naam eronder. Eerst staat er JEUGPRINS en ADJUDANT. <b>Druk op AUWT! (spatiebalk)</b> en de bordjes draaien om naar AUWT JEUGPRINS en AUWT ADJUDANT. Nog een keer drukken = het volgende punt. De woorden pas je aan bij Alle teksten. Regel leeg = VEUR ALLES. Blijft staan tot je verder gaat.</p>`,
     duif: `${f('vkJ', 'Jongen: hoe verkleed (van het formulier)', 30)}${f('vkM', 'Meisje: hoe verkleed (van het formulier)', 30)}<p class="note">De postduif brengt een rolletje (roekoe!), dat rolt open tot een perkament met BEST VERKLEDE en twee rozetten: JONGEN en MEISJE. Wat je hier typt komt onder de rozet; leeg = alleen de rozet. Daarna blijft de duif op de rol zitten tot je verder gaat.</p>`,
     dans: `<p class="note">Groot telefoonscherm zoals een dansfilmpje: kinderen dansen op de maat, hartjes stijgen op en de likes lopen op tot 1.111 en verder. Loopt door zolang er gedanst wordt.</p>`,
     volkslied: `<p class="note">Voor als de Hofkapel <b>Limburg mien Vaderland</b> speelt: de Limburgse vlag wordt in 20 seconden rustig gehesen boven het heuvelland en blijft daarna wapperen tot je iets anders kiest. Halverwege komt de titel in beeld.</p>`,
@@ -5414,6 +5426,7 @@ function zDoneNow(k, now = Date.now()) {
   if (k === 'elfelf') { if (+z.rekp) return false; el = (now - window.ZaalAnim.tgtAt(z, now).T) / 1000; if (zSecRaw(k) == null) sec = 4; }
   else if (k === 'prins' && z.pman) { const tp = Array.isArray(z.ptap) ? z.ptap : []; if (tp.length < 11) return false; el = (now - tp[10]) / 1000; if (zSecRaw(k) == null) sec = 4; }
   else if (k === 'vrijthof' && z.vrman) { if (!+z.vrT) return false; el = (now - z.vrT) / 1000; if (zSecRaw(k) == null) sec = 3; }
+  else if (k === 'merci') { if (!+z.mcT) return false; el = Math.min(zEl(now) - sec, (now - z.mcT) / 1000 - 3); sec = 0; }
   else if (k === 'paparazzi' && z.ppman) { const f = papaFinAt(); if (!f) return false; el = (now - f) / 1000; if (zSecRaw(k) == null) sec = 3.6; }
   else el = (now - z.t0 - (window.ZaalAnim.bumpOf?.(z) ? window.ZaalAnim.BUMP_DELAY : 0)) / 1000;
   return el >= sec;
@@ -6259,7 +6272,7 @@ function vulLijst() {
     const p = i + 1;
     if (it.z === 'loterij') add({ id: `d:${i}`, p, z: it.z, t: `Lotnummer (${it.t.replace(/^Loterijnummer\W*/, '') || 'Venlo'})`, v: String(it.tx || ''), leeg: `Leeg = het nummer van de zaal-tv${z.num ? ` (nu ${z.num})` : ''}`, ph: 'bv. 123', max: 6, num: 1 });
     if (it.z === 'duif') { veld(p, it.z, 'vkJ', 'Best verklede jongen: als wat?', 'Leeg = alleen de rozet JONGEN', 'bv. piraat'); veld(p, it.z, 'vkM', 'Best verkleed meisje: als wat?', 'Leeg = alleen de rozet MEISJE', 'bv. piraat'); }
-    if (it.z === 'merci') { veld(p, it.z, 'bdP', 'Naam oud-Jeugprins', 'Leeg = er staat alleen OUD-JEUGPRINS', 'Voornaam'); veld(p, it.z, 'bdA', 'Naam oud-Adjudant', 'Leeg = er staat alleen OUD-ADJUDANT', 'Voornaam'); }
+    if (it.z === 'merci') { veld(p, it.z, 'bdP', 'Naam oud-Jeugprins', 'Leeg = er staat alleen JEUGPRINS', 'Voornaam'); veld(p, it.z, 'bdA', 'Naam oud-Adjudant', 'Leeg = er staat alleen ADJUDANT', 'Voornaam'); }
     if (it.z === 'prins' || it.z === 'onthul') veld(p, it.z, 'pname', `Naam nieuwe ${z.ptitle || 'Jeugprins'}`, 'Leeg = ? ? ?', 'Naam', { geheim: 1 });
     if (it.z === 'tekst' && !it.tx && !z.text) add({ id: `d:${i}`, p, z: it.z, t: `Tekst bij ‘${it.t}’`, v: '', leeg: 'Leeg = er staat niets', ph: 'Tekst', max: 90 });
     if (ZLOC_Z.includes(it.z) && it.loc != null && !gehad[`k${it.loc}`]) { gehad[`k${it.loc}`] = 1; const n = ((Array.isArray(z.kfoto) && z.kfoto[it.loc]) || []).filter((q) => q && q.img).length; add({ id: `k:${it.loc}`, p, z: 'kaart', t: `Foto's ${ZLOCS[it.loc]}`, v: n ? `${n} van ${KF_N}` : '', leeg: 'Leeg = de ansichtkaart zonder foto\'s', foto: 1 }); }
