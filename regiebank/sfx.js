@@ -250,13 +250,21 @@
       P(1.9, (t) => noise(t, 0.5, { vol: 0.14, f: 2500, f2: 4500, q: 0.6, a: 0.15 })); P(2.3, (t) => { S.bell(t, 1046, 0.14); S.sparkle(t + 0.1, 0.06, 6, 0.6); });
     },
     onthul: (P, st) => {
+      const pot = window.ZaalAnim.isPot(st), K = window.ZaalAnim.KLUIS, V = pot ? 2.4 : K.naam;
+      if (!pot) { /* de kluis: neerploffen, wiel ratelt, drie sloten, zware deur, goud licht */
+        P(0.38, (t) => S.thud(t, 0.5));
+        K.klik.forEach((k, i) => { for (let j = 0; j < 9; j++) P(k - 0.62 + j * 0.062, (t) => S.tick(t, 0.1, 1500 + (i % 2 ? -1 : 1) * j * 40)); P(k, (t) => { S.click(t, 0.45); S.thud(t + 0.02, 0.35); S.bell(t + 0.05, [659, 784, 988][i], 0.14); }); });
+        P(3.25, (t) => S.rumble(t, 1.6, 0.35)); P(K.open, (t) => { tone(t, 120, 1.4, { type: 'sawtooth', vol: 0.05, f2: 75, filt: [500, 250] }); S.whoosh(t, 1.4, 0.16); });
+        P(K.open + 0.5, (t) => { S.chord(t, [72, 76, 79, 84], 3, 0.06, 'sine'); S.sparkle(t + 0.2, 0.07, 14, 2); }); P(K.wijd, (t) => S.thud(t, 0.35)); P(K.naam - 1, (t) => S.whoosh(t, 1, 0.2));
+      } else {
       P(0, (t) => S.rumble(t, 1.7, 0.35)); P(0.2, (t) => { S.click(t, 0.35); S.thud(t + 0.08, 0.25); });
       P(0.8, (t) => tone(t, 140, 0.8, { type: 'sawtooth', vol: 0.06, f2: 90, filt: [600, 300] }));
       P(1.6, (t) => { S.thud(t, 0.45); S.chord(t, [72, 76, 79, 84], 2.5, 0.06, 'sine'); S.sparkle(t + 0.1, 0.07, 10, 1.2); });
+      }
       const name = String(st.pname || 'Naam'); const lines = name.split(/\s*\n\s*|\s{2,}/); const n = Math.min(40, (lines[0] || name).length);
-      P(2.4, (t) => S.drumroll(t, Math.max(0.4, 0.4 + n * 0.11), 0.16));
-      for (let i = 0; i < n; i++) P(2.4 + 0.4 + i * 0.11, (t) => S.tick(t, 0.1, 1800 + i * 25));
-      const done = 2.4 + 0.4 + n * 0.11 + 0.3;
+      P(V, (t) => S.drumroll(t, Math.max(0.4, 0.4 + n * 0.11), 0.16));
+      for (let i = 0; i < n; i++) P(V + 0.4 + i * 0.11, (t) => S.tick(t, 0.1, 1800 + i * 25));
+      const done = V + 0.4 + n * 0.11 + 0.3;
       P(done, (t) => { S.boom(t, 0.7); S.crash(t, 0.3); S.fanfare(t, JINGLE, 0.18); S.popper(t, 0.4); });
       P(done + 0.5, (t) => { S.firework(t, 0.4); S.firework(t + 0.9, 0.35); });
       P(done + 1, (t) => S.applause(t, 6, 0.24));

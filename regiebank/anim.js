@@ -2568,10 +2568,85 @@
     }
   };
 
+  /* ===== de kluis van de Adjudant: het wiel draait, drie sloten klikken los (rood, geel, groen), de dikke deur zwaait open,
+     goud licht, de steek ligt erin en dan vliegen we naar binnen. De postduif zit erbovenop. ===== */
+  const KLUIS = { klik: [1.3, 2.15, 3.0], open: 3.7, wijd: 5.3, naam: 6.5 };
+  const KL_K = ['#c8102e', GOLD, '#2e7d32'];
+  /* de voorkant (n = 0) of de binnenkant (n = 1) van de ronde deur, los getekend zodat hij in perspectief kan draaien */
+  let klCv = null;
+  function kluisDeur(D, binnen, wiel, los) {
+    const c = klCv || (klCv = document.createElement('canvas')), N = Math.ceil(D); if (c.width !== N) { c.width = N; c.height = N; }
+    const y = c.getContext('2d'), R0 = N / 2, q = N / 600; y.setTransform(1, 0, 0, 1, 0, 0); y.clearRect(0, 0, N, N); y.translate(R0, R0);
+    const ring = (r, vul, lijn, lw) => { y.beginPath(); y.arc(0, 0, r * q, 0, 7); if (vul) { y.fillStyle = vul; y.fill(); } if (lijn) { y.lineWidth = lw * q; y.strokeStyle = lijn; y.stroke(); } };
+    const g = y.createLinearGradient(-R0, -R0, R0, R0); if (binnen) { g.addColorStop(0, '#d9c79a'); g.addColorStop(1, '#a98d55'); } else { g.addColorStop(0, '#d3cec2'); g.addColorStop(1, '#949087'); }
+    ring(296, g, '#4a4744', 8); ring(250, null, 'rgba(74,71,68,.55)', 7);
+    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; y.fillStyle = '#5f5b55'; y.beginPath(); y.arc(Math.cos(a) * 273 * q, Math.sin(a) * 273 * q, 9 * q, 0, 7); y.fill(); y.fillStyle = 'rgba(255,255,255,.4)'; y.beginPath(); y.arc(Math.cos(a) * 273 * q - 2.5 * q, Math.sin(a) * 273 * q - 3 * q, 3 * q, 0, 7); y.fill(); }
+    if (binnen) { /* tandwielen en stangen */
+      y.strokeStyle = '#6e5a2e'; y.lineWidth = 22 * q; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.5; y.beginPath(); y.moveTo(0, 0); y.lineTo(Math.cos(a) * 225 * q, Math.sin(a) * 225 * q); y.stroke(); }
+      for (const [a, b, r, n] of [[0, 0, 96, 14], [128, -62, 52, 9], [-118, 78, 52, 9]]) { y.save(); y.translate(a * q, b * q); y.rotate(wiel * (n === 14 ? 1 : -1.6)); y.fillStyle = '#8c7038'; for (let i = 0; i < n; i++) { y.rotate(Math.PI * 2 / n); y.fillRect(-9 * q, 0, 18 * q, (r + 14) * q); } ring(r, '#b8954a', '#6e5a2e', 7); ring(r * 0.35, '#6e5a2e'); y.restore(); }
+      return c;
+    }
+    /* kleurband van de Vastelaovend om het wiel */
+    KL_K.forEach((k, i) => { for (let j = 0; j < 3; j++) { y.beginPath(); y.arc(0, 0, 214 * q, (j * 3 + i) * Math.PI * 2 / 9 + 0.03, (j * 3 + i + 1) * Math.PI * 2 / 9 - 0.03); y.lineWidth = 26 * q; y.strokeStyle = k; y.globalAlpha = 0.88; y.stroke(); y.globalAlpha = 1; } });
+    ring(188, 'rgba(255,255,255,.14)', 'rgba(74,71,68,.4)', 4);
+    y.save(); y.rotate(wiel); y.shadowColor = 'rgba(40,30,20,.35)'; y.shadowBlur = 10 * q; y.shadowOffsetY = 8 * q;
+    for (let i = 0; i < 5; i++) { y.rotate(Math.PI * 2 / 5); y.fillStyle = '#4a4744'; y.fillRect(-10 * q, 0, 20 * q, 158 * q); y.beginPath(); y.arc(0, 164 * q, 22 * q, 0, 7); y.fillStyle = R; y.fill(); y.lineWidth = 5 * q; y.strokeStyle = DK; y.stroke(); }
+    ring(108, null, '#4a4744', 20); y.shadowColor = 'transparent'; ring(108, null, 'rgba(255,255,255,.16)', 5); ring(46, GOLD, '#9c6a0a', 7); y.fillStyle = 'rgba(255,255,255,.5)'; y.beginPath(); y.ellipse(-13 * q, -17 * q, 14 * q, 8 * q, -0.6, 0, 7); y.fill();
+    y.restore(); return c;
+  }
+  function kluisTeken(x, w, h, u, sec, st) {
+    const s = h / 1080, K = KLUIS, cx = w / 2, cy = h * 0.572, RD = 296 * s, op = 0.5 - 0.5 * Math.cos(seg(u, K.open, K.wijd) * Math.PI), hoek = op * 2.15, zin = seg(u, K.naam - 1.05, K.naam), zoom = 1 + Math.pow(zin, 2.2) * 2.6;
+    const val = eOut(seg(u, 0, 0.42)), plof = u > 0.42 && u < 0.9 ? Math.sin((u - 0.42) * 28) * Math.exp(-(u - 0.42) * 9) * 14 * s : 0;
+    const klik = K.klik.reduce((a, k) => a + (u > k && u < k + 0.25 ? Math.sin((u - k) * 50) * (1 - (u - k) / 0.25) * 5 * s : 0), 0), druk = u > 3.25 && u < K.open + 0.1 ? Math.sin(sec * 60) * 3 * s : 0;
+    /* het wiel draait in drie rukken, heen en terug */
+    const wiel = [2.4, -1.9, 3.1].reduce((a, d, i) => a + d * eInOut(seg(u, K.klik[i] - 0.68, K.klik[i] - 0.04)), 0);
+    rays(x, cx, cy, Math.hypot(w, h), sec * 1000, 28, 'rgba(242,182,50,.3)', 0.25 * val + 0.75 * op);
+    x.save(); x.translate(cx, cy); x.scale(zoom, zoom); x.translate(-cx + klik + druk, -cy + (1 - val) * -h * 1.1 + plof);
+    /* schaduw op de grond, pootjes en de kast */
+    const BW = 940 * s, BH = 756 * s, bx = cx - BW / 2, by = cy - BH / 2, r0 = 44 * s;
+    x.fillStyle = 'rgba(90,60,20,.2)'; x.beginPath(); x.ellipse(cx, by + BH + 36 * s, BW * 0.56, 24 * s, 0, 0, 7); x.fill();
+    for (const a of [-1, 1]) { x.fillStyle = '#3d3a37'; rrect(x, cx + a * BW * 0.36 - 60 * s, by + BH - 14 * s, 120 * s, 50 * s, 12 * s); x.fill(); }
+    x.fillStyle = '#5a4a2a'; rrect(x, bx + 14 * s, by + 14 * s, BW, BH, r0); x.fill();
+    const g = x.createLinearGradient(bx, by, bx + BW, by + BH); g.addColorStop(0, '#3f7350'); g.addColorStop(0.5, G); g.addColorStop(1, '#1f4329'); x.fillStyle = g; rrect(x, bx, by, BW, BH, r0); x.fill(); x.lineWidth = 8 * s; x.strokeStyle = '#173320'; x.stroke();
+    x.lineWidth = 5 * s; x.strokeStyle = GOLD; rrect(x, bx + 26 * s, by + 26 * s, BW - 52 * s, BH - 52 * s, 26 * s); x.stroke();
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const px = cx + a * (BW / 2 - 72 * s), py = cy + b * (BH / 2 - 72 * s); x.fillStyle = GOLD; x.beginPath(); x.arc(px, py, 17 * s, 0, 7); x.fill(); x.lineWidth = 4 * s; x.strokeStyle = '#9c6a0a'; x.stroke(); x.beginPath(); x.moveTo(px - 9 * s, py - 6 * s); x.lineTo(px + 9 * s, py + 6 * s); x.stroke(); }
+    /* drie lampjes: bij elke klik gaat er een aan */
+    KL_K.forEach((k, i) => { const aan = u > K.klik[i], px = bx + BW - 60 * s, py = cy + (i - 1) * 118 * s; if (aan) { x.save(); x.globalCompositeOperation = 'lighter'; glow(x, px, py, 92 * s, k, 0.75); x.restore(); } x.fillStyle = '#173320'; x.beginPath(); x.arc(px, py, 30 * s, 0, 7); x.fill(); x.fillStyle = aan ? k : '#4c5a4e'; x.beginPath(); x.arc(px, py, 22 * s, 0, 7); x.fill(); x.fillStyle = `rgba(255,255,255,${aan ? 0.75 : 0.2})`; x.beginPath(); x.ellipse(px - 7 * s, py - 8 * s, 7 * s, 5 * s, -0.6, 0, 7); x.fill(); });
+    /* het gat in de kast met goud licht */
+    const RG = RD * 0.93; x.fillStyle = '#26231f'; x.beginPath(); x.arc(cx, cy, RD + 14 * s, 0, 7); x.fill();
+    x.save(); x.beginPath(); x.arc(cx, cy, RG, 0, 7); x.clip();
+    { const q = x.createRadialGradient(cx, cy - 20 * s, 10 * s, cx, cy, RG); q.addColorStop(0, '#fff6cf'); q.addColorStop(0.45, '#fbd465'); q.addColorStop(1, '#c98a1c'); x.fillStyle = q; x.fillRect(cx - RG, cy - RG, RG * 2, RG * 2); rays(x, cx, cy, RG * 1.2, sec * 1000, 18, 'rgba(255,250,215,.5)', 1);
+      x.fillStyle = '#8a5a14'; x.fillRect(cx - RG, cy + RG * 0.56, RG * 2, RG); x.fillStyle = '#b57b22'; x.fillRect(cx - RG, cy + RG * 0.56, RG * 2, 12 * s);
+      kussen(x, cx, cy + RG * 0.56 + 6 * s, 390 * s, s, 0); x.save(); x.translate(cx, cy + RG * 0.56 - 36 * s); steekUitroep(x, 350 * s, sec, st); x.restore(); }
+    x.restore(); x.lineWidth = 10 * s; x.strokeStyle = '#6e6a63'; x.beginPath(); x.arc(cx, cy, RG + 4 * s, 0, 7); x.stroke();
+    /* licht dat naar buiten valt */
+    if (op > 0) { x.save(); x.beginPath(); x.rect(-w, -h, w * 3, h * 3); x.arc(cx, cy, RG, 0, 7); x.clip('evenodd'); glow(x, cx, cy, RD * (1.2 + op), '#8a6530', 0.8 * op); x.restore(); }
+    else if (u > 3.25) { x.save(); x.globalAlpha = seg(u, 3.25, 3.6); x.lineWidth = 16 * s; x.strokeStyle = '#ffe9a0'; x.shadowColor = '#ffd75a'; x.shadowBlur = 40 * s; x.beginPath(); x.arc(cx, cy, RD + 5 * s, 0, 7); x.stroke(); x.restore(); }
+    /* de deur: scharnier links, met echte dikte en perspectief */
+    { const hx = cx - RD, F = 2300 * s, DK0 = 120 * s, ca = Math.cos(hoek), sa = Math.sin(hoek), P = (r, y, n) => { const X = r * ca + n * sa, Z = r * sa - n * ca, p = F / (F - Z); return [cx + (hx + X - cx) * p, cy + y * p]; };
+      const schijf = (n, vul, lijn) => { x.beginPath(); for (let i = 0; i <= 60; i++) { const a = i * Math.PI / 30, [a1, b1] = P(RD + Math.cos(a) * RD * (n ? 0.93 : 1), Math.sin(a) * RD * (n ? 0.93 : 1), n); i ? x.lineTo(a1, b1) : x.moveTo(a1, b1); } x.closePath(); x.fillStyle = vul; x.fill(); if (lijn) { x.lineJoin = 'round'; x.lineWidth = 3 * s; x.strokeStyle = lijn; x.stroke(); } };
+      const voor = P(RD * 2, 0, 0)[0] > P(0, 0, 0)[0], bn = P(RD * 2, 0, DK0)[0] < P(0, 0, DK0)[0], NL = 14;
+      const scharnier = () => { for (const a of [-1, 1]) { x.fillStyle = '#6e6a63'; rrect(x, hx - 34 * s, cy + a * 110 * s - 42 * s, 42 * s, 84 * s, 10 * s); x.fill(); x.lineWidth = 5 * s; x.strokeStyle = '#3d3a37'; x.stroke(); } };
+      if (op > 0.2) scharnier();
+      if (op > 0) { if (bn) { for (let i = 0; i <= NL; i++) schijf(DK0 * i / NL, i % 4 === 3 ? '#77736b' : '#8f8b83'); } else for (let i = NL; i >= 0; i--) schijf(DK0 * i / NL, i % 4 === 3 ? '#77736b' : '#8f8b83'); }
+      if (voor || bn) { const n = bn ? DK0 : 0, Rr = bn ? RD * 0.93 : RD, c = kluisDeur(Math.round(600 * Math.max(0.5, s)), bn, wiel + op * 0.6), M = 300; x.imageSmoothingQuality = 'high';
+        if (op === 0) x.drawImage(c, cx - RD, cy - RD, RD * 2, RD * 2);
+        else for (let i = 0; i < M; i++) { const [a, b] = P(RD - Rr + Rr * 2 * i / M, -Rr, n), [a2] = P(RD - Rr + Rr * 2 * (i + 1) / M, 0, n), hh = (cy - b) * 2, l = Math.min(a, a2), d = Math.abs(a2 - a); if (d > 0.05) x.drawImage(c, c.width * i / M, 0, c.width / M, c.height, l, b, d + 0.6, hh); } }
+      if (op <= 0.2) scharnier(); }
+    /* de drie grendels schuiven bij elke klik weg */
+    for (let i = 0; i < 3; i++) { const o = eBack(seg(u, K.klik[i], K.klik[i] + 0.3)), a = (i - 1) * 0.42, px = cx + Math.cos(a) * RD + o * 38 * s, py = cy + Math.sin(a) * RD * 0.95; x.fillStyle = '#4a4744'; rrect(x, px - 34 * s, py - 21 * s, 66 * s, 42 * s, 9 * s); x.fill(); x.fillStyle = GOLD; rrect(x, px - 28 * s, py - 15 * s, 54 * s, 30 * s, 6 * s); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(px - 21 * s, py - 11 * s, 40 * s, 6 * s); }
+    /* de postduif luistert mee en schrikt als de deur opengaat */
+    { const schrik = u > K.open && u < K.open + 0.9 ? Math.sin(seg(u, K.open, K.open + 0.9) * Math.PI) : 0, wip = K.klik.reduce((a, k) => a + (u > k && u < k + 0.3 ? Math.sin(seg(u, k, k + 0.3) * Math.PI) * 16 * s : 0), 0);
+      duif(x, cx + 372 * s, by - 44 * s - schrik * 70 * s - wip, 1.05 * s, { dir: 1, look: 0.4, lookY: 0.9, f: schrik > 0 ? Math.sin(sec * 24) * 0.7 : -0.15 }); }
+    x.restore();
+    if (zin > 0) { x.save(); x.globalAlpha = Math.pow(zin, 3); x.fillStyle = '#fdeebb'; x.fillRect(0, 0, w, h); x.restore(); }
+    x.save(); x.globalAlpha = eOut(seg(u, 0.3, 0.7)) * (1 - seg(u, K.open, K.open + 0.5)); x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EN DE NUUJE ' + String(st.ptitle || 'Adjudant').toUpperCase() + ' IS…', w / 2, h * 0.07); x.restore();
+  }
   /* ===== 3. prins-onthulling: kluisdeur zwaait open, goud licht, naam letter voor letter, kroon, vuurwerk ===== */
   SC.onthul = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = t / 1000, cx = w / 2, cy = h * 0.5, dw = h * 0.62, dh = h * 0.72;
-    const open = eOut(seg(u, 1.6, 2.6)), glow = seg(u, 1.6, 2.8);
+    const pot = isPot(st), V0 = pot ? 2.4 : KLUIS.naam, open = pot ? eOut(seg(u, 1.6, 2.6)) : 1, glow = pot ? seg(u, 1.6, 2.8) : eOut(seg(u, KLUIS.naam - 0.45, KLUIS.naam));
+    if (!pot && u < KLUIS.naam) kluisTeken(x, w, h, u, sec, st);
     /* gouden gloed uit de kluis */
     if (glow > 0) {
       const g = x.createRadialGradient(cx, cy, 10 * s, cx, cy, Math.hypot(w, h) * 0.6 * glow);
@@ -2585,24 +2660,9 @@
       pottentaot(x, cx, h * 0.98 + (1 - rise) * h * 0.9, H * 0.86, { shake, split: open });
       puffs(x, cx, h * 0.55, h * 0.3, seg(u, 1.6, 2.6));
       x.save(); x.globalAlpha = 1 - seg(u, 1.4, 1.8); x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EN DE NUUJE ' + String(st.ptitle || 'Jeugprins').toUpperCase() + ' IS…', w / 2, h * 0.07); x.restore();
-    } else if (open < 1) {
-      const shake = u < 1.6 ? Math.sin(sec * 60) * 3 * s * seg(u, 0.8, 1.6) : 0;
-      x.save(); x.translate(cx - dw / 2 + shake, cy - dh / 2);
-      x.fillStyle = '#4a4744'; x.fillRect(-20 * s, -20 * s, dw + 40 * s, dh + 40 * s); // kozijn
-      x.fillStyle = '#1a1208'; x.fillRect(0, 0, dw, dh); // binnenkant
-      x.scale(1 - open, 1); // deur draait open (scharnier links)
-      const g = x.createLinearGradient(0, 0, dw, dh); g.addColorStop(0, '#bdb8ad'); g.addColorStop(1, '#8e8a82'); x.fillStyle = g; x.fillRect(0, 0, dw, dh);
-      x.lineWidth = 8 * s; x.strokeStyle = '#6e6a63'; x.strokeRect(24 * s, 24 * s, dw - 48 * s, dh - 48 * s);
-      for (const [a, b] of [[40, 40], [dw / s - 40, 40], [40, dh / s - 40], [dw / s - 40, dh / s - 40]]) { x.fillStyle = '#6e6a63'; x.beginPath(); x.arc(a * s, b * s, 10 * s, 0, 7); x.fill(); }
-      x.save(); x.translate(dw / 2, dh / 2); x.rotate(eOut(seg(u, 0.2, 1.5)) * Math.PI * 3);
-      x.strokeStyle = '#4a4744'; x.lineWidth = 16 * s; x.beginPath(); x.arc(0, 0, dw * 0.22, 0, 7); x.stroke();
-      for (let i = 0; i < 4; i++) { x.rotate(Math.PI / 2); x.fillRect(-7 * s, 0, 14 * s, dw * 0.3); x.beginPath(); x.arc(0, dw * 0.3, 16 * s, 0, 7); x.fillStyle = '#4a4744'; x.fill(); }
-      x.fillStyle = GOLD; x.beginPath(); x.arc(0, 0, 30 * s, 0, 7); x.fill(); x.restore();
-      x.restore();
-      x.save(); x.globalAlpha = 1 - seg(u, 1.4, 1.8); x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EN DE NUUJE ' + String(st.ptitle || 'Jeugprins').toUpperCase() + ' IS…', w / 2, h * 0.07); x.restore();
     }
-    if (u < 2.4) return;
-    const v = u - 2.4;
+    if (u < V0) return;
+    const v = u - V0;
     const a1 = eOut(seg(v, 0, 0.4)); if (a1 > 0) { x.save(); x.globalAlpha = a1; x.font = `700 ${50 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${10 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ÔS NUUJE ' + String(st.ptitle || 'Jeugprins').toUpperCase(), w / 2, h * 0.36); x.restore(); }
     /* naam letter voor letter */
     const name = st.pname || '? ? ?', f = fit(x, name, w * 0.88, h * 0.26, h * 0.22), size = f.size, line = f.L.join(' ');
@@ -2618,7 +2678,7 @@
     const ck = eBack(seg(v, done, done + 0.6)); if (ck > 0) {
       x.save(); x.translate(w / 2, lerp(-h * 0.2, h * 0.28, ck) + Math.sin(sec * 2) * 6 * s); steekUitroep(x, 330 * s, sec, st); x.restore();
     }
-    if (v > done) { fireworks(x, w, h, t, seg(v, done, done + 0.5)); for (let i = 0; i < 3; i++) { const tb = st.t0 + (2.4 + done + i * 1.4) * 1000; burst(x, w, h, t, tb, 80, 0, h, -1.0, 70 + i, true); burst(x, w, h, t, tb, 80, w, h, -Math.PI + 1.0, 75 + i, true); } }
+    if (v > done) { fireworks(x, w, h, t, seg(v, done, done + 0.5)); for (let i = 0; i < 3; i++) { const tb = st.t0 + (V0 + done + i * 1.4) * 1000; burst(x, w, h, t, tb, 80, 0, h, -1.0, 70 + i, true); burst(x, w, h, t, tb, 80, w, h, -Math.PI + 1.0, 75 + i, true); } }
     if (v > done + 1.5) rain(x, w, h, t, 60, true);
   };
 
@@ -4508,5 +4568,5 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     TXO = keep; return [...set];
   }
   function preview(x, w, h, t, st) { TXO = st.txo && typeof st.txo === 'object' ? st.txo : {}; txHook(x); x.save(); scene(x, w, h, t, st, st.scene, st.t0 || 0); x.restore(); }
-  window.ZaalAnim = { leeft: (im) => (im ? lfKind(im)?.k || "" : ""), wagen: (x, f, sec, ref = false) => LS_WAGEN[f](x, sec, ref), texts, TXL, VR_ZOEK, preview, draw, SCENES, papaT, kaartT, kfList, papaAll, MY, myInDur, myLines, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, bumpOf, BUMP_DELAY: BD, logoMark, rekOff, tgtAt };
+  window.ZaalAnim = { leeft: (im) => (im ? lfKind(im)?.k || "" : ""), wagen: (x, f, sec, ref = false) => LS_WAGEN[f](x, sec, ref), texts, TXL, VR_ZOEK, preview, draw, SCENES, papaT, kaartT, kfList, papaAll, MY, myInDur, myLines, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, KLUIS, bumpOf, BUMP_DELAY: BD, logoMark, rekOff, tgtAt };
 })();
