@@ -235,7 +235,7 @@ body.ani #aniBox{display:grid;gap:8px;grid-template-columns:minmax(0,1.25fr) min
 #aniPr{position:relative;height:32px;background:#1c1c1c;border-radius:6px;overflow:hidden;flex:none}
 #aniPr i{position:absolute;left:0;top:0;bottom:0;width:0;background:#2e7d32}#aniPr.done i{background:#424242}#aniPr.loop i{background:#1565c0}
 #aniPr span{position:relative;display:block;padding:0 12px;line-height:32px;font-weight:700;font-size:14px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#zsjW.on{color:#1a1200!important}#aniSp{flex:none;background:#2a2310;border:1px solid #6b5414;border-radius:6px;color:#ffe9b0;font:700 15px -apple-system,system-ui;padding:8px 12px}#aniSp:empty{display:none}.zaknow em{display:block;font-style:normal;color:#ffe9b0;margin-top:6px}
+#aniRg{flex:none}#aniRg{display:flex;gap:6px}#aniRg:empty{display:none}#aniRg>div{flex:1 1 0;min-width:0;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:baseline;padding:5px 12px 6px;border-radius:6px;background:#1b1d20;border-left:5px solid #c62828;color:#e9eaec}#aniRg>.st{border-left-color:#2e9b46}#aniRg small{font:800 11px system-ui;letter-spacing:.08em;color:#ff9b93}#aniRg .st small{color:#8fe0a2}#aniRg b{font:800 19px system-ui;color:#fff;white-space:nowrap}#aniRg span{grid-column:1/-1;font:500 14px system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#aniRg strong{font-weight:800;color:#ffe9b0;margin-right:6px}.zaknow em.rg{color:#8fe0a2}#zsjW.on{color:#1a1200!important}#aniSp{flex:none;background:#2a2310;border:1px solid #6b5414;border-radius:6px;color:#ffe9b0;font:700 15px -apple-system,system-ui;padding:8px 12px}#aniSp:empty{display:none}.zaknow em{display:block;font-style:normal;color:#ffe9b0;margin-top:6px}
 #aniCt{display:flex;gap:8px;height:124px;flex:none}
 #aniCt .zakprev{width:84px;height:auto!important;font-size:28px!important}
 #aniCt #volgB{flex:1;width:auto;min-width:0;margin:0;justify-content:center;border-radius:8px}#aniCt #volgB b{font-size:26px}#aniCt #volgB span{font-size:16px}
@@ -826,9 +826,10 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
         else if (on) { const nz = D.nz || ['', -1, ''], pl = nz[1] >= 0 && ZL[nz[1]] ? ` (${ZL[nz[1]]})` : '';
           setH(vb, `<b>▶ VOLGENDE</b><span>${D.idx + 2}. ${esc(D.next)}</span><small>${nz[0] ? `Zaal-tv: ${esc(nz[2] || nz[0])}${esc(pl)}` : 'Geen animatie'}</small>`); } } }
     if (ANI) { const vb = $('#volgB'); if (vb.hidden) { vb.hidden = false; vb.disabled = true; setH(vb, '<b>■ EINDE</b><span>Dit was het laatste punt</span>'); } else vb.disabled = false; }
+    if (ANI) { const g = (T.db && T.db.rgl) || {}, H = (l, a, c) => (a ? `<div class="${c}"><small>${l}</small><b>regel ${esc(a[0])}</b><span><strong>${esc(a[1])}</strong> ${esc(a[2])}</span></div>` : ''); setH($('#aniRg'), H('NU', g.nu, 'nu') + H('DRUK BIJ', g.st, 'st')); }
     if (ANI) $('#aniSp').textContent = T.db && T.db.spk ? `👂 ${T.db.spk}` : '';
     if (ZAK) { const D = T.db, vb = $('#volgB'), zn = (k) => (ZS.find(([q]) => q === k) || [, k || ''])[1];
-      setH($('#zakNow'), D ? `<b>${D.idx + 1}/${D.n} ${esc(D.t || '')}</b><br>Op het scherm: ${esc(zn(T.zaal && T.zaal.scene))}${D.spk ? `<em>👂 ${esc(D.spk)}</em>` : ''}` : 'Geen draaiboek');
+      setH($('#zakNow'), D ? `<b>${D.idx + 1}/${D.n} ${esc(D.t || '')}</b><br>Op het scherm: ${esc(zn(T.zaal && T.zaal.scene))}${D.rgl && D.rgl.st ? `<em class="rg">📖 Druk bij regel ${esc(D.rgl.st[0])} · ${esc(D.rgl.st[1])}: ${esc(D.rgl.st[2])}</em>` : ''}${D.spk ? `<em>👂 ${esc(D.spk)}</em>` : ''}` : 'Geen draaiboek');
       if (vb.hidden) { vb.hidden = false; vb.disabled = true; setH(vb, '<b>■ EINDE</b><span>Dit was het laatste punt</span>'); } else vb.disabled = false; }
     { const zr = $('#zhRow'), D = T.db; zr.hidden = !(D && !D.probe && !D.oefa && T.zaal); if (!zr.hidden) zr.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.zhand === 'auto') !== !!T.zaal.zhand)); }
     { const tb = $('#testBtn'); if (tb) { tb.textContent = T.test ? '■ TESTBEELD UIT' : 'TESTBEELD + PIEP'; tb.classList.toggle('on', !!T.test); } }
@@ -947,7 +948,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     /* iPad: hetzelfde scherm als 'Alleen animaties' op de Mac. Het beeld wordt hier zelf getekend (zelfde klok als de Mac), dus geen videolijn nodig */
     window.__animStil = true; document.title = 'Regiebank – alleen animaties';
     const box = document.createElement('div'); box.id = 'aniBox';
-    box.innerHTML = '<div id="aniTl"></div><div id="aniL"><div id="aniSt"><canvas id="aniC" width="1280" height="720"></canvas><span>DIT GAAT NAAR BUITEN</span></div><div id="aniPr"><i></i><span></span></div><div id="aniCt"><button class="zakprev" data-db="prev" aria-label="Vorig punt">◀</button><div id="aniNx"><canvas width="384" height="216"></canvas><b>HIERNA</b><span></span></div></div><div id="aniSp"></div></div><div id="aniR"></div>';
+    box.innerHTML = '<div id="aniTl"></div><div id="aniL"><div id="aniSt"><canvas id="aniC" width="1280" height="720"></canvas><span>DIT GAAT NAAR BUITEN</span></div><div id="aniPr"><i></i><span></span></div><div id="aniRg"></div><div id="aniCt"><button class="zakprev" data-db="prev" aria-label="Vorig punt">◀</button><div id="aniNx"><canvas width="384" height="216"></canvas><b>HIERNA</b><span></span></div></div><div id="aniSp"></div></div><div id="aniR"></div>';
     const hd = $('header'); hd.querySelector('b').textContent = '🎬 ALLEEN ANIMATIES';
     { const u = document.createElement('span'); u.id = 'aniUit'; hd.querySelector('b').after(u); const w = document.createElement('button'); w.textContent = 'ALLE KNOPPEN'; w.addEventListener('click', () => { location.href = 'remote.html' + location.hash; }); hd.append(w); }
     box.prepend(hd); document.body.prepend(box);
