@@ -21,7 +21,7 @@
     { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet', fc: ['Martinuskèrk', 'Kasteil Genbroek', 'Vleegveld', 'Aelsmuseum'] },
   ];
   const SCENES = [
-    ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['ident', 'EBU-intro'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['paparazzi', 'Jeugraad paparazzi'], ['live', 'Live vanoet…'], ['kaart', 'Ansichtkaart'], ['act', 'Act-animatie'], ['sjmiete', 'Appelsienesjmiete (scorebord)'], ['vrijthof', 'Waar is het Vrijthof?'], ['mooswief', 'Het Mooswief gaat omhoog'], ['opkomst', 'Opkomst'],
+    ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['ident', 'EBU-intro'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['paparazzi', 'Jeugraad paparazzi'], ['oppad', 'Reporters op pad'], ['live', 'Live vanoet…'], ['kaart', 'Ansichtkaart'], ['act', 'Act-animatie'], ['sjmiete', 'Appelsienesjmiete (scorebord)'], ['vrijthof', 'Waar is het Vrijthof?'], ['mooswief', 'Het Mooswief gaat omhoog'], ['opkomst', 'Opkomst'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Pottentaot/kluis + uitroepen'], ['applaus', 'Applaus'], ['merci', 'Merci oud-Jeugprins en Adjudant'], ['tekst', 'Eigen tekst'], ['eigen', 'Eigen animatie'],
     ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['geheim', 'Geheime foto’s van de kluis'], ['raket', 'Raket naar de maan'], ['volkslied', 'Volkslied (vlag hijsen)'], ['gsm', 'Gsm: burgemeister belt'], ['dans', 'Danswedstrijd'], ['duif', 'Postduif: best verklede'], ['slot', 'Slotbeeld'],
   ];
@@ -777,6 +777,57 @@
       x.fillText('Reporters', tx + 26 * s, h * 0.645); x.font = `700 ${40 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText(st.rep || 'Freddy Flits & Sofie Sensatie', tx + 26 * s, h * 0.645 + 44 * s, mw - 26 * s); x.restore();
     }
     livePill(x, w, h, t); brand(x, w, h);
+  };
+  /* ===== reporters op pad: de reportagebus rijdt over de kaart van Limburg langs de plaatsen; rechts wordt het lijstje afgevinkt ===== */
+  const OP_R = [['Valkenburg', 1.6, 3.0, 0], ['Venlo', 3.9, 6.0, 1], ['Sittard', 6.9, 8.8, 2], ['Maastricht', 9.7, 11.0, 3], ['Baek', 11.9, 12.9, 4]]; /* plaats, vertrek, aankomst, kleur */
+  const OP_UIT = [13.5, 15.0];
+  const OP_B = [0.05, -0.3, 0.16, -0.2, 0.5]; /* hoeveel bocht zit er in de weg */
+  const opWeg = (i, q) => { const a = LIM.cities[i ? OP_R[i - 1][0] : 'Baek'], b = LIM.cities[OP_R[i][0]], cx = (a[0] + b[0]) / 2 - (b[1] - a[1]) * OP_B[i], cy = (a[1] + b[1]) / 2 + (b[0] - a[0]) * OP_B[i]; return [(1 - q) ** 2 * a[0] + 2 * (1 - q) * q * cx + q * q * b[0], (1 - q) ** 2 * a[1] + 2 * (1 - q) * q * cy + q * q * b[1]]; };
+  SC.oppad = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = t / 1000, bx = w * 0.045, by = h * 0.075, bw = w * 0.5, bh = h * 0.85, KL = ['#4f7d22', '#c0402a', '#e07b2e', '#2f6f8f', '#7a2f6a'];
+    /* waar is de bus? */
+    let nu = 0; while (nu < 4 && u >= OP_R[nu][2]) nu++; const rijd = OP_R.findIndex((r) => u > r[1] && u < r[2]);
+    const seg1 = rijd >= 0 ? rijd : Math.max(0, OP_R.reduce((m, r, i) => (u >= r[2] ? i : m), 0)), q1 = rijd >= 0 ? eInOut(seg(u, OP_R[rijd][1], OP_R[rijd][2])) : u >= OP_R[0][2] ? 1 : 0, P = opWeg(seg1, q1), V = opWeg(seg1, Math.min(1, q1 + 0.02)), Va = opWeg(seg1, Math.max(0, q1 - 0.02));
+    /* camera: dichtbij de bus, aan het eind heel Limburg */
+    const uz = eInOut(seg(u, OP_UIT[0], OP_UIT[1])), Z0 = h * 1.95, Z = lerp(Z0, bh * 0.93, uz), vol = eInOut(seg(u, 0.2, 1.4));
+    const cx = lerp(lerp(0.2, clamp(P[0], 0.135, 0.33), vol), LIM.w / 2, uz), cy = lerp(clamp(P[1], 0.24, 0.835), 0.5, uz);
+    const op = eBack(seg(u, 0, 0.6)), M = limMap(Z0, 'logo'), kk = Z / Z0;
+    const sp = (p) => [(p[0] - cx) * Z, (p[1] - cy) * Z];
+    x.save(); x.translate(bx + bw / 2, by + bh / 2 + (1 - op) * h * 0.9); x.rotate(-0.012);
+    x.fillStyle = 'rgba(60,30,10,.22)'; rrect(x, -bw / 2 + 12 * s, -bh / 2 + 18 * s, bw, bh, 30 * s); x.fill();
+    x.save(); rrect(x, -bw / 2, -bh / 2, bw, bh, 30 * s); x.clip();
+    x.fillStyle = '#cfe0d2'; x.fillRect(-bw / 2, -bh / 2, bw, bh);
+    /* ruitjes van een wegenkaart die meeschuiven */
+    x.strokeStyle = 'rgba(46,94,58,.14)'; x.lineWidth = 2 * s; { const st0 = 0.06 * Z, ox = ((-cx * Z) % st0 + st0) % st0, oy = ((-cy * Z) % st0 + st0) % st0; x.beginPath(); for (let i = -bw / 2 - st0 + ox; i < bw / 2 + st0; i += st0) { x.moveTo(i, -bh / 2); x.lineTo(i, bh / 2); } for (let i = -bh / 2 - st0 + oy; i < bh / 2 + st0; i += st0) { x.moveTo(-bw / 2, i); x.lineTo(bw / 2, i); } x.stroke(); }
+    { const o = sp([0, 0]); x.drawImage(M.c, o[0] - M.pad * kk, o[1] - M.pad * kk, M.c.width * kk, M.c.height * kk); }
+    /* de gereden weg */
+    const lw = lerp(13, 7, uz) * s; x.lineCap = 'round'; x.lineJoin = 'round';
+    for (let i = 0; i <= seg1; i++) { const e = i < seg1 ? 1 : q1; if (e <= 0) continue; for (const [c, l, d] of [[INK, lw * 1.5, 0], ['#6d625a', lw * 1.1, 0], ['#fbf3e6', lw * 0.22, 1]]) { x.strokeStyle = c; x.lineWidth = l; x.setLineDash(d ? [lw, lw] : []); x.beginPath(); for (let n = 0; n <= 30; n++) { const [px, py] = sp(opWeg(i, n / 30 * e)); n ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); } } x.setLineDash([]);
+    for (const r of OP_R) { const [px, py] = sp(LIM.cities[r[0]]); x.fillStyle = '#fff'; x.strokeStyle = INK; x.lineWidth = 4 * s; x.beginPath(); x.arc(px, py, 12 * s * lerp(1, 0.78, uz), 0, 7); x.fill(); x.stroke(); }
+    /* de bus zelf: rijdt met stof achter zich aan, de schotel gaat omhoog als hij stilstaat */
+    { const [px, py] = sp(P), links = V[0] - Va[0] < -0.0004 || (rijd < 0 && [0, 0, 1, 1, 0][seg1] && u > OP_R[0][2]), stil = rijd < 0 ? 1 : 0, sinds = rijd < 0 ? u - (u < OP_R[0][1] ? 0.4 : OP_R[seg1][2]) : 0, dish = stil ? eOut(seg(sinds, 0.05, 0.5)) * (u < OP_R[0][1] ? 0 : seg1 < 4 && u > OP_R[seg1 + 1][1] - 0.35 ? 1 - seg(u, OP_R[seg1 + 1][1] - 0.35, OP_R[seg1 + 1][1]) : 1) : 0, z = lerp(0.42, 0.26, uz) * s * eBack(seg(u, 0.6, 1.1));
+      if (!stil) for (let i = 0; i < 6; i++) { const q = (sec * 2.2 + i / 6) % 1; x.fillStyle = `rgba(150,120,90,${0.4 * (1 - q)})`; x.beginPath(); x.arc(px + (links ? 1 : -1) * (80 + q * 90) * s, py - (4 + rnd(i) * 18 + q * 16) * s, (6 + q * 16) * s, 0, 7); x.fill(); }
+      if (z > 0) { x.save(); x.translate(px, py + 12 * s); x.scale(links ? -z : z, z); x.translate(-215, 0); regieWagen(x, t, dish, !stil, links); if (dish > 0.95) { x.strokeStyle = R; x.lineWidth = 9; x.lineCap = 'round'; for (let i = 0; i < 3; i++) { const q = (sec * 1.4 + i / 3) % 1; x.globalAlpha = 1 - q; x.beginPath(); x.arc(75, -350, 26 + q * 70, -2.5, -1.35); x.stroke(); } } x.restore(); } }
+    /* plaatsen: stip, en een speld zodra de bus er is */
+    const er = (i) => (i === 4 ? 1 : u >= OP_R[i][2] ? eBack(seg(u, OP_R[i][2], OP_R[i][2] + 0.45)) : 0), naam = (i) => { const l = LOCS[OP_R[i][3]]; return l.d || l.n; }, order = [1, 2, 4, 0, 3];
+    for (const i of order) { const [px, py] = sp(LIM.cities[OP_R[i][0]]), e = er(i), z = lerp(1, 0.78, uz), li = i >= 3;
+      if (e <= 0) continue;
+      if (u < OP_R[i][2] + 1.2 && i < 4) pulse(x, px, py, 40 * s, t, KL[i], 700);
+      const [qx, qy] = sp(P), dq = Math.hypot(qx - px, qy - py), op1 = eInOut(clamp(1.6 - dq / (lerp(130, 42, uz) * s), 0, 1)) * seg(u, 0.6, 1.1) * lerp(150, 78, uz) * s; /* staat de bus hier, dan zweeft de speld erboven */
+      const by1 = py - 58 * s * z - op1 - (1 - Math.min(1, e)) * 260 * s; pinShape(x, px, by1, 38 * s * z, KL[i]);
+      x.font = font(44 * s * z); x.textBaseline = 'middle'; x.textAlign = li ? 'right' : 'left'; const tx = px + (li ? -54 : 54) * s * z; x.lineWidth = 11 * s; x.strokeStyle = CR; x.globalAlpha = Math.min(1, e); x.strokeText(naam(i), tx, by1); x.fillStyle = KL[i]; x.fillText(naam(i), tx, by1); x.globalAlpha = 1; }
+    x.restore();
+    x.lineWidth = 14 * s; x.strokeStyle = '#fffaf0'; rrect(x, -bw / 2, -bh / 2, bw, bh, 30 * s); x.stroke(); x.lineWidth = 4 * s; x.strokeStyle = INK; rrect(x, -bw / 2 - 7 * s, -bh / 2 - 7 * s, bw + 14 * s, bh + 14 * s, 36 * s); x.stroke();
+    x.restore();
+    /* rechts: titel en het lijstje met wat er vanavond komt */
+    const tx = w * 0.585, mw = w * 0.375, a1 = eBack(seg(u, 0.3, 0.75));
+    if (a1 > 0) { slab(x, 'REPORTERS', tx + mw / 2, h * 0.135, h * 0.1, G, { s: lerp(1.6, 1, a1), max: mw }); } const a2 = eBack(seg(u, 0.55, 1)); if (a2 > 0) slab(x, 'OP PAD!', tx + mw / 2, h * 0.255, h * 0.125, R, { s: lerp(1.6, 1, a2), max: mw, r: -0.03, dc: DK });
+    OP_R.forEach((r, i) => { const k = eOut(seg(u, 0.9 + i * 0.1, 1.4 + i * 0.1)); if (k <= 0) return; const y = h * (0.395 + i * 0.112), aan = i === 4 ? u >= r[2] : u >= r[2], b = aan ? eBack(seg(u, r[2], r[2] + 0.45)) : 0, H = h * 0.096, l = LOCS[r[3]], act = String((st.acts || {})[r[3]] || l.act).replace(/^act\s*\d+\s*·\s*/i, '');
+      x.save(); x.globalAlpha = k; x.translate(tx + (1 - k) * 120 * s, y); x.fillStyle = 'rgba(60,30,10,.14)'; rrect(x, 6 * s, -H / 2 + 8 * s, mw, H, 18 * s); x.fill(); x.fillStyle = aan ? '#fffaf0' : 'rgba(255,250,240,.72)'; rrect(x, 0, -H / 2, mw, H, 18 * s); x.fill(); x.strokeStyle = aan ? KL[i] : 'rgba(43,43,43,.28)'; x.lineWidth = (aan ? 6 : 3) * s; x.stroke();
+      x.fillStyle = aan ? KL[i] : '#b9ab98'; x.beginPath(); x.arc(56 * s, 0, 32 * s * (1 + (b > 0 ? Math.sin(Math.min(1, b) * Math.PI) * 0.35 : 0)), 0, 7); x.fill();
+      if (aan) { const q = seg(u, r[2] + 0.1, r[2] + 0.4); x.strokeStyle = '#fff'; x.lineWidth = 9 * s; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(41 * s, 1 * s); if (q > 0) x.lineTo(lerp(41, 52, Math.min(1, q * 2)) * s, lerp(1, 13, Math.min(1, q * 2)) * s); if (q > 0.5) x.lineTo(lerp(52, 72, q * 2 - 1) * s, lerp(13, -13, q * 2 - 1) * s); x.stroke(); }
+      else { x.font = font(36 * s); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), 56 * s, 2 * s); }
+      x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = font(42 * s); x.fillStyle = aan ? KL[i] : '#8b7f70'; x.fillText((l.d || l.n), 108 * s, -17 * s, mw - 130 * s); x.font = `600 ${29 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillStyle = aan ? INK : '#8b7f70'; x.fillText(act, 108 * s, 24 * s, mw - 130 * s); x.restore(); });
   };
   /* timelapse met de grote klok */
   SC.timelapse = (x, w, h, t, st, u) => {
@@ -2279,7 +2330,7 @@
   /* mensen (publiek / polonaise): silhouetjes, bewegen met de tijd */
   let crowdCv = null;
   /* reportagebus (zijaanzicht, rijdt naar rechts), 0,0 = linksonder op de weg; ongeveer 420 breed en 260 hoog */
-  function regieWagen(x, t, dish, rijdt) {
+  function regieWagen(x, t, dish, rijdt, spiegel) { /* spiegel: de bus rijdt naar links, de naam moet dan leesbaar blijven */
     /* reportagebus in dezelfde vlakke retrostijl als de titelkaart: vaste kleuren, donkerbruine omlijning, geen glans */
     const sec = t / 1000, wr = rijdt ? sec * 9 : 0, bump = rijdt ? Math.abs(Math.sin(sec * 11)) * 1.2 : 0;
     const INK = '#3a2a1a', CR = '#fbf3e2', RED = '#c62f24', YEL = '#f2b632', GRN = '#24492e', GRY = '#8f8676';
@@ -2306,8 +2357,9 @@
     x.strokeStyle = INK; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -84); x.lineTo(428, -84); x.moveTo(0, -52); x.lineTo(428, -52); x.stroke();
     /* naam op de zijkant, in de letter van de titel */
     x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round';
+    x.save(); if (spiegel) { x.translate(226, 0); x.scale(-1, 1); }
     x.font = font(28); x.fillStyle = INK; x.fillText('WAT IS LOOS', 22, -146, 186); x.fillStyle = RED; x.fillText('WAT IS LOOS', 20, -149, 186);
-    x.font = font(28); x.fillStyle = INK; x.fillText('IN BAEK?', 22, -108, 186); x.fillStyle = GRN; x.fillText('IN BAEK?', 20, -111, 186);
+    x.font = font(28); x.fillStyle = INK; x.fillText('IN BAEK?', 22, -108, 186); x.fillStyle = GRN; x.fillText('IN BAEK?', 20, -111, 186); x.restore();
     /* schuifdeur en raam */
     x.strokeStyle = INK; x.lineWidth = 2.5; x.strokeRect(222, -196, 62, 112); shape('#6f8fa8', () => x.rect(230, -188, 46, 36), 2.5); x.fillStyle = INK; x.fillRect(232, -128, 14, 4);
     /* cabine: zijraam met stijl, deur, spiegel */
@@ -3466,14 +3518,43 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     x.fillStyle = 'rgba(255,255,255,.4)'; x.beginPath(); x.ellipse(-r * 0.4, -r * 0.38, r * 0.14, r * 0.24, -0.6, 0, 7); x.fill();
     x.fillStyle = '#3f7a2a'; x.beginPath(); x.ellipse(r * 0.16, -r * 0.92, r * 0.28, r * 0.12, 0.35, 0, 7); x.fill(); x.fillStyle = '#5a3a1a'; x.beginPath(); x.arc(0, -r * 0.9, r * 0.07, 0, 7); x.fill(); x.restore();
   }
+  /* de winnaar: de twee borden zijn tegen elkaar geknald en vormen samen één bord. HEEL SITTARD! */
+  function sjWinnaar(x, w, h, s, sec, wt) {
+    const t = wt - 0.72; if (t <= 0) return;
+    /* klap: witte ster en rondvliegende schijfjes */
+    if (t < 0.5) { const k = t / 0.5, r = lerp(120, 620, eOut(k)) * s; x.save(); x.translate(w / 2, h * 0.55); x.globalAlpha = 1 - k; x.fillStyle = '#fffbe9'; x.beginPath(); for (let i = 0; i < 28; i++) { const q = i / 28 * Math.PI * 2, d = i % 2 ? r * 0.55 : r * (0.85 + rnd(i) * 0.3); x.lineTo(Math.cos(q) * d, Math.sin(q) * d); } x.fill(); x.restore(); }
+    const pl = eBack(seg(t, 0, 0.35)), BW = lerp(w * 0.66, w * 0.78, pl), BH = lerp(h * 0.5, h * 0.56, pl), wip = Math.sin(t * 13) * Math.exp(-t * 3.5) * 0.035 + Math.sin(sec * 1.1) * 0.006;
+    x.save(); x.translate(w / 2, h * 0.52); x.rotate(wip);
+    x.fillStyle = 'rgba(0,0,0,.16)'; rrect(x, -BW / 2 + 12 * s, -BH / 2 + 16 * s, BW, BH, 40 * s); x.fill();
+    x.save(); rrect(x, -BW / 2, -BH / 2, BW, BH, 40 * s); x.clip(); x.fillStyle = CR; x.fillRect(-BW / 2, -BH / 2, BW, BH);
+    /* de helft van Appel en de helft van Sien lopen in elkaar over met een breuklijn */
+    const zig = (y0, y1) => { const n = 9; for (let i = 0; i <= n; i++) x.lineTo((i % 2 ? 1 : -1) * 16 * s, lerp(y0, y1, i / n)); };
+    x.fillStyle = 'rgba(106,143,42,.2)'; x.beginPath(); x.moveTo(-BW / 2, -BH / 2); zig(-BH / 2, BH / 2); x.lineTo(-BW / 2, BH / 2); x.fill();
+    x.fillStyle = 'rgba(232,112,28,.2)'; x.beginPath(); x.moveTo(BW / 2, -BH / 2); zig(-BH / 2, BH / 2); x.lineTo(BW / 2, BH / 2); x.fill();
+    const KH = 118 * s; x.fillStyle = '#4f7d22'; x.fillRect(-BW / 2, -BH / 2, BW / 2, KH); x.fillStyle = '#d9621a'; x.fillRect(0, -BH / 2, BW / 2, KH);
+    x.beginPath(); x.moveTo(-16 * s, -BH / 2); x.lineTo(16 * s, -BH / 2 + KH * 0.5); x.lineTo(-16 * s, -BH / 2 + KH); x.lineTo(0, -BH / 2 + KH); x.lineTo(0, -BH / 2); x.fillStyle = '#d9621a'; x.fill(); x.restore();
+    x.lineWidth = 12 * s; const g = x.createLinearGradient(-BW / 2, 0, BW / 2, 0); g.addColorStop(0, '#4f7d22'); g.addColorStop(0.49, '#4f7d22'); g.addColorStop(0.51, '#d9621a'); g.addColorStop(1, '#d9621a'); x.strokeStyle = g; rrect(x, -BW / 2, -BH / 2, BW, BH, 40 * s); x.stroke();
+    const ka = eOut(seg(t, 0.3, 0.7)); x.save(); x.globalAlpha = ka; x.font = font(56 * s); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(TX('EN DE WINNAAR IS…'), 0, -BH / 2 + KH * 0.52, BW - 80 * s); x.restore();
+    const hk = seg(t, 0.95, 1.2); if (hk > 0) slab(x, TX('HEEL SITTARD!'), 0, BH * 0.02, 196 * s, R, { s: lerp(2.2, 1, hk * hk), max: BW * 0.86, dc: DK, r: -0.025 });
+    x.restore();
+    /* appel en sien rollen van links en rechts aan en staan samen te juichen */
+    [[appel, -1], [sien, 1]].forEach(([fr, sd], i) => { const q = eOut(seg(t, 1.1, 2.0)), px = w / 2 + sd * lerp(w * 0.62, 104 * s, q), hop = q >= 1 ? Math.abs(Math.sin(sec * 4.2 + i * 1.1)) * 26 * s : 0, r = 98 * s, py = h * 0.795 - hop; if (q <= 0) return;
+      x.fillStyle = 'rgba(0,0,0,.14)'; x.beginPath(); x.ellipse(px, h * 0.895, r * (0.9 - hop / (90 * s) * 0.6), 12 * s, 0, 0, 7); x.fill();
+      x.save(); x.translate(px, py); x.rotate(sd * (1 - q) * 7); x.strokeStyle = fr === appel ? '#4f7d22' : '#c9560f'; x.lineWidth = 15 * s; x.lineCap = 'round';
+      const zw = Math.sin(sec * 6 + i) * 0.18; if (q >= 1) { x.beginPath(); x.moveTo(sd * r * 0.85, -r * 0.05); x.quadraticCurveTo(sd * r * 1.45, -r * 0.1, sd * r * (1.5 + zw), -r * 0.95); x.stroke(); }
+      fr(x, 0, 0, r, 0);
+      x.fillStyle = '#fff'; for (const e of [-1, 1]) { x.beginPath(); x.ellipse(e * r * 0.28, -r * 0.16, r * 0.17, r * 0.22, 0, 0, 7); x.fill(); } x.fillStyle = INK; for (const e of [-1, 1]) { x.beginPath(); x.arc(e * r * 0.28 - sd * r * 0.05, -r * 0.13, r * 0.09, 0, 7); x.fill(); }
+      x.fillStyle = '#7a1d12'; x.beginPath(); x.moveTo(-r * 0.36, r * 0.2); x.quadraticCurveTo(0, r * 0.3, r * 0.36, r * 0.2); x.quadraticCurveTo(r * 0.26, r * 0.66, 0, r * 0.66); x.quadraticCurveTo(-r * 0.26, r * 0.66, -r * 0.36, r * 0.2); x.fill(); x.fillStyle = '#e8806a'; x.beginPath(); x.ellipse(0, r * 0.54, r * 0.17, r * 0.09, 0, 0, 7); x.fill(); x.restore(); });
+  }
   SC.sjmiete = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = t / 1000, now = t;
     /* zonnige oranje-gele strepen */
     x.fillStyle = '#fbe3a6'; x.fillRect(0, 0, w, h);
     x.save(); x.translate(w / 2, h * 1.1); x.rotate(sec * 0.04); for (let i = 0; i < 24; i++) { x.rotate(Math.PI / 12); x.fillStyle = i % 2 ? 'rgba(242,150,46,.18)' : 'rgba(255,255,255,.12)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(-w * 0.13, -w * 1.3); x.lineTo(w * 0.13, -w * 1.3); x.fill(); } x.restore();
-    const win = st.sjW || 0, wk = win ? eOut(clamp((now - win) / 700, 0, 1)) : 0;
+    const win = st.sjW || 0, wt = win ? (now - win) / 1000 : 0, bots = win ? Math.pow(seg(wt, 0.35, 0.72), 2.4) : 0, terug = win ? Math.sin(seg(wt, 0, 0.35) * Math.PI / 2) * (1 - bots) : 0; /* borden: aanloopje naar buiten en dan tegen elkaar */
+    if (win && wt > 0.72 && wt < 1.15) { const q = (1 - (wt - 0.72) / 0.43) * 16 * s; x.translate(Math.sin(wt * 90) * q, Math.cos(wt * 77) * q * 0.6); }
     /* bij de winnaar regent het appels en siennen (achter de borden) */
-    if (win) for (let i = 0; i < 26; i++) { const q = ((now - win) / 1000 * (0.22 + rnd(i) * 0.15) + rnd(i + 9)) % 1.15; const px = rnd(i + 3) * w + Math.sin(sec * 1.5 + i) * 30 * s, py = -80 * s + q * (h + 160 * s); (i % 2 ? appel : sien)(x, px, py, (30 + rnd(i + 5) * 22) * s, 0, sec * (rnd(i) - 0.5) * 3); }
+    if (wt > 0.72) for (let i = 0; i < 26; i++) { const q = ((wt - 0.72) * (0.22 + rnd(i) * 0.15) + ((i * 0.377) % 1.15) * Math.min(1, (wt - 0.72) / 4)) % 1.15; const px = ((i * 0.618) % 1) * w + Math.sin(sec * 1.5 + i) * 30 * s, py = -80 * s + q * (h + 160 * s); (i % 2 ? appel : sien)(x, px, py, (30 + rnd(i + 5) * 22) * s, 0, sec * (rnd(i) - 0.5) * 3); }
     /* titel */
     const ta = eBack(seg(u, 0.1, 0.6));
     if (ta > 0) slab(x, 'APPELSIENESJMIETE', w / 2, h * 0.12, h * 0.095, O, { s: lerp(1.5, 1, ta), max: w * 0.8, dc: '#8a3a0a' });
@@ -3481,9 +3562,8 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     const TEAMS = [['TEAM APPEL', +st.sjA || 0, st.sjTa || 0, '#4f7d22', appel, -1], ['TEAM SIEN', +st.sjS || 0, st.sjTs || 0, '#d9621a', sien, 1]];
     TEAMS.forEach(([lab, n, tp, col, fruit, sd], i) => {
       const k = eBack(seg(u, 0.4 + i * 0.15, 1.0 + i * 0.15)); if (k <= 0) return;
-      const pw = w * 0.34, ph = h * 0.56, cx = w / 2 + sd * w * 0.21 + (1 - k) * sd * w * 0.6, cy = lerp(h * 0.55, h * 0.6, wk);
-      const sc = lerp(1, 0.55, wk);
-      x.save(); x.translate(cx, cy - (wk ? h * 0.12 * wk : 0)); x.scale(sc, sc);
+      const pw = w * 0.34, ph = h * 0.56, cx = w / 2 + sd * lerp(w * 0.21, pw * 0.5, bots) + sd * terug * w * 0.05 + (1 - k) * sd * w * 0.6, cy = h * 0.55; if (win && wt > 0.72) return;
+      x.save(); x.translate(cx, cy); x.rotate(sd * (terug * 0.07 - bots * 0.04));
       /* bordje met dikke rand */
       x.fillStyle = 'rgba(0,0,0,.15)'; rrect(x, -pw / 2 + 10 * s, -ph / 2 + 14 * s, pw, ph, 36 * s); x.fill();
       x.fillStyle = CR; rrect(x, -pw / 2, -ph / 2, pw, ph, 36 * s); x.fill(); x.lineWidth = 10 * s; x.strokeStyle = col; x.stroke();
@@ -3501,14 +3581,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     });
     /* nog geen punten: uitleg-ondertitel */
     if (!win) { const a = eOut(seg(u, 1.1, 1.6)); x.save(); x.globalAlpha = a; x.font = `600 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = '#8a3a0a'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(TX('ESTAFETTE · BALANCEREN · HET GROTE SJMIETE'), w / 2, h * 0.92); x.restore(); }
-    /* WINNAAR: HEEL SITTARD! */
-    if (win) {
-      const bk = eBack(clamp((now - win - 300) / 700, 0, 1));
-      if (bk > 0) { x.save(); x.translate(w / 2, h * 0.78); x.scale(bk, bk); x.rotate(-0.03);
-        x.fillStyle = R; rrect(x, -w * 0.36, -95 * s, w * 0.72, 190 * s, 26 * s); x.fill(); x.lineWidth = 8 * s; x.strokeStyle = GOLD; x.stroke();
-        x.font = `600 ${40 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${10 * s}px`; x.fillStyle = '#ffe9b0'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(TX('EN DE WINNAAR IS…'), 0, -50 * s); x.letterSpacing = '0px';
-        slab(x, TX('HEEL SITTARD!'), 0, 30 * s, 110 * s, '#fff', { max: w * 0.66, dc: DK }); x.restore(); }
-    }
+    if (win) sjWinnaar(x, w, h, s, sec, (now - win) / 1000, st);
   };
   /* ===== Maastricht: de harmonie zoekt het Vrijthof (0:00–0:40) — een tubaspeler loopt 's avonds door de oude straatjes,
      staat bij een wegwijzer die alle kanten op wijst, loopt vast aan de Maas, rent terug… en het Vrijthof lag al die tijd achter hen (3D-film met de hele kapel; de tekening is de reserve) ===== */
@@ -4617,5 +4690,5 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     TXO = keep; return [...set];
   }
   function preview(x, w, h, t, st) { TXO = st.txo && typeof st.txo === 'object' ? st.txo : {}; txHook(x); x.save(); scene(x, w, h, t, st, st.scene, st.t0 || 0); x.restore(); }
-  window.ZaalAnim = { leeft: (im) => (im ? lfKind(im)?.k || "" : ""), wagen: (x, f, sec, ref = false) => LS_WAGEN[f](x, sec, ref), texts, TXL, VR_ZOEK, preview, draw, SCENES, papaT, kaartT, kfList, papaAll, MY, myInDur, myLines, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, KLUIS, GH, bumpOf, BUMP_DELAY: BD, logoMark, rekOff, tgtAt };
+  window.ZaalAnim = { leeft: (im) => (im ? lfKind(im)?.k || "" : ""), wagen: (x, f, sec, ref = false) => LS_WAGEN[f](x, sec, ref), texts, TXL, VR_ZOEK, preview, draw, SCENES, papaT, kaartT, kfList, papaAll, MY, myInDur, myLines, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, KLUIS, GH, OP_R, OP_UIT, bumpOf, BUMP_DELAY: BD, logoMark, rekOff, tgtAt };
 })();

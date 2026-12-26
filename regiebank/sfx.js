@@ -22,7 +22,7 @@
   }
   /* elke animatie een eigen 'bus': bij een nieuwe animatie fadet het geluid van de vorige weg */
   /* zachte animaties iets harder, zodat alles ongeveer even luid klinkt */
-  const GAIN = { welkom: 2, logo: 2, draailogo: 2, tekst: 2, brievenbus: 1.8, meter: 1.8, videobel: 2, brief: 1.6, live: 1.3, timelapse: 1.3, nieuws: 1.2 };
+  const GAIN = { oppad: 1.8, welkom: 2, logo: 2, draailogo: 2, tekst: 2, brievenbus: 1.8, meter: 1.8, videobel: 2, brief: 1.6, live: 1.3, timelapse: 1.3, nieuws: 1.2 };
   function newBus(scene) {
     if (bus) { const old = bus; try { old.gain.setTargetAtTime(0, ac.currentTime, 0.08); } catch (e) { /* */ } setTimeout(() => { try { old.disconnect(); } catch (e) { /* */ } }, 1500); }
     bus = ac.createGain(); bus.gain.value = GAIN[scene] || 1; bus.connect(master);
@@ -131,6 +131,14 @@
       P(12.8, (t) => { S.whoosh(t, 2.2, 0.22); S.sparkle(t + 0.6, 0.05, 6, 0.8); }); P(15, (t) => { S.fanfare(t, JINGLE, 0.16); S.crash(t + 0.1, 0.22); S.crackle(t + 0.4, 2.6, 0.08); }); P(15.5, (t) => S.applause(t, 6, 0.24));
     },
     /* Mooswief: bij elk sprongetje een toontje hoger, boven een korte fanfare met vuurwerk (de muziek komt uit de zaal) */
+    /* reporters op pad: het wijsje rijdt mee, toeter bij vertrek, belletje bij elke plaats */
+    oppad: (P) => {
+      const R = window.ZaalAnim.OP_R, E = window.ZaalAnim.OP_UIT; P(0.05, (t) => S.whoosh(t, 0.5, 0.16)); P(0.35, (t) => S.thud(t, 0.3)); P(0.6, (t) => S.thud(t, 0.4));
+      P(1.15, (t) => { S.beep(t, 415, 0.13, 0.13); S.beep(t + 0.18, 415, 0.22, 0.13); });
+      const W = [60, 64, 67, 72, 71, 67, 69, 65, 62, 65, 69, 67, 64, 60, 62, 67]; for (let i = 0, b = 1.6; b < E[1] - 0.2; i++, b += 0.24) { P(b, (t) => { if (i % 4 !== 3) S.marimba(t, W[i % 16], 0.12); if (i % 2 === 0) S.tuba(t, i % 4 ? 43 : 36, 0.1); }); }
+      R.forEach((r, i) => { P(r[1], (t) => S.whoosh(t, 0.7, 0.07)); P(r[2], (t) => { S.thud(t, 0.35); S.bell(t + 0.08, [784, 880, 988, 1046, 1318][i], 0.16); S.bell(t + 0.2, [988, 1108, 1244, 1318, 1568][i], 0.12); }); });
+      P(E[1], (t) => { S.fanfare(t, JINGLE, 0.15); S.crash(t + 0.45, 0.16); });
+    },
     /* geheime foto's: sluipen, vier keer flits en klik, daarna het stempel */
     geheim: (P) => {
       [57, 60, 64, 60, 57, 60, 65, 63].forEach((m, i) => P(0.1 + i * 0.45, (t) => S.marimba(t, m, 0.12)));
@@ -373,10 +381,12 @@
   }
   setInterval(bumpTick, 40);
   /* appelsienesjmiete: een punt (plop + belletje) of de winnaar (tata, bekken, applaus) — los van de animatie, op het moment dat je tikt */
+  /* aanloopje, KLAP (0,72 s), roffel, en dan HEEL SITTARD! */
+  function sjWin(t) { S.whoosh(t + 0.3, 0.4, 0.22); S.boom(t + 0.72, 0.5); S.crash(t + 0.72, 0.18, 0.8); S.splat(t + 0.76, 0.25); S.drumroll(t + 1.0, 0.65, 0.12); S.kick(t + 1.88, 0.7); S.fanfare(t + 1.88, TATA, 0.17); S.crash(t + 2.3, 0.22); S.applause(t + 2.1, 4, 0.18); S.boing(t + 2.75, 180, 0.12); }
   function sj(kind) {
     if (!cfg.on || cfg.mute.sjmiete) return; const c = ctx(); if (!c || c.state !== 'running' || !master) return; if (!bus) newBus(); const t = c.currentTime + 0.02;
-    if (kind === 'win') { S.kick(t, 0.7); S.fanfare(t, TATA, 0.17); S.crash(t + 0.5, 0.25); S.applause(t + 0.6, 4, 0.2); }
+    if (kind === 'win') sjWin(t);
     else { S.pop(t, 520, 0.3); S.thud(t + 0.42, 0.35); S.bell(t + 0.5, 1046, 0.14); S.bell(t + 0.62, 1318, 0.12); }
   }
-  window.RegieSfx = { get cfg() { return { ...cfg, mute: { ...cfg.mute } }; }, isMuted, setMute, setOn, setVol, test, SCORE: Object.keys(SCORE), _S: S, _ctx: ctx, _score: SCORE, renderScore, gfx, sj };
+  window.RegieSfx = { get cfg() { return { ...cfg, mute: { ...cfg.mute } }; }, isMuted, setMute, setOn, setVol, test, SCORE: Object.keys(SCORE), _S: S, _ctx: ctx, _score: SCORE, renderScore, gfx, sj, sjWin };
 })();
