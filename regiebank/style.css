@@ -650,6 +650,10 @@ body.pauze::after{content:"⏸ PAUZESTAND · logo op alles · alle knoppen op sl
 .dblist li.hasc .dbcol{border:2px solid rgba(255,255,255,.7)}
 .dbbar .dbnow.hasc{border-left:5px solid var(--dbc);padding-left:5px}
 #recTime.lowst{color:#ffb4a8}
+/* volgorde van de Jeugraad */
+.pporde{margin:6px 0}.pporde>summary{cursor:pointer;padding:6px 0;font-weight:700}.ppol{display:grid;gap:4px}
+.ppo{display:flex;align-items:center;gap:8px;background:#1d1d22;border:1px solid #38383f;border-radius:6px;padding:4px 6px;position:relative}.ppo.sleep{z-index:5;border-color:#f2b632;box-shadow:0 8px 20px rgba(0,0,0,.6)}.ppo.doel{outline:2px dashed #f2b632}
+.ppo .ppg{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:8px 6px;color:#999;font-size:17px}.ppo b{min-width:20px;text-align:right}.ppo img{width:36px;height:36px;object-fit:cover;border-radius:5px}.ppo .ppn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* paparazzi: zelf kiezen wie er komt */
 .ppgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0}
 .ppgrid .sbtn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 8px;font-size:14px}

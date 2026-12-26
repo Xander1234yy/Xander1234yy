@@ -23,7 +23,7 @@
   const SCENES = [
     ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['ident', 'EBU-intro'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['paparazzi', 'Jeugraad paparazzi'], ['live', 'Live vanoet…'], ['kaart', 'Ansichtkaart'], ['act', 'Act-animatie'], ['sjmiete', 'Appelsienesjmiete (scorebord)'], ['vrijthof', 'Waar is het Vrijthof?'], ['mooswief', 'Het Mooswief gaat omhoog'], ['opkomst', 'Opkomst'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Pottentaot/kluis + uitroepen'], ['applaus', 'Applaus'], ['merci', 'Merci oud-Jeugprins en Adjudant'], ['tekst', 'Eigen tekst'], ['eigen', 'Eigen animatie'],
-    ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['raket', 'Raket naar de maan'], ['volkslied', 'Volkslied (vlag hijsen)'], ['gsm', 'Gsm: burgemeister belt'], ['dans', 'Danswedstrijd'], ['duif', 'Postduif: best verklede'], ['slot', 'Slotbeeld'],
+    ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['geheim', 'Geheime foto’s van de kluis'], ['raket', 'Raket naar de maan'], ['volkslied', 'Volkslied (vlag hijsen)'], ['gsm', 'Gsm: burgemeister belt'], ['dans', 'Danswedstrijd'], ['duif', 'Postduif: best verklede'], ['slot', 'Slotbeeld'],
   ];
   const img = new Image(); img.src = 'zaal-logo.png';
   try { document.fonts?.load(`80px ${SLAB}`); } catch (e) { /* */ }
@@ -2594,13 +2594,13 @@
     ring(108, null, '#4a4744', 20); y.shadowColor = 'transparent'; ring(108, null, 'rgba(255,255,255,.16)', 5); ring(46, GOLD, '#9c6a0a', 7); y.fillStyle = 'rgba(255,255,255,.5)'; y.beginPath(); y.ellipse(-13 * q, -17 * q, 14 * q, 8 * q, -0.6, 0, 7); y.fill();
     y.restore(); return c;
   }
-  function kluisTeken(x, w, h, u, sec, st) {
+  function kluisTeken(x, w, h, u, sec, st, kaal) { /* kaal: alleen de kluis (voor de geheime foto's) */
     const s = h / 1080, K = KLUIS, cx = w / 2, cy = h * 0.572, RD = 296 * s, op = 0.5 - 0.5 * Math.cos(seg(u, K.open, K.wijd) * Math.PI), hoek = op * 2.15, zin = seg(u, K.naam - 1.05, K.naam), zoom = 1 + Math.pow(zin, 2.2) * 2.6;
     const val = eOut(seg(u, 0, 0.42)), plof = u > 0.42 && u < 0.9 ? Math.sin((u - 0.42) * 28) * Math.exp(-(u - 0.42) * 9) * 14 * s : 0;
     const klik = K.klik.reduce((a, k) => a + (u > k && u < k + 0.25 ? Math.sin((u - k) * 50) * (1 - (u - k) / 0.25) * 5 * s : 0), 0), druk = u > 3.25 && u < K.open + 0.1 ? Math.sin(sec * 60) * 3 * s : 0;
     /* het wiel draait in drie rukken, heen en terug */
     const wiel = [2.4, -1.9, 3.1].reduce((a, d, i) => a + d * eInOut(seg(u, K.klik[i] - 0.68, K.klik[i] - 0.04)), 0);
-    rays(x, cx, cy, Math.hypot(w, h), sec * 1000, 28, 'rgba(242,182,50,.3)', 0.25 * val + 0.75 * op);
+    if (!kaal) rays(x, cx, cy, Math.hypot(w, h), sec * 1000, 28, 'rgba(242,182,50,.3)', 0.25 * val + 0.75 * op);
     x.save(); x.translate(cx, cy); x.scale(zoom, zoom); x.translate(-cx + klik + druk, -cy + (1 - val) * -h * 1.1 + plof);
     /* schaduw op de grond, pootjes en de kast */
     const BW = 940 * s, BH = 756 * s, bx = cx - BW / 2, by = cy - BH / 2, r0 = 44 * s;
@@ -2636,12 +2636,61 @@
     /* de drie grendels schuiven bij elke klik weg */
     for (let i = 0; i < 3; i++) { const o = eBack(seg(u, K.klik[i], K.klik[i] + 0.3)), a = (i - 1) * 0.42, px = cx + Math.cos(a) * RD + o * 38 * s, py = cy + Math.sin(a) * RD * 0.95; x.fillStyle = '#4a4744'; rrect(x, px - 34 * s, py - 21 * s, 66 * s, 42 * s, 9 * s); x.fill(); x.fillStyle = GOLD; rrect(x, px - 28 * s, py - 15 * s, 54 * s, 30 * s, 6 * s); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(px - 21 * s, py - 11 * s, 40 * s, 6 * s); }
     /* de postduif luistert mee en schrikt als de deur opengaat */
-    { const schrik = u > K.open && u < K.open + 0.9 ? Math.sin(seg(u, K.open, K.open + 0.9) * Math.PI) : 0, wip = K.klik.reduce((a, k) => a + (u > k && u < k + 0.3 ? Math.sin(seg(u, k, k + 0.3) * Math.PI) * 16 * s : 0), 0);
+    if (!kaal) { const schrik = u > K.open && u < K.open + 0.9 ? Math.sin(seg(u, K.open, K.open + 0.9) * Math.PI) : 0, wip = K.klik.reduce((a, k) => a + (u > k && u < k + 0.3 ? Math.sin(seg(u, k, k + 0.3) * Math.PI) * 16 * s : 0), 0);
       duif(x, cx + 372 * s, by - 44 * s - schrik * 70 * s - wip, 1.05 * s, { dir: 1, look: 0.4, lookY: 0.9, f: schrik > 0 ? Math.sin(sec * 24) * 0.7 : -0.15 }); }
     x.restore();
     if (zin > 0) { x.save(); x.globalAlpha = Math.pow(zin, 3); x.fillStyle = '#fdeebb'; x.fillRect(0, 0, w, h); x.restore(); }
+    if (kaal) return;
     x.save(); x.globalAlpha = eOut(seg(u, 0.3, 0.7)) * (1 - seg(u, K.open, K.open + 0.5)); x.font = `700 ${46 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.fillStyle = G; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EN DE NUUJE ' + String(st.ptitle || 'Adjudant').toUpperCase() + ' IS…', w / 2, h * 0.07); x.restore();
   }
+  /* ===== geheime foto's van de kluis: in het donker door de zoeker, vier flitsen, vier scheve foto's en het stempel GEHEIM ===== */
+  const GH = { flits: [0.9, 1.9, 2.8, 3.8], stempel: 5.0, vraag: 5.7 };
+  const GH_F = [[0.185, 0.41, -0.13], [0.49, 0.265, 0.06], [0.8, 0.31, 0.13], [0.46, 0.625, -0.05]]; /* plek en draaiing van de foto's */
+  let ghC = null;
+  const ghDoek = (W, H, f) => { const c = document.createElement('canvas'); c.width = W; c.height = H; f(c.getContext('2d'), W, H); return c; };
+  function ghMaak(st) {
+    if (ghC) return ghC;
+    const kamer = (y, W, H) => { const g = y.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#6d5a86'); g.addColorStop(0.8, '#51436c'); g.addColorStop(0.8, '#3a3050'); g.addColorStop(1, '#2b2440'); y.fillStyle = g; y.fillRect(0, 0, W, H); kluisTeken(y, W, H, 1, 1, st, true); };
+    const alles = ghDoek(1280, 720, kamer), WF = 560, HF = 420;
+    const uit = (y, zx, zy, z, r) => { y.save(); y.translate(WF / 2, HF / 2); y.rotate(r); y.scale(z, z); y.drawImage(alles, -1280 * zx, -720 * zy); y.restore(); };
+    const flits = (y, a, b) => { const g = y.createRadialGradient(WF * a, HF * b, 10, WF * a, HF * b, WF * 0.75); g.addColorStop(0, 'rgba(255,252,235,.55)'); g.addColorStop(0.35, 'rgba(255,250,225,.12)'); g.addColorStop(1, 'rgba(15,8,30,.55)'); y.fillStyle = g; y.fillRect(0, 0, WF, HF); };
+    ghC = { alles, foto: [
+      /* 1: bewogen, alleen het wiel */
+      ghDoek(WF, HF, (y) => { y.fillStyle = '#3a3050'; y.fillRect(0, 0, WF, HF); for (let i = 0; i < 9; i++) { y.globalAlpha = 1 / (i + 1); uit(y, 0.49 + i * 0.0035, 0.56 + i * 0.002, 1.5, -0.16); } y.globalAlpha = 1; flits(y, 0.6, 0.4); }),
+      /* 2: de postduif springt voor de lens */
+      ghDoek(WF, HF, (y) => { uit(y, 0.5, 0.52, 0.75, 0.05); flits(y, 0.5, 0.45); duif(y, WF * 0.46, HF * 0.62, 2.9, { dir: 1, look: 0.9, lookY: 0.1, f: 0.5, feet: false }); }),
+      /* 3: vinger voor de lens */
+      ghDoek(WF, HF, (y) => { uit(y, 0.56, 0.5, 0.95, 0.2); flits(y, 0.35, 0.5); y.save(); y.translate(WF * 0.93, HF * 1.02); y.rotate(-0.62); const g = y.createLinearGradient(-90, 0, 90, 0); g.addColorStop(0, '#e79a78'); g.addColorStop(0.5, '#f7c3a2'); g.addColorStop(1, '#d98863'); y.fillStyle = g; rrect(y, -88, -270, 176, 520, 88); y.fill(); y.fillStyle = 'rgba(255,232,220,.85)'; rrect(y, -52, -250, 104, 118, 50); y.fill(); y.strokeStyle = 'rgba(160,80,50,.4)'; y.lineWidth = 5; for (const q of [-70, -54]) { y.beginPath(); y.moveTo(-48, q); y.quadraticCurveTo(0, q + 12, 48, q); y.stroke(); } y.restore(); }),
+      /* 4: eindelijk goed */
+      ghDoek(WF, HF, (y) => { uit(y, 0.5, 0.56, 0.56, -0.02); flits(y, 0.42, 0.42); }) ] };
+    return ghC;
+  }
+  SC.geheim = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = t / 1000, C = ghMaak(st), F = GH.flits, n = F.filter((f) => u >= f).length, na = n ? u - F[n - 1] : 9, licht = n ? Math.exp(-na * 5) : 0, weg = eInOut(seg(u, F[3] + 0.2, F[3] + 0.9));
+    /* de donkere kamer met de kluis; de camera beweegt een beetje (uit de hand) */
+    x.fillStyle = '#0c0a18'; x.fillRect(0, 0, w, h);
+    { const k = Math.max(w / 1280, h / 720) * 1.12, dx = (Math.sin(sec * 0.9) * 16 + Math.sin(sec * 2.3) * 6) * s, dy = (Math.cos(sec * 1.1) * 11 + Math.sin(sec * 2.9) * 5) * s; x.save(); x.translate(w / 2 + dx, h / 2 + dy); x.rotate(Math.sin(sec * 0.7) * 0.012); x.drawImage(C.alles, -640 * k, -360 * k, 1280 * k, 720 * k); x.restore(); }
+    { const g = x.createRadialGradient(w / 2, h * 0.5, h * 0.05, w / 2, h * 0.5, Math.hypot(w, h) * 0.52), d = 1 - licht; g.addColorStop(0, `rgba(10,8,24,${0.74 * d})`); g.addColorStop(0.55, `rgba(10,8,24,${0.9 * d})`); g.addColorStop(1, `rgba(8,6,18,${0.97 * d})`); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+    /* de zoeker van het fototoestel */
+    if (weg < 1) { const op = eOut(seg(u, 0, 0.4)) * (1 - weg), mx = w * 0.14, my = h * 0.12, L = 90 * s, sl = Math.sin(sec * 5) * 5 * s; x.save(); x.globalAlpha = op * 0.9; x.strokeStyle = '#fff'; x.lineWidth = 6 * s; x.lineCap = 'round'; x.lineJoin = 'round';
+      for (const [a, b, c, d] of [[mx, my, 1, 1], [w - mx, my, -1, 1], [mx, h - my, 1, -1], [w - mx, h - my, -1, -1]]) { x.beginPath(); x.moveTo(a + c * L, b); x.lineTo(a, b); x.lineTo(a, b + d * L); x.stroke(); }
+      const scherp = F.some((f) => u > f - 0.35 && u < f), R0 = (scherp ? 62 : 78) * s + sl; x.strokeStyle = scherp ? '#7ee08a' : 'rgba(255,255,255,.8)'; x.lineWidth = 5 * s; for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(w / 2, h * 0.52, R0, i * Math.PI / 2 + 0.35, i * Math.PI / 2 + 1.22); x.stroke(); }
+      if (Math.sin(sec * 6) > -0.3) { x.fillStyle = '#e2342b'; x.beginPath(); x.arc(mx + 46 * s, my + 46 * s, 14 * s, 0, 7); x.fill(); } x.restore(); }
+    /* de foto's vallen een voor een op hun plek */
+    const PW = Math.min(500 * s, w * 0.3), BR = PW * 0.05, FH = PW * 0.9 * 0.75, PH = FH + BR * 2 + PW * 0.12;
+    GH_F.forEach(([fx, fy, r], i) => { const k = seg(u, F[i] + 0.12, F[i] + 0.62); if (k <= 0) return; const e = eOut(k), z = lerp(2.1, i === 3 ? 1.2 : 1, eBack(k)); x.save(); x.globalAlpha = Math.min(1, k * 4); x.translate(lerp(w / 2, w * fx, e), lerp(h * 0.55, h * fy, e)); x.rotate(r + (1 - e) * (i % 2 ? 0.7 : -0.7) + Math.sin(sec * 0.9 + i * 2) * 0.006); x.scale(z, z);
+      x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 34 * s; x.shadowOffsetY = 16 * s; x.fillStyle = '#fbf6ea'; rrect(x, -PW / 2, -PH / 2, PW, PH, 7 * s); x.fill(); x.shadowColor = 'transparent';
+      x.drawImage(C.foto[i], -PW * 0.45, -PH / 2 + BR, PW * 0.9, FH); const on = 1 - seg(u, F[i] + 0.3, F[i] + 1.1); if (on > 0) { x.fillStyle = `rgba(40,30,55,${on * 0.9})`; x.fillRect(-PW * 0.45, -PH / 2 + BR, PW * 0.9, FH); }
+      x.strokeStyle = 'rgba(40,20,10,.25)'; x.lineWidth = 2 * s; x.strokeRect(-PW * 0.45, -PH / 2 + BR, PW * 0.9, FH); x.restore(); });
+    /* flits */
+    if (n && na < 0.3) { x.fillStyle = `rgba(255,255,250,${Math.pow(1 - na / 0.3, 1.4) * 0.95})`; x.fillRect(0, 0, w, h); }
+    /* stempel */
+    const sk = seg(u, GH.stempel, GH.stempel + 0.16);
+    if (sk > 0) { const na2 = u - GH.stempel - 0.16, tr = na2 > 0 && na2 < 0.3 ? Math.sin(na2 * 70) * (1 - na2 / 0.3) * 7 * s : 0, z = lerp(2.6, 0.86, sk * sk), BW = 900 * s, BH = 236 * s; x.save(); x.globalAlpha = Math.min(1, sk * 1.5); x.translate(w * 0.745 + tr, h * 0.705); x.rotate(-0.12); x.scale(z, z); x.fillStyle = 'rgba(251,246,234,.93)'; rrect(x, -BW / 2, -BH / 2, BW, BH, 22 * s); x.fill(); x.strokeStyle = '#c3202a'; x.lineWidth = 17 * s; rrect(x, -BW / 2, -BH / 2, BW, BH, 22 * s); x.stroke(); x.lineWidth = 5 * s; rrect(x, -BW / 2 + 21 * s, -BH / 2 + 21 * s, BW - 42 * s, BH - 42 * s, 12 * s); x.stroke();
+      slab(x, 'GEHEIM!', 0, 6 * s, 172 * s, '#c3202a', { max: BW - 90 * s, depth: 0 }); x.restore(); }
+    const vk = eOut(seg(u, GH.vraag, GH.vraag + 0.5));
+    if (vk > 0) { x.save(); x.globalAlpha = vk; x.font = `700 ${62 * s}px "IBM Plex Sans Condensed", sans-serif`; x.letterSpacing = `${8 * s}px`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = GOLD; x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 16 * s; x.fillText('WAT ZIT ER IN DE KLUIS?', w / 2, h * 0.925 + (1 - vk) * 30 * s, w * 0.9); x.restore(); }
+  };
   /* ===== 3. prins-onthulling: kluisdeur zwaait open, goud licht, naam letter voor letter, kroon, vuurwerk ===== */
   SC.onthul = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = t / 1000, cx = w / 2, cy = h * 0.5, dw = h * 0.62, dh = h * 0.72;
@@ -4476,7 +4525,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     const fn = (!(BROKEN[name] && Date.now() - BROKEN[name].t < 4000) && SC[name]) || SC.logo;
     let u = Math.max(0, (t - t0) / 1000);
     /* 11 punten in eigen tempo: de tijd van de animatie volgt de tikken */
-    if (name === 'prins' && st.pman && Array.isArray(st.ptap)) { u = manU(st.ptap, t, u); t0 = t - u * 1000; }
+    if (name === 'prins' && st.pman && isPot(st) && Array.isArray(st.ptap)) { u = manU(st.ptap, t, u); t0 = t - u * 1000; }
     else if (name === 'paparazzi' && st.ppman) { u = papaU(st, t, u); t0 = t - u * 1000; }
     else if (name === 'vrijthof' && st.vrman) { const r = Math.floor(u / VR_ZOEK); u = vrU(st, t, u); t0 = t - u * 1000; st = { ...st, vrRond: r }; }
     bg(x, w, h, t);
@@ -4553,7 +4602,7 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
   }
   function ZTR_OF(st, sc) { const m = String(st.ztr || '').split(';').map((p) => p.split(':')).find((p) => p[0] === sc); return m && ZTR.some((z) => z[0] === m[1]) ? m[1] : 'fade'; }
   /* voor de geluiden (sfx.js): dezelfde animatietijd als het beeld, ook bij de prins in eigen tempo */
-  const uOf = (st, t) => { const u = (t - (st.t0 || 0) - (bumpOf(st) ? BD : 0)) / 1000; return st.scene === 'prins' && st.pman && Array.isArray(st.ptap) ? manU(st.ptap, t, u) : st.scene === 'paparazzi' && st.ppman ? papaU(st, t, u) : st.scene === 'vrijthof' ? vrU(st, t, u) : u; };
+  const uOf = (st, t) => { const u = (t - (st.t0 || 0) - (bumpOf(st) ? BD : 0)) / 1000; return st.scene === 'prins' && st.pman && isPot(st) && Array.isArray(st.ptap) ? manU(st.ptap, t, u) : st.scene === 'paparazzi' && st.ppman ? papaU(st, t, u) : st.scene === 'vrijthof' ? vrU(st, t, u) : u; };
   /* alle teksten van een animatie verzamelen (voor de tekst-editor): de animatie onzichtbaar op een paar momenten tekenen */
   let txCv = null;
   function texts(k, st) {
@@ -4568,5 +4617,5 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     TXO = keep; return [...set];
   }
   function preview(x, w, h, t, st) { TXO = st.txo && typeof st.txo === 'object' ? st.txo : {}; txHook(x); x.save(); scene(x, w, h, t, st, st.scene, st.t0 || 0); x.restore(); }
-  window.ZaalAnim = { leeft: (im) => (im ? lfKind(im)?.k || "" : ""), wagen: (x, f, sec, ref = false) => LS_WAGEN[f](x, sec, ref), texts, TXL, VR_ZOEK, preview, draw, SCENES, papaT, kaartT, kfList, papaAll, MY, myInDur, myLines, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, KLUIS, bumpOf, BUMP_DELAY: BD, logoMark, rekOff, tgtAt };
+  window.ZaalAnim = { leeft: (im) => (im ? lfKind(im)?.k || "" : ""), wagen: (x, f, sec, ref = false) => LS_WAGEN[f](x, sec, ref), texts, TXL, VR_ZOEK, preview, draw, SCENES, papaT, kaartT, kfList, papaAll, MY, myInDur, myLines, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, KLUIS, GH, bumpOf, BUMP_DELAY: BD, logoMark, rekOff, tgtAt };
 })();

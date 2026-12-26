@@ -131,6 +131,12 @@
       P(12.8, (t) => { S.whoosh(t, 2.2, 0.22); S.sparkle(t + 0.6, 0.05, 6, 0.8); }); P(15, (t) => { S.fanfare(t, JINGLE, 0.16); S.crash(t + 0.1, 0.22); S.crackle(t + 0.4, 2.6, 0.08); }); P(15.5, (t) => S.applause(t, 6, 0.24));
     },
     /* Mooswief: bij elk sprongetje een toontje hoger, boven een korte fanfare met vuurwerk (de muziek komt uit de zaal) */
+    /* geheime foto's: sluipen, vier keer flits en klik, daarna het stempel */
+    geheim: (P) => {
+      [57, 60, 64, 60, 57, 60, 65, 63].forEach((m, i) => P(0.1 + i * 0.45, (t) => S.marimba(t, m, 0.12)));
+      window.ZaalAnim.GH.flits.forEach((f) => { P(f - 0.3, (t) => S.beep(t, 2100, 0.05, 0.06)); P(f, (t) => { S.shutter(t, 0.45); S.whoosh(t + 0.12, 0.4, 0.12); }); P(f + 0.55, (t) => S.thud(t, 0.12)); });
+      P(window.ZaalAnim.GH.stempel + 0.15, (t) => { S.thud(t, 0.7); S.stab(t, [45, 52, 57], 0.14, 0.7); }); P(window.ZaalAnim.GH.vraag, (t) => [57, 60, 63, 66].forEach((m, i) => S.marimba(t + i * 0.13, m, 0.16)));
+    },
     mooswief: (P) => {
       for (let k = 0; k < 8; k++) P(0.44 + 0.98 * k, (t) => { S.whoosh(t, 0.5, 0.08); S.bell(t + 0.45, 392 * Math.pow(2, [0, 2, 4, 5, 7, 9, 11, 12][k] / 12), 0.1); });
       P(8.3, (t) => { S.crash(t, 0.2); S.fanfare(t, JINGLE, 0.16); S.popper(t + 0.05, 0.35); }); P(9.2, (t) => S.firework(t, 0.25)); P(11, (t) => S.firework(t, 0.2));

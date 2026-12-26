@@ -80,7 +80,7 @@ button.big[data-a="cut"],button.big[data-a="auto"]{background:linear-gradient(18
 .cols{display:block}
 .grid.bus{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
 #ptB.pt{background:#ff9800;color:#000;font-weight:700}.tbarv.pt{box-shadow:inset 0 0 0 2px #ff9800}
-.grid.c5{grid-template-columns:repeat(5,1fr)}#zppG button.done{opacity:.4}#zppG button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#zppG button.pic{height:auto!important;min-height:52px;display:flex;justify-content:center;flex-direction:column;align-items:center;gap:4px;padding:6px 4px}#zppG button.pic img{width:72%;max-width:120px;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}#zppG button.pic span{max-width:100%;overflow:hidden;text-overflow:ellipsis}#zppG button.done img{filter:grayscale(1)}.grid.c3{grid-template-columns:repeat(3,1fr)}
+.grid.c5{grid-template-columns:repeat(5,1fr)}#zppG button.done{opacity:.4}.ppo{display:flex;align-items:center;gap:8px;background:#1d1d22;border:1px solid #38383f;border-radius:8px;padding:4px 6px;margin:5px 0;position:relative}.ppo.sleep{z-index:5;border-color:#f2b632;box-shadow:0 8px 20px rgba(0,0,0,.6)}.ppo.doel{outline:2px dashed #f2b632}.ppo .ppg{touch-action:none;user-select:none;-webkit-user-select:none;padding:12px 10px;color:#aaa;font-size:20px}.ppo b{min-width:22px;text-align:right}.ppo img{width:42px;height:42px;object-fit:cover;border-radius:6px}.ppo .ppn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ppo button{width:48px;min-width:48px;min-height:44px;padding:0}#zppO{width:100%;margin:8px 0 4px}#zppG button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#zppG button.pic{height:auto!important;min-height:52px;display:flex;justify-content:center;flex-direction:column;align-items:center;gap:4px;padding:6px 4px}#zppG button.pic img{width:72%;max-width:120px;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}#zppG button.pic span{max-width:100%;overflow:hidden;text-overflow:ellipsis}#zppG button.done img{filter:grayscale(1)}.grid.c3{grid-template-columns:repeat(3,1fr)}
 .tb{display:flex;align-items:center;gap:10px;margin-top:8px}
 .tb span{font:600 11px -apple-system,system-ui;letter-spacing:.12em;color:#777;width:52px}
 .tb input{flex:1;height:44px;accent-color:#f4f4ee}
@@ -405,6 +405,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
 <div id="zptap" class="grid" style="grid-template-columns:3fr 1fr;margin-top:6px"><button class="big" id="zTap" data-ztap="1" style="color:#f2b632">★ PUNT 1</button><button class="big" data-ztap="-1" id="zTapB">↶</button></div></div>
 <div id="zsj" hidden><div class="grid" style="grid-template-columns:3fr 1fr 3fr 1fr;margin-top:6px"><button class="big" data-sj="a+" id="zsjA" style="color:#9cc43c">+1 APPEL</button><button data-sj="a-">−1</button><button class="big" data-sj="s+" id="zsjS" style="color:#f7952e">+1 SIEN</button><button data-sj="s-">−1</button></div><div class="grid" style="grid-template-columns:3fr 1fr;margin-top:6px"><button class="big" data-sj="win" id="zsjW" style="color:#f2b632">WINNAAR: HEEL SITTARD!</button><button data-sj="reset">0 – 0</button></div></div>
 <div id="zpp" hidden><p class="hint" id="zppH" style="color:#f2b632;margin:8px 0 4px">PAPARAZZI: tik wie er op het podium komt</p><div id="zppG" class="grid c3"></div></div>
+<div id="zppV" hidden><button id="zppO">↕ JEUGRAAD: VOLGORDE AANPASSEN</button><div id="zppL" hidden></div></div>
 <p class="hint">Tik een animatie om hem te starten op de zaal-tv. Nog eens tikken = opnieuw. Staat altijd aan op ingang 3: kies 3 bij programma om het in de uitzending te zetten.</p>
 <div id="presBox" hidden><h2>PRESENTATIE</h2>
 <div id="score" class="score">Geen presentatie geladen</div>
@@ -461,7 +462,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
   /* breed scherm (iPad liggend): de eerste 15 tegels rechts, de rest links onder de overgang */
   const ZWIDE = matchMedia('(min-width:900px)'), ZSPLIT = 15; ZWIDE.addEventListener?.('change', () => { try { render(); } catch (e) {} });
   const setH = (el, h) => { if (el && el.__h !== h) { el.innerHTML = h; el.__h = h; } }; /* alleen opnieuw tekenen als er echt iets veranderd is: geen knipperen, geen gemiste tikken */
-  const ZS = [['welkom', 'WACHTSCHERM'], ['intro', 'INTRO-FILM'], ['logo', 'LOGO'], ['draailogo', 'DRAAIEND LOGO'], ['ident', 'EBU-INTRO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['paparazzi', 'PAPARAZZI'], ['live', 'LIVE VANOET'], ['kaart', 'ANSICHTKAART'], ['act', 'ACT-ANIMATIE'], ['sjmiete', 'APPELSIENESJMIETE'], ['vrijthof', 'WAAR IS HET VRIJTHOF?'], ['mooswief', 'MOOSWIEF OMHOOG'], ['opkomst', 'OPKOMST'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'POTTENTAOT/KLUIS'], ['applaus', 'APPLAUS'], ['merci', 'MERCI OUD-PRINS'], ['tekst', 'TEKST'], ['elfelf', 'AFTELLEN 14.11'], ['brievenbus', 'BRIEVENBUS'], ['onthul', 'ONTHULLING'], ['meter', 'APPLAUSMETER'], ['videobel', 'VIDEOBEL'], ['raket', 'RAKET'], ['volkslied', 'VOLKSLIED'], ['gsm', 'GSM BELT'], ['dans', 'DANSWEDSTRIJD'], ['duif', 'POSTDUIF'], ['slot', 'SLOTBEELD']];
+  const ZS = [['welkom', 'WACHTSCHERM'], ['intro', 'INTRO-FILM'], ['logo', 'LOGO'], ['draailogo', 'DRAAIEND LOGO'], ['ident', 'EBU-INTRO'], ['allewiel', 'ALLEWIEL!'], ['brief', 'BRIEF'], ['nieuws', 'WAT IS LOOS'], ['paparazzi', 'PAPARAZZI'], ['live', 'LIVE VANOET'], ['kaart', 'ANSICHTKAART'], ['act', 'ACT-ANIMATIE'], ['sjmiete', 'APPELSIENESJMIETE'], ['vrijthof', 'WAAR IS HET VRIJTHOF?'], ['mooswief', 'MOOSWIEF OMHOOG'], ['opkomst', 'OPKOMST'], ['timelapse', 'TIMELAPSE'], ['loterij', 'LOTERIJ'], ['prins', 'POTTENTAOT/KLUIS'], ['applaus', 'APPLAUS'], ['merci', 'MERCI OUD-PRINS'], ['tekst', 'TEKST'], ['elfelf', 'AFTELLEN 14.11'], ['brievenbus', 'BRIEVENBUS'], ['onthul', 'ONTHULLING'], ['meter', 'APPLAUSMETER'], ['videobel', 'VIDEOBEL'], ['geheim', 'GEHEIME FOTO’S'], ['raket', 'RAKET'], ['volkslied', 'VOLKSLIED'], ['gsm', 'GSM BELT'], ['dans', 'DANSWEDSTRIJD'], ['duif', 'POSTDUIF'], ['slot', 'SLOTBEELD']];
   const ZL = ['Valkenburg', 'Venlo', 'Sittard', 'Maastricht', 'Baek'];
   $('#info').textContent = room ? `Regie ${room}. De regie krijgt de vraag om deze telefoon toe te staan.` : 'Ongeldige link. Scan de QR-code in de regie (Uitvoer) opnieuw.';
 
@@ -787,8 +788,9 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     $('#zprins').hidden = z.scene !== 'prins';
     document.body.classList.toggle('paired', $('#wait').hidden);
     { const pb = $('#pbTap'), on = z.scene === 'prins' && !!z.pman && (z.ptap || 0) < 11; pb.hidden = !on; pb.textContent = `★ PUNT ${(z.ptap || 0) + 1}`; $('#phoneBar').classList.toggle('p3', on); }
-    { const on = z.scene === 'paparazzi' && !!z.ppman, L = Array.isArray(z.ppl) ? z.ppl : [], D = Array.isArray(z.ppd) ? z.ppd : [], fin = D[D.length - 1] === -1; $('#zpp').hidden = !on;
-      if (on) { ppThNeed(z.ppth || ''); const html = L.map(([k, n]) => { const im = PPTH.v === (z.ppth || '') && PPTH.th[k]; return `<button data-pppick="${k}" class="${D.includes(k) ? 'done' : ''}${im ? ' pic' : ''}" ${D.includes(k) || fin ? 'disabled' : ''}>${im ? `<img src="${im}" alt="">` : ''}<span>${D.includes(k) ? '✓ ' : im ? '' : '📸 '}${esc(n)}</span></button>`; }).join('') + `<button class="big" data-pppick="-1" style="color:#f2b632;grid-column:span 2" ${fin ? 'disabled' : ''}>★ DE JEUGRAAD</button><button class="big" data-pppick="terug" ${D.length && !fin ? '' : 'disabled'}>↶</button>`;
+    ppoRender(z);
+    { const on = z.scene === 'paparazzi' && !!z.ppman, L = Array.isArray(z.ppl) ? z.ppl : [], D = Array.isArray(z.ppd) ? z.ppd : [], fin = D[D.length - 1] === -1; $('#zpp').hidden = !on || ppoOpen;
+      if (on) { ppThNeed(z.ppth || ''); const html = L.map(([k, n]) => { const im = ppIm(z, k); return `<button data-pppick="${k}" class="${D.includes(k) ? 'done' : ''}${im ? ' pic' : ''}" ${D.includes(k) || fin ? 'disabled' : ''}>${im ? `<img src="${im}" alt="">` : ''}<span>${D.includes(k) ? '✓ ' : im ? '' : '📸 '}${esc(n)}</span></button>`; }).join('') + `<button class="big" data-pppick="-1" style="color:#f2b632;grid-column:span 2" ${fin ? 'disabled' : ''}>★ DE JEUGRAAD</button><button class="big" data-pppick="terug" ${D.length && !fin ? '' : 'disabled'}>↶</button>`;
         if ($('#zppG').dataset.h !== html) { $('#zppG').innerHTML = html; $('#zppG').dataset.h = html; } $('#zppH').textContent = fin ? 'PAPARAZZI: DE JEUGRAAD staat in beeld' : `PAPARAZZI: tik wie er komt · ${D.filter((k) => k >= 0).length}/${L.length}`; } }
     $('#zsj').hidden = z.scene !== 'sjmiete'; $('#zsjA').textContent = `+1 APPEL  ·  ${z.sjA || 0}`; $('#zsjS').textContent = `+1 SIEN  ·  ${z.sjS || 0}`; $('#zsjW').classList.toggle('on', !!z.sjW);
     $('#zpts').hidden = z.scene !== 'prins'; $('#zpmA').classList.toggle('on', !z.pman); $('#zpmM').classList.toggle('on', !!z.pman);
@@ -814,8 +816,10 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
       else if (D && D.probe) el.innerHTML = `<div class="dbt probe"><b>${D.probeInf ? '∞ PROBEERMODUS' : 'PROBEERMODUS'}</b> ${esc(D.probe)}</div><button data-db="probe">■ STOP</button>`;
       else if (D) el.innerHTML = `<button data-db="prev">‹</button><div class="dbt"><span class="dbh"><b>${D.idx + 1}/${D.n}</b> ${dbTitle(D.t)}</span>${D.note ? `<small class="dbn">${esc(D.note)}</small>` : ''}${D.auto ? `<em class="dbauto">${D.autoH ? '👆 Daarna' : '⏭ Daarna vanzelf'}: ${esc(D.auto)}</em>` : ''}${D.next ? `<i>Hierna: ${esc(D.next.split(' · ').join(' › '))}</i>` : ''}${D.cue ? `<em class="cue">PVW ▸ ${esc(D.cue)}</em>` : ''}${D.sk ? `<i>${esc(D.sk)}</i>` : ''}${D.heard ? `<em>hoort: “${esc(D.heard.slice(-40))}”</em>` : ''}</div><button data-db="next">›</button><button data-db="mic" class="${D.listen ? 'mic on' : 'mic'}">🎤</button><button data-db="follow" class="${D.follow ? 'on' : ''}" title="Zaal-tv loopt mee">TV</button><button data-x="cue" class="${D.cueOn ? 'on' : ''}" title="Volgende beeld vanzelf klaar in preview">PVW</button>`;
       el.hidden = !D;
-      { const vb = $('#volgB'), zw = T.zaal && T.zaal.zwait, mc = T.zaal && T.zaal.mcz, on = D && !D.probe && !D.oefa && (D.next || zw || mc); vb.hidden = !on; vb.classList.toggle('verder', !!(on && (zw || mc)));
-        if (on && mc) setH(vb, '<b>★ AUWT!</b><span>Bordjes worden AUWT</span><small>Daarna VOLGENDE</small>');
+      { const vb = $('#volgB'), zw = T.zaal && T.zaal.zwait, mc = T.zaal && T.zaal.mcz, pz = T.zaal && T.zaal.pz, pn = (T.zaal && T.zaal.ptap) || 0, on = D && !D.probe && !D.oefa && (D.next || zw || mc || pz); vb.hidden = !on; vb.classList.toggle('verder', !!(on && (zw || mc || pz)));
+        if (on && pz) setH(vb, `<b>★ PUNT ${pn + 1}</b><span>${pn} van 11 gegeven</span><small>Elke druk is een punt</small>`);
+        else if (on && zw === 'geheim') setH(vb, '<b>★ FLITS!</b><span>Druk als ze foto’s maken van de kluis</span><small>Daarna VOLGENDE</small>');
+        else if (on && mc) setH(vb, '<b>★ AUWT!</b><span>Bordjes worden AUWT</span><small>Daarna VOLGENDE</small>');
         else if (on && zw) { const cur = (ZS.find(([q]) => q === T.zaal.scene) || [, ''])[1], nn = (ZS.find(([q]) => q === zw) || [, zw])[1] + (zw === 'act' && T.zaal.act ? ` (${T.zaal.act})` : ''); setH(vb, T.zaal.vrz ? '<b>★ GEVONDEN!</b><span>Druk als ze het Vrijthof vinden</span><small>Daarna VERDER voor de act</small>' : zw === 'mooswief' ? '<b>★ OMHOOG!</b><span>Druk als het Mooswief omhoog gaat</span><small>Ze begint meteen te stijgen</small>' : `<b>▶ VERDER</b><span>Zaal-tv: ${esc(nn)}</span><small>Nu: ${esc(cur)} · vloeiend door naar de volgende animatie</small>`); }
         else if (on) { const nz = D.nz || ['', -1, ''], pl = nz[1] >= 0 && ZL[nz[1]] ? ` (${ZL[nz[1]]})` : '';
           setH(vb, `<b>▶ VOLGENDE</b><span>${D.idx + 2}. ${esc(D.next)}</span><small>${nz[0] ? `Zaal-tv: ${esc(nz[2] || nz[0])}${esc(pl)}` : 'Geen animatie'}</small>`); } } }
@@ -834,6 +838,23 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     $('#presBox').hidden = !(T.pres && T.pres.n);
     $('#score').textContent = T.pres && T.pres.n ? `${T.pres.name || 'Presentatie'} · dia ${T.pres.idx + 1} van ${T.pres.n}` : 'Geen presentatie geladen (laad hem op de regie bij Graphics)';
   }
+  /* volgorde van de Jeugraad: slepen aan de streepjes of de pijltjes */
+  let ppoOpen = false, ppoDrag = false;
+  function ppoRender(z) {
+    const L = Array.isArray(z.ppl) ? z.ppl : []; $('#zppV').hidden = L.length < 2; $('#zppL').hidden = !ppoOpen; $('#zppO').textContent = ppoOpen ? '✕ VOLGORDE KLAAR' : '↕ JEUGRAAD: VOLGORDE AANPASSEN';
+    if (!ppoOpen || ppoDrag) return; ppThNeed(z.ppth || '');
+    setH($('#zppL'), L.map(([k, n], i) => { const im = ppIm(z, k); return `<div class="ppo"><span class="ppg">☰</span><b>${i + 1}</b>${im ? `<img src="${im}" alt="">` : ''}<span class="ppn">${esc(n)}</span><button data-ppom="${i}:-1" aria-label="Naar voren" ${i ? '' : 'disabled'}>↑</button><button data-ppom="${i}:1" aria-label="Naar achteren" ${i < L.length - 1 ? '' : 'disabled'}>↓</button></div>`; }).join(''));
+  }
+  $('#zppO').addEventListener('click', () => { ppoOpen = !ppoOpen; if (T) render(); $('#zppV').scrollIntoView({ block: ppoOpen ? 'start' : 'nearest' }); });
+  $('#zppL').addEventListener('pointerdown', (e) => {
+    const row = e.target.closest('.ppg')?.closest('.ppo'); if (!row || ppoDrag) return; e.preventDefault(); ppoDrag = true;
+    const rows = [...row.parentNode.children], a = rows.indexOf(row), mid = rows.map((q) => { const r = q.getBoundingClientRect(); return r.top + r.height / 2; }); let b = a; row.classList.add('sleep');
+    const mv = (ev) => { if (ev.pointerId !== e.pointerId) return; const d = ev.clientY - e.clientY, y = mid[a] + d; row.style.transform = `translateY(${d}px)`; b = mid.reduce((m, q, i) => (Math.abs(q - y) < Math.abs(mid[m] - y) ? i : m), 0); rows.forEach((q, i) => q.classList.toggle('doel', i === b && b !== a)); };
+    const up = (ev) => { if (ev.pointerId !== e.pointerId) return; removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); ppoDrag = false; rows.forEach((q) => { q.classList.remove('sleep', 'doel'); q.style.transform = ''; }); if (ev.type === 'pointerup' && a !== b) send('ppord', [a, b]); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  });
+  /* een foto hoort bij zijn eigen nummer: na het verschuiven blijft hij meteen goed staan */
+  function ppIm(z, k) { const id = String(z.ppth || '').split(',')[k], j = id ? PPTH.v.split(',').indexOf(id) : -1; return j >= 0 ? PPTH.th[j] : ''; }
   /* fotootjes van de jongens: komen alleen rechtstreeks van de regie (niet via internet) */
   const PPTH = { v: '', th: [], askT: 0 };
   function ppThNeed(v) { if (!v || v === PPTH.v || Date.now() - PPTH.askT < 4000) return; PPTH.askT = Date.now(); send('ppth'); }
@@ -896,6 +917,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     else if (d.zs) send('zaal', d.zs);
     else if (d.ztap !== undefined) { send('ptap', +d.ztap); haptic(15); }
     else if (d.sj !== undefined) { send('sj', d.sj); haptic(15); }
+    else if (d.ppom) { const [i, q] = d.ppom.split(':').map(Number); send('ppord', [i, i + q]); }
     else if (d.pppick !== undefined) { send('pppick', d.pppick === 'terug' ? 'terug' : +d.pppick); haptic(15); }
     else if (d.zpm !== undefined) { send('zaalset', ['pman', d.zpm]); send('zaal', 'prins'); }
     else if (d.zk !== undefined) { send('zaal', 'kaart'); haptic(15); return; }
@@ -915,7 +937,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
   if (ZAK) {
     document.body.classList.add('zak'); const box = $('#zakBox'); box.insertBefore($('#volgB'), box.querySelector('.zakprev'));
     /* per ongeluk twee keer tikken: binnen 1,5 s telt maar één keer */
-    let zakT = 0; $('#volgB').addEventListener('click', (e) => { const n = Date.now(); if (n - zakT < 1500) { e.stopImmediatePropagation(); e.preventDefault(); return; } zakT = n; const b = e.currentTarget; b.classList.add('zakhit'); setTimeout(() => b.classList.remove('zakhit'), 250); }, true);
+    let zakT = 0; $('#volgB').addEventListener('click', (e) => { const n = Date.now(); if (n - zakT < (T && T.zaal && T.zaal.pz ? 300 : 1500)) { e.stopImmediatePropagation(); e.preventDefault(); return; } zakT = n; const b = e.currentTarget; b.classList.add('zakhit'); setTimeout(() => b.classList.remove('zakhit'), 250); }, true);
     try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
   }
   if (ANI) {
@@ -926,10 +948,10 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     const hd = $('header'); hd.querySelector('b').textContent = '🎬 ALLEEN ANIMATIES';
     { const u = document.createElement('span'); u.id = 'aniUit'; hd.querySelector('b').after(u); const w = document.createElement('button'); w.textContent = 'ALLE KNOPPEN'; w.addEventListener('click', () => { location.href = 'remote.html' + location.hash; }); hd.append(w); }
     box.prepend(hd); document.body.prepend(box);
-    const R = $('#aniR'); ['#zhRow', '#akkRow', '#rekRow', '#bwa', '#znow', '#zsj', '#zpp', '#zprins', '#zpts', '#zaal', '#zaal2w', '#zordBar', '#zordEdit', '#zloc'].forEach((q) => { const el = $(q); if (el) R.append(el); });
+    const R = $('#aniR'); ['#zhRow', '#akkRow', '#rekRow', '#bwa', '#znow', '#zsj', '#zpp', '#zppV', '#zprins', '#zpts', '#zaal', '#zaal2w', '#zordBar', '#zordEdit', '#zloc'].forEach((q) => { const el = $(q); if (el) R.append(el); });
     const nood = document.createElement('div'); nood.className = 'grid aninood'; nood.append($('#panic'), $('#pauzeB')); R.append(nood);
     const vb = $('#volgB'); $('#aniCt').insertBefore(vb, $('#aniNx')); document.body.classList.add('ani');
-    let tik = 0; vb.addEventListener('click', (e) => { const n = Date.now(); if (n - tik < 700) { e.stopImmediatePropagation(); e.preventDefault(); return; } tik = n; vb.classList.add('zakhit'); setTimeout(() => vb.classList.remove('zakhit'), 250); }, true);
+    let tik = 0; vb.addEventListener('click', (e) => { const n = Date.now(); if (n - tik < (T && T.zaal && T.zaal.pz ? 300 : 700)) { e.stopImmediatePropagation(); e.preventDefault(); return; } tik = n; vb.classList.add('zakhit'); setTimeout(() => vb.classList.remove('zakhit'), 250); }, true);
     window.addEventListener('keydown', (e) => { if (e.target.matches?.('input, textarea, select')) return; if (['Space', 'ArrowRight', 'PageDown'].includes(e.code)) { e.preventDefault(); if (!e.repeat && !vb.disabled) vb.click(); } else if (['ArrowLeft', 'PageUp'].includes(e.code)) { e.preventDefault(); if (!e.repeat) send('db', 'prev'); } });
     $('#aniTl').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { send('db', +b.dataset.i); haptic(15); } });
     const nm = (k) => { const q = ZS.find(([a]) => a === k); return q ? q[1] : k || ''; };
@@ -947,7 +969,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     };
     const balk = (now) => {
       const z = T.zaal, d = z.zd ? z.zd[z.scene] : 0, t = Math.max(0, (now - T.zt.t0) / 1000), vast = ['welkom', 'draailogo', 'slot', 'logo'].includes(z.scene), n = nm(z.scene), na = z.zwait || z.zauto;
-      const k = !(d > 0) || vast ? 'loop' : t >= d ? 'done' : '', tx = z.mcz && t >= d ? 'Druk op AUWT! als ze afgetreden zijn' : z.vrz ? 'Ze blijven zoeken · druk op GEVONDEN! als ze het Vrijthof vinden' : vast ? `${n} · loopt door tot je iets anders kiest` : !(d > 0) ? n : t >= d ? `${n} klaar · ${na ? `${z.zwait ? 'tik VERDER voor' : 'zo meteen'} ${nm(na)}` : 'blijft staan'}` : `${n} · nog ${Math.ceil(d - t)} s${na ? ` · daarna ${nm(na)}` : ''}`;
+      const k = !(d > 0) || vast ? 'loop' : t >= d ? 'done' : '', tx = z.pz ? `${z.ptap || 0} van 11 punten · elke druk is een punt` : z.zwait === 'geheim' ? 'Logo · druk op FLITS! als ze foto’s maken van de kluis' : z.mcz && t >= d ? 'Druk op AUWT! als ze afgetreden zijn' : z.vrz ? 'Ze blijven zoeken · druk op GEVONDEN! als ze het Vrijthof vinden' : vast ? `${n} · loopt door tot je iets anders kiest` : !(d > 0) ? n : t >= d ? `${n} klaar · ${na ? `${z.zwait ? 'tik VERDER voor' : 'zo meteen'} ${nm(na)}` : 'blijft staan'}` : `${n} · nog ${Math.ceil(d - t)} s${na ? ` · daarna ${nm(na)}` : ''}`;
       pr.className = k; pr.firstChild.style.width = k ? '100%' : `${(t / d * 100).toFixed(1)}%`; if (pr.lastChild.textContent !== tx) pr.lastChild.textContent = tx;
     };
     const hierna = (now) => {
@@ -970,7 +992,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     /* ingebed in de Mac-regie (Alleen animaties): alleen de zaal-tv-knoppen, net als op de iPad */
     const box = document.createElement('div'); box.id = 'anBox';
     const zh = [...document.querySelectorAll('h2')].find((h) => h.textContent.trim() === 'ZAAL-TV' && h.nextElementSibling?.id === 'znow');
-    ['#zhRow', '#akkRow', '#rekRow'].map((q) => $(q)).concat([zh], ['#znow', '#zsj', '#zaal', '#zordBar', '#zordEdit', '#zloc', '#zprins', '#zpts', '#zpp', '#zaal2w'].map((q) => $(q))).forEach((el) => { if (el) box.appendChild(el); });
+    ['#zhRow', '#akkRow', '#rekRow'].map((q) => $(q)).concat([zh], ['#znow', '#zsj', '#zaal', '#zordBar', '#zordEdit', '#zloc', '#zprins', '#zpts', '#zpp', '#zppV', '#zaal2w'].map((q) => $(q))).forEach((el) => { if (el) box.appendChild(el); });
     /* noodknoppen (LOGO = tikken, PAUZE = vasthouden) */
     const nood = document.createElement('div'); nood.className = 'grid anemb-nood'; nood.style.gridTemplateColumns = '1fr 1fr';
     [$('#panic'), $('#pauzeB')].forEach((el) => { if (el) nood.appendChild(el); }); box.appendChild(nood);
