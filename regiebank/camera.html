@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#000000" />
+<title>Regiebank – camera</title>
+<link rel="icon" href="icon.svg" />
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#ddd;font:15px/1.4 -apple-system,system-ui,sans-serif;overflow:hidden}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.tally{position:fixed;inset:0;border:0 solid transparent;pointer-events:none;transition:border-color .1s}
+.tally.pgm{border-width:10px;border-color:#e0201b}.tally.pvw{border-width:10px;border-color:#14a84b}
+.bar{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:linear-gradient(#000c,#0000)}
+.tag{font:600 13px -apple-system,system-ui;letter-spacing:.06em;padding:4px 8px;border-radius:2px;background:#2c2c2c}
+.tag.pgm{background:#e0201b;color:#fff}.tag.pvw{background:#14a84b;color:#fff}
+.st{flex:1;font-size:13px;color:#999;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:10px;padding:12px 12px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#0000,#000c)}
+button{height:44px;min-width:64px;padding:0 14px;border:1px solid #000;border-radius:3px;background:#2c2c2c;color:#ddd;font:500 15px -apple-system,system-ui}
+button.on{background:#f08c00;color:#1a1000}
+.start{position:fixed;inset:0;display:grid;place-items:center;background:#0c0c0c;z-index:5;text-align:center;padding:24px}
+.start b{display:block;letter-spacing:.12em;color:#9a9a9a;margin-bottom:18px}
+.start button{height:52px;min-width:180px;background:#cfcfcf;color:#111;font-weight:600}
+.start[hidden]{display:none}
+.start button.alt2{display:block;margin:12px auto 0;background:#3a3a3d;color:#ddd}
+.start button.alt2[hidden]{display:none}
+.screen #flip,.screen #hq,.screen #lens{display:none}
+.start p{color:#777;font-size:13px;max-width:320px;margin:18px auto 0}
+.hide-ui .bar,.hide-ui .ctl{opacity:0}
+.msg{position:fixed;left:12px;right:12px;top:30%;z-index:9;background:#f08c00;color:#1a1000;border-radius:4px;padding:18px 16px 14px;text-align:center;box-shadow:0 8px 40px #000a}
+.msg[hidden]{display:none}
+.msg b{display:block;font-size:30px;line-height:1.15;margin-bottom:14px;word-break:break-word}
+.msg button{background:#1a1000;color:#fff;border:0;min-width:110px}
+.rot{position:fixed;inset:0;z-index:4;display:grid;place-items:center;background:#000b;text-align:center;padding:24px}
+.rot[hidden]{display:none}
+.rot .ph{width:46px;height:78px;border:4px solid #f2b632;border-radius:10px;margin:0 auto 22px;animation:rbRot 2.4s ease-in-out infinite}
+@keyframes rbRot{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
+.rot b{display:block;font-size:22px;color:#fff;margin-bottom:8px}
+.rot p{color:#bbb;max-width:320px;margin:0 auto 18px;font-size:14px}
+.rot button{background:#3a3a3d}
+.res{font:600 12px ui-monospace,Menlo,monospace;color:#8f8;padding:4px 6px;border-radius:2px;background:#0008}
+.res.low{color:#f2b632}
+.bar,.ctl{padding-left:calc(12px + env(safe-area-inset-left));padding-right:calc(12px + env(safe-area-inset-right))}
+.dark{position:fixed;inset:0;z-index:8;background:#000;display:flex;align-items:flex-start;justify-content:center;padding-top:calc(10px + env(safe-area-inset-top))}
+.dark[hidden]{display:none}
+.dark .dot{width:10px;height:10px;border-radius:50%;background:#222;margin-right:8px;margin-top:3px}
+.dark .dot.pgm{background:#7a0f0c}.dark .dot.pvw{background:#0b4f25}
+.dark span{font:500 12px -apple-system,system-ui;color:#333}
+.msg small{display:block;font-size:12px;letter-spacing:.1em;margin-bottom:6px;opacity:.7}
+</style>
+</head>
+<body>
+<video id="v" playsinline autoplay muted></video>
+<div id="tally" class="tally"></div>
+<div class="bar"><span id="tag" class="tag">CAM</span><span id="st" class="st">Verbinden…</span><span id="res" class="res" hidden></span></div>
+<div class="ctl">
+  <button id="flip">Draai</button>
+  <button id="lens" hidden>1×</button>
+  <button id="mic" class="on">Mic</button>
+  <button id="hq" class="on">4K</button>
+  <button id="pair" data-rbpair>📶 Wifi</button>
+  <button id="ui">Verberg</button>
+  <button id="dk">Zwart</button>
+</div>
+<div id="rot" class="rot" hidden><div><div class="ph"></div><b>Draai je iPhone liggend</b><p>Dan krijgt de regie een breed 16:9-beeld in volle 4K. Staand wordt het een smal strookje.</p><button id="rotNo">Toch staand filmen</button></div></div>
+<div id="dark" class="dark" hidden><i class="dot" id="dkDot"></i><span id="dkTxt">Scherm zwart · filmt gewoon door · tik om terug</span></div>
+<div id="msg" class="msg" hidden><small>REGIE</small><b id="msgText"></b><button data-rep="OK">OK</button> <button data-rep="Probleem">Probleem</button></div>
+<div id="start" class="start"><div>
+  <b>REGIEBANK · CAMERA</b>
+  <button id="go">Start camera</button>
+  <button id="share" class="alt2" hidden>Deel scherm</button>
+  <button id="pair0" data-rbpair class="alt2">📶 Koppelen met wifi</button>
+  <p id="info"></p>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="sig.js"></script>
+<script>if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').then((r) => setInterval(() => r.update().catch(() => {}), 300000)).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || document.getElementById('rbUpd')) return; const b = document.createElement('button'); b.id = 'rbUpd'; b.textContent = 'Nieuwe versie van de Regiebank – tik om te vernieuwen'; b.style.cssText = 'position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;padding:14px 20px;border-radius:12px;border:0;background:#f2b632;color:#1a1000;font:700 15px -apple-system,system-ui;box-shadow:0 6px 24px rgba(0,0,0,.5)'; b.onclick = () => location.reload(); document.body.appendChild(b); }); }</script>
+<script>
+{
+  const $ = (s) => document.querySelector(s);
+  const [room, slotStr] = decodeURIComponent(location.hash.slice(1)).split('-');
+  const slot = parseInt(slotStr, 10) - 1;
+  let cid = '';
+  try { cid = localStorage.getItem('regiebank-cid') || ''; } catch (e) {}
+  if (!cid) { cid = RBSignal.rid(10); try { localStorage.setItem('regiebank-cid', cid); } catch (e) {} }
+  const mobile = /iPhone|iPad|Android/.test(navigator.userAgent);
+  let devName = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android-telefoon' : 'Laptop';
+  let screenMode = false;
+  if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && !mobile) $('#share').hidden = false;
+  let stream = null, pc = null, sig = null, facing = 'environment', hq = true, q = '4k', down = 1, wake = null, ice = RBSignal.ICE, allowed = false;
+  /* kwaliteit: standaard 4K (scherp inzoomen met de virtuele cameraman), anders 1080p of 720p */
+  const QS = { '4k': [3840, 2160, 30e6], '1080': [1920, 1080, 12e6], '720': [1280, 720, 5e6] }, QN = { '4k': '4K', '1080': '1080p', '720': '720p' };
+  try { const sq = localStorage.getItem('regiebank-camq'); if (QS[sq]) q = sq; } catch (e) {}
+  const st = (t) => { $('#st').textContent = t; };
+  $('#tag').textContent = `CAM ${slot + 1}`;
+  if (!room || !(slot >= 0 && slot < 8)) $('#info').textContent = 'Ongeldige link. Scan de QR-code in de regie opnieuw.';
+  else $('#info').textContent = `Regie ${room}, ingang ${slot + 1}. Liefst liggend en op hetzelfde wifi-netwerk (of hotspot) als de regie.`;
+
+  async function getScreen() {
+    let s;
+    try { s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: true }); }
+    catch (e) { s = await navigator.mediaDevices.getDisplayMedia({ video: true }); }
+    const vt = s.getVideoTracks()[0];
+    if (vt) { try { vt.contentHint = 'motion'; } catch (e) {} vt.addEventListener('ended', () => { st('Scherm delen gestopt'); if (pc) pc.close(); pc = null; $('#start').hidden = false; }); }
+    return s;
+  }
+  async function getMedia() {
+    if (screenMode) return getScreen();
+    /* altijd liggend 16:9 vragen; iOS draait het beeld zelf mee met de telefoon */
+    const v = { width: { ideal: QS[q][0] }, height: { ideal: QS[q][1] }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 30, max: 30 } };
+    const ln = facing === 'environment' && lenses[lensI];
+    if (ln) v.deviceId = { exact: ln.id }; else v.facingMode = facing;
+    const s = await navigator.mediaDevices.getUserMedia({ video: v, audio: { echoCancellation: false, noiseSuppression: true } });
+    const micOn = $('#mic').classList.contains('on');
+    s.getAudioTracks().forEach((t) => { t.enabled = micOn; });
+    const vt = s.getVideoTracks()[0];
+    /* 4K afdwingen: geeft de iPhone toch minder, dan expliciet 3840×2160 vragen */
+    if (q === '4k' && vt && vt.getSettings && (vt.getSettings().width || 0) < 3840) { try { await vt.applyConstraints({ width: { exact: 3840 }, height: { exact: 2160 }, frameRate: { ideal: 30 } }); } catch (e) { try { await vt.applyConstraints({ width: { min: 2560 }, frameRate: { ideal: 30 } }); } catch (e2) {} } }
+    try { const c = vt.getCapabilities ? vt.getCapabilities() : {}; const a = {}; if (c.focusMode && c.focusMode.includes('continuous')) a.focusMode = 'continuous'; if (c.exposureMode && c.exposureMode.includes('continuous')) a.exposureMode = 'continuous'; if (c.whiteBalanceMode && c.whiteBalanceMode.includes('continuous')) a.whiteBalanceMode = 'continuous'; if (Object.keys(a).length) vt.applyConstraints({ advanced: [a] }).catch(() => {}); } catch (e) {}
+    return s;
+  }
+  async function offer() {
+    if (!stream || !sig) return;
+    if (pc) { try { pc.close(); } catch (e) {} }
+    pc = new RTCPeerConnection({ iceServers: ice });
+    stream.getVideoTracks().forEach((t) => { try { if (!screenMode) t.contentHint = 'motion'; } catch (e) {} });
+    stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+    RBSignal.preferH264(pc);
+    setBr();
+    const me = pc;
+    pc.onicecandidate = (e) => { if (e.candidate && me === pc) sig.send({ type: 'ice', to: 'mixer', from: cid, slot, cand: e.candidate.toJSON() }); };
+    pc.onconnectionstatechange = () => {
+      if (me !== pc) return;
+      const s = pc.connectionState;
+      st(s === 'connected' ? 'Verbonden met de regie' : s === 'failed' ? 'Verbinding mislukt, opnieuw…' : s === 'disconnected' ? 'Verbinding weg…' : 'Verbinden…');
+      if (s === 'failed') setTimeout(hello, 1500);
+      if (s === 'connected') sendSt();
+    };
+    const o = await pc.createOffer();
+    await pc.setLocalDescription(o);
+    await new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 2000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
+    if (me !== pc) return;
+    sig.send({ type: 'offer', from: cid, slot, sdp: pc.localDescription.sdp });
+  }
+  function setBr() {
+    try {
+      const vs = pc && pc.getSenders().find((s) => s.track && s.track.kind === 'video'); if (!vs) return;
+      const p = vs.getParameters(); p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
+      p.encodings[0].maxBitrate = screenMode ? 12e6 : down > 1 ? 12e6 : QS[q][2]; p.encodings[0].scaleResolutionDownBy = screenMode ? 1 : down; p.encodings[0].priority = 'high'; p.encodings[0].networkPriority = 'high'; p.encodings[0].maxFramerate = 30; p.degradationPreference = 'maintain-resolution';
+      vs.setParameters(p).catch(() => {});
+    } catch (e) {}
+  }
+  /* camerabewaker: de regie kan kwaliteit en lens op afstand kiezen, en zet bij zwakke wifi even 1080p */
+  /* zwart scherm: het beeld loopt door, het scherm stoort niet in de zaal en spaart de accu */
+  function setDark(on) {
+    $('#dark').hidden = !on; $('#v').style.visibility = on ? 'hidden' : '';
+    if (on) { const t = $('#dkTxt'); t.style.opacity = 1; setTimeout(() => { t.style.transition = 'opacity 2s'; t.style.opacity = 0; }, 4000); } else { const t = $('#dkTxt'); t.style.transition = ''; t.style.opacity = 1; }
+    sendSt();
+  }
+  $('#dk').addEventListener('click', (e) => { e.stopPropagation(); setDark(true); });
+  $('#dark').addEventListener('click', (e) => { e.stopPropagation(); setDark(false); });
+  function sendSt() {
+    if (!sig || !pc || pc.connectionState !== 'connected' || screenMode) return;
+    const t = stream && stream.getVideoTracks()[0], gs = t && t.getSettings ? t.getSettings() : {};
+    sig.send({ type: 'camst', from: cid, slot, q, down, dk: !$('#dark').hidden, lenses: lenses.map((l) => l.z), lens: lenses[lensI] ? lenses[lensI].z : 1, facing, w: gs.width || 0, h: gs.height || 0, wk: !!(wake && !wake.released) });
+  }
+  setInterval(sendSt, 5000);
+  let noteT;
+  function note(t) { st(t); clearTimeout(noteT); noteT = setTimeout(() => { if (pc && pc.connectionState === 'connected') st('Verbonden met de regie'); }, 6000); }
+  async function camSet(m) {
+    if (m.restart) {
+      st('Regie herstart de camera…');
+      try { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = await getMedia(); $('#v').srcObject = stream; resShow(); } catch (e) { st('Camera opnieuw starten lukt niet: tik op Start camera'); $('#start').hidden = false; return; }
+      allowed = true; offer(); return;
+    }
+    if (m.dark === 0 || m.dark === 1) { setDark(!!m.dark); }
+    if (screenMode) return;
+    if (m.down === 1 || m.down === 2) { if (down !== m.down) { down = m.down; setBr(); resShow(); note(down > 1 ? 'Wifi zwak: even 1080p naar de regie' : 'Wifi weer goed: 4K naar de regie'); } }
+    if (m.q && QS[m.q] && m.q !== q) {
+      q = m.q; try { localStorage.setItem('regiebank-camq', q); } catch (e) {} qLbl();
+      const t = stream && stream.getVideoTracks()[0];
+      let ok = false;
+      try { await t.applyConstraints({ width: { ideal: QS[q][0] }, height: { ideal: QS[q][1] }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 30, max: 30 } }); ok = q !== '4k' || (t.getSettings().width || 0) >= 3840; } catch (e) {}
+      if (!ok) await swapTracks().catch(() => {});
+      setBr(); resShow(); note(`Regie koos ${QN[q]}`);
+    }
+    if (m.lens && facing === 'environment' && lenses.length > 1) {
+      const k = lenses.findIndex((l) => l.z === +m.lens);
+      if (k >= 0 && k !== lensI) { lensI = k; lensLbl(); await swapTracks().catch(() => {}); note(`Regie koos lens ${$('#lens').textContent}`); }
+    }
+    sendSt();
+  }
+  async function onMsg(m) {
+    if (m.type === 'request' && (m.slot === slot || m.slot === 'all')) hello();
+    else if (m.type === 'go' && m.to === cid) { allowed = true; if (m.ice && m.ice.length) ice = m.ice; st('Toegestaan, verbinden…'); offer(); }
+    else if (m.type === 'deny' && m.to === cid) { allowed = false; st('Geweigerd door de regie'); if (pc) pc.close(); pc = null; }
+    else if (m.type === 'answer' && m.to === cid && pc) await pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
+    else if (m.type === 'ice' && m.to === cid && pc) { try { await pc.addIceCandidate(m.cand); } catch (e) {} }
+    else if (m.type === 'tally') {
+      const s = (m.pgm || []).includes(slot) ? 'pgm' : (m.pvw || []).includes(slot) ? 'pvw' : '';
+      $('#tally').className = `tally ${s}`; $('#tag').className = `tag ${s}`; $('#dkDot').className = `dot ${s}`;
+      const nm = m.names && m.names[slot];
+      $('#tag').textContent = `${slot + 1} ${nm || 'CAM'}${s === 'pgm' ? ' · LIVE' : s === 'pvw' ? ' · PREVIEW' : ''}`;
+    } else if (m.type === 'say' && allowed && (m.slot === slot || m.slot === 'all')) {
+      $('#msgText').textContent = m.text; $('#msg').hidden = false;
+      try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) {}
+      clearTimeout(msgT); msgT = setTimeout(() => { $('#msg').hidden = true; }, 8000);
+    } else if (m.type === 'camset' && m.to === cid && allowed) camSet(m);
+    else if (m.type === 'kick' && m.slot === slot && m.keep !== cid) { st('Andere camera nam deze ingang over'); if (pc) pc.close(); pc = null; }
+  }
+  let msgT;
+  $('#msg').addEventListener('click', (e) => {
+    const r = e.target.dataset.rep; if (!r) return;
+    sig && sig.send({ type: 'reply', from: cid, slot, text: r }); $('#msg').hidden = true;
+  });
+  function hello() {
+    if (!sig || !stream) return;
+    if (!allowed) st('Wacht op toestemming van de regie…');
+    sig.send({ type: 'hello', from: cid, slot, kind: 'cam', name: `${devName} (ingang ${slot + 1})` });
+  }
+  async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {} }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); if (!pc || pc.connectionState !== 'connected') hello(); } });
+
+  $('#share').addEventListener('click', () => { screenMode = true; devName = 'Laptop-scherm'; document.body.classList.add('screen'); $('#v').style.transform = ''; begin(); });
+  $('#go').addEventListener('click', () => { screenMode = false; document.body.classList.remove('screen'); begin(); });
+  async function begin() {
+    if (!room) return;
+    try { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = await getMedia(); } catch (e) { $('#info').textContent = screenMode ? 'Scherm delen geweigerd of niet mogelijk in deze browser.' : 'Geen toegang tot camera of microfoon. Sta het toe in de instellingen van je browser.'; return; }
+    $('#v').srcObject = stream; $('#start').hidden = true; keepAwake(); findLenses(); rotChk(); resShow();
+    if (sig) { if (allowed) offer(); else hello(); return; }
+    sig = RBSignal.connect(room, onMsg, (s) => { if (s === 'online') hello(); else if (s === 'error') st('Geen verbinding met internet'); });
+    if (!sig) st('Signaalserver niet bereikbaar');
+  }
+  async function swapTracks() {
+    const old = stream; old.getVideoTracks().forEach((t) => t.stop()); stream = await getMedia(); $('#v').srcObject = stream; resShow();
+    if (pc) for (const s of pc.getSenders()) { const t = stream.getTracks().find((x) => x.kind === s.track?.kind); if (t) await s.replaceTrack(t); }
+    setBr();
+    old.getTracks().forEach((t) => t.stop());
+  }
+  $('#flip').addEventListener('click', async () => { setTimeout(sendSt, 1500); facing = facing === 'environment' ? 'user' : 'environment'; $('#v').style.transform = facing === 'user' ? 'scaleX(-1)' : ''; $('#lens').hidden = facing !== 'environment' || lenses.length < 2; await swapTracks().catch(() => {}); });
+  const qLbl = () => { $('#hq').textContent = QN[q]; $('#hq').classList.toggle('on', q !== '720'); };
+  qLbl();
+  $('#hq').addEventListener('click', async () => { q = q === '4k' ? '1080' : q === '1080' ? '720' : '4k'; down = 1; try { localStorage.setItem('regiebank-camq', q); } catch (e) {} qLbl(); await swapTracks().catch(() => {}); setBr(); sendSt(); });
+  /* lenzen achterkant (iPhone met ultragroothoek/tele): 0,5× – 1× – tele */
+  let lenses = [], lensI = -1;
+  async function findLenses() {
+    if (screenMode || lenses.length) return;
+    try {
+      const ds = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput' && /back|achter|rear/i.test(d.label) && !/dual|triple|dubbel|drie/i.test(d.label));
+      const z = (l) => (/ultra/i.test(l) ? 0.5 : /tele/i.test(l) ? 2 : 1);
+      lenses = ds.map((d) => ({ id: d.deviceId, z: z(d.label) })).sort((a, b) => a.z - b.z);
+      const seen = new Set(); lenses = lenses.filter((l) => (seen.has(l.z) ? false : seen.add(l.z)));
+      if (lenses.length > 1) { lensI = lenses.findIndex((l) => l.z === 1); if (lensI < 0) lensI = 0; lensLbl(); $('#lens').hidden = false; }
+      else lenses = [];
+    } catch (e) {}
+  }
+  const lensLbl = () => { const l = lenses[lensI]; $('#lens').textContent = !l ? '1×' : l.z === 0.5 ? '0,5×' : l.z === 1 ? '1×' : 'Tele'; };
+  $('#lens').addEventListener('click', async () => { if (facing !== 'environment' || !lenses.length) return; lensI = (lensI + 1) % lenses.length; lensLbl(); await swapTracks().catch(() => {}); sendSt(); });
+  /* liggend: staand een hint tonen */
+  let rotOk = false;
+  const portrait = () => (window.matchMedia ? matchMedia('(orientation: portrait)').matches : innerHeight > innerWidth);
+  function rotChk() { $('#rot').hidden = !(mobile && !screenMode && stream && !rotOk && portrait()); setTimeout(resShow, 700); }
+  $('#rotNo').addEventListener('click', () => { rotOk = true; rotChk(); });
+  addEventListener('resize', rotChk); addEventListener('orientationchange', rotChk);
+  try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}
+  function resShow() {
+    const t = stream && stream.getVideoTracks()[0]; const e = $('#res'); if (!t) { e.hidden = true; return; }
+    const s = t.getSettings ? t.getSettings() : {}; const w = s.width || $('#v').videoWidth, h = s.height || $('#v').videoHeight;
+    if (!w) { e.hidden = true; return; }
+    const fr = s.frameRate ? ` · ${Math.round(s.frameRate)}` : '';
+    e.textContent = `${w}×${h}${fr}${down > 1 ? ' → 1080p (wifi)' : ''}`; e.hidden = false; e.classList.toggle('low', Math.min(w, h) < QS[q][1] * 0.95 || h > w);
+  }
+  $('#v').addEventListener('resize', resShow); $('#v').addEventListener('loadedmetadata', resShow);
+  $('#mic').addEventListener('click', (e) => { const on = e.target.classList.toggle('on'); stream?.getAudioTracks().forEach((t) => { t.enabled = on; }); });
+  $('#ui').addEventListener('click', () => document.body.classList.add('hide-ui'));
+  /* koppelen met wifi (zonder internet): de camera stopt even om de QR-code te scannen */
+  $('#pair0').addEventListener('click', () => RBSignal.scanPair());
+  $('#pair').addEventListener('click', () => { if (!confirm('Koppelen met wifi: de camera stopt even om de QR-code op de Mac (📶 › Stap 1) te scannen. Doorgaan?')) return; try { if (stream) stream.getTracks().forEach((t) => t.stop()); } catch (e) {} RBSignal.scanPair({ onClose: () => location.reload() }); });
+  document.addEventListener('click', (e) => { if (document.body.classList.contains('hide-ui') && e.target.id !== 'ui') document.body.classList.remove('hide-ui'); });
+}
+</script>
+</body>
+</html>
