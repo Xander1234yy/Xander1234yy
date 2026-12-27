@@ -1464,7 +1464,7 @@ function actDirector(now, a) {
 }
 function autoDirector(now) {
   const a = S.autodir;
-  if (!a.on || now - AD.last < 100) return;
+  if (!a.on || regieWeg() || now - AD.last < 100) return;
   if (a.mode === 'act') { AD.last = now; actDirector(now, a); return; }
   AD.last = now;
   const wide = a.wide === '' ? null : +a.wide;
@@ -3227,6 +3227,7 @@ $('#pauzeBtn').addEventListener('click', () => pauzeSet(!live.pauze));
 $('#fullBtn').addEventListener('click', openFs);
 /* alleen beeld: de Mac toont alleen de multiview, bedienen doe je op de iPad (afstandsbediening) */
 function setMvOnly(on) {
+  if (on && regieWeg()) return;
   if (on && document.body.classList.contains('animonly')) setAnOnly(false);
   document.body.classList.toggle('mvonly', on);
   if (!on) { document.body.classList.remove('drawer'); $('#setBtn').classList.remove('on'); }
@@ -3236,9 +3237,19 @@ function setMvOnly(on) {
   requestAnimationFrame(() => { sizeMv(); updateTbar(); });
 }
 $('#mvOnlyBtn').addEventListener('click', () => setMvOnly(!document.body.classList.contains('mvonly')));
+/* de volledige regie (camera's, CUT/AUTO, multiview) staat weg: alleen het animatiescherm is er nog. Niets is gewist:
+   ⚙ Kwaliteit › Volledige regie terughalen zet alles terug zoals het was. Onthouden per Mac. */
+const regieWeg = () => document.body.classList.contains('regieweg');
+function setRegieWeg(weg) {
+  try { localStorage.setItem('regiebank-regie', weg ? '' : '1'); } catch (e) { /* */ }
+  document.body.classList.toggle('regieweg', weg);
+  if (weg) { if (!anOn()) setAnOnly(true); } else setAnOnly(false);
+  renderOut();
+}
 /* ---- alleen animaties: de Mac stuurt alleen de animaties uit (zaal-tv-venster → tv of ATEM-ingang 8), alles bedienen op de Mac, geen iPad nodig ---- */
 const anOn = () => document.body.classList.contains('animonly');
 function setAnOnly(on) {
+  if (!on && regieWeg()) on = true;
   if (on && document.body.classList.contains('mvonly')) setMvOnly(false);
   document.body.classList.toggle('animonly', on); $('#anView').hidden = !on; $('#anOnlyBtn').classList.toggle('on', on);
   const pad = $('#anPad'); pad.hidden = !on; if (on && !pad.src) pad.src = 'remote.html?an=1#local';
@@ -3428,7 +3439,8 @@ function showPadHint(on) {
 }
 $('#padBtn').addEventListener('click', () => showPadHint($('#mvHint').hidden));
 $('#mvHintClose').addEventListener('click', () => { live.ctlSeen = true; showPadHint(false); });
-try { const v = localStorage.getItem('regiebank-view'); if (v === 'mv') setTimeout(() => setMvOnly(true), 0); else if (v === 'an') setTimeout(() => setAnOnly(true), 0); } catch (e) { /* */ }
+try { document.body.classList.toggle('regieweg', localStorage.getItem('regiebank-regie') !== '1'); } catch (e) { document.body.classList.add('regieweg'); }
+try { const v = regieWeg() ? 'an' : localStorage.getItem('regiebank-view'); if (v === 'mv') setTimeout(() => setMvOnly(true), 0); else if (v === 'an') setTimeout(() => setAnOnly(true), 0); } catch (e) { /* */ }
 $('#rplBtn').addEventListener('click', () => act('replay'));
 $('#winBtn').addEventListener('click', () => openWin());
 $('#fsClose').addEventListener('click', closeFs);
@@ -4446,6 +4458,7 @@ function renderOut() {
     <div class="row"><label>Lichte modus</label><button class="sbtn ${S.lite ? 'on' : ''}" data-lite="1">${S.lite ? 'Aan' : 'Uit'}</button><span class="note">Multiview en replay-geheugen op halve snelheid; programma en tv blijven vloeiend.</span></div>
     ${H > 1080 ? `<p class="note">${resName(S.res)}: ${W}×${H}. Haal het scherpste beeld via de kabel-uitgang (HDMI) op een ${resName(S.res)}-tv. Camera's leveren meestal 1080p of 4K; dat wordt netjes opgeschaald, graphics en tekst zijn wél echt ${resName(S.res)}. Vraagt veel van de Mac: wordt hij warm of schokkerig, kies dan 4K of 1080p.</p>` : ''}
     <div class="row"><label>Rekenen</label><button class="sbtn ${S.gpu ? 'on' : ''}" data-o="gpu">Grafische chip</button><span class="note">${live.gl ? 'Actief (GPU)' : S.gpu ? 'Niet beschikbaar, processor wordt gebruikt' : 'Processor (CPU)'}</span></div>
+    <div class="row"><label>Volledige regie</label><button class="sbtn" data-o="regieweg">${regieWeg() ? 'Terughalen' : 'Weghalen'}</button><span class="note">${regieWeg() ? "Camera's, CUT/AUTO en de multiview staan nu weg, maar alles is bewaard." : "Haalt camera's, CUT/AUTO en de multiview weg. Dan zie je alleen nog de animaties. Alles blijft bewaard."}</span></div>
   </div>
   <div class="card"><h3>Livestream (WHIP)</h3>
     <div class="row"><label>WHIP-adres</label><input type="text" data-st="url" value="${esc(S.stream.url)}" placeholder="https://…" autocomplete="off" spellcheck="false"></div>
@@ -4518,6 +4531,7 @@ $('#outForm').addEventListener('click', async (e) => {
     setRes(b.dataset.res); save(); renderOut(); return;
   }
   const o = b.dataset.o;
+  if (o === 'regieweg') { const w = !regieWeg(); setRegieWeg(w); toast(w ? 'Alleen de animaties zijn er nog. Terughalen: ⚙ Kwaliteit' : 'De volledige regie is terug'); return; }
   if (o === 'rec') { act('rec'); setTimeout(renderOut, 50); }
   if (o === 'iso') { S.iso = !S.iso; save(); renderOut(); }
   if (o === 'actclip') { S.actClip = S.actClip === false; save(); if (live.recorder) { if (S.actClip) actRecStart(DB_.idx); else actRecStop(); } renderOut(); }
@@ -4666,7 +4680,7 @@ document.addEventListener('keydown', (e) => {
   if (e.target.matches('input, select, textarea')) return;
   if (e.key === 'Escape' && !$('#fs').hidden) { closeFs(); return; }
   const id = kbMap[kbCombo(e)];
-  if (!id) return;
+  if (!id || (regieWeg() && !/^(db:|ptap:|panic$|pauze$|zkaart$)/.test(id))) return;
   e.preventDefault();
   if (e.repeat && !id.startsWith('tbar')) return;
   kbRun(id);
@@ -6297,8 +6311,9 @@ function cqHtml(i) {
 const cqLast = {};
 function cqPaint(i) { const el = document.querySelector(`[data-cq="${i}"]`); if (!el) return; const h = cqHtml(i); if (cqLast[i] !== h || !el.innerHTML) { el.innerHTML = h; cqLast[i] = h; } }
 function cqTally() { const o = {}; for (const i in CQ) { const l = cqLabel(+i); if (l) o[i] = [l.lvl, l.txt]; } return o; }
+const CHK_REGIE = ['Beeldbewaker', "Camera's", "Wifi-camera's", 'Camerabeeld', "Video's en beelden", 'Microfoon', 'Opslag', 'Opnemen', 'Opslagruimte', 'Testbeeld en toon', 'Proefdraai'];
 function checks() {
-  const C = [], add = (st, t, d, a) => C.push({ st, t, d, a });
+  const weg = regieWeg(), C = [], add = (st, t, d, a) => { if (!weg || !CHK_REGIE.includes(t)) C.push({ st, t, d, a }); };
   const inName = (i) => `${i + 1} ${S.inputs[i].name || ''}`.trim();
   add(live.pin ? 'ok' : 'warn', 'Code op regie en iPad', live.pin ? 'Aan: openen, ontgrendelen en iPad koppelen gaan met je code' : 'Nog geen code ingesteld', [live.pin ? 'Wijzigen' : 'Instellen', 'pin']);
   add(saveOk ? 'ok' : 'bad', 'Instellingen opgeslagen', saveOk ? 'Alles staat veilig in deze browser' : 'Opslaan lukt niet (browseropslag vol of geblokkeerd)');
@@ -6309,9 +6324,9 @@ function checks() {
     add(ok ? 'ok' : 'warn', 'Niet storen op de Mac', ok ? 'Bevestigd: geen meldingen op de tv' : 'Zet ‘Niet storen’ aan (Bedieningspaneel rechtsboven › Focus › Niet storen), anders kunnen berichtjes en meldingen op de tv verschijnen', ok ? null : ['Staat aan ✓', 'dnd']); }
   const awake = !!(live.wake && !live.wake.released);
   add(awake ? 'ok' : 'warn', 'Mac blijft wakker', awake ? 'Scherm en Mac gaan niet in slaap' : 'Nog niet actief', awake ? null : ['Aanzetten', 'wake']);
-  const outs = (live.outs || []).filter((o) => !o.win.closed && !o.mv && !o.zaal), tvs = Object.keys(live.tvs || {}).length, ext = window.screen.isExtended;
+  const outs = (live.outs || []).filter((o) => !o.win.closed && !o.mv && !!o.zaal === weg), tvs = Object.keys(live.tvs || {}).length, ext = window.screen.isExtended;
   const os = outs[0] ? outStatus(outs[0]) : null, osBad = os && (!os.fs || os.other === false);
-  add(outs.length || tvs ? (osBad ? 'warn' : 'ok') : 'bad', 'Tv-uitgang', outs.length ? `Tv-venster ${os.other === false ? 'staat nog op dit scherm' : os.other ? 'staat op de tv' : 'open'}${os.fs ? ', schermvullend' : ', nog niet schermvullend (klik erin)'}${tvs ? ` + ${tvs} draadloze tv` : ''}` : tvs ? `${tvs} draadloze tv verbonden` : ext === false ? 'Geen tv-venster en geen tweede scherm gevonden' : 'Nog geen tv-venster open', outs.length || tvs ? null : ['Tv-venster openen', 'win']);
+  add(outs.length || tvs ? (osBad ? 'warn' : 'ok') : 'bad', 'Tv-uitgang', outs.length ? `Tv-venster ${os.other === false ? 'staat nog op dit scherm' : os.other ? 'staat op de tv' : 'open'}${os.fs ? ', schermvullend' : ', nog niet schermvullend (klik erin)'}${tvs ? ` + ${tvs} draadloze tv` : ''}` : tvs ? `${tvs} draadloze tv verbonden` : ext === false ? 'Geen tv-venster en geen tweede scherm gevonden' : 'Nog geen tv-venster open', outs.length || tvs ? null : [weg ? 'Naar tv / ATEM' : 'Tv-venster openen', 'win']);
   const list = (types) => S.inputs.map((x, i) => i).filter((i) => types.includes(S.inputs[i].type));
   const cams = list(['camera', 'remote', 'screen']), coff = cams.filter((i) => !srcReady(i));
   add(!cams.length ? 'warn' : coff.length ? (coff.length === cams.length ? 'bad' : 'warn') : 'ok', "Camera's", !cams.length ? 'Geen camera-ingangen ingesteld' : coff.length ? `Geen beeld: ${coff.map(inName).join(', ')}` : `${cams.length} ${cams.length === 1 ? 'camera geeft' : "camera's geven"} beeld`, coff.length || !cams.length ? ['Ingangen', 'inputs'] : null);
@@ -6432,11 +6447,11 @@ $('#chk').addEventListener('click', (e) => {
   if (k === 'bw') { if (S.zaal.bw === '0') S.zaal.bw = '1'; else { const j = BW_FB.findIndex(([q]) => q === bwFb()); S.zaal.bwfb = BW_FB[(j + 1) % BW_FB.length][0]; } save(); }
   if (k === 'dnd') { try { localStorage.setItem('regiebank-dnd', new Date().toDateString()); } catch (er) { /* */ } }
   if (k === 'clk') clkCheck().then(() => { chkLast = ''; renderChk(); });
-  else if (k === 'win') openWin();
+  else if (k === 'win') openWin(regieWeg() ? 'zaal' : undefined);
   else if (k === 'vul') { openChk(false); openVul(true); }
   else if (k === 'inputs') tab('inputs');
   else if (k === 'audio') tab('audio');
-  else if (k === 'pad') { openChk(false); showPadHint(true); }
+  else if (k === 'pad') { openChk(false); if (regieWeg()) zakShow(true); else showPadHint(true); }
   else if (k === 'offpair') { openChk(false); offOpen(); }
   else if (k === 'gdpin') gdPinAll();
   else if (k === 'db0') dbGo(0, 'force');
@@ -6601,6 +6616,7 @@ function srcItems() {
   add('Regie', 'NOODKNOP: logo op alles', () => act('panic'));
   add('Regie', 'Aftelklok start', () => { countStart(); sendTally(true); });
   add('Regie', 'Aftelklok pauze', () => { countPause(); sendTally(true); });
+  if (regieWeg()) return L.filter((q) => ['Draaiboek', 'Zaal-tv'].includes(q.g) || /^(Startcontrole|Draaiboek aanpassen|Donkere|Regie op slot|NOODKNOP)/.test(q.t));
   return L;
 }
 const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
