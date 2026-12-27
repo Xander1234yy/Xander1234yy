@@ -3297,7 +3297,7 @@ function anSide(k) {
    Loopt er een opname, dan blijft REC altijd zichtbaar bovenin */
 const INS_PLEK = {};
 function insPlaats(on) {
-  [['offBtn', '#insB'], ['srBtn', '#insC'], ['darkBtn', '#insC'], ['zlvl', '#insC'], ['waBtn', '#insC'], ['recBtn', '#insC']].forEach(([id, naar]) => {
+  [['offBtn', '#insB'], ['srBtn', '#insC'], ['darkBtn', '#insD'], ['zlvl', '#insC'], ['waBtn', '#insC'], ['recBtn', '#insC']].forEach(([id, naar]) => {
     const el = document.getElementById(id); if (!el) return;
     if (!INS_PLEK[id]) { INS_PLEK[id] = document.createComment(id); el.before(INS_PLEK[id]); }
     if (on && !(id === 'recBtn' && live.recorder)) { if (!el.closest(naar)) $(naar).append(el); } else if (el.closest('#insM')) INS_PLEK[id].after(el);
@@ -3338,7 +3338,7 @@ function insOpen(on) {
 }
 function insPaint() { $('#insBtn').classList.toggle('on', !$('#insM').hidden || document.body.classList.contains('anset')); }
 $('#insBtn').addEventListener('click', () => insOpen($('#insM').hidden));
-$('#insM').addEventListener('click', (e) => { if (e.target.closest('button')) insOpen(false); });
+$('#insM').addEventListener('click', (e) => { if (e.target.closest('button') && !e.target.closest('#insD')) insOpen(false); });
 document.addEventListener('pointerdown', (e) => { if (!$('#insM').hidden && !e.target.closest('#insM, #insBtn')) insOpen(false); }, true);
 window.addEventListener('blur', () => insOpen(false));
 window.addEventListener('resize', () => insOpen(false));
@@ -3347,6 +3347,7 @@ window.addEventListener('keydown', (e) => { const o = document.getElementById('o
 { const x = document.createElement('button'); x.id = 'anSideX'; x.className = 'sbtn'; x.textContent = '✕ Terug naar de animaties'; x.addEventListener('click', () => anSide(document.body.classList.contains('anq') ? 'q' : 'db')); $('.side').prepend(x); }
 $('#anSet').addEventListener('click', () => anSide('db'));
 $('#anQ').addEventListener('click', () => anSide('q'));
+$('#anSpM').addEventListener('click', () => { if (document.body.classList.contains('anset')) anSide(''); $('#anSpE').click(); });
 $('#anWin').addEventListener('click', () => openWin('zaal'));
 $('#anNext').addEventListener('click', () => { dbVolgende(); anInfo(true); });
 $('#anPrev').addEventListener('click', () => { const f = DB_.follow; DB_.follow = true; dbGo(DB_.idx - 1); DB_.follow = f; anInfo(true); });
@@ -3411,9 +3412,10 @@ function anInfo(force) {
   b.querySelector('b').textContent = pw ? `★ PUNT ${pn + 1}` : gh ? '★ FLITS!' : sw ? '★ WINNAAR!' : mc ? '★ AUWT!' : verder && vrZoekt() ? '★ GEVONDEN!' : verder && r.next === 'mooswief' ? '★ OMHOOG!' : verder ? '▶ VERDER' : nx ? '▶ VOLGENDE' : '■ EINDE';
   $('#anNextT').textContent = pw ? (pn < 10 ? `Elke druk is een punt · ${pn} van 11 gegeven` : 'Het laatste punt: daarna gaat de Pottentaot vanzelf open') : gh ? 'Druk als ze foto’s maken van de kluis' : sw ? 'Druk na het grote sjmiete: HEEL SITTARD! · daarna VOLGENDE' : mc ? 'Bordjes: AUWT JEUGPRINS en AUWT ADJUDANT · daarna VOLGENDE' : verder && vrZoekt() ? 'Druk als ze het Vrijthof vinden · daarna VERDER' : verder && r.next === 'mooswief' ? 'Druk als het Mooswief omhoog gaat' : verder ? `Animatie: ${anScene(r.next)}` : nx ? `${DB_.idx + 2}. ${nx.t}${nx.z ? ` · animatie: ${anScene(nx.z)}` : ' · geen animatie'}` : 'Dit was het laatste punt';
   { const g = regelNu(); $('#anRg').innerHTML = regelHtml('NU', g.nu, 'nu') + regelHtml('DRUK BIJ', g.st, 'st'); }
+  { const c = spiekNu(), m = $('#anSpM'); $('#anNextC').textContent = c; m.disabled = !nx || !!spiekStap(); }
   if (!$('#anSpI')) { $('#anSpT').textContent = spiekNu() || 'Nog geen spiekregel: klik op ✎ om er een te schrijven'; $('#anSp').classList.toggle('leeg', !spiekNu()); $('#anSpE').hidden = !nx || !!spiekStap(); }
   const o = $('#anOut'); o.className = 'an-out ' + (zo ? 'ok' : 'bad');
-  o.textContent = zo ? '● Staat op de tv / ATEM' : '○ Nog niet naar buiten: klik op 📺';
+  o.textContent = zo ? '● Staat op de tv / ATEM' : '○ Nog niet op de tv';
 }
 /* voortgangsbalk: hoe lang loopt de animatie nog */
 const AN_LOOP = ['welkom', 'draailogo', 'slot', 'logo'];
@@ -3435,7 +3437,7 @@ function anProg() {
     else txt = `${nm} · nog ${Math.ceil(dur - t)} s${more ? ` · daarna ${nx}` : ''}`;
   } else { const d2 = zDoneNow(k); cls = d2 ? 'done' : 'loop'; w = d2 ? 1 : 0; txt = d2 ? `${nm} klaar · blijft staan` : k === 'elfelf' ? `${nm} · telt af naar ${z.tgt || '14:11'}` : `${nm} · jij tikt het tempo`; }
   el.className = 'an-prog ' + cls; $('#anProgI').style.width = (w * 100).toFixed(1) + '%';
-  if ($('#anProgT').textContent !== txt) $('#anProgT').textContent = txt;
+  txt = Glas.mooi(txt); if ($('#anProgT').textContent !== txt) $('#anProgT').textContent = txt;
 }
 function anDraw() {
   if (!anOn()) return;
@@ -7563,3 +7565,6 @@ Object.defineProperty(window, 'regiebankZaal', { get: () => S.zaal });
 /* voor het zaalvenster: alleen de stand overnemen als de regie echt draait (niet tijdens opstarten na herladen) */
 Object.defineProperty(window, 'regiebankZaalLive', { get: () => !!$('#splash')?.hidden });
 }
+
+/* glazen uitstraling van het animatiescherm: zie glas.js en glas.css */
+Glas.kijk(['.top', '#anView', '#insM', '#beg', '#zakQr']); Glas.licht(() => document.getElementById('anC')); document.getElementById('insD').append(Glas.schuif());

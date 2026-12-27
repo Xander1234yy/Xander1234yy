@@ -14,6 +14,7 @@
   <link rel="icon" href="icon.svg" />
   <link href="fonts/fonts.css" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="glas.css" />
 </head>
 <body>
   <header class="top">
@@ -43,13 +44,12 @@
 
   <main class="app">
     <section id="anView" class="anview" hidden aria-label="Alleen animaties">
-      <div class="an-top"><b>🎬 ALLEEN ANIMATIES</b><span id="anOut" class="an-out"></span><button id="anWin" class="sbtn">📺 Naar tv / ATEM</button><button id="anBack" class="sbtn" title="Terug naar de volledige regie">✕ Volledige regie</button></div>
       <div id="anTl" class="an-tl" aria-label="Tijdlijn van het draaiboek: klik om erheen te springen"></div>
       <div id="anTlG" class="an-tlg" aria-label="Waar we zijn in het draaiboek"></div>
-      <div class="an-stage"><canvas id="anC" width="1280" height="720" aria-label="Dit gaat nu naar buiten"></canvas><span class="an-lbl">DIT GAAT NAAR BUITEN</span><span id="anNow" class="an-now"></span></div>
+      <div class="an-stage"><canvas id="anC" width="1280" height="720" aria-label="Dit gaat nu naar buiten"></canvas><span class="an-lbl">DIT GAAT NAAR BUITEN</span><span id="anNow" class="an-now"></span><div class="an-top"><b>🎬 ALLEEN ANIMATIES</b><span id="anOut" class="an-out"></span><button id="anWin" class="sbtn">📺 Naar tv / ATEM</button><button id="anBack" class="sbtn" title="Terug naar de volledige regie">✕ Volledige regie</button></div></div>
       <div class="an-prog" id="anProg"><i id="anProgI"></i><span id="anProgT"></span></div>
       <div id="anRg" class="an-rg" title="Waar zijn we in het Word-draaiboek: regelnummer in de kantlijn, act en wat daar staat. Komt nooit op de tv"></div>
-      <div class="an-ctl"><button id="anPrev" class="an-prev" title="Vorig punt (←)">◀</button><button id="anNext" class="an-next"><b>▶ VOLGENDE</b><span id="anNextT"></span><small>Spatie of →</small></button><div class="an-nx" title="Zo ziet de volgende animatie eruit"><canvas id="anNxC" width="384" height="216"></canvas><span class="an-nxl">HIERNA</span><span id="anNxN" class="an-nxn"></span></div></div>
+      <div class="an-ctl"><button id="anPrev" class="an-prev" title="Vorig punt (←)">◀</button><button id="anNext" class="an-next"><b>▶ VOLGENDE</b><em id="anNextC"></em><span id="anNextT"></span><small>Spatie of →</small></button><div class="an-nx" title="Zo ziet de volgende animatie eruit"><canvas id="anNxC" width="384" height="216"></canvas><span class="an-nxl">HIERNA</span><span id="anNxN" class="an-nxn"></span></div></div>
       <div class="an-sp" id="anSp" title="Spiekregel: alleen jij ziet dit, het komt nooit op de tv"><i>👂</i><span id="anSpT"></span><button id="anSpE" class="sbtn" title="Deze zin aanpassen">✎ Aanpassen</button></div>
     </section>
     <iframe id="anPad" class="anpad" title="Animatieknoppen" hidden></iframe>
@@ -131,8 +131,9 @@
   </div>
 
   <div id="insM" class="insm" role="menu" aria-label="Instellingen" hidden>
-    <div id="insA"><h4>Voor de show</h4><button id="begBtn" class="sbtn insbeg" title="Zet alles klaar voor 14.11 uur: draaiboek op punt 1, score en 11 punten op nul, wachtscherm aan">🎬 Begin van de show</button><button id="anVul" class="sbtn anvul" title="Alles wat nog leeg is: lotnummers, namen, foto's. Meteen in te vullen">📝 Nog invullen</button><button id="anSet" class="sbtn" title="Draaiboek en alle instellingen van de animaties (teksten, namen, plaatsen)">📋 Draaiboek</button><button id="anQ" class="sbtn" title="Beeldkwaliteit: resolutie, beelden per seconde, lichte modus, grafische chip">⚙ Kwaliteit</button></div>
+    <div id="insA"><h4>Voor de show</h4><button id="begBtn" class="sbtn insbeg" title="Zet alles klaar voor 14.11 uur: draaiboek op punt 1, score en 11 punten op nul, wachtscherm aan">🎬 Begin van de show</button><button id="anVul" class="sbtn anvul" title="Alles wat nog leeg is: lotnummers, namen, foto's. Meteen in te vullen">📝 Nog invullen</button><button id="anSet" class="sbtn" title="Draaiboek en alle instellingen van de animaties (teksten, namen, plaatsen)">📋 Draaiboek</button><button id="anQ" class="sbtn" title="Beeldkwaliteit: resolutie, beelden per seconde, lichte modus, grafische chip">⚙ Kwaliteit</button><button id="anSpM" class="sbtn" title="De zin in de groene knop aanpassen: waar je op wacht voordat je drukt">✎ Zin in de knop aanpassen</button></div>
     <div id="insB"><h4>Bedienen met</h4><button id="anPadQr" class="sbtn" title="iPad met hetzelfde scherm als hier: tijdlijn, beeld, VOLGENDE en alle animatieknoppen">📲 iPad</button><button id="anZak" class="sbtn" title="Telefoon als afstandsbediening: één grote knop VOLGENDE">📱 Zakbediening</button></div>
+    <div id="insD"><h4>Dit scherm</h4></div>
     <div id="insC"><h4>Beeld, geluid en meer</h4></div>
   </div>
   <div id="beg" class="ask" role="alertdialog" aria-labelledby="begT" hidden>
@@ -218,6 +219,7 @@
   <script src="anim.js"></script>
   <script src="sfx.js"></script>
   <script src="prompt.js"></script>
+  <script src="glas.js"></script>
   <script src="app.js"></script>
 <aside id="waPan" class="wapan" hidden aria-label="WhatsApp-groep">
   <header><span id="waDot" class="wadot"></span><b id="waTitle">WhatsApp</b><button id="waClose" title="Sluiten">✕</button></header>
