@@ -1110,7 +1110,7 @@ function sendTally(force) {
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(curP() * 100) / 100, pt: !!live.pt, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
     rw: regieWeg() ? 1 : 0, vul: regieWeg() ? vulLijst().filter((q) => !q.foto).map((q) => (q.geheim ? [q.id, q.p, q.t, '', '', 0, 1] : [q.id, q.p, q.t, q.v, q.ph || '', q.max || 40, 0, q.num ? 1 : 0])) : null, slot: live.locked ? 1 : 0, donker: document.body.classList.contains('dark') ? 1 : 0,
-    zn: ZN, zt: { nu: Date.now(), t0: S.zaal.t0 || 0, prev: S.zaal.prev || '', prevT0: S.zaal.prevT0 || 0, uit: (live.outs || []).some((o) => !o.win.closed && o.zaal), ntx: DRAAIBOEK[DB_.idx + 1]?.tx || '' }, zaal: { ...zDurTally(), myl: (S.zaal.my || []).map((a) => [a.id, String(a.n || 'Eigen animatie').slice(0, 40)]), myc: S.zaal.myc || '', ...papaTally(), act: String(S.zaal.act || window.ZaalAnim?.LOCS?.[S.zaal.loc | 0]?.act || '').slice(0, 60), scene: S.zaal.scene, oefen: !!S.zaal.oefen, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length, sjA: +S.zaal.sjA || 0, sjS: +S.zaal.sjS || 0, sjW: !!S.zaal.sjW },
+    zn: ZN, zt: { nu: Date.now(), t0: S.zaal.t0 || 0, prev: S.zaal.prev || '', prevT0: S.zaal.prevT0 || 0, uit: (live.outs || []).some((o) => !o.win.closed && o.zaal && outStatus(o).other !== false), ntx: DRAAIBOEK[DB_.idx + 1]?.tx || '' }, zaal: { ...zDurTally(), myl: (S.zaal.my || []).map((a) => [a.id, String(a.n || 'Eigen animatie').slice(0, 40)]), myc: S.zaal.myc || '', ...papaTally(), act: String(S.zaal.act || window.ZaalAnim?.LOCS?.[S.zaal.loc | 0]?.act || '').slice(0, 60), scene: S.zaal.scene, oefen: !!S.zaal.oefen, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length, sjA: +S.zaal.sjA || 0, sjS: +S.zaal.sjS || 0, sjW: !!S.zaal.sjW },
     vids: S.inputs.map((x, i) => {
       if (x.type !== 'video' && x.type !== 'playlist') return null;
       const el = live.src[i]?.el, d = el && isFinite(el.duration) ? el.duration : 0;
@@ -3049,44 +3049,69 @@ async function extScreen(kind) {
   if (!window.getScreenDetails) return { can: false };
   let st = 'prompt';
   try { st = (await navigator.permissions.query({ name: 'window-management' })).state; } catch (e) { /* oudere Chrome */ }
-  if (st !== 'granted') return { can: true, st };
-  try {
-    const d = await window.getScreenDetails(), others = d.screens.filter((x) => x !== d.currentScreen);
-    /* meerdere schermen (bv. zaal-tv via HDMI + Apple TV via AirPlay): zaal-tv liefst op de kabel, multiview op een ander scherm dan de zaal-tv */
-    const air = (x) => /airplay|apple ?tv/i.test(x.label || ''), key = (x) => `${x.left},${x.top},${x.width}x${x.height}`;
-    const zaalAt = (live.outScr || {}).zaal;
-    let pick = null;
-    if (kind === 'zaal') pick = others.find((x) => !air(x) && !x.isPrimary) || others.find((x) => !air(x));
-    else if (kind === 'mv') pick = others.find((x) => key(x) !== zaalAt && air(x)) || others.find((x) => key(x) !== zaalAt && !x.isPrimary) || others.find((x) => key(x) !== zaalAt);
-    pick = pick || others.find((x) => !x.isPrimary) || others[0] || null;
-    if (pick && kind) { live.outScr = live.outScr || {}; live.outScr[kind] = key(pick); }
-    return { can: true, st, ext: pick };
-  } catch (e) { return { can: true, st: 'denied' }; }
+  if (st === 'denied' || (st !== 'granted' && window.screen.isExtended === false)) return { can: true, st };
+  /* de eerste keer vraagt Chrome hier om toestemming; dat moet vóór het openen van het venster, anders mag het niet meer */
+  try { schermKlaar(await window.getScreenDetails()); return schermKies(kind); } catch (e) { return { can: true, st: 'denied' }; }
+}
+function schermKlaar(d) { if (live.scrD) return; live.scrD = d; let t = 0; d.addEventListener('screenschange', () => { clearTimeout(t); t = setTimeout(schermWissel, 900); }); }
+/* meerdere schermen (bv. zaal-tv via HDMI + Apple TV via AirPlay): zaal-tv liefst op de kabel, multiview op een ander scherm dan de zaal-tv */
+function schermKies(kind) {
+  const d = live.scrD, others = d.screens.filter((x) => x !== d.currentScreen);
+  const air = (x) => /airplay|apple ?tv/i.test(x.label || ''), key = (x) => `${x.left},${x.top},${x.width}x${x.height}`;
+  const zaalAt = (live.outScr || {}).zaal;
+  let pick = null;
+  if (kind === 'zaal') pick = others.find((x) => !air(x) && !x.isPrimary) || others.find((x) => !air(x));
+  else if (kind === 'mv') pick = others.find((x) => key(x) !== zaalAt && air(x)) || others.find((x) => key(x) !== zaalAt && !x.isPrimary) || others.find((x) => key(x) !== zaalAt);
+  pick = pick || others.find((x) => !x.isPrimary) || others[0] || null;
+  if (pick && kind) { live.outScr = live.outScr || {}; live.outScr[kind] = key(pick); }
+  return { can: true, st: 'granted', ext: pick };
+}
+/* al toestemming van een vorige keer: de schermen alvast opzoeken, dan opent het venster straks meteen bij de klik (nodig voor schermvullend) */
+(async () => { try { if (window.getScreenDetails && (await navigator.permissions.query({ name: 'window-management' })).state === 'granted') schermKlaar(await window.getScreenDetails()); } catch (e) { /* */ } })();
+const winSoort = (o) => (o.mv ? 'mv' : o.zaal ? 'zaal' : undefined);
+function winPlaats(o, e) { try { o.win.moveTo(e.availLeft, e.availTop); o.win.resizeTo(e.availWidth, e.availHeight); o.ext = { l: e.left, t: e.top, n: e.label || '' }; } catch (x) { /* */ } }
+/* schermvullend mag alleen na een klik of toets: die geven we hier door aan het venster op de tv */
+function winVol(o) {
+  try { if (o.win.closed || outStatus(o).fs) return; o.win.postMessage({ rbVol: o.ext || 1 }, { targetOrigin: location.origin, delegate: 'fullscreen' }); }
+  catch (e) { try { o.win.postMessage({ rbVol: o.ext || 1 }, location.origin); } catch (x) { /* */ } }
+}
+/* lukte schermvullend niet meteen, dan gaat het vanzelf bij de eerstvolgende klik of toets in de regie */
+function winVolAlsnog() { (live.outs || []).forEach((o) => { if (o.vol || o.win.closed || !o.ext) return; const st = outStatus(o); if (st.fs) o.vol = true; else if (st.other) winVol(o); }); }
+['pointerup', 'keyup'].forEach((n) => window.addEventListener(n, () => setTimeout(winVolAlsnog, 0), true));
+/* kabel eruit: het venster mag niet over de knoppen op de Mac heen vallen. Kabel er weer in: vanzelf terug naar de tv */
+async function schermWissel() {
+  for (const o of (live.outs || []).filter((q) => !q.win.closed)) {
+    const { ext } = await extScreen(winSoort(o)), st = outStatus(o);
+    if (ext) { if (st.other && st.fs) continue; o.vol = false; if (st.fs) { try { await o.win.document.exitFullscreen(); } catch (e) { /* */ } } winPlaats(o, ext); winVol(o); toast(`Beeld staat weer op ${ext.label || 'het tweede scherm'}`); }
+    else { o.ext = null; o.vol = false; try { if (st.fs) await o.win.document.exitFullscreen(); o.win.resizeTo(640, 400); o.win.moveTo(40, 40); } catch (e) { /* */ } window.focus(); toast('De tv of ATEM is losgeraakt: steek de kabel erin, dan gaat het beeld vanzelf terug'); }
+  }
+  setTimeout(() => { anInfo(true); chkBadge(); }, 1200); anInfo(true); chkBadge();
+}
+function winMeld(o, sc) {
+  if (o.win.closed) return; const st = outStatus(o), n = o.ext?.n || 'het tweede scherm', wat = o.zaal ? 'De animatie' : o.mv ? 'De multiview' : 'Het tv-beeld';
+  anInfo(true); chkBadge();
+  if (st.other) { if (st.fs) o.vol = true; toast(st.fs ? `${wat} staat schermvullend op ${n}` : `${wat} staat op ${n}. Klik ergens, dan wordt het schermvullend`); return; }
+  if (window.screen.isExtended === false) toast('Geen tweede scherm gevonden. Zet de tv of ATEM op de Mac op Uitgebreid scherm (Systeeminstellingen › Beeldschermen) en klik nog een keer');
+  else if (!sc.can) toast('Deze browser kan het venster niet zelf verplaatsen: sleep het naar de tv en klik erin. In Chrome gaat het vanzelf');
+  else if (sc.st === 'denied') toast('Chrome mag het venster niet verplaatsen. Klik links naast het webadres, zet Vensterbeheer aan en klik nog een keer');
+  else toast('Sleep het venster naar de tv en klik erin voor schermvullend');
 }
 async function openWin(kind) {
   const mvw = kind === 'mv', zw = kind === 'zaal';
   const url = mvw ? 'output.html#mv' : zw ? 'output.html#zaal' : 'output.html', name = mvw ? 'regiebank-uit-mv' : zw ? 'regiebank-zaal' : 'regiebank-uit';
-  const sc = await extScreen(kind), ext = sc.ext;
-  const feat = ext ? `popup,left=${ext.availLeft},top=${ext.availTop},width=${ext.availWidth},height=${ext.availHeight},fullscreen` : 'popup,width=1280,height=720';
-  const w = window.open(url, name, feat);
-  if (!w) { toast('Venster geblokkeerd: sta pop-ups toe voor deze site'); return; }
-  live.outs = (live.outs || []).filter((o) => o.win !== w && !o.win.closed);
-  live.outs.push({ win: w, mv: mvw, zaal: zw, x: null });
-  setTimeout(sizeMv, 50);
-  if (ext) {
-    toast(`${zw ? 'Zaal-tv' : mvw ? 'Multiview' : 'Tv-beeld'} staat schermvullend op ${ext.label || 'het tweede scherm'}`);
-    /* voor de zekerheid: na het laden nog een keer schermvullend vragen */
-    w.addEventListener?.('load', () => { try { if (!w.document.fullscreenElement) w.document.documentElement.requestFullscreen?.({ screen: ext })?.catch?.(() => {}); } catch (e) { /* */ } });
-    return;
+  const sc = live.scrD ? schermKies(kind) : await extScreen(kind), ext = sc.ext;
+  let o = (live.outs || []).find((q) => !q.win.closed && winSoort(q) === (mvw ? 'mv' : zw ? 'zaal' : undefined));
+  if (!o) {
+    const w = window.open(url, name, ext ? `popup,left=${ext.availLeft},top=${ext.availTop},width=${ext.availWidth},height=${ext.availHeight}` : 'popup,width=1280,height=720');
+    if (!w) { toast(ext ? 'Gelukt met de toestemming. Klik nog één keer op de knop' : 'Venster geblokkeerd: sta pop-ups toe voor deze site'); return; }
+    live.outs = (live.outs || []).filter((q) => q.win !== w && !q.win.closed);
+    o = { win: w, mv: mvw, zaal: zw, x: null }; live.outs.push(o); setTimeout(sizeMv, 50);
+    /* wachten tot het venster klaar is om het verzoek voor schermvullend te horen */
+    for (let i = 0; i < 60 && !w.closed; i++) { let ok = false; try { ok = !!w.rbKlaar; } catch (e) { /* */ } if (ok) break; await new Promise((q) => setTimeout(q, 50)); }
   }
-  if (sc.can && sc.st !== 'denied') {
-    toast('Klik op "Toestaan" (vensters beheren): dan gaat het tv-beeld voortaan vanzelf schermvullend naar de tv');
-    try {
-      const d = await window.getScreenDetails(), e2 = d.screens.find((x) => x !== d.currentScreen);
-      if (e2) { w.moveTo(e2.availLeft, e2.availTop); w.resizeTo(e2.availWidth, e2.availHeight); toast('Op de tv gezet. Klik één keer in het tv-beeld voor schermvullend'); }
-      else toast('Geen tweede scherm gevonden. Sluit de tv aan en klik nog een keer op Tv-venster');
-    } catch (e) { toast('Sleep het venster naar de tv en klik erin voor schermvullend'); }
-  } else toast(sc.can ? 'Sleep het venster naar de tv en klik erin voor schermvullend (of sta "vensters beheren" toe in de adresbalk)' : 'Sleep het venster naar de tv en klik erin voor schermvullend');
+  o.vol = false;
+  if (ext) { if (!outStatus(o).other) winPlaats(o, ext); else o.ext = { l: ext.left, t: ext.top, n: ext.label || '' }; winVol(o); }
+  setTimeout(() => winMeld(o, sc), 1100);
 }
 /* kabel-uitgang: elk nieuw beeld direct in het venster op de tv zetten, in hetzelfde ritme als de regie (geen haperingen door twee klokken) */
 function pgmNeeded() {
@@ -3403,8 +3428,8 @@ function anInfo(force) {
   if (!anOn()) return;
   const z = S.zaal, r = zNextOf(z.scene), verder = r && zHandOf(z.scene) && !zIsHidden(r.next);
   const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1];
-  const zo = (live.outs || []).some((o) => !o.win.closed && o.zaal);
-  const key = [z.scene, z.t0, z.vrT, z.mcT, z.scene === 'prins' ? (z.ptap || []).length + '/' + z.pman + z.ptitle : '', z.scene === 'sjmiete' ? +z.sjW || 0 : '', spiekNu(), JSON.stringify(regelNu()), DB_.idx, verder, zo, DRAAIBOEK.length].join('|');
+  const zv = (live.outs || []).filter((o) => !o.win.closed && o.zaal), zo = zv.length > 0, zMac = zo && zv.every((o) => outStatus(o).other === false);
+  const key = [z.scene, z.t0, z.vrT, z.mcT, z.scene === 'prins' ? (z.ptap || []).length + '/' + z.pman + z.ptitle : '', z.scene === 'sjmiete' ? +z.sjW || 0 : '', spiekNu(), JSON.stringify(regelNu()), DB_.idx, verder, zo, zMac, DRAAIBOEK.length].join('|');
   if (!force && key === live.anInfo) return; live.anInfo = key;
   $('#anNow').textContent = `Nu: ${anScene(z.scene)}${it ? ` · punt ${DB_.idx + 1}. ${it.t}` : ''}`;
   const b = $('#anNext');
@@ -3414,8 +3439,8 @@ function anInfo(force) {
   { const g = regelNu(); $('#anRg').innerHTML = regelHtml('NU', g.nu, 'nu') + regelHtml('DRUK BIJ', g.st, 'st'); }
   { const c = spiekNu(), m = $('#anSpM'); $('#anNextC').textContent = c; m.disabled = !nx || !!spiekStap(); }
   if (!$('#anSpI')) { $('#anSpT').textContent = spiekNu() || 'Nog geen spiekregel: klik op ✎ om er een te schrijven'; $('#anSp').classList.toggle('leeg', !spiekNu()); $('#anSpE').hidden = !nx || !!spiekStap(); }
-  const o = $('#anOut'); o.className = 'an-out ' + (zo ? 'ok' : 'bad');
-  o.textContent = zo ? '● Staat op de tv / ATEM' : '○ Nog niet op de tv';
+  const o = $('#anOut'); o.className = 'an-out ' + (zo && !zMac ? 'ok' : 'bad');
+  o.textContent = !zo ? '○ Nog niet op de tv' : zMac ? '○ Venster staat nog op de Mac' : '● Staat op de tv / ATEM';
 }
 /* voortgangsbalk: hoe lang loopt de animatie nog */
 const AN_LOOP = ['welkom', 'draailogo', 'slot', 'logo'];
@@ -6536,7 +6561,7 @@ setInterval(chkBadge, 2000);
 function outStatus(o) {
   const w = o.win; let fs = false, other = null;
   try { fs = !!(w.document.fullscreenElement || w.document.webkitFullscreenElement); } catch (e) { /* */ }
-  try { const sx = w.screenX + w.outerWidth / 2, L = window.screen.availLeft ?? 0; other = sx < L || sx > L + window.screen.width; } catch (e) { /* */ }
+  try { const sx = w.screenX + w.outerWidth / 2, L = window.screen.availLeft ?? 0; const sy = w.screenY + w.outerHeight / 2, T = window.screen.availTop ?? 0; other = sx < L || sx > L + window.screen.width || sy < T - 40 || sy > T + window.screen.height; } catch (e) { /* */ }
   return { fs, other, label: o.zaal ? 'ZAAL-TV' : o.mv ? 'MULTIVIEW' : 'TV-BEELD' };
 }
 function renderOutMon() {
@@ -6738,7 +6763,7 @@ if (SESS) {
 }
 $('#freshBtn')?.addEventListener('click', () => { try { localStorage.removeItem(SESS_KEY); } catch (e) { /* */ } live.sessSkip = true; $('#startBtn').click(); });
 /* uitgevoerd bij de Start-klik (een klik is nodig voor vensters, geluid en camera's) */
-function sessOpenWins() { if (!SESS || live.sessSkip) return; [...new Set(SESS.outs)].forEach((k) => openWin(k === 'pgm' ? undefined : k)); }
+function sessOpenWins() { if (!SESS || live.sessSkip || !SESS.outs?.length) { if (window.screen.isExtended && !live.scrD) extScreen('zaal'); return; } [...new Set(SESS.outs)].forEach((k) => openWin(k === 'pgm' ? undefined : k)); }
 function sessRestore() {
   if (!SESS || live.sessSkip) return;
   const d = SESS;

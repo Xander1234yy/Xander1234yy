@@ -73,6 +73,25 @@ p{position:fixed;inset:auto 0 40%;margin:0;text-align:center;color:#666;font:15p
   window.addEventListener('unhandledrejection', (e) => { e.preventDefault(); });
   try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) { /* */ }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) { /* */ } });
+  /* schermen vooraf opzoeken: het verzoek voor schermvullend is maar heel kort geldig */
+  let scr = null; const scrOk = (async () => { try { if (window.getScreenDetails) scr = await window.getScreenDetails(); } catch (e) { /* geen toestemming */ } })();
+  /* de regie vraagt om schermvullend op het goede scherm */
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || !e.data.rbVol || document.fullscreenElement) return;
+    const el = document.documentElement, z = e.data.rbVol;
+    const vol = () => {
+      let opt = {}; if (z.l !== undefined) { const s = scr && scr.screens.find((q) => q.left === z.l && q.top === z.t); if (!s) return; opt = { screen: s }; }
+      try { const p = el.requestFullscreen ? el.requestFullscreen(opt) : el.webkitRequestFullscreen && el.webkitRequestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (x) { /* dan bij de volgende klik */ }
+    };
+    if (scr || z.l === undefined) vol(); else window.getScreenDetails().then((d) => { scr = d; vol(); }, () => {});
+  });
+  /* is dit venster actief, dan werken spatiebalk en pijltje gewoon door in de regie */
+  if (zaal) window.addEventListener('keydown', (e) => {
+    if (!['Space', 'ArrowRight', 'PageDown', 'ArrowLeft', 'PageUp'].includes(e.code) || e.metaKey || e.ctrlKey || e.altKey) return;
+    const op = regie(); if (!op) return; e.preventDefault();
+    try { op.document.body.dispatchEvent(new op.KeyboardEvent('keydown', { key: e.key, code: e.code, repeat: e.repeat, bubbles: true, cancelable: true })); } catch (x) { /* */ }
+  });
+  Promise.race([scrOk, new Promise((q) => setTimeout(q, 700))]).then(() => { window.rbKlaar = true; });
   document.addEventListener('click', () => {
     const r = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
     if (r) try { const p = r.call(document.documentElement); if (p && p.catch) p.catch(() => {}); } catch (e) {}
