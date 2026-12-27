@@ -749,3 +749,21 @@ body.animonly.anq #outForm>.card:not([data-g="beeld"]){display:none}
 .anvul{border-color:#e0a800!important;color:#ffd666}.anvul.vol{border-color:#444!important;color:#8ff0a4}
 
 body.regieweg #anBack,body.regieweg #anOnlyBtn,body.regieweg #mvOnlyBtn,body.regieweg #autoSt{display:none!important}
+#insBtn,#anSideX{display:none}
+body.animonly #insBtn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#insN{min-width:18px;padding:2px 5px;border-radius:9px;background:#ffb21a;color:#1a1200;font-size:11px;line-height:1.2;text-align:center}
+#insN[hidden]{display:none}
+.insm{position:fixed;z-index:60;width:290px;padding:8px;display:grid;gap:6px;background:#1b1b1e;border:1px solid #3a3a40;border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.7)}
+.insm[hidden]{display:none}
+.insm button{justify-content:flex-start;text-align:left;width:100%;min-height:46px;padding:0 14px;margin:0;font-size:15px}
+body.animonly.anset #anSideX{display:block;width:calc(100% - 20px);margin:10px;min-height:44px}
+/* alleen animaties: de knoppen rechtsboven blijven altijd heel; de tijdlijn staat er al onder, dus de draaiboekbalk mag korter */
+body.animonly .tally-box{flex:none}
+body.animonly .tally-box .tbtn,body.animonly .tally-box .rec{flex:none;white-space:nowrap}
+body.animonly .brand{flex:0 1 auto;min-width:0;overflow:hidden}
+body.animonly .top .savest.ok{display:none}
+body.animonly .top .zlvl{flex:0 1 110px;min-width:70px}
+body.animonly .brand>*{flex:none}
+body.animonly .top .perfst{width:auto;max-width:none;overflow:visible}
+body.animonly .top .dbbar{flex:0 1 290px;min-width:90px;overflow:hidden}
+@media (max-width:1400px){body.animonly .top .zlvl{display:none}}

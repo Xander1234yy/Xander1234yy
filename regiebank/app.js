@@ -775,7 +775,7 @@ function offLinked(run) {
   clearInterval(OP.scanT); OP.scanT = null;
   offListRender();
 }
-function offBtnPaint() { const b = document.getElementById('offBtn'); if (!b) return; const on = live.offl.length, n = rbkList.length; b.textContent = n ? `📶 ${on}/${n}` : '📶'; b.classList.toggle('warn', n > 0 && on < n); }
+function offBtnPaint() { const b = document.getElementById('offBtn'); if (!b) return; const on = live.offl.length, n = rbkList.length; const m = b.closest('#insM') ? ' Zonder internet koppelen' : ''; b.textContent = n ? `📶${m} ${on}/${n}` : `📶${m}`; b.classList.toggle('warn', n > 0 && on < n); }
 (() => { const cb = document.getElementById('chkBtn'); if (!cb || document.getElementById('offBtn')) return; const b = document.createElement('button'); b.id = 'offBtn'; b.className = 'tbtn'; b.textContent = '📶'; b.title = 'Koppelen zonder internet: iPhones, iPad, microfoon-telefoon en tv via QR-codes'; b.addEventListener('click', () => offOpen()); cb.before(b); })();
 function offListRender() {
   const el = document.getElementById('offList'); if (!el) return;
@@ -3238,7 +3238,7 @@ function setMvOnly(on) {
 }
 $('#mvOnlyBtn').addEventListener('click', () => setMvOnly(!document.body.classList.contains('mvonly')));
 /* de volledige regie (camera's, CUT/AUTO, multiview) staat weg: alleen het animatiescherm is er nog. Niets is gewist:
-   ⚙ Kwaliteit › Volledige regie terughalen zet alles terug zoals het was. Onthouden per Mac. */
+   ⚙ Instellingen › Kwaliteit › Volledige regie terughalen zet alles terug zoals het was. Onthouden per Mac. */
 const regieWeg = () => document.body.classList.contains('regieweg');
 function setRegieWeg(weg) {
   try { localStorage.setItem('regiebank-regie', weg ? '' : '1'); } catch (e) { /* */ }
@@ -3253,6 +3253,7 @@ function setAnOnly(on) {
   if (on && document.body.classList.contains('mvonly')) setMvOnly(false);
   document.body.classList.toggle('animonly', on); $('#anView').hidden = !on; $('#anOnlyBtn').classList.toggle('on', on);
   const pad = $('#anPad'); pad.hidden = !on; if (on && !pad.src) pad.src = 'remote.html?an=1#local';
+  { const o = document.getElementById('offBtn'); if (o) { if (on) $('#insM').append(o); else $('#insBtn').before(o); offBtnPaint(); } insOpen(false); }
   if (!on) { document.body.classList.remove('anset', 'anq'); $('#anSet').classList.remove('on'); $('#anQ').classList.remove('on'); }
   try { localStorage.setItem('regiebank-view', on ? 'an' : ''); } catch (e) { /* */ }
   if (on) {
@@ -3288,8 +3289,23 @@ function anSide(k) {
   B.classList.toggle('anset', !!want); B.classList.toggle('anq', want === 'q');
   $('#anSet').classList.toggle('on', want === 'db'); $('#anQ').classList.toggle('on', want === 'q');
   const tab = $(`.tab[data-tab="${want === 'q' ? 'out' : 'keys'}"]`); if (tab && !tab.classList.contains('on')) tab.click();
+  insPaint();
   if (want === 'q') renderOut(); else if (want === 'db' && paneOn('keys')) renderKeysPane();
 }
+/* ⚙ Instellingen: alles wat je maar af en toe nodig hebt zit onder één knop bovenin. 📶 hoort er ook bij, die knop stond eerst op deze plek */
+function insOpen(on) {
+  const m = $('#insM'), b = $('#insBtn'); m.hidden = !on; b.setAttribute('aria-expanded', on ? 'true' : 'false'); insPaint();
+  if (on) { const q = b.getBoundingClientRect(); m.style.top = `${Math.round(q.bottom + 8)}px`; m.style.left = `${Math.round(clamp(q.left, 8, innerWidth - m.offsetWidth - 8))}px`; }
+}
+function insPaint() { $('#insBtn').classList.toggle('on', !$('#insM').hidden || document.body.classList.contains('anset')); }
+$('#insBtn').addEventListener('click', () => insOpen($('#insM').hidden));
+$('#insM').addEventListener('click', (e) => { if (e.target.closest('button')) insOpen(false); });
+document.addEventListener('pointerdown', (e) => { if (!$('#insM').hidden && !e.target.closest('#insM, #insBtn')) insOpen(false); }, true);
+window.addEventListener('blur', () => insOpen(false));
+window.addEventListener('resize', () => insOpen(false));
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#insM').hidden) { e.preventDefault(); e.stopImmediatePropagation(); insOpen(false); } }, true);
+window.addEventListener('keydown', (e) => { const o = document.getElementById('offPair'); if (e.key === 'Escape' && o && !o.hidden) { e.preventDefault(); e.stopImmediatePropagation(); offClose(); } }, true);
+{ const x = document.createElement('button'); x.id = 'anSideX'; x.className = 'sbtn'; x.textContent = '✕ Terug naar de animaties'; x.addEventListener('click', () => anSide(document.body.classList.contains('anq') ? 'q' : 'db')); $('.side').prepend(x); }
 $('#anSet').addEventListener('click', () => anSide('db'));
 $('#anQ').addEventListener('click', () => anSide('q'));
 $('#anWin').addEventListener('click', () => openWin('zaal'));
@@ -4531,7 +4547,7 @@ $('#outForm').addEventListener('click', async (e) => {
     setRes(b.dataset.res); save(); renderOut(); return;
   }
   const o = b.dataset.o;
-  if (o === 'regieweg') { const w = !regieWeg(); setRegieWeg(w); toast(w ? 'Alleen de animaties zijn er nog. Terughalen: ⚙ Kwaliteit' : 'De volledige regie is terug'); return; }
+  if (o === 'regieweg') { const w = !regieWeg(); setRegieWeg(w); toast(w ? 'Alleen de animaties zijn er nog. Terughalen: ⚙ Instellingen › Kwaliteit' : 'De volledige regie is terug'); return; }
   if (o === 'rec') { act('rec'); setTimeout(renderOut, 50); }
   if (o === 'iso') { S.iso = !S.iso; save(); renderOut(); }
   if (o === 'actclip') { S.actClip = S.actClip === false; save(); if (live.recorder) { if (S.actClip) actRecStart(DB_.idx); else actRecStop(); } renderOut(); }
@@ -6391,7 +6407,7 @@ function renderVul() {
   $('#vulSum').textContent = open.length ? `${open.length} LEEG` : 'ALLES INGEVULD'; $('#vulSum').className = `chksum ${open.length ? 'warn' : 'ok'}`;
   $('#vulList').innerHTML = `${open.length ? `<h4>NOG LEEG</h4><ul>${open.map(rij).join('')}</ul>` : ''}${gh.length ? `<h4>GEHEIM · PAS VLAK VOOR HET MOMENT</h4><ul>${gh.map(rij).join('')}</ul><div class="row vult"><span>Wie wordt er uitgeroepen?</span>${['Jeugprins', 'Adjudant'].map((v) => `<button class="sbtn ${S.zaal.ptitle === v ? 'on' : ''}" data-vult="${v}">${v}</button>`).join('')}</div>` : ''}${klaar.length ? `<h4>KLAAR</h4><ul>${klaar.map(rij).join('')}</ul>` : ''}`;
 }
-function vulBadge() { const n = vulLijst().filter((q) => !q.geheim && !q.v).length, b = $('#anVul'); const t = n ? `📝 Invullen (${n})` : '📝 Ingevuld ✓'; if (b.textContent !== t) b.textContent = t; b.classList.toggle('vol', !n); }
+function vulBadge() { const n = vulLijst().filter((q) => !q.geheim && !q.v).length, b = $('#anVul'); const t = n ? `📝 Invullen (${n})` : '📝 Ingevuld ✓'; if (b.textContent !== t) b.textContent = t; b.classList.toggle('vol', !n); const c = $('#insN'); c.textContent = n || ''; c.hidden = !n; }
 function vulZet(id, v) {
   v = String(v ?? '').trim();
   const q = vulLijst().find((o) => o.id === id); if (!q || q.v === v) return;
