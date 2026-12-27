@@ -767,3 +767,26 @@ body.animonly .brand>*{flex:none}
 body.animonly .top .perfst{width:auto;max-width:none;overflow:visible}
 body.animonly .top .dbbar{flex:0 1 290px;min-width:90px;overflow:hidden}
 @media (max-width:1400px){body.animonly .top .zlvl{display:none}}
+/* menu Instellingen in drie groepjes */
+.insm{width:300px;gap:0;padding:4px 8px 10px;max-height:calc(100vh - 70px);overflow-y:auto}
+.insm>div{display:grid;gap:5px}
+.insm h4{margin:10px 4px 2px;font:700 11px "IBM Plex Sans Condensed",sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#9a9aa2}
+.insm button{min-height:38px;height:38px;font-size:14px;display:flex;align-items:center}
+.insm .insbeg{background:#1b4d22;border-color:#4caf50;color:#d9f7dc}
+#insC{grid-template-columns:1fr 1fr}#insC h4{grid-column:1/-1}
+#insC button{padding:0 10px;font:600 13px "IBM Plex Sans Condensed",sans-serif;letter-spacing:.04em;text-transform:uppercase;border-radius:4px;border:1px solid #000;color:#ddd;background:#2b2b2f}
+#insC #srBtn::after{content:"\00a0 Zoeken"}#insC #darkBtn::after{content:"\00a0 Donker"}#insC #waBtn::after{content:"\00a0 WhatsApp"}#insC #darkBtn.on{background:#ff9f1a;color:#1a1000}
+#insC #recBtn{gap:8px}#insC #zlvl{overflow:hidden}
+body.animonly #onAir,body.animonly .top .net.online,body.animonly .top .perfst.ok{display:none}
+body.animonly .top{padding:0 10px}body.animonly .brand{gap:10px}body.animonly .top .dbbar{flex:0 1 420px;max-width:420px}
+body.animonly .tally-box{gap:8px}body.animonly .tally-box .tbtn{padding:0 14px}
+/* tijdlijn: smalle rij met alle nummers, daaronder groot waar je bent */
+.an-tl{padding:4px 5px}.an-tl button{padding:3px 1px;flex-grow:1!important}.an-tl button i{display:none}
+.an-tlg{display:flex;gap:5px;margin-top:-3px}
+.an-tlg button{flex:1 1 0;min-width:0;height:48px;display:flex;align-items:center;gap:9px;padding:0 10px;text-align:left;background:#262626;border:1px solid #3a3a3a;border-radius:6px;color:#d0d0d0;cursor:pointer;font:600 14px/1.15 system-ui}
+.an-tlg b{font:800 20px system-ui;flex:none}.an-tlg button:not(.now){font-size:13px}.an-tlg span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.an-tlg .done{background:#1a1a1a;color:#8a8a8a;border-color:#2a2a2a}.an-tlg .now{flex-grow:1.35;background:#b71c1c;border-color:#ff5252;color:#fff;font-size:16px}.an-tlg .nx{flex-grow:1.2;background:#1b3d1d;border-color:#4caf50;color:#d8f5da}
+.an-tlg button:hover{border-color:#fff}
+.beg{max-width:520px;text-align:left}.beg ul{list-style:none;margin:10px 0;padding:0;display:grid;gap:7px}.beg li::before{content:"✓";color:#5fd38a;font-weight:800;margin-right:10px}.beg li.let{color:#ffcf5a}.beg li.let::before{content:"!";color:#ffb21a;padding:0 3px}
+.begw{background:#5a1210;color:#ffd9d6;border-radius:6px;padding:10px 12px;font-weight:700}
+body.animonly .insm [data-kb]::after{display:none}

@@ -45,6 +45,7 @@
     <section id="anView" class="anview" hidden aria-label="Alleen animaties">
       <div class="an-top"><b>🎬 ALLEEN ANIMATIES</b><span id="anOut" class="an-out"></span><button id="anWin" class="sbtn">📺 Naar tv / ATEM</button><button id="anBack" class="sbtn" title="Terug naar de volledige regie">✕ Volledige regie</button></div>
       <div id="anTl" class="an-tl" aria-label="Tijdlijn van het draaiboek: klik om erheen te springen"></div>
+      <div id="anTlG" class="an-tlg" aria-label="Waar we zijn in het draaiboek"></div>
       <div class="an-stage"><canvas id="anC" width="1280" height="720" aria-label="Dit gaat nu naar buiten"></canvas><span class="an-lbl">DIT GAAT NAAR BUITEN</span><span id="anNow" class="an-now"></span></div>
       <div class="an-prog" id="anProg"><i id="anProgI"></i><span id="anProgT"></span></div>
       <div id="anRg" class="an-rg" title="Waar zijn we in het Word-draaiboek: regelnummer in de kantlijn, act en wat daar staat. Komt nooit op de tv"></div>
@@ -129,7 +130,15 @@
     </div>
   </div>
 
-  <div id="insM" class="insm" role="menu" aria-label="Instellingen" hidden><button id="anVul" class="sbtn anvul" title="Alles wat nog leeg is: lotnummers, namen, foto's. Meteen in te vullen">📝 Nog invullen</button><button id="anSet" class="sbtn" title="Draaiboek en alle instellingen van de animaties (teksten, namen, plaatsen)">📋 Draaiboek</button><button id="anQ" class="sbtn" title="Beeldkwaliteit: resolutie, beelden per seconde, lichte modus, grafische chip">⚙ Kwaliteit</button><button id="anPadQr" class="sbtn" title="iPad met hetzelfde scherm als hier: tijdlijn, beeld, VOLGENDE en alle animatieknoppen">📲 iPad</button><button id="anZak" class="sbtn" title="Telefoon als afstandsbediening: één grote knop VOLGENDE">📱 Zakbediening</button></div>
+  <div id="insM" class="insm" role="menu" aria-label="Instellingen" hidden>
+    <div id="insA"><h4>Voor de show</h4><button id="begBtn" class="sbtn insbeg" title="Zet alles klaar voor 14.11 uur: draaiboek op punt 1, score en 11 punten op nul, wachtscherm aan">🎬 Begin van de show</button><button id="anVul" class="sbtn anvul" title="Alles wat nog leeg is: lotnummers, namen, foto's. Meteen in te vullen">📝 Nog invullen</button><button id="anSet" class="sbtn" title="Draaiboek en alle instellingen van de animaties (teksten, namen, plaatsen)">📋 Draaiboek</button><button id="anQ" class="sbtn" title="Beeldkwaliteit: resolutie, beelden per seconde, lichte modus, grafische chip">⚙ Kwaliteit</button></div>
+    <div id="insB"><h4>Bedienen met</h4><button id="anPadQr" class="sbtn" title="iPad met hetzelfde scherm als hier: tijdlijn, beeld, VOLGENDE en alle animatieknoppen">📲 iPad</button><button id="anZak" class="sbtn" title="Telefoon als afstandsbediening: één grote knop VOLGENDE">📱 Zakbediening</button></div>
+    <div id="insC"><h4>Beeld, geluid en meer</h4></div>
+  </div>
+  <div id="beg" class="ask" role="alertdialog" aria-labelledby="begT" hidden>
+    <div class="ask-card beg"><b id="begT">🎬 BEGIN VAN DE SHOW</b><p id="begW" class="begw" hidden></p><p>Dit wordt klaargezet voor 14.11 uur:</p><ul id="begL"></ul><p class="note">Namen, lotnummers, foto's en de volgorde van de Jeugraad blijven staan.</p>
+      <div class="row"><button id="begNo" class="sbtn">Annuleren</button><button id="begYes" class="sbtn on">Ja, zet alles klaar</button></div></div>
+  </div>
   <div id="zakQr" class="ask" role="dialog" aria-labelledby="zakQrT" hidden>
     <div class="ask-card zakqr"><b id="zakQrT">📱 ZAKBEDIENING</b><div class="qr"></div>
       <p>Scan met je telefoon. Je krijgt één grote knop <b>VOLGENDE</b> en een knop <b>TERUG</b>, net als spatie en ← op de Mac. Per ongeluk twee keer tikken telt maar één keer.</p><code></code>

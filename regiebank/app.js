@@ -1109,6 +1109,7 @@ function sendTally(force) {
     macros: S.macros.map((x) => (x.steps.length ? x.name : '')), count: S.count.running,
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(curP() * 100) / 100, pt: !!live.pt, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
+    rw: regieWeg() ? 1 : 0, vul: regieWeg() ? vulLijst().filter((q) => !q.foto).map((q) => (q.geheim ? [q.id, q.p, q.t, '', '', 0, 1] : [q.id, q.p, q.t, q.v, q.ph || '', q.max || 40, 0, q.num ? 1 : 0])) : null, slot: live.locked ? 1 : 0, donker: document.body.classList.contains('dark') ? 1 : 0,
     zn: ZN, zt: { nu: Date.now(), t0: S.zaal.t0 || 0, prev: S.zaal.prev || '', prevT0: S.zaal.prevT0 || 0, uit: (live.outs || []).some((o) => !o.win.closed && o.zaal), ntx: DRAAIBOEK[DB_.idx + 1]?.tx || '' }, zaal: { ...zDurTally(), myl: (S.zaal.my || []).map((a) => [a.id, String(a.n || 'Eigen animatie').slice(0, 40)]), myc: S.zaal.myc || '', ...papaTally(), act: String(S.zaal.act || window.ZaalAnim?.LOCS?.[S.zaal.loc | 0]?.act || '').slice(0, 60), scene: S.zaal.scene, oefen: !!S.zaal.oefen, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length, sjA: +S.zaal.sjA || 0, sjS: +S.zaal.sjS || 0, sjW: !!S.zaal.sjW },
     vids: S.inputs.map((x, i) => {
       if (x.type !== 'video' && x.type !== 'playlist') return null;
@@ -1134,7 +1135,7 @@ setInterval(() => sendTally(true), 3000);
 setInterval(() => { if (S.count.running || S.inputs.some((x, i) => (x.type === 'video' || x.type === 'playlist') && live.src[i]?.el && !live.src[i].el.paused)) sendTally(); }, 1000);
 const baseUrl = () => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}`;
 const camLink = (i) => `${baseUrl()}camera.html#${room}-${i + 1}`;
-const ctlLink = () => `${baseUrl()}remote.html#${room}`;
+const ctlLink = () => `${baseUrl()}remote.html${regieWeg() ? '?ani=1' : ''}#${room}`;
 function qrSvg(text, lvl) {
   if (!window.qrcode) return '';
   const q = window.qrcode(0, lvl || 'M'); q.addData(text); q.make();
@@ -2937,8 +2938,8 @@ function toggleRec() {
   ensureAudio();
   const rec = startRecorder(programStream(), 'pgm', H >= 4320 ? 100e6 : H >= 2160 ? 45e6 : H >= 1080 ? 12e6 : 6e6, () => toast('Opname opgeslagen'));
   if (!rec) { toast(H > 1080 ? `Opnemen in ${resName(S.res)} lukt niet in deze browser: zet de resolutie lager` : 'Opname kon niet starten'); return; }
-  rec.addEventListener('stop', () => { logEv('Opname gestopt'); live.recorder = null; $('#recBtn').classList.remove('on'); $('#recTime').textContent = 'REC'; sendTally(true); });
-  live.recorder = rec; live.storeWarn = {}; updateStorage(); live.recStart = Date.now(); live.lastRecStart = live.recStart; logEv('Opname gestart'); live.lastLogged = null; logPgm();
+  rec.addEventListener('stop', () => { logEv('Opname gestopt'); live.recorder = null; $('#recBtn').classList.remove('on'); $('#recTime').textContent = 'REC'; insPlaats(anOn()); sendTally(true); });
+  live.recorder = rec; insPlaats(anOn()); live.storeWarn = {}; updateStorage(); live.recStart = Date.now(); live.lastRecStart = live.recStart; logEv('Opname gestart'); live.lastLogged = null; logPgm();
   actRecStart(DB_.idx);
   $('#recBtn').classList.add('on');
   if (S.iso) {
@@ -3242,7 +3243,7 @@ $('#mvOnlyBtn').addEventListener('click', () => setMvOnly(!document.body.classLi
 const regieWeg = () => document.body.classList.contains('regieweg');
 function setRegieWeg(weg) {
   try { localStorage.setItem('regiebank-regie', weg ? '' : '1'); } catch (e) { /* */ }
-  document.body.classList.toggle('regieweg', weg);
+  document.body.classList.toggle('regieweg', weg); sendTally(true);
   if (weg) { if (!anOn()) setAnOnly(true); } else setAnOnly(false);
   renderOut();
 }
@@ -3253,7 +3254,7 @@ function setAnOnly(on) {
   if (on && document.body.classList.contains('mvonly')) setMvOnly(false);
   document.body.classList.toggle('animonly', on); $('#anView').hidden = !on; $('#anOnlyBtn').classList.toggle('on', on);
   const pad = $('#anPad'); pad.hidden = !on; if (on && !pad.src) pad.src = 'remote.html?an=1#local';
-  { const o = document.getElementById('offBtn'); if (o) { if (on) $('#insM').append(o); else $('#insBtn').before(o); offBtnPaint(); } insOpen(false); }
+  insPlaats(on); insOpen(false);
   if (!on) { document.body.classList.remove('anset', 'anq'); $('#anSet').classList.remove('on'); $('#anQ').classList.remove('on'); }
   try { localStorage.setItem('regiebank-view', on ? 'an' : ''); } catch (e) { /* */ }
   if (on) {
@@ -3292,6 +3293,44 @@ function anSide(k) {
   insPaint();
   if (want === 'q') renderOut(); else if (want === 'db' && paneOn('keys')) renderKeysPane();
 }
+/* in het animatiescherm staan deze knoppen in het menu; in de volledige regie gaan ze terug naar hun eigen plek in de balk.
+   Loopt er een opname, dan blijft REC altijd zichtbaar bovenin */
+const INS_PLEK = {};
+function insPlaats(on) {
+  [['offBtn', '#insB'], ['srBtn', '#insC'], ['darkBtn', '#insC'], ['zlvl', '#insC'], ['waBtn', '#insC'], ['recBtn', '#insC']].forEach(([id, naar]) => {
+    const el = document.getElementById(id); if (!el) return;
+    if (!INS_PLEK[id]) { INS_PLEK[id] = document.createComment(id); el.before(INS_PLEK[id]); }
+    if (on && !(id === 'recBtn' && live.recorder)) { if (!el.closest(naar)) $(naar).append(el); } else if (el.closest('#insM')) INS_PLEK[id].after(el);
+  });
+  offBtnPaint();
+}
+/* 🎬 Begin van de show: alles van het oefenen eraf, klaar voor het wachtscherm. Vraagt altijd eerst of je het zeker weet */
+function begKlaar(wie) {
+  if (live.probe) { toast('Stop eerst de probeermodus'); return false; }
+  if (live.oefa) oefStop();
+  if (live.pauze) pauzeSet(false); if (live.panic) panic();
+  S.ftb.on = false; S.ftb.a = 0; countReset();
+  Object.assign(S.zaal, { oefen: '', ptap: [], sjA: 0, sjS: 0, sjTa: 0, sjTs: 0, sjW: 0, vrT: 0, mcT: 0 });
+  rekDo('reset'); akkNew();
+  { const now = Date.now(), I = cdInfo(); if (I) { for (const [k, at] of cdList(I)) if (at > now) delete cdFired[`${I.T}-${k}`]; try { localStorage.setItem('regiebank-cdfired', JSON.stringify(cdFired)); } catch (e) { /* */ } } }
+  const zi = zaalIn(); if (regieWeg() && zi >= 0 && S.pgm !== zi) setPgm(zi);
+  DB_.follow = true; dbGo(0, 'force'); showLastHtml = ''; showTick(); renderPanic(); renderAll(); anInfo(true); sendTally(true);
+  logEv(`Begin van de show klaargezet${wie ? ` (${wie})` : ''}`); toast('Alles staat klaar: punt 1, wachtscherm aan'); return true;
+}
+function begOpen(on) {
+  $('#beg').hidden = !on; if (!on) return;
+  const n = vulLijst().filter((q) => !q.geheim && !q.v).length, tv = (live.outs || []).some((o) => !o.win.closed && o.zaal), w = $('#begW');
+  w.hidden = !(DB_.idx > 0 && SHOW.start); w.textContent = `Let op: je zit nu op punt ${DB_.idx + 1} (${DRAAIBOEK[DB_.idx].t}). Tijdens de zitting niet doen!`;
+  const z0 = DRAAIBOEK[0].z;
+  $('#begL').innerHTML = [`Draaiboek op punt 1: ${esc(DRAAIBOEK[0].t)}`, `${esc(anScene(z0))} op de zaal-tv`, 'Score van Appelsienesjmiete op 0 – 0', 'De 11 punten op nul', 'Aftellen op de echte klok, akkoord opnieuw nodig', 'Oefenen, noodknop en pauze uit', 'Showklok op nul'].map((t) => `<li>${t}</li>`).join('')
+    + (tv ? '' : '<li class="let">Er is nog geen beeld op de tv: klik daarna op 📺 Naar tv / ATEM</li>') + (n ? `<li class="let">Nog ${n} ${n > 1 ? 'dingen' : 'ding'} leeg: kijk bij 📝 Invullen</li>` : '');
+  $('#begNo').focus();
+}
+$('#begBtn').addEventListener('click', () => begOpen(true));
+$('#begNo').addEventListener('click', () => begOpen(false));
+$('#begYes').addEventListener('click', () => { begOpen(false); begKlaar(); });
+$('#beg').addEventListener('click', (e) => { if (e.target.id === 'beg') begOpen(false); });
+window.addEventListener('keydown', (e) => { if ($('#beg').hidden) return; if (e.key === 'Escape') { e.preventDefault(); begOpen(false); } if (!['Tab', 'Enter', ' '].includes(e.key)) e.preventDefault(); e.stopImmediatePropagation(); }, true);
 /* ⚙ Instellingen: alles wat je maar af en toe nodig hebt zit onder één knop bovenin. 📶 hoort er ook bij, die knop stond eerst op deze plek */
 function insOpen(on) {
   const m = $('#insM'), b = $('#insBtn'); m.hidden = !on; b.setAttribute('aria-expanded', on ? 'true' : 'false'); insPaint();
@@ -3313,7 +3352,7 @@ $('#anNext').addEventListener('click', () => { dbVolgende(); anInfo(true); });
 $('#anPrev').addEventListener('click', () => { const f = DB_.follow; DB_.follow = true; dbGo(DB_.idx - 1); DB_.follow = f; anInfo(true); });
 window.addEventListener('keydown', (e) => {
   if (!anOn() || e.metaKey || e.ctrlKey || e.altKey || e.target.matches?.('input, select, textarea, [contenteditable]')) return;
-  if (!$('#ask').hidden || !$('#dbEd').hidden || !$('#txEd').hidden || !$('#chk').hidden || !$('#vul').hidden || !$('#sr').hidden) return;
+  if (!$('#ask').hidden || !$('#dbEd').hidden || !$('#txEd').hidden || !$('#chk').hidden || !$('#vul').hidden || !$('#beg').hidden || !$('#sr').hidden) return;
   if (e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'PageDown') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) $('#anNext').click(); }
   else if (e.code === 'ArrowLeft' || e.code === 'PageUp') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) $('#anPrev').click(); }
 }, true);
@@ -3420,9 +3459,12 @@ function anTl() {
     el.dataset.idx = '';
   }
   if (el.dataset.idx === String(DB_.idx)) return; el.dataset.idx = DB_.idx;
+  /* daaronder groot en leesbaar: het vorige punt, waar je nu bent en wat er komt */
+  { const n = DRAAIBOEK.length, van = clamp(DB_.idx - 1, 0, Math.max(0, n - 5));
+    $('#anTlG').innerHTML = DRAAIBOEK.slice(van, van + 5).map((p, k) => { const i = van + k; return `<button type="button" data-i="${i}" class="${i < DB_.idx ? 'done' : i === DB_.idx ? 'now' : i === DB_.idx + 1 ? 'nx' : ''}"><b>${i + 1}</b><span>${esc(p.t)}</span></button>`; }).join(''); }
   [...el.children].forEach((b, i) => { b.className = i < DB_.idx ? 'done' : i === DB_.idx ? 'now' : i === DB_.idx + 1 ? 'nx' : ''; });
 }
-$('#anTl').addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (!b) return; const f = DB_.follow; DB_.follow = true; dbGo(+b.dataset.i); DB_.follow = f; anInfo(true); anTl(); });
+['#anTl', '#anTlG'].forEach((q) => $(q).addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (!b) return; const f = DB_.follow; DB_.follow = true; dbGo(+b.dataset.i); DB_.follow = f; anInfo(true); anTl(); }));
 /* kijkje vooruit: de volgende animatie klein laten spelen (los van wat er naar buiten gaat) */
 function anNxDraw() {
   const c = $('#anNxC'); if (!c || !window.ZaalAnim?.preview) return;
@@ -4768,8 +4810,8 @@ function frame(now) {
     const avg = perfAcc / perfN; perfAcc = 0; perfN = 0;
     live.perfMs = avg;
     showPerf();
-    if (S.lite && avg > step * 0.9 && RES[S.res] > 1920 && !live.recorder && !live.whip) { setRes('1080'); save(); toast('Regie bleef te zwaar: resolutie naar 1080p gezet (Uitvoer › Beeld)'); if (paneOn('out')) renderOut(); }
-    if (!S.lite && avg > step * 0.75 && !perfWarned) { perfWarned = true; S.lite = true; save(); toast('Regie liep zwaar: lichte modus staat aan (Uitvoer › Beeld)'); if (paneOn('out')) renderOut(); }
+    if (S.lite && avg > step * 0.9 && RES[S.res] > 1920 && !live.recorder && !live.whip) { setRes('1080'); save(); toast(`Regie bleef te zwaar: resolutie naar 1080p gezet (${regieWeg() ? 'Instellingen › Kwaliteit' : 'Uitvoer › Beeld'})`); if (paneOn('out')) renderOut(); }
+    if (!S.lite && avg > step * 0.75 && !perfWarned) { perfWarned = true; S.lite = true; save(); toast(`Regie liep zwaar: lichte modus staat aan (${regieWeg() ? 'Instellingen › Kwaliteit' : 'Uitvoer › Beeld'})`); if (paneOn('out')) renderOut(); }
   }
 }
 function frame2(now) {
@@ -6988,6 +7030,8 @@ function ctlExtra(a, v) {
   if (a === 'stest') { startTest(); return true; }
   if (a === 'stpong') { if (live.stPong == null && +v > 0) live.stPong = Math.max(0, performance.now() - +v); return true; }
   if (a === 'rek') { rekDo(String(v)); return true; }
+  if (a === 'begin') { begKlaar('iPad'); return true; }
+  if (a === 'vul' && Array.isArray(v)) { const q = vulLijst().find((o) => o.id === String(v[0])); if (q && !q.geheim && !q.foto) { vulZet(q.id, String(v[1] ?? '').slice(0, 90)); if (!$('#vul').hidden) renderVul(); sendTally(true); } return true; }
   if (a === 'akkoord') { akkGo(); return true; }
   if (a === 'autodir') { adSet(String(v)); return true; }
   if (a === 'vcset' && Array.isArray(v)) { vcSet(+v[0], String(v[1]), v[2]); return true; }

@@ -244,13 +244,30 @@ body.ani #aniBox{display:grid;gap:8px;grid-template-columns:minmax(0,1.25fr) min
 #aniNx b,#aniNx span{position:absolute;left:0;font:800 10px -apple-system,system-ui;color:#fff;padding:3px 6px}#aniNx b{top:0;background:#1b5e20;letter-spacing:.1em}#aniNx span{bottom:0;right:0;background:rgba(0,0,0,.72);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #aniCt #volgB span,#aniCt #volgB small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#aniCt #volgB.verder small{display:none}
 body.ani #rbPairBtn{left:auto!important;right:calc(150px + env(safe-area-inset-right))!important;top:calc(6px + env(safe-area-inset-top))!important;bottom:auto!important;height:36px!important;min-height:0!important;padding:0 10px!important;font-size:11px!important}
-body.ani:has(#rbPairBtn:not([hidden])) #st{margin-right:262px}
+body.ani:has(>#rbPairBtn:not([hidden])) #st{margin-right:262px}
+body.ani #ainP #rbPairBtn{position:static!important;transform:none!important;width:100%!important;max-width:none!important;height:48px!important;font-size:15px!important;margin:10px 0 6px!important;border-radius:8px!important}
 #aniR .znow button.zt span,#aniR .znow button.zt small{font-size:11px!important;letter-spacing:0!important;white-space:normal!important;min-width:0}
 #aniR{min-height:0;min-width:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #aniR .zgr:not(.znow){grid-template-columns:repeat(auto-fill,minmax(112px,1fr))!important}
 #aniR>h2{display:none}#aniR .aninood{margin-top:10px;grid-template-columns:1fr 1fr}#aniR .aninood button{margin:0;height:56px}
 @media(orientation:portrait){body.ani #aniBox{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr)}#aniBox header,#aniTl{grid-column:1}#aniTl i{display:none}#aniTl button{height:44px;font-size:12px}#aniSt{flex:none}#aniC{width:100%}}
 @media(max-width:700px){#aniNx{display:none}#aniTl{overflow-x:auto}#aniTl button{flex:0 0 38px}#aniTl .now,#aniTl .nx{flex:0 0 60px}}
+body.ani #aniBox{grid-template-rows:auto auto auto minmax(0,1fr)}
+#aniTl button{height:28px;font-size:13px;flex-grow:1!important}#aniTl i{display:none}
+#aniTlG{grid-column:1/-1;display:flex;gap:5px;min-width:0;margin-top:-3px}
+#aniTlG button{flex:1 1 0;min-width:0;height:50px;display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:0 10px;margin:0;text-align:left;border:1px solid #3a3a3a;border-radius:6px;background:#262626;color:#d0d0d0;font:600 14px/1.15 -apple-system,system-ui;overflow:hidden}
+#aniTlG b{font:800 20px -apple-system,system-ui;flex:none}#aniTlG button:not(.now){font-size:13px}#aniTlG span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#aniTlG .done{background:#1a1a1a;color:#8a8a8a;border-color:#2a2a2a}#aniTlG .now{flex-grow:1.35;background:#b71c1c;border-color:#ff5252;color:#fff;font-size:16px}#aniTlG .nx{flex-grow:1.2;background:#1b3d1d;border-color:#4caf50;color:#d8f5da}
+body.rw #aniAlle{display:none}
+#ainB{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}#ainN{min-width:18px;padding:2px 6px;border-radius:10px;background:#ffb21a;color:#1a1200!important;font-size:12px}#ainN[hidden]{display:none}
+#ain{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.65);display:flex;justify-content:flex-end}#ain[hidden]{display:none}
+#ain>div{width:min(520px,100vw);height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#161618;border-left:1px solid #3a3a3a;padding:calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) 14px;box-sizing:border-box}
+#ain header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}#ain header button{height:44px;padding:0 16px}#ain p{color:#999;font-size:13px;margin:6px 2px 12px}#ain .grid{grid-template-columns:1fr 1fr}#ain .grid button.on{background:#f2b632;color:#1a1000}
+#ainBeg{width:100%;height:60px;background:#1b4d22;border:1px solid #4caf50;color:#fff;font-size:17px;font-weight:800}#ainBeg.zeker{background:#b71c1c;border-color:#ff5252}
+#ainL label{display:grid;grid-template-columns:34px 1fr;column-gap:8px;row-gap:5px;align-items:center;padding:9px 10px;margin-bottom:6px;background:#212124;border-left:4px solid #ffb21a;border-radius:6px;font-size:14px;color:#ddd}#ainL label.ok{border-left-color:#2e9b46}#ainL label.gh{border-left-color:#666}#ainL i{font:800 16px -apple-system,system-ui;font-style:normal;color:#f2b632}#ainL input{grid-column:2;width:100%;height:42px;box-sizing:border-box;font-size:16px;padding:0 10px;background:#0f0f10;color:#fff;border:1px solid #444;border-radius:6px}#ainL em{grid-column:2;font-style:normal;color:#888;font-size:12px}
+@media(orientation:portrait){body.ani #aniBox{grid-template-rows:auto auto auto auto minmax(0,1fr)}}
+@media(max-width:1000px){body.ani #aniBox #st{display:none}#ainB{margin-left:auto}}
+@media(max-width:700px){#aniBox #cdP,#aniBox header>b,#aniBox #p2p{display:none}#aniTlG button:nth-child(n+4){display:none}#aniTlG button{padding:0 6px;font-size:12px}#aniTlG .now{font-size:13px}}
 /* ingebed in de Mac-regie (Alleen animaties): alleen de zaal-tv-knoppen */
 body.anemb>:not(#anBox){display:none!important}
 body.anemb{padding:8px;overflow:auto}
@@ -448,6 +465,15 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
   const LOCAL = location.hash === '#local';
   const ZAK = new URLSearchParams(location.search).get('zak') === '1';
   const ANI = new URLSearchParams(location.search).get('ani') === '1';
+  /* staat de volledige regie op de Mac weg, dan heeft de iPad ook alleen het animatiescherm (onthouden, dus ook zonder internet) */
+  const RW_K = 'regiebank-rw', kaal = () => !ANI && !ZAK && new URLSearchParams(location.search).get('an') !== '1';
+  const naarAni = () => location.replace('remote.html?ani=1' + location.hash);
+  let rwNu = null;
+  try { if (localStorage.getItem(RW_K) === '1' && kaal()) naarAni(); } catch (e) {}
+  function rwZet(w) {
+    if (w === rwNu) return; rwNu = w; try { localStorage.setItem(RW_K, w ? '1' : ''); } catch (e) {}
+    document.body.classList.toggle('rw', w); if (w && kaal() && !dcOpen()) naarAni();
+  }
   const EMB = LOCAL && new URLSearchParams(location.search).get('an') === '1';
   const room = LOCAL ? 'local' : decodeURIComponent(location.hash.slice(1)).split('-')[0];
   let cid = '';
@@ -876,7 +902,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     else if (m.type === 'deny' && m.to === cid) { allowed = false; $('#wait').hidden = false; $('#info').textContent = 'Geweigerd door de regie.'; }
     else if (m.type === 'request' && m.slot === 'all') hello();
     else if (m.type === 'ack' && m.to === cid) ackIn(m);
-    else if (m.type === 'tally' && m.bus) { T = m; lastT = Date.now(); if (allowed) { lostOff(); render(); try { cdRender(); } catch (e) {} } }
+    else if (m.type === 'tally' && m.bus) { rwZet(!!m.rw); T = m; lastT = Date.now(); if (allowed) { lostOff(); render(); try { cdRender(); } catch (e) {} } }
     else if (m.type === 'thoff' && m.to === cid && allowed) thOffer(m);
     else if (m.type === 'lnoff' && m.to === cid && allowed && !LOCAL) lnOffer(m);
     else if (m.type === 'lnice' && m.to === cid && lnPc && m.oid === lnOid) { if (lnReady) lnPc.addIceCandidate(m.cand).catch(() => {}); else lnPend.push(m.cand); }
@@ -948,16 +974,37 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     /* iPad: hetzelfde scherm als 'Alleen animaties' op de Mac. Het beeld wordt hier zelf getekend (zelfde klok als de Mac), dus geen videolijn nodig */
     window.__animStil = true; document.title = 'Regiebank – alleen animaties';
     const box = document.createElement('div'); box.id = 'aniBox';
-    box.innerHTML = '<div id="aniTl"></div><div id="aniL"><div id="aniSt"><canvas id="aniC" width="1280" height="720"></canvas><span>DIT GAAT NAAR BUITEN</span></div><div id="aniPr"><i></i><span></span></div><div id="aniRg"></div><div id="aniCt"><button class="zakprev" data-db="prev" aria-label="Vorig punt">◀</button><div id="aniNx"><canvas width="384" height="216"></canvas><b>HIERNA</b><span></span></div></div><div id="aniSp"></div></div><div id="aniR"></div>';
+    box.innerHTML = '<div id="aniTl"></div><div id="aniTlG"></div><div id="aniL"><div id="aniSt"><canvas id="aniC" width="1280" height="720"></canvas><span>DIT GAAT NAAR BUITEN</span></div><div id="aniPr"><i></i><span></span></div><div id="aniRg"></div><div id="aniCt"><button class="zakprev" data-db="prev" aria-label="Vorig punt">◀</button><div id="aniNx"><canvas width="384" height="216"></canvas><b>HIERNA</b><span></span></div></div><div id="aniSp"></div></div><div id="aniR"></div>';
     const hd = $('header'); hd.querySelector('b').textContent = '🎬 ALLEEN ANIMATIES';
-    { const u = document.createElement('span'); u.id = 'aniUit'; hd.querySelector('b').after(u); const w = document.createElement('button'); w.textContent = 'ALLE KNOPPEN'; w.addEventListener('click', () => { location.href = 'remote.html' + location.hash; }); hd.append(w); }
+    { const u = document.createElement('span'); u.id = 'aniUit'; hd.querySelector('b').after(u); const s = document.createElement('button'); s.id = 'ainB'; s.innerHTML = '⚙ INSTELLINGEN<b id="ainN" hidden></b>'; s.addEventListener('click', () => ainOpen(true)); hd.append(s); const w = document.createElement('button'); w.id = 'aniAlle'; w.textContent = 'ALLE KNOPPEN'; w.addEventListener('click', () => { location.href = 'remote.html' + location.hash; }); hd.append(w); }
     box.prepend(hd); document.body.prepend(box);
     const R = $('#aniR'); ['#zhRow', '#akkRow', '#rekRow', '#bwa', '#znow', '#zsj', '#zpp', '#zppV', '#zprins', '#zpts', '#zaal', '#zaal2w', '#zordBar', '#zordEdit', '#zloc'].forEach((q) => { const el = $(q); if (el) R.append(el); });
     const nood = document.createElement('div'); nood.className = 'grid aninood'; nood.append($('#panic'), $('#pauzeB')); R.append(nood);
     const vb = $('#volgB'); $('#aniCt').insertBefore(vb, $('#aniNx')); document.body.classList.add('ani');
     let tik = 0; vb.addEventListener('click', (e) => { const n = Date.now(); if (n - tik < (T && T.zaal && T.zaal.pz ? 300 : 700)) { e.stopImmediatePropagation(); e.preventDefault(); return; } tik = n; vb.classList.add('zakhit'); setTimeout(() => vb.classList.remove('zakhit'), 250); }, true);
     window.addEventListener('keydown', (e) => { if (e.target.matches?.('input, textarea, select')) return; if (['Space', 'ArrowRight', 'PageDown'].includes(e.code)) { e.preventDefault(); if (!e.repeat && !vb.disabled) vb.click(); } else if (['ArrowLeft', 'PageUp'].includes(e.code)) { e.preventDefault(); if (!e.repeat) send('db', 'prev'); } });
-    $('#aniTl').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { send('db', +b.dataset.i); haptic(15); } });
+    ['#aniTl', '#aniTlG'].forEach((q) => $(q).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { send('db', +b.dataset.i); haptic(15); } }));
+    /* ⚙ Instellingen op de iPad: begin van de show, invullen en de Mac donker of op slot */
+    const ain = document.createElement('div'); ain.id = 'ain'; ain.hidden = true; ain.setAttribute('role', 'dialog');
+    ain.innerHTML = '<div><header><b>⚙ INSTELLINGEN</b><button id="ainX">✕ SLUITEN</button></header><button id="ainBeg">🎬 BEGIN VAN DE SHOW</button><p>Zet het draaiboek op punt 1, het wachtscherm aan en de score en 11 punten op nul.</p><div class="grid"><button id="ainD">☾ MAC DONKER</button><button id="ainS">🔒 MAC OP SLOT</button></div><div id="ainP"></div><h2>📝 INVULLEN</h2><div id="ainL"></div><p>Foto\'s kies je op de Mac.</p></div>';
+    document.body.append(ain);
+    /* verbonden: 'Koppelen zonder internet' hoort in het menu. Niet verbonden: dan staat hij gewoon in beeld, want dan heb je hem nodig */
+    setInterval(() => { const b = document.getElementById('rbPairBtn'); if (!b) return; const ok = allowed && T && Date.now() - lastT < 9000, p = ok ? $('#ainP') : document.body; if (b.parentElement !== p) p.append(b); }, 500);
+    let begT = 0; const begUit = () => { begT = 0; const b = $('#ainBeg'); b.classList.remove('zeker'); b.textContent = '🎬 BEGIN VAN DE SHOW'; };
+    var ainOpen = (on) => { ain.hidden = !on; begUit(); if (on) { $('#ainL').__h = null; ainTeken(); } };
+    function ainTeken() {
+      const L = (T && T.vul) || [], n = L.filter((q) => !q[6] && !q[3]).length, b = $('#ainN'); b.hidden = !n; b.textContent = n;
+      if (ain.hidden || !T) return;
+      $('#ainD').classList.toggle('on', !!T.donker); $('#ainS').classList.toggle('on', !!T.slot); $('#ainS').textContent = T.slot ? '🔓 MAC VAN SLOT' : '🔒 MAC OP SLOT';
+      if ($('#ainL').contains(document.activeElement)) return;
+      setH($('#ainL'), L.map((q) => (q[6] ? `<label class="gh"><i>${q[1]}</i><span>${esc(q[2])}</span><em>🔒 geheim, invullen op de Mac</em></label>` : `<label class="${q[3] ? 'ok' : ''}"><i>${q[1]}</i><span>${esc(q[2])}</span><input data-vul="${esc(q[0])}" value="${esc(q[3])}" placeholder="${esc(q[4])}" maxlength="${q[5]}" autocomplete="off" ${q[7] ? 'inputmode="numeric"' : ''}></label>`)).join('') || '<p>Alles is ingevuld ✓</p>');
+    }
+    $('#ainX').addEventListener('click', () => { document.activeElement?.blur?.(); ainOpen(false); });
+    ain.addEventListener('click', (e) => { if (e.target === ain) { document.activeElement?.blur?.(); ainOpen(false); } });
+    $('#ainL').addEventListener('change', (e) => { const k = e.target.dataset.vul; if (k) { send('vul', [k, e.target.value]); e.target.parentElement.classList.toggle('ok', !!e.target.value.trim()); } });
+    $('#ainL').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+    $('#ainD').addEventListener('click', () => send('dark')); $('#ainS').addEventListener('click', () => send('lock'));
+    $('#ainBeg').addEventListener('click', () => { const b = $('#ainBeg'); if (Date.now() - begT < 5000 && begT) { begUit(); send('begin'); haptic(40); ainOpen(false); return; } begT = Date.now(); b.classList.add('zeker'); b.textContent = T && T.db && T.db.idx > 0 ? `JE ZIT OP PUNT ${T.db.idx + 1}. ZEKER? TIK NOG EEN KEER` : 'ZEKER? TIK NOG EEN KEER'; setTimeout(() => { if (begT && Date.now() - begT >= 4900) begUit(); }, 5000); });
     const nm = (k) => { const q = ZS.find(([a]) => a === k); return q ? q[1] : k || ''; };
     let off = null, seen = null, st0 = null, nxK = '', nxT = 0, fr = 0, last = 0, slow = 0;
     const cv = $('#aniC'), cx = cv.getContext('2d'), nc = $('#aniNx canvas'), nx = nc.getContext('2d'), pr = $('#aniPr');
@@ -970,6 +1017,8 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
       const u = $('#aniUit'); u.className = T.zt.uit ? 'ok' : ''; u.textContent = T.zt.uit ? '● Staat op de tv' : '○ Nog niet op de tv';
       const D = T.db; if (!D) return;
       setH($('#aniTl'), D.list.map((t, i) => `<button data-i="${i}" class="${i < D.idx ? 'done' : i === D.idx ? 'now' : i === D.idx + 1 ? 'nx' : ''}"><span>${i + 1}</span><i>${esc(t)}</i></button>`).join(''));
+      { const n = D.list.length, van = Math.min(Math.max(0, D.idx - 1), Math.max(0, n - 5)); setH($('#aniTlG'), D.list.slice(van, van + 5).map((t, k) => { const i = van + k; return `<button data-i="${i}" class="${i < D.idx ? 'done' : i === D.idx ? 'now' : i === D.idx + 1 ? 'nx' : ''}"><b>${i + 1}</b><span>${esc(t)}</span></button>`; }).join('')); }
+      ainTeken();
     };
     const balk = (now) => {
       const z = T.zaal, d = z.zd ? z.zd[z.scene] : 0, t = Math.max(0, (now - T.zt.t0) / 1000), vast = ['welkom', 'draailogo', 'slot', 'logo'].includes(z.scene), n = nm(z.scene), na = z.zwait || z.zauto;
