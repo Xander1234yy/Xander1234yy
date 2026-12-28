@@ -495,10 +495,12 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
   const ZL = ['Valkenburg', 'Venlo', 'Sittard', 'Maastricht', 'Baek'];
   $('#info').textContent = room ? `Regie ${room}. De regie krijgt de vraag om deze telefoon toe te staan.` : 'Ongeldige link. Scan de QR-code in de regie (Uitvoer) opnieuw.';
 
+  const klok = []; /* verschil met de klok van de Mac, laatste paar berichten */
   function send(a, v, extra) {
     if (!allowed || !sig) return;
     const sendId = ['tbar', 'thans', 'thice', 'lnans', 'lnice', 'stpong', 'ppth'].includes(a) ? undefined : ackSeq + 1;
-    out({ type: 'ctl', from: cid, a, v, ...extra, ...(sendId ? { id: sendId } : {}) });
+    /* ts = kloktijd van de Mac: komt deze tik door een wifi-storing veel te laat aan, dan voert de Mac hem niet meer uit */
+    out({ type: 'ctl', from: cid, a, v, ...extra, ...(sendId ? { id: sendId, ...(klok.length ? { ts: Date.now() - Math.min(...klok) } : {}) } : {}) });
     if (!['tbar', 'thans', 'thice', 'lnans', 'lnice', 'stpong', 'ppth'].includes(a)) {
       haptic(10);
       const id = ++ackSeq, b = lastBtn; lastBtn = null; msgId = id;
@@ -577,7 +579,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
   function ackIn(m) {
     const b = ackPend.get(m.id); if (!ackPend.has(m.id)) return; ackPend.delete(m.id);
     ackFlash(b, m.ok !== false);
-    if (m.ok === false) { haptic([60, 60, 60, 60, 60]); st('⏸ Pauzestand: alles staat op slot'); setTimeout(stNow, 2500); }
+    if (m.ok === false) { haptic([60, 60, 60, 60, 60]); st(m.why === 'laat' ? '⚠ Te laat aangekomen: niet uitgevoerd' : m.why ? '⚠ Niet gelukt: deze animatie is er niet' : '⏸ Pauzestand: alles staat op slot'); setTimeout(stNow, 2500); }
   }
   /* hartslag: de regie ziet zo dat de iPad verbonden is (startcontrole) */
   const wantThumbs = () => !ANI && document.visibilityState === 'visible' && !$('#vCtl').hidden;
@@ -904,7 +906,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     else if (m.type === 'deny' && m.to === cid) { allowed = false; $('#wait').hidden = false; $('#info').textContent = 'Geweigerd door de regie.'; }
     else if (m.type === 'request' && m.slot === 'all') hello();
     else if (m.type === 'ack' && m.to === cid) ackIn(m);
-    else if (m.type === 'tally' && m.bus) { rwZet(!!m.rw); T = m; lastT = Date.now(); if (allowed) { lostOff(); render(); try { cdRender(); } catch (e) {} } }
+    else if (m.type === 'tally' && m.bus) { rwZet(!!m.rw); if (m.zt && m.zt.nu) { klok.push(Date.now() - m.zt.nu); if (klok.length > 8) klok.shift(); } T = m; lastT = Date.now(); if (allowed) { lostOff(); render(); try { cdRender(); } catch (e) {} } }
     else if (m.type === 'thoff' && m.to === cid && allowed) thOffer(m);
     else if (m.type === 'lnoff' && m.to === cid && allowed && !LOCAL) lnOffer(m);
     else if (m.type === 'lnice' && m.to === cid && lnPc && m.oid === lnOid) { if (lnReady) lnPc.addIceCandidate(m.cand).catch(() => {}); else lnPend.push(m.cand); }

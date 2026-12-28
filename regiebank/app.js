@@ -1038,8 +1038,8 @@ function openPanel() {
   if (!w) toast('Venster geblokkeerd: sta pop-ups toe');
 }
 /* ontvangstbewijs naar de iPad/iPhone: die trilt of kleurt dan groen (of rood als het op slot zit) */
-function ctlAck(m, ok) {
-  const msg = { type: 'ack', to: m.from, id: m.id, ok };
+function ctlAck(m, ok, why) {
+  const msg = { type: 'ack', to: m.from, id: m.id, ok, ...(why ? { why } : {}) };
   try { if (m._dc) lnSend(m.from, msg); else if (m._bc) live.bc?.postMessage(msg); else live.sig?.send(msg); } catch (e) { /* */ }
 }
 function handleCtl(m) {
@@ -1049,9 +1049,15 @@ function handleCtl(m) {
   if (thCtl(m)) return;
   if (lnCtl(m)) return;
   if (a === 'ping') return;
+  /* tik die is blijven hangen (iPad was even zonder wifi): niet alsnog uitvoeren, want de iPad heeft al gemeld dat hij niet aankwam */
+  if (m.id && m.ts > 0 && Date.now() - m.ts > 2500 && Date.now() - m.ts < 864e5) { ctlAck(m, false, 'laat'); logEv(`Tik van de iPad kwam ${Math.round((Date.now() - m.ts) / 1000)} s te laat binnen: niet uitgevoerd`); return; }
   if (a === 'pauze') { pauzeSet(v === undefined || v === null ? !live.pauze : !!v); if (m.id) ctlAck(m, true); return; }
   if (live.pauze) { if (m.id) ctlAck(m, false); pauzeWarn(); sendTally(true); return; }
-  if (m.id) setTimeout(() => ctlAck(m, true), 0);
+  /* pas groen als het ook echt gelukt is: deze melding gaat weg nadat de opdracht hieronder klaar is */
+  live.ctlNee = 'fout'; if (m.id) queueMicrotask(() => ctlAck(m, !live.ctlNee, live.ctlNee)); ctlDoe(m); if (live.ctlNee === 'fout') live.ctlNee = '';
+}
+function ctlDoe(m) {
+  const { a, v } = m;
   if (ctlExtra(a, v)) { sendTally(true); return; }
   if (a === 'test') { testCard(!live.test); return; }
   if (['pvw', 'pgm'].includes(a)) act(a, typeof v === 'string' && /^\d$/.test(v) ? +v : v);
@@ -2060,11 +2066,19 @@ function zUndel(k) {
     save(); sendTally(true); renderKeysPane();
   });
 }
+/* hoe ver de lopende animatie is (starttijd, gegeven punten, AUWT, gevonden): na herladen of een vastloper gaat hij precies daar verder */
+const LOOP_K = ['scene', 't0', 'ptap', 'mcT', 'vrT', 'pps'];
+let loopWas = '';
+function loopSave() {
+  if (window.__rbNoSave || !S.zaal.t0) return; const o = {}; for (const k of LOOP_K) o[k] = S.zaal[k]; const j = JSON.stringify(o); if (j === loopWas && Date.now() % 10000 > 400) return;
+  loopWas = j; try { localStorage.setItem('regiebank-zloop', JSON.stringify({ ...o, at: Date.now() })); } catch (e) { /* */ }
+}
+setInterval(loopSave, 300); window.addEventListener('pagehide', loopSave);
 function zaalGo(scene) {
   if (live.pauze) { pauzeWarn(); return; }
   if (typeof scene === 'string' && scene.startsWith('eigen:')) { const a = myGet(scene.slice(6)); if (!a) { toast('Deze eigen animatie bestaat niet meer'); return; } S.zaal.myA = myClean(a); S.zaal.myc = a.id; scene = 'eigen'; logEv(`Zaal-tv: eigen animatie "${a.n || ''}"`); }
-  if (!window.ZaalAnim?.SCENES.some(([k]) => k === scene)) return;
-  if (zIsHidden(scene)) { toast('Deze animatie is verwijderd. Zet hem eerst terug (met code).'); return; }
+  if (!window.ZaalAnim?.SCENES.some(([k]) => k === scene)) { live.ctlNee = 'weg'; return; }
+  if (zIsHidden(scene)) { live.ctlNee = 'weg'; toast('Deze animatie is verwijderd. Zet hem eerst terug (met code).'); return; }
   const z = S.zaal; if (scene === 'sjmiete' && z.scene !== 'sjmiete') Object.assign(z, { sjA: 0, sjS: 0, sjTa: 0, sjTs: 0, sjW: 0 });
   z.prev = z.scene; z.prevT0 = z.t0; z.scene = scene; z.t0 = Date.now(); live.zedit = null;
   if (scene === 'prins') z.ptap = [];
@@ -3375,12 +3389,14 @@ $('#anSet').addEventListener('click', () => anSide('db'));
 $('#anQ').addEventListener('click', () => anSide('q'));
 $('#anSpM').addEventListener('click', () => { if (document.body.classList.contains('anset')) anSide(''); $('#anSpE').click(); });
 $('#anWin').addEventListener('click', () => openWin('zaal'));
-$('#anNext').addEventListener('click', () => { dbVolgende(); anInfo(true); });
+/* het moment van de echte druk telt, niet wanneer een drukke Mac eraan toekomt */
+const drukMs = (e) => performance.timeOrigin + e.timeStamp;
+$('#anNext').addEventListener('click', (e) => { const t = e.isTrusted ? drukMs(e) : live.drukT; live.drukT = 0; dbVolgende(false, t); anInfo(true); });
 $('#anPrev').addEventListener('click', () => { const f = DB_.follow; DB_.follow = true; dbGo(DB_.idx - 1); DB_.follow = f; anInfo(true); });
 window.addEventListener('keydown', (e) => {
   if (!anOn() || e.metaKey || e.ctrlKey || e.altKey || e.target.matches?.('input, select, textarea, [contenteditable]')) return;
   if (!$('#ask').hidden || !$('#dbEd').hidden || !$('#txEd').hidden || !$('#chk').hidden || !$('#vul').hidden || !$('#beg').hidden || !$('#sr').hidden) return;
-  if (e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'PageDown') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) $('#anNext').click(); }
+  if (e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'PageDown') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { live.drukT = drukMs(e); $('#anNext').click(); } }
   else if (e.code === 'ArrowLeft' || e.code === 'PageUp') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) $('#anPrev').click(); }
 }, true);
 window.addEventListener('message', (e) => {
@@ -5495,8 +5511,10 @@ function showTick() {
 
 /* naar een onderdeel springen: zaal-tv volgt (als meelopen aan staat) */
 /* VOLGENDE (grote knop op de iPad): volgend punt + de animatie op de zaal-tv (ook als meelopen uit staat) + eerste beeld op preview */
-function dbVolgende(ver) { /* ver = vanaf iPad of telefoon: die houdt dubbele tikken zelf al tegen */
+function dbVolgende(ver, druk) { /* ver = vanaf iPad of telefoon: die houdt dubbele tikken zelf al tegen */
   if (live.probe) return;
+  /* dubbel gedrukt (Mac, iPad of allebei tegelijk) telt als één keer, anders sla je een punt over. De 11 punten hebben hun eigen, kortere rem */
+  { const n = druk || Date.now(); if (!pWacht() && Math.abs(n - (live.volgT || 0)) < 700) return; live.volgT = n; }
   if (zVerder(ver)) return;
   if (DB_.idx >= DRAAIBOEK.length - 1) { toast('Dit was het laatste punt van het draaiboek'); return; }
   const f = DB_.follow; DB_.follow = true; dbGo(DB_.idx + 1, 'volgende'); DB_.follow = f; dbSave();
@@ -6127,6 +6145,7 @@ async function probeer(inf) {
 
 /* ================= start ================= */
 load();
+try { const q = JSON.parse(localStorage.getItem('regiebank-zloop') || 'null'), z = S.zaal; if (q && q.scene === z.scene && q.t0 > 0 && Date.now() - q.at < 18e5 && Date.now() >= q.t0) { for (const k of LOOP_K) if (q[k] !== undefined) z[k] = q[k]; z.prev = ''; } } catch (e) { /* */ }
 /* nieuwe indeling (eenmalig, ook voor bewaarde regies): 3 = intro-film, 7 = testbeeld, 8 = klok */
 (function layout2() {
   try {
