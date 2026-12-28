@@ -2208,11 +2208,21 @@
   /* intro-film: speelt intro.mp4 af en loopt daarna naadloos door in het levende logo */
   const INTRO_LEN = 6.5;
   let vid = null;
+  /* stil voorbeeld (tijdens het slepen aan de balk): ZaalAnim.stil = het bevroren moment. De film staat dan stil op precies die plek; ZaalAnim.bezig = beeld nog onderweg */
+  const stilOp = () => (window.ZaalAnim && ZaalAnim.stil) || 0;
+  function stilZet(v, q) {
+    v.muted = true; if (v.readyState < 1) { ZaalAnim.bezig = true; return; }
+    if (!v.__wak && !v.currentTime) { v.__wak = 1; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+    if (!v.paused) v.pause();
+    if (!v.seeking && Math.abs(v.currentTime - q) > 0.05) v.currentTime = q;
+    if (v.seeking || v.readyState < 2) ZaalAnim.bezig = true;
+  }
   function introVid(t0) {
     if (!vid) {
       vid = document.createElement('video'); vid.src = 'intro.mp4'; vid.playsInline = true; vid.preload = 'auto'; vid.setAttribute('playsinline', '');
       vid.addEventListener('loadedmetadata', () => { vid.dataset.ok = '1'; });
     }
+    if (stilOp()) { vid.dataset.t0 = ''; stilZet(vid, clamp((stilOp() - t0) / 1000, 0, INTRO_LEN)); return vid; }
     if (vid.dataset.t0 !== String(t0)) {
       vid.dataset.t0 = String(t0);
       try { vid.currentTime = Math.max(0, (Date.now() - t0) / 1000); } catch (e) { /* */ }
@@ -3122,6 +3132,7 @@
     if (!identVid) {
       identVid = document.createElement('video'); identVid.src = 'ebu-ident.mp4'; identVid.playsInline = true; identVid.preload = 'auto'; identVid.setAttribute('playsinline', '');
     }
+    if (stilOp()) { identVid.dataset.t0 = ''; stilZet(identVid, clamp((stilOp() - t0) / 1000, 0, 15.9)); return identVid; }
     if (identVid.dataset.t0 !== String(t0)) {
       identVid.dataset.t0 = String(t0);
       const off = (Date.now() - t0) / 1000;
@@ -4356,8 +4367,9 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
   const vrTijd = (u) => (u < VR_LUS ? u : VR_LUS + ((u - VR_LUS) % VR_STAP));
   function lfBeeld(k, q, w = 0, duur = LF_PV) {
     if (window.ZaalAnim && ZaalAnim.lfTest) return ZaalAnim.lfTest(k, q);
-    const F = lfFilm(k), v = F.v; if (!F.ok) return null;
+    const F = lfFilm(k), v = F.v; if (!F.ok) { if (stilOp()) ZaalAnim.bezig = true; return null; }
     const nu = performance.now(), begin = nu - q * 1000, b = F.baas;
+    if (stilOp()) { F.baas = { begin, w, t: nu }; F.sprong = 0; stilZet(v, clamp(q, 0, duur - 0.05)); return v.readyState >= 2 ? v : null; }
     if (b && Math.abs(b.begin - begin) > 250 && nu - b.t < 600 && b.w > w) return v.readyState >= 2 ? v : null;
     const wissel = !b || Math.abs(b.begin - begin) > 250; F.baas = { begin, w: wissel ? w : Math.max(w, b.w), t: nu };
     if (q > 0 && q < duur - 0.1) {

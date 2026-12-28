@@ -1013,8 +1013,10 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     let off = null, seen = null, st0 = null, nxK = '', nxT = 0, fr = 0, last = 0, slow = 0;
     const cv = $('#aniC'), cx = cv.getContext('2d'), nc = $('#aniNx canvas'), nx = nc.getContext('2d'), pr = $('#aniPr');
     let sp = null;
-    const spBaar = () => { const z = T && T.zaal, d = z && z.zd ? z.zd[z.scene] : 0; return d > 0 && T.zt && T.zt.t0 && !['welkom', 'draailogo', 'slot', 'logo', 'sjmiete', 'elfelf', 'prins'].includes(z.scene) && !z.vrz ? { k: z.scene, d } : null; };
-    Glas.spoel(pr, spBaar, (k, sec, slot) => { if (T.pauze) return; sp = { k, t0: Math.round(Date.now() - (off || 0) - sec * 1000), at: Date.now(), slot }; T.zt.t0 = sp.t0; T.zt.prev = ''; if (st0) { st0.t0 = sp.t0; st0.prev = ''; } send('zspoel', [k, sec, slot ? 1 : 0]); if (slot) haptic(15); });
+    const spBaar = () => { const z = T && T.zaal, d = z && z.zd ? z.zd[z.scene] : 0; return d > 0 && T.zt && T.zt.t0 && !['welkom', 'draailogo', 'slot', 'logo', 'sjmiete', 'elfelf', 'prins'].includes(z.scene) && !z.vrz ? { k: z.scene, d, id: T.zt.t0 } : null; };
+    /* tijdens het slepen: alleen hier een stil voorbeeld; pas bij loslaten gaat het naar de Mac en de tv */
+    let kv = null, kc = null; const kvZet = (k, sec, d) => { if (k && T.pauze) return; kv = k ? { k, sec, d, id: T.zt.t0, nu: Date.now() - (off || 0), sinds: kv ? kv.sinds : performance.now(), ok: kv ? kv.ok : false, vers: true } : null; $('#aniSt').classList.toggle('kijkt', !!kv); };
+    Glas.spoel(pr, spBaar, (k, sec) => { if (T.pauze) return; sp = { k, t0: Math.round(Date.now() - (off || 0) - sec * 1000), at: Date.now(), slot: true }; T.zt.t0 = sp.t0; T.zt.prev = ''; if (st0) { st0.t0 = sp.t0; st0.prev = ''; } send('zspoel', [k, sec, 1]); haptic(15); }, kvZet);
     const upd = () => {
       if (!T || T === seen || !T.zt || !T.zaal) return; seen = T;
       /* klokverschil met de Mac: de snelste melding is de nauwkeurigste */
@@ -1032,7 +1034,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     const balk = (now) => {
       const z = T.zaal, d = z.zd ? z.zd[z.scene] : 0, t = Math.max(0, (now - T.zt.t0) / 1000), vast = ['welkom', 'draailogo', 'slot', 'logo'].includes(z.scene), n = nm(z.scene), na = z.zwait || z.zauto;
       const k = !(d > 0) || vast ? 'loop' : t >= d ? 'done' : '', tx = z.scene === 'sjmiete' && z.sjWt ? 'Heel Sittard heeft gewonnen · blijft staan' : z.sjz ? 'Scorebord · druk op WINNAAR! na het grote sjmiete' : z.pz ? `${z.ptap || 0} van 11 punten · elke druk is een punt` : z.zwait === 'geheim' ? 'Logo · druk op FLITS! als ze foto’s maken van de kluis' : z.mcz && t >= d ? 'Druk op AUWT! als ze afgetreden zijn' : z.vrz ? 'Ze blijven zoeken · druk op GEVONDEN! als ze het Vrijthof vinden' : vast ? `${n} · loopt door tot je iets anders kiest` : !(d > 0) ? n : t >= d ? `${n} klaar · ${na ? `${z.zwait ? 'tik VERDER voor' : 'zo meteen'} ${nm(na)}` : 'blijft staan'}` : `${n} · nog ${Math.ceil(d - t)} s${na ? ` · daarna ${nm(na)}` : ''}`;
-      pr.classList.toggle('done', k === 'done'); pr.classList.toggle('loop', k === 'loop'); pr.classList.toggle('spoel', !!spBaar()); pr.firstChild.style.width = k ? '100%' : `${(t / d * 100).toFixed(1)}%`; { const t2 = Glas.mooi(tx); if (pr.lastChild.textContent !== t2) pr.lastChild.textContent = t2; }
+      pr.classList.toggle('done', k === 'done'); pr.classList.toggle('loop', k === 'loop'); pr.classList.toggle('spoel', !!spBaar()); pr.firstChild.style.width = kv ? `${(kv.sec / kv.d * 100).toFixed(1)}%` : k ? '100%' : `${(t / d * 100).toFixed(1)}%`; { const t2 = Glas.mooi(kv ? `${Math.round(kv.sec)} van ${Math.round(kv.d)} s · laat los, dan springt de tv` : tx); if (pr.lastChild.textContent !== t2) pr.lastChild.textContent = t2; }
     };
     const hierna = (now) => {
       const D = T.db || {}, w = T.zaal.zwait, z = D.nz || ['', -1], k = w || z[0], id = `${k}|${D.idx}`;
@@ -1045,8 +1047,17 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     const teken = (ts) => {
       requestAnimationFrame(teken); if (ts - last < (slow > 20 ? 64 : 31) || !allowed || document.hidden) return; last = ts; upd(); if (!st0 || !window.ZaalAnim) return;
       const now = Date.now() - off, a = performance.now(); if (fr++ % 30 === 0) { const w = Math.min(1280, Math.max(640, Math.round(cv.clientWidth * (window.devicePixelRatio || 1) / 16) * 16)); if (w !== cv.width) { cv.width = w; cv.height = w * 9 / 16; } }
-      cx.save(); try { ZaalAnim.draw(cx, cv.width, cv.height, now, st0); } catch (er) {} cx.restore();
-      if (fr % 5 === 0) { balk(now); hierna(now); } slow = slow * .95 + (performance.now() - a) * .05;
+      if (kv && (kv.k !== T.zaal.scene || kv.id !== T.zt.t0)) kvZet(null);
+      if (kv) {
+        if (kv.vers) {
+          if (!kc || kc.width !== cv.width) { kc = document.createElement('canvas'); kc.width = cv.width; kc.height = cv.height; }
+          const kx = kc.getContext('2d'), t0 = kv.nu - kv.sec * 1000; ZaalAnim.stil = kv.nu; ZaalAnim.bezig = false;
+          kx.save(); try { ZaalAnim.draw(kx, kc.width, kc.height, kv.nu, { ...st0, prev: '', t0, tx: null, ...(st0.mcT ? { mcT: Math.min(kv.nu, st0.mcT + t0 - st0.t0) } : {}) }); } catch (er) {} kx.restore(); ZaalAnim.stil = 0;
+          /* film nog onderweg: het vorige beeld laten staan */
+          if (!ZaalAnim.bezig || performance.now() - kv.sinds > 4000) { cx.drawImage(kc, 0, 0); kv.vers = ZaalAnim.bezig || Date.now() - (off || 0) - kv.nu < 1500; kv.sinds = performance.now(); }
+        }
+      } else { cx.save(); try { ZaalAnim.draw(cx, cv.width, cv.height, now, st0); } catch (er) {} cx.restore(); }
+      if (kv || fr % 5 === 0) balk(now); if (fr % 5 === 0) { hierna(now); } slow = slow * .95 + (performance.now() - a) * .05;
     };
     const s = document.createElement('script'); s.src = 'anim.js'; s.onload = () => requestAnimationFrame(teken); document.head.append(s);
   }

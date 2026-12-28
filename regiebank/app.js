@@ -3463,10 +3463,11 @@ function anProg() {
     else txt = `${nm} · nog ${Math.ceil(dur - t)} s${more ? ` · daarna ${nx}` : ''}`;
   } else { const d2 = zDoneNow(k); cls = d2 ? 'done' : 'loop'; w = d2 ? 1 : 0; txt = d2 ? `${nm} · klaar, blijft staan` : k === 'elfelf' ? `${nm} · telt af naar ${z.tgt || '14:11'}` : `${nm} · jij tikt het tempo`; }
   el.classList.toggle('done', cls === 'done'); el.classList.toggle('loop', cls === 'loop'); el.classList.toggle('spoel', !!zSpoelbaar()); $('#anProgI').style.width = (w * 100).toFixed(1) + '%';
+  if (voorB) { $('#anProgI').style.width = (voorB.sec / voorB.d * 100).toFixed(1) + '%'; txt = `${Math.round(voorB.sec)} van ${Math.round(voorB.d)} s · laat los, dan springt de tv`; }
   txt = Glas.mooi(txt); if ($('#anProgT').textContent !== txt) $('#anProgT').textContent = txt;
 }
 /* door de animatie spoelen (balk verslepen op de Mac of iPad): de starttijd verschuift, dus tv, iPad en geluid gaan vanzelf mee */
-const zSpoelbaar = () => { const z = S.zaal, k = z.scene; if (!z.t0 || !k || AN_LOOP.includes(k) || ['sjmiete', 'elfelf', 'prins'].includes(k) || (k === 'vrijthof' && z.vrman)) return null; const d = zDurOf(k); return d > 0 ? { k, d } : null; };
+const zSpoelbaar = () => { const z = S.zaal, k = z.scene; if (!z.t0 || !k || AN_LOOP.includes(k) || ['sjmiete', 'elfelf', 'prins'].includes(k) || (k === 'vrijthof' && z.vrman)) return null; const d = zDurOf(k); return d > 0 ? { k, d, id: z.t0 } : null; };
 function zSpoel(k, sec, slot = true) {
   const q = zSpoelbaar(), z = S.zaal; if (!q || q.k !== k || !isFinite(sec)) return;
   if (live.pauze) { pauzeWarn(); return; }
@@ -3476,14 +3477,45 @@ function zSpoel(k, sec, slot = true) {
   if (live.camJob?.t0 === oud) live.camJob.t0 = t0; if (live.zcamDone === oud) live.zcamDone = t0;
   anProg(); sendTally(true); if (slot) { save(); logEv(`Zaal-tv: ${anScene(k)} gespoeld naar ${Math.round(sec)} s`); }
 }
-Glas.spoel($('#anProg'), zSpoelbaar, zSpoel);
+/* tijdens het slepen kijk alleen jij: een los, stil voorbeeld op de Mac. De tv loopt gewoon door en springt pas als je loslaat.
+   Het voorbeeld heeft een eigen tekenaar (verborgen frame) met eigen films, anders zou de film op de tv mee verspringen. */
+let voorA = null, voorC = null, voorB = null;
+function voorKlaar() {
+  if (voorA) return voorA.ok ? voorA.w.ZaalAnim : null;
+  const f = document.createElement('iframe'); f.hidden = true; f.title = 'voorbeeld'; f.tabIndex = -1; document.body.append(f);
+  const w = f.contentWindow, s = w.document.createElement('script'); voorA = { ok: false, w }; w.__animStil = true;
+  s.onload = () => { voorA.ok = !!w.ZaalAnim; }; s.onerror = () => { f.remove(); voorA = null; }; s.src = new URL('anim.js', location.href).href; w.document.head.append(s); return null;
+}
+function zVoor(k, sec, d) {
+  const b = !!k && !live.pauze; if (b) { voorKlaar(); voorB = { k, sec, d, id: S.zaal.t0, nu: Date.now(), sinds: voorB?.sinds || performance.now(), v: voorB?.v || false, vers: true }; } else voorB = null;
+  $('.an-stage').classList.toggle('kijkt', b); anProg();
+}
+/* tekent het voorbeeld in het grote beeld; true = gedaan */
+function voorDraw(x, c) {
+  const q = voorB; if (!q) return false;
+  if (S.zaal.scene !== q.k || S.zaal.t0 !== q.id) { zVoor(null); return false; }
+  const A = voorKlaar(); if (!A) return false;
+  if (!voorC || voorC.width !== c.width) { voorC = mk(c.width, c.height); q.vers = true; }
+  if (q.vers) {
+    ['feed', 'feed2', 'papaImg', 'kfImg'].forEach((n) => { A[n] = window.ZaalAnim[n]; });
+    const z = S.zaal, t0 = q.nu - q.sec * 1000, vx = voorC.getContext('2d'); A.stil = q.nu; A.bezig = false;
+    vx.save(); try { A.draw(vx, voorC.width, voorC.height, q.nu, { ...z, prev: '', t0, tx: null, ...(+z.mcT ? { mcT: Math.min(q.nu, z.mcT + t0 - z.t0) } : {}) }); } catch (e) { console.warn(e); } vx.restore(); A.stil = 0;
+    /* film nog onderweg naar deze plek: het vorige beeld even laten staan in plaats van te knipperen */
+    if (A.bezig && performance.now() - q.sinds < 4000) { if (!q.v) return false; x.drawImage(q.v, 0, 0, c.width, c.height); return true; }
+    if (!q.v || q.v.width !== c.width) q.v = mk(c.width, c.height); q.v.getContext('2d').drawImage(voorC, 0, 0); q.vers = A.bezig || Date.now() - q.nu < 1500 /* foto's en simulaties die net klaar zijn */; q.sinds = performance.now();
+  }
+  x.drawImage(q.v, 0, 0, c.width, c.height); return true;
+}
+Glas.spoel($('#anProg'), zSpoelbaar, zSpoel, zVoor);
+$('#anProg').addEventListener('pointerenter', voorKlaar);
 function anDraw() {
   if (!anOn()) return;
   const c = $('#anC'), x = c.getContext('2d'), zi = zaalIn();
   /* scherp op het scherm van de Mac: het beeld net zo groot tekenen als het getoond wordt (retina meegeteld, max 1080p) */
   if (frameNo % 30 === 0) { const pw = Math.min(1920, Math.round((c.clientWidth || 1280) * (window.devicePixelRatio || 1) / 16) * 16); if (pw >= 640 && pw !== c.width) { c.width = pw; c.height = Math.round(pw * 9 / 16); } }
   const gc = zi >= 0 ? genCanvas(zi) : null;
-  if (gc && gc.width >= c.width) { x.imageSmoothingQuality = 'high'; x.drawImage(gc, 0, 0, c.width, c.height); }
+  if (voorDraw(x, c)) { /* alleen jij ziet dit */ }
+  else if (gc && gc.width >= c.width) { x.imageSmoothingQuality = 'high'; x.drawImage(gc, 0, 0, c.width, c.height); }
   else if (window.ZaalAnim) { x.save(); try { ZaalAnim.draw(x, c.width, c.height, Date.now(), S.zaal); } catch (e) { /* */ } x.restore(); }
   if (frameNo % 8 === 0) { anInfo(); anTl(); }
   if (frameNo % 3 === 0) anProg();

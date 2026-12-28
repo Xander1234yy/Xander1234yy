@@ -57,15 +57,17 @@ window.Glas = (() => {
     i.addEventListener('change', () => i.blur()); setTimeout(dim); return l;
   }
   /* spoelen: de voortgangsbalk verslepen, net als bij een filmpje. Alleen slepen telt; een tik doet niets, zodat je tijdens de show niet per ongeluk springt.
-     info() geeft {k: animatie, d: duur in seconden} of null als deze animatie niet te spoelen is */
-  function spoel(el, info, zet) {
-    let P = null; const plek = (e, d) => { const r = el.getBoundingClientRect(); return Math.min(Math.max(0, d - 0.3), Math.max(0, (e.clientX - r.left) / r.width * d)); };
-    const stuur = (e, slot) => { const q = info(); if (!q || q.k !== P.k) { eind(); return; } const n = performance.now(); if (!slot && n - P.t < 150) return; P.t = n; zet(q.k, Math.round(plek(e, q.d) * 100) / 100, slot); };
-    const eind = () => { P = null; el.classList.remove('sleept'); };
-    el.addEventListener('pointerdown', (e) => { const q = info(); if (!q || e.button || P) return; P = { id: e.pointerId, x: e.clientX, k: q.k, t: 0, los: true }; try { el.setPointerCapture(e.pointerId); } catch (er) { /* */ } });
-    el.addEventListener('pointermove', (e) => { if (!P || e.pointerId !== P.id) return; if (P.los) { if (Math.abs(e.clientX - P.x) < 8) return; P.los = false; el.classList.add('sleept'); } stuur(e, false); });
-    el.addEventListener('pointerup', (e) => { if (!P || e.pointerId !== P.id) return; if (!P.los) stuur(e, true); eind(); });
+     info() geeft {k: animatie, d: duur in seconden, id: starttijd} of null als deze animatie niet te spoelen is.
+     Tijdens het slepen: voor(k, sec) = alleen zelf kijken; bij loslaten: zet(k, sec) = de tv springt; voor(null) = klaar met kijken. Esc = toch niet. */
+  function spoel(el, info, zet, voor) {
+    let P = null; const plek = (e, d) => { const r = el.getBoundingClientRect(); return Math.round(Math.min(Math.max(0, d - 0.3), Math.max(0, (e.clientX - r.left) / r.width * d)) * 100) / 100; };
+    const nog = () => { const q = info(); return q && q.k === P.k && q.id === P.id0 ? q : null; };
+    const eind = () => { const l = P && !P.los; P = null; el.classList.remove('sleept'); if (l) voor(null); };
+    el.addEventListener('pointerdown', (e) => { const q = info(); if (!q || e.button || P) return; P = { id: e.pointerId, x: e.clientX, k: q.k, id0: q.id, los: true }; try { el.setPointerCapture(e.pointerId); } catch (er) { /* */ } });
+    el.addEventListener('pointermove', (e) => { if (!P || e.pointerId !== P.id) return; if (P.los) { if (Math.abs(e.clientX - P.x) < 8) return; P.los = false; el.classList.add('sleept'); } const q = nog(); if (!q) { eind(); return; } voor(q.k, plek(e, q.d), q.d); });
+    el.addEventListener('pointerup', (e) => { if (!P || e.pointerId !== P.id) return; const q = !P.los && nog(), s = q && plek(e, q.d); eind(); if (q) zet(q.k, s, true); });
     el.addEventListener('pointercancel', (e) => { if (P && e.pointerId === P.id) eind(); });
+    window.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !P || P.los) return; e.preventDefault(); e.stopImmediatePropagation(); eind(); }, true);
   }
   return { mooi, kijk, licht, schuif, dim, spoel };
 })();

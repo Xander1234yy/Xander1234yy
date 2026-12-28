@@ -234,3 +234,6 @@ body.animonly .an-next em:empty{display:none}
 body.animonly .anview{justify-content:space-between}
 @media(orientation:landscape){body.ani #aniCt{max-height:165px}body.ani #aniL{justify-content:space-between}}
 @container (max-width:760px){body.animonly .an-out,body.animonly #anWin{height:30px;padding:0 11px;font-size:12px;line-height:28px}}
+/* slepen aan de balk: oranje rand en een bordje, dan weet je dat alleen jij dit ziet */
+:is(body.animonly .an-stage,body.ani #aniSt).kijkt canvas{box-shadow:0 0 0 3px #ff9f0a,0 14px 40px #0006}
+:is(body.animonly .an-stage,body.ani #aniSt).kijkt::after{content:'Alleen jij ziet dit · tv loopt door';position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:5;padding:8px 16px;border-radius:99px;background:#ff9f0a;color:#1c1100;font:600 15px/1.2 Inter,-apple-system,system-ui,sans-serif;white-space:nowrap;pointer-events:none}
