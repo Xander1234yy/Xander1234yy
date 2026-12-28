@@ -3457,10 +3457,10 @@ function anProg() {
   else if (k === 'vrijthof' && z.vrman) { cls = 'done'; w = 1; txt = `Gevonden! Ze blijven juichen${more ? ` · druk VERDER voor: ${nx}` : ''}`; }
   else if (dur > 0) {
     const done = zDoneNow(k); w = Math.min(1, t / dur);
-    if (done) { cls = 'done'; w = 1; txt = more ? `${nm} klaar · ${zHandOf(k) ? 'druk VERDER voor' : 'zo meteen'}: ${nx}` : `${nm} klaar · blijft staan`; }
-    else if (t >= dur && k === 'merci') { cls = 'done'; w = 1; txt = mcWacht() ? 'Druk op AUWT! als ze afgetreden zijn' : `${nm} klaar · blijft staan`; }
+    if (done) { cls = 'done'; w = 1; txt = more ? `${nm} klaar · ${zHandOf(k) ? 'druk VERDER voor' : 'zo meteen'}: ${nx}` : `${nm} · klaar, blijft staan`; }
+    else if (t >= dur && k === 'merci') { cls = 'done'; w = 1; txt = mcWacht() ? 'Druk op AUWT! als ze afgetreden zijn' : `${nm} · klaar, blijft staan`; }
     else txt = `${nm} · nog ${Math.ceil(dur - t)} s${more ? ` · daarna ${nx}` : ''}`;
-  } else { const d2 = zDoneNow(k); cls = d2 ? 'done' : 'loop'; w = d2 ? 1 : 0; txt = d2 ? `${nm} klaar · blijft staan` : k === 'elfelf' ? `${nm} · telt af naar ${z.tgt || '14:11'}` : `${nm} · jij tikt het tempo`; }
+  } else { const d2 = zDoneNow(k); cls = d2 ? 'done' : 'loop'; w = d2 ? 1 : 0; txt = d2 ? `${nm} · klaar, blijft staan` : k === 'elfelf' ? `${nm} · telt af naar ${z.tgt || '14:11'}` : `${nm} · jij tikt het tempo`; }
   el.className = 'an-prog ' + cls; $('#anProgI').style.width = (w * 100).toFixed(1) + '%';
   txt = Glas.mooi(txt); if ($('#anProgT').textContent !== txt) $('#anProgT').textContent = txt;
 }
