@@ -1058,6 +1058,8 @@ function handleCtl(m) {
 }
 function ctlDoe(m) {
   const { a, v } = m;
+  if (a === 'inst') { instCtl(m); return; }
+  if (a === 'instf') { instFoto(m); return; }
   if (ctlExtra(a, v)) { sendTally(true); return; }
   if (a === 'test') { testCard(!live.test); return; }
   if (['pvw', 'pgm'].includes(a)) act(a, typeof v === 'string' && /^\d$/.test(v) ? +v : v);
@@ -1105,6 +1107,8 @@ function ctlDoe(m) {
   sendTally(true);
 }
 let lastTally = '';
+/* de naam van de nieuwe Jeugprins gaat pas naar de iPad als hij ook echt op de tv komt (na punt 11), niet eerder */
+function naamGeheim() { const z = S.zaal; return regieWeg() && !(z.scene === 'onthul' || (z.scene === 'prins' && (!z.pman || (z.ptap || []).length >= 11))); }
 function sendTally(force) {
   if (!live.sig && !live.bc) return;
   const pgm = [], pvw = [];
@@ -1117,7 +1121,7 @@ function sendTally(force) {
     style: S.trans.style, rate: S.trans.rate, prog: Math.round(curP() * 100) / 100, pt: !!live.pt, tTop: S.tFromTop,
     ct: Math.ceil(countRemain()), ctMins: S.count.mins,
     rw: regieWeg() ? 1 : 0, vul: regieWeg() ? vulLijst().filter((q) => !q.foto).map((q) => (q.geheim ? [q.id, q.p, q.t, '', '', 0, 1] : [q.id, q.p, q.t, q.v, q.ph || '', q.max || 40, 0, q.num ? 1 : 0])) : null, slot: live.locked ? 1 : 0, donker: document.body.classList.contains('dark') ? 1 : 0,
-    zn: ZN, zt: { nu: Date.now(), t0: S.zaal.t0 || 0, prev: S.zaal.prev || '', prevT0: S.zaal.prevT0 || 0, uit: (live.outs || []).some((o) => !o.win.closed && o.zaal && outStatus(o).other !== false), ntx: DRAAIBOEK[DB_.idx + 1]?.tx || '' }, zaal: { ...zDurTally(), myl: (S.zaal.my || []).map((a) => [a.id, String(a.n || 'Eigen animatie').slice(0, 40)]), myc: S.zaal.myc || '', ...papaTally(), act: String(S.zaal.act || window.ZaalAnim?.LOCS?.[S.zaal.loc | 0]?.act || '').slice(0, 60), scene: S.zaal.scene, oefen: !!S.zaal.oefen, loc: S.zaal.loc, num: S.zaal.num, pname: S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length, sjA: +S.zaal.sjA || 0, sjS: +S.zaal.sjS || 0, sjW: !!S.zaal.sjW },
+    zn: ZN, zt: { nu: Date.now(), t0: S.zaal.t0 || 0, prev: S.zaal.prev || '', prevT0: S.zaal.prevT0 || 0, uit: (live.outs || []).some((o) => !o.win.closed && o.zaal && outStatus(o).other !== false), ntx: DRAAIBOEK[DB_.idx + 1]?.tx || '' }, zaal: { ...zDurTally(), myl: (S.zaal.my || []).map((a) => [a.id, String(a.n || 'Eigen animatie').slice(0, 40)]), myc: S.zaal.myc || '', ...papaTally(), act: String(S.zaal.act || window.ZaalAnim?.LOCS?.[S.zaal.loc | 0]?.act || '').slice(0, 60), scene: S.zaal.scene, oefen: !!S.zaal.oefen, loc: S.zaal.loc, num: S.zaal.num, pname: naamGeheim() ? '' : S.zaal.pname, ptitle: S.zaal.ptitle, text: S.zaal.text, brief: S.zaal.brief, pman: !!S.zaal.pman, ptap: (S.zaal.ptap || []).length, sjA: +S.zaal.sjA || 0, sjS: +S.zaal.sjS || 0, sjW: !!S.zaal.sjW },
     vids: S.inputs.map((x, i) => {
       if (x.type !== 'video' && x.type !== 'playlist') return null;
       const el = live.src[i]?.el, d = el && isFinite(el.duration) ? el.duration : 0;
@@ -4647,6 +4651,15 @@ function renderOut() {
   </div>`;
 }
 $('#outForm').addEventListener('change', (e) => { if (e.target.dataset.f === 'showimp' && e.target.files[0]) { importShow(e.target.files[0]); e.target.value = ''; } if (e.target.dataset.f === 'fbkimp' && e.target.files[0]) { fbkOpen(e.target.files[0]); e.target.value = ''; } });
+function macCamZet() {
+  S.macCam = !S.macCam; save(); renderOut();
+  S.inputs.forEach((x, i) => {
+    if (x.type !== 'camera') return;
+    const d = (live.devices || []).find((z) => z.deviceId === live.src[i]?.stream?.getVideoTracks()[0]?.getSettings().deviceId || z.deviceId === x.deviceId);
+    if (!S.macCam ? isBuiltinCam(d) || !live.src[i]?.stream : !live.src[i]?.stream) startCamera(i);
+  });
+  toast(S.macCam ? 'Mac-camera mag weer gebruikt worden' : 'Mac-camera staat uit');
+}
 $('#outForm').addEventListener('input', (e) => {
   const k = e.target.dataset.st, t = e.target.dataset.turn;
   if (k) { S.stream[k] = e.target.value; save(); }
@@ -4662,13 +4675,7 @@ $('#outForm').addEventListener('click', async (e) => {
   if (b.dataset.tvstop) { live.sig?.send({ type: 'deny', to: b.dataset.tvstop }); stopTv(b.dataset.tvstop); return; }
   if (b.dataset.fps) { if (live.recorder || live.whip) { toast('Stop eerst opname/stream'); return; } S.fps = +b.dataset.fps; perfWarned = false; save(); renderOut(); return; }
   if (b.dataset.maccam) {
-    S.macCam = !S.macCam; save(); renderOut();
-    S.inputs.forEach((x, i) => {
-      if (x.type !== 'camera') return;
-      const d = (live.devices || []).find((z) => z.deviceId === live.src[i]?.stream?.getVideoTracks()[0]?.getSettings().deviceId || z.deviceId === x.deviceId);
-      if (!S.macCam ? isBuiltinCam(d) || !live.src[i]?.stream : !live.src[i]?.stream) startCamera(i);
-    });
-    toast(S.macCam ? 'Mac-camera mag weer gebruikt worden' : 'Mac-camera staat uit');
+    macCamZet();
     return;
   }
   if (b.dataset.lite) { S.lite = !S.lite; perfWarned = true; save(); renderOut(); return; }
@@ -7661,6 +7668,142 @@ $('#atemEd')?.addEventListener('change', (e) => {
   live.atem.ok = null; atemSave(); renderAtem(); sendTally(true);
 });
 atemUi();
+/* ================= alle instellingen op de iPad =================
+   De iPad vraagt een pagina op en krijgt een lijst met velden; bij elk veld hoort hier één functie die de wijziging uitvoert.
+   Anders dan op de Mac begint er nooit vanzelf iets op de tv door iets in te stellen: dat vraagt de iPad altijd eerst.
+   Foto's en de geheime naam gaan alleen rechtstreeks over de wifi, nooit via internet. */
+const instVeld = { onthul: [['pname', 'Naam', 40]], prins: [['pname', 'Naam', 40]], brief: [['brief', 'Tekst brief', 90]], nieuws: [['nieuws', 'Breakend-nuuts-balk', 120]], timelapse: [['tl', 'Tekst', 40]], loterij: [['num', 'Nummer', 6]], applaus: [['aword', 'Grote tekst (leeg = APPLAUS!)', 24], ['applaus', 'Onderregel', 60]], tekst: [['text', 'Tekst', 90]], elfelf: [['tgt', 'Aftrap om (bv. 14:11)', 5]], brievenbus: [['post', 'Tekst brief', 90]], meter: [['mtitle', 'Titel', 40]], videobel: [['caller', 'Wie belt', 50], ['csub', 'Onderregel', 70]], gsm: [['gsmWie', 'Wie wordt er gebeld', 14]], merci: [['bdP', 'Naam oud-Jeugprins', 24], ['bdA', 'Naam oud-Adjudant', 24], ['bdR', 'Regel onder MERCI!', 40]], duif: [['vkJ', 'Jongen: hoe verkleed', 30], ['vkM', 'Meisje: hoe verkleed', 30]], welkom: [['wtime', 'Tijdregel', 60], ['wmsg', 'Berichtjes (scheiden met |)', 300]], live: [['rep', 'Reporters', 80]] };
+function instZetVeld(k, v) { v = String(v ?? '').trim(); if (k === 'num') live.numDb = false; if (zTextKey(k)) zaalText(k, v); else { S.zaal[k] = v.slice(0, 120); save(); } }
+function instDuur(k, next, sec) {
+  const m = new Map(String(S.zaal.znext || '').split(';').filter(Boolean).map((p) => { const [a, ...r] = p.split(':'); return [a, r.join(':')]; })), n = String(sec ?? '').trim().replace(',', '.'), s = n === '' || !isFinite(+n) ? '' : clamp(+n, 0, 3600);
+  if (next && window.ZaalAnim.SCENES.some(([q]) => q === next)) m.set(k, `${next}:${s}`); else if (s !== '') m.set(k, `:${s}`); else if (k === 'kaart' || k === 'live') m.set(k, ''); else m.delete(k);
+  S.zaal.znext = [...m].map(([a, b]) => `${a}:${b}`).join(';'); save();
+}
+const instMini = (img) => { if (!img) return ''; try { const c = document.createElement('canvas'); c.width = 128; c.height = 96; const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, s = Math.max(128 / w, 96 / h); c.getContext('2d').drawImage(img, (128 - w * s) / 2, (96 - h * s) / 2, w * s, h * s); return c.toDataURL('image/jpeg', 0.6); } catch (e) { return ''; } };
+/* confirm() zou de Mac (en dus de tv) stilzetten tot iemand daar klikt: de iPad heeft de vraag dan al gesteld */
+function instStil(fn) { const o = window.confirm; window.confirm = () => true; try { return fn(); } finally { window.confirm = o; } }
+function instPag(pag, dicht) {
+  const [srt, a0, b0] = String(pag).split(':'), z = S.zaal, A = window.ZaalAnim, R = [], doe = {}, P = { p: pag, t: '', r: R, doe };
+  const add = (y, id, l, v, zet, x) => { R.push({ y, ...(id ? { i: id } : {}), l, ...(v !== undefined ? { v } : {}), ...x }); if (id && zet) doe[id] = zet; };
+  const kop = (t) => add('h', '', t), uitleg = (t) => add('p', '', t), nav = (p, l, x) => add('nav', '', l, undefined, null, { p, ...x });
+  const tekst = (id, l, v, max, zet, x) => add('t', id, l, String(v ?? ''), zet, { max, ...x }), aan = (id, l, v, zet) => add('c', id, l, v ? 1 : 0, zet), kies = (id, l, v, o, zet, x) => add('s', id, l, String(v ?? ''), zet, { o, ...x }), knop = (id, l, zet, x) => add('k', id, l, undefined, zet, x);
+  const fotos = () => live.media.filter((m) => m.kind === 'image').map((m) => [m.id, m.name]);
+  const foto = (id, l, v, img, zet) => (dicht ? add('f', id, l, v || '', zet, { o: fotos(), m: v ? instMini(img) : '' }) : null);
+  const geenFoto = () => { if (!dicht) uitleg('Foto\'s kiezen kan zodra de iPad rechtstreeks via de wifi verbonden is (bovenin staat dan 📶). Zo gaan foto\'s nooit over internet.'); };
+  const speelt = (k) => z.scene === k;
+  /* een keuze die de animatie opnieuw laat beginnen: alleen als hij nu speelt, en pas na een ja */
+  const metHerstart = (k, zet) => (v, ok) => { if (speelt(k) && !ok) return { vraag: `${zName(k)} staat nu op de tv en begint opnieuw. Doorgaan?` }; zet(v); save(); if (speelt(k)) zaalGo(k); };
+
+  if (srt === 'geluid') {
+    P.t = 'Geluid en tikken'; const c = window.RegieSfx?.cfg || { on: true, vol: 0.8 };
+    aan('on', 'Geluid bij animaties', c.on, (v) => RegieSfx.setOn(!!v)); add('r', 'vol', 'Volume', Math.round(c.vol * 100), (v) => RegieSfx.setVol(clamp(+v || 0, 0, 100) / 100), { a: 0, b: 100, st: 1, e: '%' }); knop('test', 'Geluid testen', (v, ok) => { if (!ok) return { vraag: 'Je hoort het geluid in de zaal. Doorgaan?' }; RegieSfx.test(); });
+    kop('Ansichtkaart, Live vanoet en act'); kies('hand', 'Volgende stap', z.zhand === 'auto' ? 'auto' : '', [['', 'Zelf tikken'], ['auto', 'Vanzelf']], (v) => { z.zhand = v === 'auto' ? 'auto' : ''; save(); });
+    kop('Oefenen'); aan('oefen', 'Oefenmodus', z.oefen, (v) => { z.oefen = v ? '1' : ''; save(); });
+    if (live.oefa) knop('oefx', 'Stop oefenavond', () => oefAvond()); else [['oef12', 'Oefenavond snel', 12], ['oef30', 'Oefenavond rustig', 30]].forEach(([i, l, t]) => knop(i, l, (v, ok) => { if (!ok) return { vraag: 'Het hele draaiboek speelt dan vanzelf af op de tv. Alleen vóór de show. Doorgaan?' }; oefAvond(t); }));
+  } else if (srt === 'beeld') {
+    P.t = 'Beeldkwaliteit'; const bezig = () => { if (live.recorder || live.whip) throw new Error('Stop eerst de opname'); };
+    kies('res', 'Resolutie', S.res, [['720', '720p'], ['1080', '1080p'], ['2160', '4K'], ['4320', '8K']], (v, ok) => { bezig(); if (String(v) === S.res) return; if (!ok) return { vraag: 'Het beeld op de tv kan even haperen. Doorgaan?' }; setRes(v); save(); });
+    kies('fps', 'Beelden per seconde', S.fps, [['25', '25'], ['30', '30'], ['60', '60']], (v) => { bezig(); if ([25, 30, 60].includes(+v)) { S.fps = +v; perfWarned = false; save(); } });
+    if (live.perfMs) uitleg(`De Mac gebruikt nu ${Math.round(live.perfMs / (10 / S.fps))}% van de tijd per beeld. Boven 100% gaat het beeld schokken.`);
+    aan('lite', 'Lichte modus', S.lite, (v) => { S.lite = !!v; perfWarned = true; save(); }); aan('gpu', 'Grafische chip gebruiken', S.gpu, (v, ok) => { if (!!v === S.gpu) return; if (!ok) return { vraag: 'Het beeld op de tv kan even haperen. Doorgaan?' }; S.gpu = !!v; initGL(); save(); }); aan('cam', 'Camera van de Mac', S.macCam, (v) => { if (!!v !== !!S.macCam) macCamZet(); });
+  } else if (srt === 'db') {
+    P.t = 'Draaiboek'; aan('follow', 'Zaal-tv loopt mee', DB_.follow, (v) => { DB_.follow = !!v; dbSave(); }); aan('mic', 'Meeluisteren met de microfoon', DB_.listen && live.sr, (v) => dbListen(!!v)); aan('cue', 'Volgende beeld klaarzetten', CUE.on, (v) => { if (!!v !== !!CUE.on) ctlExtra('cue'); });
+    kop('De punten'); DRAAIBOEK.forEach((x, i) => nav(`d:${i}`, x.t, { n: i + 1, s: x.z ? zName(x.z) + (ZLOC_Z.includes(x.z) && x.loc != null ? ` · ${ZLOCS[x.loc]}` : '') : 'geen animatie', kl: dbColOf(i), nu: i === DB_.idx ? 1 : 0 }));
+    kop('Alles tegelijk'); knop('kleur', 'Geef alles een kleur', (v, ok) => { if (!ok) return { vraag: 'Kleuren die je zelf hebt gekozen worden overschreven. Doorgaan?' }; instStil(dbColAll); });
+    if (localStorage.getItem('regiebank-dbeigen')) knop('std', 'Terug naar het standaard-draaiboek', (v, ok) => { if (!ok) return { vraag: 'Al je eigen aanpassingen in het draaiboek gaan weg, ook de lotnummers. Zeker weten?' }; renderDbEd(); instStil(() => $('#dbEd [data-dbe="std"]').click()); }, { rood: 1 });
+  } else if (srt === 'd' && DRAAIBOEK[+a0]) {
+    const i = +a0, x = DRAAIBOEK[i], klik = (k) => { renderDbEd(); instStil(() => $(`#dbEdList [data-dbr="${i}"] [data-dbe="${k}"]`)?.click()); }, klaar = () => dbEdSave(!$('#dbEd').hidden);
+    P.t = `Punt ${i + 1}`; P.terug = 'db'; tekst('t', 'Titel', x.t, 80, (v) => { x.t = v.trim() || 'Zonder titel'; klaar(); }); tekst('n', 'Uitleg voor de crew', x.n, 300, (v) => { x.n = v.trim(); klaar(); }, { lang: 1 });
+    if (i) tekst('sp', 'Wanneer druk je voor dit punt?', spiekVan(x), 120, (v) => spiekZet(x, v), { ph: 'Staat in de groene knop' });
+    if (x.z === 'tekst' || x.z === 'loterij') tekst('tx', x.z === 'loterij' ? 'Lotnummer' : 'Tekst in beeld', x.tx, 90, (v) => { v = v.trim(); if (x.z === 'loterij') { vulZet(`d:${i}`, v); return; } if (v) x.tx = v; else delete x.tx; klaar(); }, x.z === 'loterij' ? { num: 1, max: 6 } : {});
+    add('a', 'z', 'Animatie', x.z || '', (v) => { if (v && !A.SCENES.some(([q]) => q === v)) return; x.z = v; if (!ZLOC_Z.includes(v)) delete x.loc; klaar(); }, { leeg: 'Geen animatie' });
+    if (x.z) nav(`a:${x.z}${ZLOC_Z.includes(x.z) ? `:${x.loc ?? 0}` : ''}`, `Instellingen van ${zName(x.z)}`);
+    if (ZLOC_Z.includes(x.z)) kies('loc', 'Plaats', x.loc ?? -1, [['-1', 'Geen'], ...ZLOCS.map((n, k) => [String(k), n])], (v) => { if (+v >= 0 && +v < 5) x.loc = +v; else delete x.loc; klaar(); });
+    kies('atem', 'ATEM-ingang', x.atem || 0, [['0', 'Niet wisselen'], ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [String(n), `${n} · ${ATEM.names[n - 1]}`])], (v) => { v = +v | 0; if (v >= 1 && v <= 8) x.atem = v; else delete x.atem; klaar(); });
+    add('kl', 'kl', 'Kleur', dbColOf(i), (v) => { dbColSet(i, String(v)); renderDb(); }, { o: DBCOLS }); if (i) tekst('w', 'Eigen woorden voor meeluisteren (komma ertussen)', DB_OWN[i] || '', 200, (v) => { v = v.trim(); if (v) DB_OWN[i] = v; else delete DB_OWN[i]; try { localStorage.setItem('regiebank-dbwords', JSON.stringify(DB_OWN)); } catch (e) { /* */ } });
+    kop('Volgorde'); if (i) knop('up', '↑ Eerder in de show', () => { klik('up'); return { naar: `d:${i - 1}` }; }); if (i < DRAAIBOEK.length - 1) knop('down', '↓ Later in de show', () => { klik('down'); return { naar: `d:${i + 1}` }; });
+    knop('ins', 'Nieuw punt hierna', () => { klik('ins'); return { naar: `d:${i + 1}` }; }); if (DRAAIBOEK.length > 1) knop('del', 'Dit punt weghalen', (v, ok) => { if (!ok) return { vraag: `Punt ${i + 1} ‘${x.t}’ weghalen uit het draaiboek?` }; klik('del'); return { naar: 'db' }; }, { rood: 1 });
+  } else if (srt === 'x' && A.SCENES.some(([q]) => q === a0)) {
+    const k = a0, O = z.txo || {}, loc = b0 === undefined ? z.loc | 0 : clamp(+b0 | 0, 0, 4); P.t = `Teksten · ${zName(k)}`; P.terug = `a:${k}${b0 === undefined ? '' : `:${loc}`}`;
+    const L = live.instX?.p === `${k}:${loc}` ? live.instX.L : []; uitleg(L.length ? 'Verander wat je wilt. Leeg maken en opslaan haalt de tekst weg. Met Herstel komt de oude terug.' : 'Deze animatie heeft geen eigen tekst.');
+    L.forEach((t, j) => tekst(`x${j}`, txNaam(t), O[t] ?? txDef(t), 300, (v, ok, m) => { if (m && m !== t) throw new Error('De pagina was verouderd'); txSet(t, v); TXED.cache = {}; }, { st: txDef(t), k: t }));
+  } else if (srt === 'a' && A.SCENES.some(([q]) => q === a0)) {
+    const k = a0, plaats = ZLOC_Z.includes(k), loc = plaats ? clamp(b0 === undefined ? z.loc | 0 : +b0 | 0, 0, 4) : -1, weg = zIsHidden(k); P.t = zName(k); P.terug = 'anim'; P.img = k;
+    if (speelt(k)) uitleg('● Deze animatie staat nu op de tv. Wat je aanpast zie je meteen.');
+    if (weg) { knop('terug', 'Terugzetten', () => { z.zhide = zHidden().filter((q) => q !== k).join(','); logEv(`Zaal-tv: animatie ${zName(k)} teruggezet (iPad)`); save(); }); return P; }
+    if (plaats) {
+      R.push({ y: 'pl', l: 'Plaats', v: loc, o: ZLOCS, p: `a:${k}:` }); const zetAct = (v) => { v = v.trim().slice(0, 120); if ((z.loc | 0) === loc) zaalText('act', v); else { z.acts = { ...(z.acts || {}), [loc]: v }; save(); } };
+      tekst('act', `Act-tekst ${ZLOCS[loc]}`, (z.acts || {})[loc] || '', 120, zetAct, { ph: A.LOCS[loc]?.act || '' });
+    }
+    if (k === 'prins' || k === 'onthul') {
+      kies('ptitle', 'Wie wordt uitgeroepen?', z.ptitle || 'Jeugprins', [['Jeugprins', 'Jeugprins'], ['Adjudant', 'Adjudant']], (v) => { z.ptitle = v === 'Adjudant' ? 'Adjudant' : 'Jeugprins'; save(); });
+      add('g', 'pname', 'Geheime naam', z.pname ? 1 : 0, dicht ? (v) => { if (speelt(k) && !String(v).trim()) throw new Error('Kan niet leeg terwijl hij speelt'); zaalText('pname', String(v).trim().slice(0, 40)); } : null, { max: 40, dicht: dicht ? 1 : 0 });
+    } else (instVeld[k] || []).forEach(([f, l, m]) => tekst(`f_${f}`, l, z[f], m, (v) => instZetVeld(f, v), f === 'num' ? { num: 1 } : {}));
+    if (k === 'prins') kies('pman', 'Tempo van de 11 punten', z.pman ? '1' : '', [['1', 'Zelf klikken'], ['', 'Automatisch']], metHerstart(k, (v) => { z.pman = v ? '1' : ''; }));
+    if (k === 'vrijthof') kies('vrman', 'Wanneer vinden ze het Vrijthof?', z.vrman ? '1' : '', [['1', 'Zelf bepalen'], ['', 'Vanzelf na 38 s']], metHerstart(k, (v) => { z.vrman = v ? '1' : ''; }));
+    if (k === 'elfelf') kies('akk', 'Bij 0:12', z.akk === 'uit' ? 'uit' : '', [['', 'Wacht op akkoord'], ['uit', 'Loopt vanzelf door']], (v) => { z.akk = v === 'uit' ? 'uit' : ''; save(); });
+    if (k === 'meter') { kies('msrc', 'Microfoon', z.msrc || '', [['', 'Automatisch'], ['laptop', 'Laptop'], ['phone', 'Telefoon in de zaal']], (v) => { z.msrc = ['laptop', 'phone'].includes(v) ? v : ''; save(); }); add('r', 'msens', 'Gevoeligheid', +z.msens || 0, (v) => { z.msens = String(clamp(+v || 0, -20, 20)); save(); }, { a: -20, b: 20, st: 1, e: ' dB' }); }
+    if (k === 'videobel') {
+      const reeks = (f, l, a, b, d) => add('r', f, l, +(z[f] || d), (v) => { z[f] = String(clamp(+v || 0, a, b)); save(); }, { a, b, st: 0.01, e: '' });
+      kies('vbFm', 'Versiering', z.vbFm || '', [['', 'Per gesprek meer'], ['0', 'Niets'], ['1', 'Slinger'], ['2', 'Ballonnen'], ['3', 'Confetti']], (v) => { z.vbFm = v; z.vbFeest = vbFeestOf(DB_.idx); save(); }); kies('talkw', 'Wie praat', z.talkw || '', [['', 'Om de beurt'], ['min', 'Minister'], ['bm', 'Burgemeester'], ['stil', 'Stil']], (v) => { z.talkw = v; save(); }); kies('vbLay', 'Indeling', z.vbLay || '', [['', 'Klein venster'], ['naast', 'Naast elkaar']], (v) => { z.vbLay = v; save(); });
+      reeks('vbCs', 'Grootte minister', 0.6, 1.6, 1); if (z.vbLay !== 'naast') reeks('vbW', 'Venster burgemeester', 0.2, 0.55, 0.3); reeks('vbBs', 'Grootte burgemeester', 0.6, 1.6, 1);
+      kies('callIn', 'Beeld van de minister', +z.callIn || 0, [['0', z.callImg ? 'Foto' : 'Getekend'], ...S.inputs.map((x, i) => [String(i + 1), `${i + 1} ${x.name}`])], (v) => { z.callIn = clamp(+v | 0, 0, N); save(); });
+      kop('Foto\'s'); geenFoto(); foto('callImg', 'Minister', z.callImg, callPic.img, (v) => { z.callImg = v; if (v) z.callIn = 0; callPicLoad(); save(); }); if (z.callImg) { kies('callFace', 'Weergave', z.callFace === 'heel' ? 'heel' : '', [['', 'Gezicht in poppetje'], ['heel', 'Hele foto']], (v) => { z.callFace = v; save(); }); }
+      foto('bmImg', 'Burgemeester', z.bmImg, bmPic.img, (v) => { z.bmImg = v; callPicLoad(); save(); });
+      [['c', 'minister', z.callImg && z.callFace !== 'heel'], ['b', 'burgemeester', z.bmImg]].forEach(([q, n, on]) => { if (!on) return; const id = q === 'c' ? z.callImg : z.bmImg, set = String(z[q === 'c' ? 'cmouth' : 'bmouth'] || '').split('|')[0] === id; reeks(q + 'fz', `Gezicht ${n}: grootte`, 0.2, 1.2, 0.5); reeks(q + 'fx', `Gezicht ${n}: links/rechts`, 0.1, 0.9, 0.5); reeks(q + 'fy', `Gezicht ${n}: op/neer`, 0.1, 0.9, 0.5); if (!set) reeks(q + 'my', `Gezicht ${n}: mond`, 0.2, 0.9, 0.5); }); if (z.callImg || z.bmImg) uitleg('De mond precies aanwijzen op de foto doe je op de Mac.');
+    }
+    if (k === 'paparazzi') {
+      kies('ppman', 'Wie komt', z.ppman ? '1' : '', [['1', 'Zelf kiezen'], ['', 'Automatisch op volgorde']], metHerstart(k, (v) => { z.ppman = v ? '1' : ''; }));
+      const W = papaWho(); if (W.length > 1) { kop('Volgorde'); W.forEach(([, n], i) => add('o', `o${i}`, n, i + 1, (v) => papaMove(i, i + (+v < 0 ? -1 : 1)), { eind: i === W.length - 1 ? 1 : 0 })); }
+      kop('Foto\'s en namen'); geenFoto(); const Q = papaArr(), vol = Q.filter((q) => q.img).length; Q.forEach((q, i) => { if (i > vol + 1 && !q.img && !q.cap) return; foto(`p${i}`, `Foto ${i + 1}`, q.img, papaPics[i].img, (v) => { papaArr()[i].img = v; papaLoad(); save(); }); tekst(`n${i}`, `Naam bij foto ${i + 1}`, q.cap, 30, (v) => { papaArr()[i].cap = v.trim().slice(0, 30); save(); }); });
+    }
+    if (k === 'kaart') {
+      kop(`Foto's van ${ZLOCS[loc]}`); geenFoto(); kfArr(loc).forEach((q, i) => { foto(`k${i}`, `Foto ${i + 1}`, q.img, kfPics[loc][i].img, (v) => { kfArr(loc)[i].img = v; kfLoad(); save(); }); tekst(`c${i}`, `Bijschrift ${i + 1}`, q.cap, 30, (v) => { kfArr(loc)[i].cap = v.trim().slice(0, 30); save(); }, { ph: A.LOCS[loc]?.fc?.[i] || '' }); aan(`b${i}`, `Foto ${i + 1} stort in`, q.boom, (v) => { kfArr(loc)[i].boom = v ? '1' : ''; save(); }); if (A.leeft?.(kfPics[loc][i].img)) aan(`l${i}`, `Foto ${i + 1} komt tot leven`, q.leef !== '0', (v) => { kfArr(loc)[i].leef = v ? '' : '0'; save(); }); });
+    }
+    if (k !== 'intro' && k !== 'ident') nav(`x:${k}${plaats ? `:${loc}` : ''}`, 'Alle teksten in beeld');
+    const r = zNextOf(k);
+    kop('Verloop'); aan('snd', 'Geluid bij deze animatie', !window.RegieSfx?.isMuted?.(k), (v) => { RegieSfx.setMute(k, !v); window.dispatchEvent(new CustomEvent('regiebank-sfxmute')); }); kies('ztr', 'Hoe komt hij in beeld', A.ZTR_OF(z, k), A.ZTR, (v) => { const m = new Map(String(z.ztr || '').split(';').filter(Boolean).map((p) => p.split(':'))); if (v === 'fade') m.delete(k); else if (A.ZTR.some(([q]) => q === v)) m.set(k, v); z.ztr = [...m].map((p) => p.join(':')).join(';'); save(); });
+    add('a', 'next', 'Wat komt er daarna vanzelf', r?.next || '', (v) => instDuur(k, v, zSecRaw(k) ?? ''), { leeg: 'Niets, blijft staan', niet: k }); tekst('sec', 'Na hoeveel seconden', zSecRaw(k) ?? '', 6, (v) => instDuur(k, zNextOf(k)?.next || '', v), { num: 1, ph: `Leeg = ${ZNEXT_DEF[k] ?? 6} s` });
+    tekst('note', 'Notitie voor jezelf (niet op de tv)', ZN[k] || '', 80, (v) => { v = v.trim(); if (v) ZN[k] = v; else delete ZN[k]; znSave(); });
+    kop(''); knop('start', '▶ Nu op de tv zetten', (v, ok) => { if (!ok) return { vraag: `${zName(k)} meteen op de tv zetten?` }; if (plaats) { z.loc = loc; zActSync(); } zaalGo(k); save(); });
+    if (k !== 'logo') knop('weg', 'Animatie verwijderen', (v, ok) => { if (!ok) return { vraag: `${zName(k)} verwijderen? Je kunt hem later terugzetten.` }; const h = zHidden(); if (!h.includes(k)) h.push(k); z.zhide = h.join(','); if (live.zedit === k) live.zedit = null; if (speelt(k)) zaalGo('logo'); logEv(`Zaal-tv: animatie ${zName(k)} verwijderd (iPad)`); save(); return { naar: 'anim' }; }, { rood: 1 });
+  } else {
+    P.p = 'anim'; P.t = 'Animaties'; P.g = A.SCENES.filter(([q]) => q !== 'eigen').map(([q, n]) => [q, n, zIsHidden(q) ? 1 : 0, speelt(q) ? 1 : 0]);
+  }
+  return P;
+}
+function instStuur(m, o) {
+  const msg = { type: 'inst', to: m.from, ...o };
+  try { if (m._dc) lnSend(m.from, msg); else if (m._bc) live.bc?.postMessage(msg); else live.sig?.send(msg); } catch (e) { /* */ }
+}
+function instToon(m, pag, x) { const { doe, ...P } = instPag(pag, m._dc || m._bc); instStuur(m, { pag: P, an: window.ZaalAnim.SCENES.filter(([q]) => q !== 'eigen' && !zIsHidden(q)).map(([q, n]) => [q, n]), ...x }); }
+/* de teksten zoeken = de animatie op 11 momenten tekenen: één per keer, zodat de tv intussen gewoon doorloopt */
+async function instTeksten(m, pag, n) {
+  const [, k, b0] = String(pag).split(':'), z = S.zaal, loc = b0 === undefined ? z.loc | 0 : clamp(+b0 | 0, 0, 4), set = new Set(), A = window.ZaalAnim, st = { ...z, loc, act: (z.acts || {})[loc] || '', txo: {}, pname: '' };
+  for (const s of A.TX_SEC) { A.texts(k, st, [s]).forEach((t) => set.add(t)); await new Promise((r) => setTimeout(r, 45)); }
+  const al = (instVeld[k] || []).map(([f]) => String(z[f] || '').toLowerCase()).filter(Boolean); live.instX = { p: `${k}:${loc}`, L: [...set].filter((t) => !al.includes(t.toLowerCase())) }; instToon(m, pag, { n });
+}
+function instCtl(m) {
+  const v = m.v; if (!Array.isArray(v) || !window.ZaalAnim) return;
+  if (v[0] === 'lees' && /^x:/.test(v[1]) && window.ZaalAnim.SCENES.some(([q]) => q === String(v[1]).split(':')[1])) { instTeksten(m, v[1], v[2]); return; }
+  if (v[0] === 'lees') { instToon(m, v[1], { n: v[2] }); return; }
+  if (v[0] !== 'zet') return; const [, pag, id, w, ok, sleutel, n] = v;
+  try {
+    const f = instPag(pag, m._dc || m._bc).doe[String(id)]; if (!f) throw new Error('Dit staat er niet meer');
+    const r = f(typeof w === 'string' ? w.slice(0, 300) : w, !!ok, sleutel); if (r && r.vraag) { instStuur(m, { vraag: r.vraag, i: id, n }); return; }
+    if (paneOn('keys')) renderKeysPane(); if (paneOn('out')) renderOut(); vulBadge(); sendTally(true); instToon(m, (r && r.naar) || pag, { klaar: id, n });
+  } catch (e) { live.ctlNee = 'inst'; instStuur(m, { fout: e.message || 'Niet gelukt', i: id, n }); }
+}
+/* foto vanaf de iPad: komt in stukjes binnen, alleen rechtstreeks over de wifi */
+async function instFoto(m) {
+  if (!(m._dc || m._bc) || !Array.isArray(m.v)) return; const [n, i, tot, d, pag, id] = m.v; if (!(tot > 0 && tot < 200) || typeof d !== 'string') return;
+  if (!live.instF || live.instF.n !== n || live.instF.van !== m.from) live.instF = { n, van: m.from, d: [] }; const F = live.instF; F.d[i] = d; if (F.d.filter((q) => q != null).length < tot) return; live.instF = null;
+  try {
+    const url = F.d.join(''); if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(url)) throw new Error('Dit is geen foto');
+    const blob = await (await fetch(url)).blob(), q = await addMedia(new File([blob], `iPad ${new Date().toLocaleTimeString('nl-NL', { hour12: false })}.jpg`, { type: 'image/jpeg' })); if (!q?.id) throw new Error('De foto kon niet bewaard worden');
+    const f = instPag(pag, true).doe[String(id)]; if (!f) throw new Error('Dit staat er niet meer'); f(q.id, true); await new Promise((r) => setTimeout(r, 500)); if (paneOn('keys')) renderKeysPane(); sendTally(true); instToon(m, pag, { klaar: id, n });
+  } catch (e) { instStuur(m, { fout: e.message || 'Niet gelukt', i: id, n }); }
+}
 window.__rb = { S, live, act, exec, DB, openWin, PR };
 Object.defineProperty(window, 'regiebankZaal', { get: () => S.zaal });
 /* voor het zaalvenster: alleen de stand overnemen als de regie echt draait (niet tijdens opstarten na herladen) */

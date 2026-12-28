@@ -4690,11 +4690,12 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
   const uOf = (st, t) => { const u = (t - (st.t0 || 0) - (bumpOf(st) ? BD : 0)) / 1000; return st.scene === 'prins' && st.pman && isPot(st) && Array.isArray(st.ptap) ? manU(st.ptap, t, u) : st.scene === 'paparazzi' && st.ppman ? papaU(st, t, u) : st.scene === 'vrijthof' ? vrU(st, t, u) : u; };
   /* alle teksten van een animatie verzamelen (voor de tekst-editor): de animatie onzichtbaar op een paar momenten tekenen */
   let txCv = null;
-  function texts(k, st) {
+  const TX_SEC = [0.6, 1.2, 2, 3, 4.5, 6, 8, 11, 15, 20, 26];
+  function texts(k, st, secs = TX_SEC) {
     if (!SC[k] || k === 'intro' || k === 'ident') return [];
     if (!txCv) { txCv = document.createElement('canvas'); txCv.width = 640; txCv.height = 360; }
     const x = txCv.getContext('2d'); txHook(x); const now = Date.now(), set = new Set(), keep = TXO; TXO = {};
-    for (const sec of [0.6, 1.2, 2, 3, 4.5, 6, 8, 11, 15, 20, 26]) {
+    for (const sec of secs) {
       SEEN = set; x.save();
       try { const s2 = { ...st, scene: k, prev: '', t0: now - sec * 1000, tx: null }; SC[k](x, 640, 360, now, s2, sec); } catch (e) { /* */ }
       x.restore(); SEEN = null;
@@ -4702,5 +4703,5 @@ lus(); x.strokeStyle = '#58575b'; x.lineWidth = 7.4; x.stroke(); lus(); x.stroke
     TXO = keep; return [...set];
   }
   function preview(x, w, h, t, st) { TXO = st.txo && typeof st.txo === 'object' ? st.txo : {}; txHook(x); x.save(); scene(x, w, h, t, st, st.scene, st.t0 || 0); x.restore(); }
-  window.ZaalAnim = { leeft: (im) => (im ? lfKind(im)?.k || "" : ""), wagen: (x, f, sec, ref = false) => LS_WAGEN[f](x, sec, ref), texts, TXL, VR_ZOEK, preview, draw, SCENES, papaT, kaartT, kfList, papaAll, MY, myInDur, myLines, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, KLUIS, GH, OP_R, OP_UIT, bumpOf, BUMP_DELAY: BD, logoMark, rekOff, tgtAt };
+  window.ZaalAnim = { leeft: (im) => (im ? lfKind(im)?.k || "" : ""), wagen: (x, f, sec, ref = false) => LS_WAGEN[f](x, sec, ref), texts, TX_SEC, TXL, VR_ZOEK, preview, draw, SCENES, papaT, kaartT, kfList, papaAll, MY, myInDur, myLines, LOCS, ready, stopIntro, ZTR, ZTR_OF, feed: null, uOf, rnd, isPot, KLUIS, GH, OP_R, OP_UIT, bumpOf, BUMP_DELAY: BD, logoMark, rekOff, tgtAt };
 })();

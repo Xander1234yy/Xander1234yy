@@ -498,10 +498,10 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
   const klok = []; /* verschil met de klok van de Mac, laatste paar berichten */
   function send(a, v, extra) {
     if (!allowed || !sig) return;
-    const sendId = ['tbar', 'thans', 'thice', 'lnans', 'lnice', 'stpong', 'ppth'].includes(a) ? undefined : ackSeq + 1;
+    const sendId = ['tbar', 'thans', 'thice', 'lnans', 'lnice', 'stpong', 'ppth', 'instf'].includes(a) ? undefined : ackSeq + 1;
     /* ts = kloktijd van de Mac: komt deze tik door een wifi-storing veel te laat aan, dan voert de Mac hem niet meer uit */
     out({ type: 'ctl', from: cid, a, v, ...extra, ...(sendId ? { id: sendId, ...(klok.length ? { ts: Date.now() - Math.min(...klok) } : {}) } : {}) });
-    if (!['tbar', 'thans', 'thice', 'lnans', 'lnice', 'stpong', 'ppth'].includes(a)) {
+    if (!['tbar', 'thans', 'thice', 'lnans', 'lnice', 'stpong', 'ppth', 'instf'].includes(a)) {
       haptic(10);
       const id = ++ackSeq, b = lastBtn; lastBtn = null; msgId = id;
       ackPend.set(id, b);
@@ -579,7 +579,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
   function ackIn(m) {
     const b = ackPend.get(m.id); if (!ackPend.has(m.id)) return; ackPend.delete(m.id);
     ackFlash(b, m.ok !== false);
-    if (m.ok === false) { haptic([60, 60, 60, 60, 60]); st(m.why === 'laat' ? '⚠ Te laat aangekomen: niet uitgevoerd' : m.why ? '⚠ Niet gelukt: deze animatie is er niet' : '⏸ Pauzestand: alles staat op slot'); setTimeout(stNow, 2500); }
+    if (m.ok === false) { haptic([60, 60, 60, 60, 60]); st(m.why === 'inst' ? '⚠ Niet opgeslagen' : m.why === 'laat' ? '⚠ Te laat aangekomen: niet uitgevoerd' : m.why ? '⚠ Niet gelukt: deze animatie is er niet' : '⏸ Pauzestand: alles staat op slot'); setTimeout(stNow, 2500); }
   }
   /* hartslag: de regie ziet zo dat de iPad verbonden is (startcontrole) */
   const wantThumbs = () => !ANI && document.visibilityState === 'visible' && !$('#vCtl').hidden;
@@ -906,6 +906,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     else if (m.type === 'deny' && m.to === cid) { allowed = false; $('#wait').hidden = false; $('#info').textContent = 'Geweigerd door de regie.'; }
     else if (m.type === 'request' && m.slot === 'all') hello();
     else if (m.type === 'ack' && m.to === cid) ackIn(m);
+    else if (m.type === 'inst' && m.to === cid && allowed) { if (typeof instIn === 'function') try { instIn(m); } catch (e) { console.warn(e); } }
     else if (m.type === 'tally' && m.bus) { rwZet(!!m.rw); if (m.zt && m.zt.nu) { klok.push(Date.now() - m.zt.nu); if (klok.length > 8) klok.shift(); } T = m; lastT = Date.now(); if (allowed) { lostOff(); render(); try { cdRender(); } catch (e) {} } }
     else if (m.type === 'thoff' && m.to === cid && allowed) thOffer(m);
     else if (m.type === 'lnoff' && m.to === cid && allowed && !LOCAL) lnOffer(m);
@@ -990,20 +991,88 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     ['#aniTl', '#aniTlG'].forEach((q) => $(q).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { send('db', +b.dataset.i); haptic(15); } }));
     /* ⚙ Instellingen op de iPad: begin van de show, invullen en de Mac donker of op slot */
     const ain = document.createElement('div'); ain.id = 'ain'; ain.hidden = true; ain.setAttribute('role', 'dialog');
-    ain.innerHTML = '<div><header><b>⚙ INSTELLINGEN</b><button id="ainX">✕ SLUITEN</button></header><button id="ainBeg">🎬 BEGIN VAN DE SHOW</button><p>Zet het draaiboek op punt 1, het wachtscherm aan en de score en 11 punten op nul.</p><h2>Dit scherm</h2><div id="ainH"><button id="ainDd">Donker</button></div><h2>De Mac</h2><div class="grid"><button id="ainD">☾ MAC DONKER</button><button id="ainS">🔒 MAC OP SLOT</button></div><div id="ainP"></div><h2>📝 INVULLEN</h2><div id="ainL"></div><p>Foto\'s kies je op de Mac.</p></div>';
+    ain.innerHTML = '<div><header><b>⚙ INSTELLINGEN</b><button id="ainX">✕ SLUITEN</button></header><button id="ainBeg">🎬 BEGIN VAN DE SHOW</button><p>Zet het draaiboek op punt 1, het wachtscherm aan en de score en 11 punten op nul.</p><h2>Dit scherm</h2><div id="ainH"><button id="ainDd">Donker</button></div><h2>De Mac</h2><div class="grid"><button id="ainD">☾ MAC DONKER</button><button id="ainS">🔒 MAC OP SLOT</button></div><div id="ainP"></div><h2>📝 INVULLEN</h2><div id="ainL"></div><p>Foto\'s kies je bij Animaties.</p></div>';
     document.body.append(ain);
     setTimeout(() => { Glas.kijk(['#aniBox', '#ain']); Glas.licht(() => $('#aniC')); }, 0);
     /* verbonden: 'Koppelen zonder internet' hoort in het menu. Niet verbonden: dan staat hij gewoon in beeld, want dan heb je hem nodig */
     setInterval(() => { const b = document.getElementById('rbPairBtn'); if (!b) return; const ok = allowed && T && Date.now() - lastT < 9000, p = ok ? $('#ainP') : document.body; if (b.parentElement !== p) p.append(b); }, 500);
     let begT = 0; const begUit = () => { begT = 0; const b = $('#ainBeg'); b.classList.remove('zeker'); b.textContent = '🎬 BEGIN VAN DE SHOW'; };
-    var ainOpen = (on) => { ain.hidden = !on; begUit(); if (on) { $('#ainL').__h = null; ainTeken(); } };
+    var ainOpen = (on) => { ain.hidden = !on; begUit(); $('#inV')?.remove(); inThuis(); if (on) { $('#ainL').__h = null; ainTeken(); } };
     function ainTeken() {
       const L = (T && T.vul) || [], n = L.filter((q) => !q[6] && !q[3]).length, b = $('#ainN'); b.hidden = !n; b.textContent = n;
       if (ain.hidden || !T) return;
       $('#ainD').classList.toggle('on', !!T.donker); $('#ainS').classList.toggle('on', !!T.slot); $('#ainS').textContent = T.slot ? '🔓 MAC VAN SLOT' : '🔒 MAC OP SLOT';
       if ($('#ainL').contains(document.activeElement)) return;
-      setH($('#ainL'), L.map((q) => (q[6] ? `<label class="gh"><i>${q[1]}</i><span>${esc(q[2])}</span><em>🔒 geheim, invullen op de Mac</em></label>` : `<label class="${q[3] ? 'ok' : ''}"><i>${q[1]}</i><span>${esc(q[2])}</span><input data-vul="${esc(q[0])}" value="${esc(q[3])}" placeholder="${esc(q[4])}" maxlength="${q[5]}" autocomplete="off" ${q[7] ? 'inputmode="numeric"' : ''}></label>`)).join('') || '<p>Alles is ingevuld ✓</p>');
+      setH($('#ainL'), L.map((q) => (q[6] ? `<label class="gh"><i>${q[1]}</i><span>${esc(q[2])}</span><em>🔒 geheim · invullen bij Animaties › Pottentaot/kluis</em></label>` : `<label class="${q[3] ? 'ok' : ''}"><i>${q[1]}</i><span>${esc(q[2])}</span><input data-vul="${esc(q[0])}" value="${esc(q[3])}" placeholder="${esc(q[4])}" maxlength="${q[5]}" autocomplete="off" ${q[7] ? 'inputmode="numeric"' : ''}></label>`)).join('') || '<p>Alles is ingevuld ✓</p>');
     }
+    /* alle instellingen van de Mac: de Mac stuurt per pagina de velden, hier worden ze getekend en gaan de wijzigingen terug */
+    const inP = document.createElement('div'); inP.id = 'inP'; inP.hidden = true; ain.firstElementChild.append(inP);
+    { const nv = document.createElement('div'); nv.id = 'inN'; nv.innerHTML = '<button data-inp="anim"><b>Animaties</b><span>Tekst, duur, geluid en foto\'s van elke animatie</span></button><button data-inp="db"><b>Draaiboek</b><span>Punten aanpassen, verschuiven, toevoegen</span></button><button data-inp="geluid"><b>Geluid en tikken</b><span>Volume, zelf tikken of vanzelf, oefenen</span></button><button data-inp="beeld"><b>Beeldkwaliteit</b><span>Resolutie en beelden per seconde</span></button>'; $('#ainBeg').nextElementSibling.after(nv); }
+    let pg = null, inA = [], inPad = '', inW = null, inSeq = 0, inKlaar = null, inTerug = {}; const inT = {};
+    const inMeld = (t, k) => { const e = $('#inM'); if (!e) return; e.textContent = t; e.className = k || ''; clearTimeout(inMeld.t); if (k !== 'nee') inMeld.t = setTimeout(() => { e.textContent = ''; e.className = ''; }, 1800); };
+    const inPauze = () => (T && T.pauze ? 'De regie staat op pauze: haal hem eerst van pauze' : '');
+    const inLees = (p) => { const n = ++inSeq; inPad = p; inW = null; inP.hidden = false; ain.classList.add('diep'); if (!pg || pg.p !== p) { inP.innerHTML = '<header><button data-interug>‹ Terug</button><b></b></header><p id="inM">Even laden…</p>'; ain.firstElementChild.scrollTop = 0; pg = null; } send('inst', ['lees', p, n]); clearTimeout(inT.lees); inT.lees = setTimeout(() => { if (inPad === p && (!pg || pg.p !== p)) { inP.innerHTML = `<header><button data-interug>‹ Terug</button><b></b></header><p id="inM" class="nee">${esc(inPauze() || 'De Mac antwoordt niet')}</p><button data-inp="${esc(p)}">Opnieuw proberen</button>`; } }, p[0] === 'x' ? 12000 : 3000); };
+    const inThuis = () => { inPad = ''; pg = null; inP.hidden = true; inP.innerHTML = ''; ain.classList.remove('diep'); ainTeken(); };
+    const inZet = (id, v, ok, sl) => { if (!pg) return; const n = ++inSeq, p = pg.p, el = inP.querySelector(`[data-rij="${CSS.escape(id)}"]`); inW = { id, v, sl, n, p }; el?.classList.remove('nee'); send('inst', ['zet', p, id, v, ok ? 1 : 0, sl, n]); clearTimeout(inT['z' + id]); inT['z' + id] = setTimeout(() => { inP.querySelector(`[data-rij="${CSS.escape(id)}"]`)?.classList.add('nee'); inMeld(inPauze() || 'Niet opgeslagen: probeer het nog een keer', 'nee'); }, 3000); };
+    const inRij = (r) => {
+      const id = esc(r.i), d = `data-rij="${id}"`, lb = `<span>${esc(r.l)}</span>`, opt = (o, v) => o.map(([a, b]) => `<option value="${esc(a)}" ${String(a) === String(v) ? 'selected' : ''}>${esc(b)}</option>`).join('');
+      if (r.y === 'h') return `<h2>${esc(r.l)}</h2>`; if (r.y === 'p') return `<p>${esc(r.l)}</p>`;
+      if (r.y === 'nav') return `<button class="nav ${r.nu ? 'nu' : ''}" data-inp="${esc(r.p)}">${r.n ? `<i${/^#[0-9a-f]{6}$/i.test(r.kl || '') ? ` style="box-shadow:inset 0 0 0 3px ${r.kl}"` : ''}>${r.n}</i>` : ''}<b>${esc(r.l)}</b>${r.s ? `<span>${esc(r.s)}</span>` : ''}</button>`;
+      if (r.y === 'pl') return `<div class="rij">${lb}<div class="seg">${r.o.map((n, k) => `<button data-inp="${esc(r.p + k)}" class="${k === r.v ? 'on' : ''}">${esc(n)}</button>`).join('')}</div></div>`;
+      if (r.y === 't') return `<label class="rij" ${d}>${lb}<div class="tx">${r.lang ? `<textarea rows="3" maxlength="${r.max}" data-int="${id}" placeholder="${esc(r.ph)}">${esc(r.v)}</textarea>` : `<input data-int="${id}" ${r.k ? `data-sl="${esc(r.k)}"` : ''} value="${esc(r.v)}" maxlength="${r.max}" placeholder="${esc(r.ph)}" autocomplete="off" ${r.num ? 'inputmode="decimal"' : ''}>`}${r.st !== undefined && r.st !== r.v ? `<button data-inst="${id}" class="br">Herstel</button>` : ''}</div></label>`;
+      if (r.y === 'g') return `<div class="rij" ${d}>${lb}<p>${r.v ? '🔒 Er is een naam ingevuld. Je ziet hem hier niet, zodat niemand meeleest.' : '🔒 Nog leeg. Vul hem pas vlak voor het moment in.'}</p>${r.dicht ? `<div class="tx"><input data-int="${id}" value="" maxlength="${r.max}" placeholder="${r.v ? 'Andere naam' : 'Naam'}" autocomplete="off" autocorrect="off">${r.v ? `<button data-inleeg="${id}" class="br">Wissen</button>` : ''}</div>` : '<p>Invullen op de iPad kan zodra hij rechtstreeks via de wifi verbonden is.</p>'}</div>`;
+      if (r.y === 'c') return `<button class="rij sch ${r.v ? 'on' : ''}" ${d} data-inc="${id}" role="switch" aria-checked="${!!r.v}">${lb}<i></i></button>`;
+      if (r.y === 's') return `<div class="rij" ${d}>${lb}${r.o.length <= 4 ? `<div class="seg">${r.o.map(([a, b]) => `<button data-ins="${id}" data-w="${esc(a)}" class="${String(a) === String(r.v) ? 'on' : ''}">${esc(b)}</button>`).join('')}</div>` : `<select data-insel="${id}">${opt(r.o, r.v)}</select>`}</div>`;
+      if (r.y === 'a') return `<label class="rij" ${d}>${lb}<select data-insel="${id}"><option value="">${esc(r.leeg)}</option>${opt(inA.filter(([k]) => k !== r.niet), r.v)}</select></label>`;
+      if (r.y === 'r') return `<label class="rij" ${d}>${lb}<div class="sl"><input type="range" data-inr="${id}" data-e="${esc(r.e)}" min="${r.a}" max="${r.b}" step="${r.st}" value="${r.v}"><output>${r.e ? esc(r.v + r.e) : ''}</output></div></label>`;
+      if (r.y === 'kl') return `<div class="rij" ${d}>${lb}<div class="kl">${r.o.map(([c, n]) => `<button data-ins="${id}" data-w="${esc(c)}" aria-label="${esc(n)}" class="${c === r.v ? 'on' : ''}" ${/^#[0-9a-f]{6}$/i.test(c) ? `style="background:${c}"` : ''}>${c ? '' : '✕'}</button>`).join('')}</div></div>`;
+      if (r.y === 'o') return `<div class="rij vg" ${d}><i>${r.v}</i>${lb}<button data-ino="${id}" data-w="-1" ${r.v === 1 ? 'disabled' : ''} aria-label="Naar voren">↑</button><button data-ino="${id}" data-w="1" ${r.eind ? 'disabled' : ''} aria-label="Naar achteren">↓</button></div>`;
+      if (r.y === 'f') return `<div class="rij fo" ${d}>${/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.m || '') ? `<img src="${r.m}" alt="">` : '<em></em>'}<div>${lb}<select data-insel="${id}"><option value="">Geen foto</option>${opt(r.o, r.v)}</select><label class="kf">Foto van de iPad<input type="file" accept="image/*" data-inf="${id}"></label></div></div>`;
+      if (r.y === 'k') return `<button class="kn ${r.rood ? 'rood' : ''} ${r.i === 'start' ? 'go' : ''}" ${d} data-ink="${id}">${esc(r.l)}</button>`;
+      return '';
+    };
+    const inTeken = (P) => {
+      const zelfde = pg && pg.p === P.p, sc = ain.firstElementChild.scrollTop; pg = P; inPad = P.p; inKlaar = null; inP.hidden = false;
+      inP.innerHTML = `<header><button data-interug>‹ Terug</button><b>${esc(P.t)}</b></header><p id="inM"></p>` + (P.g ? `<div class="gr">${P.g.map(([k, n, weg, nu]) => `<button data-inp="a:${esc(k)}" class="${weg ? 'weg' : ''} ${nu ? 'nu' : ''}"><img src="thumbs/${esc(k)}.jpg" alt="" loading="lazy"><span>${esc(n)}${weg ? ' (verwijderd)' : ''}</span></button>`).join('')}</div>` : (P.img ? `<img class="gro" src="thumbs/${esc(P.img)}.jpg" alt="">` : '') + P.r.map(inRij).join(''));
+      if (zelfde) ain.firstElementChild.scrollTop = sc; else { ain.firstElementChild.scrollTop = inTerug[P.p] || 0; const nu = !inTerug[P.p] && inP.querySelector('.nav.nu'); if (nu) nu.scrollIntoView({ block: 'center' }); }
+    };
+    const inBezig = () => inP.contains(document.activeElement) && document.activeElement.matches('input:not([type=range]):not([type=file]),textarea');
+    var instIn = (m) => {
+      if (m.an) inA = m.an; if (ain.hidden || !inPad) return;
+      if (m.i !== undefined || m.klaar !== undefined) clearTimeout(inT['z' + (m.i ?? m.klaar)]);
+      if (m.vraag) { if (!inW || inW.n !== m.n) return; const w = inW, v = document.createElement('div'); v.id = 'inV'; v.innerHTML = `<div role="alertdialog"><p>${esc(m.vraag)}</p><button data-nee>Nee</button><button data-ja>Ja</button></div>`; v.addEventListener('click', (e) => { if (e.target.closest('[data-ja]')) { v.remove(); inZet(w.id, w.v, 1, w.sl); } else if (e.target.closest('[data-nee]') || e.target === v) { v.remove(); inLees(w.p); } }); $('#inV')?.remove(); ain.append(v); return; }
+      if (m.fout) { inP.querySelector(`[data-rij="${CSS.escape(m.i)}"]`)?.classList.add('nee'); inMeld(m.fout, 'nee'); haptic([60, 60, 60]); return; }
+      if (!m.pag || (m.n && m.n < inSeq && m.klaar === undefined) || (m.klaar === undefined ? m.pag.p !== inPad : m.n < inSeq)) return; clearTimeout(inT.lees);
+      if (inBezig() && pg && pg.p === m.pag.p) { /* je typt al in het volgende vak: alleen de opgeslagen regel verversen */ inKlaar = pg = m.pag; const el = inP.querySelector(`[data-rij="${CSS.escape(m.klaar)}"]`), q = m.pag.r.find((o) => o.i === m.klaar); if (el && q && !el.contains(document.activeElement)) { const d = document.createElement('div'); d.innerHTML = inRij(q); el.replaceWith(d.firstElementChild); } } else inTeken(m.pag);
+      if (m.klaar !== undefined) inMeld('Opgeslagen ✓', 'ok');
+    };
+    const inTerugGa = () => { if (!pg || !pg.p) { inThuis(); return; } const p = pg.terug || ''; if (p) inLees(p); else inThuis(); };
+    ain.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b || b.closest('#inV')) return; const s = b.dataset;
+      if (s.inp !== undefined || s.interug !== undefined) { document.activeElement?.blur?.(); if (pg) inTerug[pg.p] = s.interug !== undefined ? 0 : ain.firstElementChild.scrollTop; }
+      if (s.interug !== undefined) return inTerugGa(); if (s.inp !== undefined) { haptic(10); return inLees(s.inp); }
+      if (!inP.contains(b)) return; const r = (i) => pg.r.find((q) => q.i === i);
+      if (s.inst) { e.preventDefault(); const q = r(s.inst); inZet(s.inst, q.st, 0, q.k); return; }
+      if (s.inleeg) { inZet(s.inleeg, ''); return; }
+      document.activeElement?.blur?.();
+      if (s.inc) { const on = !b.classList.contains('on'); b.classList.toggle('on', on); inZet(s.inc, on ? 1 : 0); } else if (s.ins) inZet(s.ins, s.w); else if (s.ino) inZet(s.ino, +s.w); else if (s.ink) inZet(s.ink, 1);
+    });
+    inP.addEventListener('change', async (e) => {
+      const s = e.target.dataset;
+      if (s.int) inZet(s.int, e.target.value, 0, s.sl); else if (s.insel) inZet(s.insel, e.target.value); else if (s.inr) { clearTimeout(inT.r); inZet(s.inr, +e.target.value); }
+      else if (s.inf && e.target.files[0]) {
+        const id = s.inf, p = pg.p, n = ++inSeq; inMeld('Foto wordt verstuurd…', 'nee');
+        try {
+          const im = new Image(), u = URL.createObjectURL(e.target.files[0]); im.src = u; await im.decode(); const f = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * f); c.height = Math.round(im.naturalHeight * f); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+          const d = c.toDataURL('image/jpeg', 0.86), K = 48000, tot = Math.ceil(d.length / K); if (!LOCAL && !dcOpen()) throw new Error('w');
+          for (let i = 0; i < tot; i++) { if (!LOCAL && !dcOpen()) throw new Error('w'); send('instf', [n, i, tot, d.slice(i * K, (i + 1) * K), p, id]); if (i % 4 === 3) await new Promise((r) => setTimeout(r, 25)); }
+          clearTimeout(inT['z' + id]); inT['z' + id] = setTimeout(() => inMeld('De foto is niet aangekomen: probeer het nog een keer', 'nee'), 12000);
+        } catch (er) { inMeld(er.message === 'w' ? 'De iPad is niet rechtstreeks via de wifi verbonden: de foto is niet verstuurd' : 'Deze foto kan niet geopend worden', 'nee'); }
+      }
+    });
+    inP.addEventListener('input', (e) => { const s = e.target.dataset; if (!s.inr) return; e.target.nextElementSibling.textContent = s.e ? e.target.value + s.e : ''; });
+    inP.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); });
+    inP.addEventListener('focusout', () => setTimeout(() => { if (inKlaar && !inBezig() && pg && pg.p === inKlaar.p) inTeken(inKlaar); }, 60));
     $('#ainX').addEventListener('click', () => { document.activeElement?.blur?.(); ainOpen(false); });
     ain.addEventListener('click', (e) => { if (e.target === ain) { document.activeElement?.blur?.(); ainOpen(false); } });
     $('#ainL').addEventListener('change', (e) => { const k = e.target.dataset.vul; if (k) { send('vul', [k, e.target.value]); e.target.parentElement.classList.toggle('ok', !!e.target.value.trim()); } });
