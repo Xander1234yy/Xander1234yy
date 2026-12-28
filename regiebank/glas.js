@@ -56,5 +56,16 @@ window.Glas = (() => {
     i.addEventListener('input', () => { try { localStorage.setItem(DK, i.value); } catch (e) { /* */ } dim(); });
     i.addEventListener('change', () => i.blur()); setTimeout(dim); return l;
   }
-  return { mooi, kijk, licht, schuif, dim };
+  /* spoelen: de voortgangsbalk verslepen, net als bij een filmpje. Alleen slepen telt; een tik doet niets, zodat je tijdens de show niet per ongeluk springt.
+     info() geeft {k: animatie, d: duur in seconden} of null als deze animatie niet te spoelen is */
+  function spoel(el, info, zet) {
+    let P = null; const plek = (e, d) => { const r = el.getBoundingClientRect(); return Math.min(Math.max(0, d - 0.3), Math.max(0, (e.clientX - r.left) / r.width * d)); };
+    const stuur = (e, slot) => { const q = info(); if (!q || q.k !== P.k) { eind(); return; } const n = performance.now(); if (!slot && n - P.t < 150) return; P.t = n; zet(q.k, Math.round(plek(e, q.d) * 100) / 100, slot); };
+    const eind = () => { P = null; el.classList.remove('sleept'); };
+    el.addEventListener('pointerdown', (e) => { const q = info(); if (!q || e.button || P) return; P = { id: e.pointerId, x: e.clientX, k: q.k, t: 0, los: true }; try { el.setPointerCapture(e.pointerId); } catch (er) { /* */ } });
+    el.addEventListener('pointermove', (e) => { if (!P || e.pointerId !== P.id) return; if (P.los) { if (Math.abs(e.clientX - P.x) < 8) return; P.los = false; el.classList.add('sleept'); } stuur(e, false); });
+    el.addEventListener('pointerup', (e) => { if (!P || e.pointerId !== P.id) return; if (!P.los) stuur(e, true); eind(); });
+    el.addEventListener('pointercancel', (e) => { if (P && e.pointerId === P.id) eind(); });
+  }
+  return { mooi, kijk, licht, schuif, dim, spoel };
 })();

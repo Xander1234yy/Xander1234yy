@@ -1075,6 +1075,7 @@ function handleCtl(m) {
   else if (a === 'scene' && typeof v === 'string') act('scene', v);
   else if (a === 'set') remoteSet(m.k, v);
   else if (a === 'zaal' && typeof v === 'string') { zaalGo(v); }
+  else if (a === 'zspoel' && Array.isArray(v)) zSpoel(String(v[0]), +v[1], !!v[2]);
   else if (a === 'ptap') pTap(+v < 0 ? -1 : 1);
   else if (a === 'sj') sjDo(String(v));
   else if (a === 'pppick') papaPick(v === 'terug' ? 'terug' : +v);
@@ -3389,7 +3390,7 @@ window.addEventListener('message', (e) => {
 const anScene = (k) => (window.ZaalAnim?.SCENES.find(([q]) => q === k) || [, k || ''])[1];
 /* spiekregel: onder de grote knop staat in één zin waar je op wacht voordat je drukt. Alleen voor de regie, komt nooit op de tv.
    De zin hoort bij het punt dat gaat komen, dus hij verhuist mee als je de volgorde van het draaiboek aanpast. */
-const SPIEK_STD = { elf: 'Druk als iedereen zit: dan begint het aftellen', aftrap: 'Wacht op de knal van 14.11 u, druk als de aftrap begint', brief: 'Druk als de brief bij BG binnenvalt', loos: 'Druk als de Hofkapel het Volkslied inzet', jr: 'Druk als de Jeugraad naar voren wordt geroepen', plan: 'Druk als BG de reporters FF en SS op pad stuurt', bel1: 'Druk als BG de telefoon pakt om CLD te bellen',
+const SPIEK_STD = { elf: 'Druk als iedereen zit: dan begint het aftellen', brief: 'Druk als de brief bij BG binnenvalt', loos: 'Druk als de Hofkapel het Volkslied inzet', jr: 'Druk als de Jeugraad naar voren wordt geroepen', plan: 'Druk als BG de reporters FF en SS op pad stuurt', bel1: 'Druk als BG de telefoon pakt om CLD te bellen',
   a1: 'Druk als CLD bij BG binnen is en Valkenburg aan de beurt is', im1: 'Druk als de dans klaar is en BG weer praat', a2: 'Druk als FF en SS in Venlo zijn aangekomen', lot2: 'Druk als FF en SS het nummer op de rug zien', bv: 'Druk als de postduif met de duivenmelker opkomt', a3: 'Druk als BG zegt: “We zijn nog niet klaar!”', sjm: 'Druk als de teams worden geroepen',
   im2: 'Druk als de polonaise klaar is en CLD weer praat', a4: 'Druk als BG over de hoofdstad Maastricht begint', vrijt: 'Druk als de harmonie in de zaal begint te spelen', lot4: 'Druk als het Mooswief boven is en lot 111 laat zien', im3: 'Druk als het applaus klaar is en BG over de wagens begint', a5: 'Druk als BG roept: “Daar weg!”', lot5: 'Druk als het lotnummer op de locomotief te zien is',
   flash: 'Druk als ze roepen: “Een TikTok-wedstrijd!”', im4: 'Druk als BG iemand gaat bellen (Nokia-tune)', aftr: 'Druk als de oude prinsen gaan aftreden', kluis: 'Druk als de 11 punten gaan beginnen', uitr: 'Druk als de naam bekend is en de Adjudant aan de beurt is', bedank: 'Druk als de bedankjes beginnen', slot: 'Druk als de laatste medaille is uitgedeeld' };
@@ -3401,7 +3402,7 @@ function spiekStap() { const k = S.zaal.scene, r = zNextOf(k); if (pWacht() || m
 function spiekNu() { const st = spiekStap(); if (st) return st; const nx = DRAAIBOEK[DB_.idx + 1], v = spiekVan(nx); if (!nx) return 'Klaar! Dit beeld blijft staan'; const r = zNextOf(S.zaal.scene), eerst = pWacht() || mcWacht() || sjWacht() || (r && zHandOf(S.zaal.scene) && !zIsHidden(r.next)); return v ? (eerst ? `Daarna: ${v[0].toLowerCase()}${v.slice(1)}` : v) : ''; }
 /* waar zijn we in het Word-draaiboek: regelnummer (zoals in de kantlijn), act of onderdeel, en wat daar staat.
    Per punt één of meer stappen, omdat je binnen een punt soms nog eens drukt. Hoort bij het punt zelf, dus verhuist mee met de volgorde. */
-const REGELS = { welkom: [[40, 'Inloop', 'Vrijwilligers in de schminkruimte']], elf: [[41, 'Inloop', 'Vlak voor de aftrap']], aftrap: [[42, 'Aftrap', 'Gezamenlijke aftrap om 14.11 u']], brief: [[63, 'Begin, Beek', 'BG krijgt en opent de brief']], loos: [[70, 'Begin, Beek', 'Hofkapel speelt het Volkslied'], [74, 'Begin, Beek', 'Cameraploeg: Wat is loos in Baek']], jr: [[83, 'Jeugraad', 'Jeugraad komt naar voren']], plan: [[97, 'Reporters op stap', 'BG stuurt de reporters op stap']], bel1: [[112, 'Voor act 1', 'BG belt met CLD']],
+const REGELS = { welkom: [[40, 'Inloop', 'Vrijwilligers in de schminkruimte']], elf: [[41, 'Inloop', 'Aftellen en de aftrap om 14.11 u']], brief: [[63, 'Begin, Beek', 'BG krijgt en opent de brief']], loos: [[70, 'Begin, Beek', 'Hofkapel speelt het Volkslied'], [74, 'Begin, Beek', 'Cameraploeg: Wat is loos in Baek']], jr: [[83, 'Jeugraad', 'Jeugraad komt naar voren']], plan: [[97, 'Reporters op stap', 'BG stuurt de reporters op stap']], bel1: [[112, 'Voor act 1', 'BG belt met CLD']],
   a1: [[122, 'Act 1, Valkenburg', 'Introductiefilmpje'], [124, 'Act 1, Valkenburg', 'Auwt Wieverbal begint']], im1: [[164, 'Na act 1', 'Terug naar de burgemeesterskamer']], a2: [[175, 'Act 2, Venlo', 'Introductiefilmpje'], [177, 'Act 2, Venlo', 'Boerenbruiloft begint']], lot2: [[192, 'Act 2, Venlo', 'Nummer op de rug van een kind']], bv: [[210, 'Na act 2', 'De postduif komt opnieuw']], a3: [[218, 'Act 3, Sittard', 'Introfilmpje'], [220, 'Act 3, Sittard', 'Appelsienesjmiete begint']],
   sjm: [[229, 'Act 3, Sittard', 'De teams worden geroepen'], [246, 'Act 3, Sittard', 'Team appel wint: tik +1 APPEL'], [258, 'Act 3, Sittard', 'Allebei gewonnen: tik +1 APPEL en +1 SIEN'], [268, 'Act 3, Sittard', 'Team sien wint: tik +1 SIEN'], [276, 'Act 3, Sittard', 'Op de eerste plaats: heel Sittard']], im2: [[292, 'Na act 3', 'BG en CLD over het appelsienesjmiete']], a4: [[307, 'Act 4, Maastricht', 'Introfilmpje']],
   vrijt: [[311, 'Act 4, Maastricht', 'De harmonie zoekt het Vrijthof'], [315, 'Act 4, Maastricht', 'De kinderen komen het podium op'], [321, 'Act 4, Maastricht', 'De kinderen beginnen met optreden'], [328, 'Act 4, Maastricht', 'Snollebollekes: het Mooswief gaat omhoog']], lot4: [[330, 'Act 4, Maastricht', 'Lot 111 wint de vierde prijs']], im3: [[338, 'Na act 4', 'BG vertelt over de wagens'], [343, 'Na act 4', 'Foto’s maken van de kluis']], a5: [[346, 'Act 5, Beek', 'Introfilmpje'], [348, 'Act 5, Beek', 'Leechstoet begint']], lot5: [[351, 'Act 5, Beek', 'Nummer op de locomotief']],
@@ -3461,9 +3462,21 @@ function anProg() {
     else if (t >= dur && k === 'merci') { cls = 'done'; w = 1; txt = mcWacht() ? 'Druk op AUWT! als ze afgetreden zijn' : `${nm} · klaar, blijft staan`; }
     else txt = `${nm} · nog ${Math.ceil(dur - t)} s${more ? ` · daarna ${nx}` : ''}`;
   } else { const d2 = zDoneNow(k); cls = d2 ? 'done' : 'loop'; w = d2 ? 1 : 0; txt = d2 ? `${nm} · klaar, blijft staan` : k === 'elfelf' ? `${nm} · telt af naar ${z.tgt || '14:11'}` : `${nm} · jij tikt het tempo`; }
-  el.className = 'an-prog ' + cls; $('#anProgI').style.width = (w * 100).toFixed(1) + '%';
+  el.classList.toggle('done', cls === 'done'); el.classList.toggle('loop', cls === 'loop'); el.classList.toggle('spoel', !!zSpoelbaar()); $('#anProgI').style.width = (w * 100).toFixed(1) + '%';
   txt = Glas.mooi(txt); if ($('#anProgT').textContent !== txt) $('#anProgT').textContent = txt;
 }
+/* door de animatie spoelen (balk verslepen op de Mac of iPad): de starttijd verschuift, dus tv, iPad en geluid gaan vanzelf mee */
+const zSpoelbaar = () => { const z = S.zaal, k = z.scene; if (!z.t0 || !k || AN_LOOP.includes(k) || ['sjmiete', 'elfelf', 'prins'].includes(k) || (k === 'vrijthof' && z.vrman)) return null; const d = zDurOf(k); return d > 0 ? { k, d } : null; };
+function zSpoel(k, sec, slot = true) {
+  const q = zSpoelbaar(), z = S.zaal; if (!q || q.k !== k || !isFinite(sec)) return;
+  if (live.pauze) { pauzeWarn(); return; }
+  const nu = Date.now(), oud = z.t0, t0 = Math.round(nu - clamp(sec, 0, Math.max(0, q.d - 0.3)) * 1000);
+  z.prev = ''; z.t0 = t0; if (+z.mcT) z.mcT = Math.min(nu, z.mcT + t0 - oud);
+  /* een camera die na deze animatie komt, wacht gewoon verder */
+  if (live.camJob?.t0 === oud) live.camJob.t0 = t0; if (live.zcamDone === oud) live.zcamDone = t0;
+  anProg(); sendTally(true); if (slot) { save(); logEv(`Zaal-tv: ${anScene(k)} gespoeld naar ${Math.round(sec)} s`); }
+}
+Glas.spoel($('#anProg'), zSpoelbaar, zSpoel);
 function anDraw() {
   if (!anOn()) return;
   const c = $('#anC'), x = c.getContext('2d'), zi = zaalIn();
@@ -5200,8 +5213,7 @@ if (window.ZaalAnim) ZaalAnim.feed2 = () => (S.zaal.bmImg && bmPic.id === S.zaal
 /* elk onderdeel: titel, korte notitie, zaal-tv-animatie (+ plaats), en woorden waarop hij vanzelf doorspringt */
 const DRAAIBOEK = [
   { id: 'welkom', t: 'Binnenkomst', n: '13.00 u groepsfoto · 14.00 u alle vrijwilligers in de schminkruimte · deuren open, rustig wachtscherm', z: 'welkom', w: [] },
-  { id: 'elf', t: 'Aftellen naar 14.11', n: 'Klok telt af; om 14.11 u knal + ALLEWIEL! · Elmar&Co, HK, Bink en Senn, JR en grote prins klaar achter', z: 'elfelf', w: [] },
-  { id: 'aftrap', t: 'Aftrap Jeugzitting', n: '14.11 u · BG + CLD zichtbaar in hun kamertje (Den Haag en Beek, muur met brievenbus ertussen) · FF + SS interviewen in de zaal', z: 'intro', w: ['welkom', 'jeugzitting', 'aftrap'] },
+  { id: 'elf', t: 'Aftellen naar 14.11', n: 'Klok telt af; om 14.11 u knal + ALLEWIEL! · daarna aftrap: BG + CLD zichtbaar in hun kamertje, FF + SS interviewen in de zaal · Elmar&Co, HK, Bink en Senn, JR en grote prins klaar achter', z: 'elfelf', w: [] },
   { id: 'brief', t: 'Brief uit Den Haag', n: 'CLD schrijft en verzegelt de brief en maakt hem vast aan de postduif (aan een stok, roekoe-geluid) · de duivenmelker lokt de duif en levert de brief bij BG · BG piekert en stelt zich voor', z: 'brief', w: ['brief', 'den haag', 'postduif', 'duivenmelker', 'roekoe'] },
   { id: 'loos', t: 'Wat is loos in Baek', n: 'Elmar&Co, Bink en Senn + FF/SS komen op · Hofkapel speelt het Limburgs Volkslied · ‘Wordt de Vastelaovend afgeschaft?’ · FF+SS: ‘Wat is uw eerste reactie?’ · Bink: ‘Snel, de andere paparazzi komen eraan!’', z: 'volkslied', w: ['afgeschaft', 'elmar', 'wat is er loos', 'volkslied'] },
   { id: 'jr', t: 'Jeugraad als paparazzi', n: 'Elmar roept de Jeugraad op (oude camera’s, flitsers, verrekijkers, de echte grote camera) · daarna de grote prins naar voren · Bink en Senn = hoofdpaparazzi, blijven bij BG', z: 'paparazzi', w: ['jeugdraad', 'jeugraad', 'paparazzi', 'hoofdpaparazzi'] },
@@ -5237,7 +5249,6 @@ const DB_REN = { tl: 'plan' };
 const DB_VER = '3';
 /* Limburgse (en verhaspelde) varianten: de spraakherkenning is Nederlands, dus Limburgs komt er soms anders uit */
 const DB_LIMB = {
-  'Aftrap Jeugzitting': ['wilkom', 'zitting', 'aaftrap', 'jeugdzitting'],
   'Brief uit Den Haag': ['breef', 'brif', 'de haag', 'haag', 'doef', 'duuf'],
   'Wat is loos in Baek': ['wat is los', 'aafgesjaf', 'afgesjaf', 'afgesjaft', 'loos in baek'],
   'Jeugraad als paparazzi': ['jeugraod', 'jeugdraod', 'paparazi'],
@@ -5317,6 +5328,15 @@ try {
   }
 } catch (e) { /* */ }
 try { const e = JSON.parse(localStorage.getItem('regiebank-dbeigen') || 'null'); if (Array.isArray(e) && e.length) DRAAIBOEK.splice(0, DRAAIBOEK.length, ...e.filter((x) => x && typeof x.t === 'string').map((x) => ({ id: String(x.id || ''), t: x.t.slice(0, 80), n: String(x.n || '').slice(0, 300), z: String(x.z || ''), ...(x.loc >= 0 ? { loc: x.loc | 0 } : {}), ...(typeof x.tx === 'string' && x.tx.trim() ? { tx: x.tx.trim().slice(0, 90) } : {}), ...(x.atem >= 1 && x.atem <= 8 ? { atem: x.atem | 0 } : {}), ...(x.cam && x.cam.i >= 0 ? { cam: { i: x.cam.i | 0, k: x.cam.k == null ? -1 : x.cam.k | 0, w: ['end', 'sec'].includes(x.cam.w) ? x.cam.w : 'start', s: clamp(+x.cam.s || 10, 0.5, 600), b: clamp(+x.cam.b || 0, 0, 600), h: ['mix', 'cut', 'pvw'].includes(x.cam.h) ? x.cam.h : 'mix' } } : {}), w: Array.isArray(x.w) ? x.w.map(String).slice(0, 20) : [] }))); } catch (e) { /* */ }
+/* eenmalig: het punt 'Aftrap Jeugzitting' (intro-film) is weg, ook in een zelf aangepast draaiboek. Het staat hier nog even op zijn oude plek;
+   DB_WEG3 haalt het onderaan weg, zodat eigen woorden, autocue, camera's en de plek in de show meeschuiven */
+let DB_WEG3 = false;
+try {
+  if (!localStorage.getItem('regiebank-geenaftrap')) {
+    if (!localStorage.getItem('regiebank-dbeigen') && localStorage.getItem('regiebank-dbver') === DB_VER) DRAAIBOEK.splice(2, 0, { id: 'aftrap', t: 'Aftrap Jeugzitting', n: '', z: 'intro', w: [] });
+    DB_WEG3 = true;
+  }
+} catch (e) { /* */ }
 /* eenmalig: het scorebord (Sittard) en 'Waar is het Vrijthof?' (Maastricht) zijn eigen punten, ook in een zelf aangepast draaiboek */
 const DB_NEW2 = ['sjm', 'vrijt'];
 let DB_SHIFT2 = false;
@@ -7223,6 +7243,11 @@ function cueSave() { try { localStorage.setItem('regiebank-cue', JSON.stringify(
 /* alle beelden achter elkaar: [draaiboekpunt, ingang] */
 /* de twee nieuwe punten: eigen woorden, autocue, camera's en de plek in de show schuiven mee */
 if (DB_SHIFT2) { const oud = DRAAIBOEK.filter((x) => !DB_NEW2.includes(x.id)); dbPerIdx((k) => (oud[k] ? DRAAIBOEK.indexOf(oud[k]) : -1)); }
+if (DB_WEG3) {
+  const k = DRAAIBOEK.findIndex((x) => x.id === 'aftrap');
+  if (k >= 0) { DRAAIBOEK.splice(k, 1); dbPerIdx((q) => (q === k ? -1 : q > k ? q - 1 : q)); }
+  try { if (k >= 0 && localStorage.getItem('regiebank-dbeigen')) localStorage.setItem('regiebank-dbeigen', JSON.stringify(DRAAIBOEK)); localStorage.setItem('regiebank-geenaftrap', '1'); } catch (e) { /* */ }
+}
 function cueFlat() { const f = []; DRAAIBOEK.forEach((x, i) => (CUE.list[i] || []).forEach((s) => { if (S.inputs[s] && S.inputs[s].type !== 'none') f.push([i, s]); })); return f; }
 function cueArm(f) {
   if (!CUE || !CUE.on || live.probe) return;

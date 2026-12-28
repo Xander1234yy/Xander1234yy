@@ -1012,11 +1012,16 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     const nm = (k) => { const q = ZS.find(([a]) => a === k); return q ? q[1] : k || ''; };
     let off = null, seen = null, st0 = null, nxK = '', nxT = 0, fr = 0, last = 0, slow = 0;
     const cv = $('#aniC'), cx = cv.getContext('2d'), nc = $('#aniNx canvas'), nx = nc.getContext('2d'), pr = $('#aniPr');
+    let sp = null;
+    const spBaar = () => { const z = T && T.zaal, d = z && z.zd ? z.zd[z.scene] : 0; return d > 0 && T.zt && T.zt.t0 && !['welkom', 'draailogo', 'slot', 'logo', 'sjmiete', 'elfelf', 'prins'].includes(z.scene) && !z.vrz ? { k: z.scene, d } : null; };
+    Glas.spoel(pr, spBaar, (k, sec, slot) => { if (T.pauze) return; sp = { k, t0: Math.round(Date.now() - (off || 0) - sec * 1000), at: Date.now(), slot }; T.zt.t0 = sp.t0; T.zt.prev = ''; if (st0) { st0.t0 = sp.t0; st0.prev = ''; } send('zspoel', [k, sec, slot ? 1 : 0]); if (slot) haptic(15); });
     const upd = () => {
       if (!T || T === seen || !T.zt || !T.zaal) return; seen = T;
       /* klokverschil met de Mac: de snelste melding is de nauwkeurigste */
       const o = Date.now() - T.zt.nu; off = off === null || Math.abs(o - off) > 3000 ? o : Math.min(o, off + 2);
       st0 = { on: true }; for (const k in T.cfg || {}) if (k.startsWith('z.')) st0[k.slice(2)] = T.cfg[k];
+      /* net zelf gespoeld: even de eigen tijd aanhouden tot de Mac hem heeft */
+      if (sp && (Date.now() - sp.at > 2500 || sp.k !== T.zaal.scene || (sp.slot && Math.abs(T.zt.t0 - sp.t0) < 900))) sp = null; if (sp) { T.zt.t0 = sp.t0; T.zt.prev = ''; }
       Object.assign(st0, { scene: T.zaal.scene, t0: T.zt.t0, prev: T.zt.prev, prevT0: T.zt.prevT0, vrT: +T.zaal.vrT || 0, mcT: +T.zaal.mcT || 0, sjW: +T.zaal.sjWt || 0, ...(T.zaal.vrx ? { txo: T.zaal.vrx } : {}) });
       const u = $('#aniUit'); u.className = T.zt.uit ? 'ok' : ''; u.textContent = T.zt.uit ? '● Staat op de tv' : '○ Nog niet op de tv';
       const D = T.db; if (!D) return;
@@ -1027,7 +1032,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     const balk = (now) => {
       const z = T.zaal, d = z.zd ? z.zd[z.scene] : 0, t = Math.max(0, (now - T.zt.t0) / 1000), vast = ['welkom', 'draailogo', 'slot', 'logo'].includes(z.scene), n = nm(z.scene), na = z.zwait || z.zauto;
       const k = !(d > 0) || vast ? 'loop' : t >= d ? 'done' : '', tx = z.scene === 'sjmiete' && z.sjWt ? 'Heel Sittard heeft gewonnen · blijft staan' : z.sjz ? 'Scorebord · druk op WINNAAR! na het grote sjmiete' : z.pz ? `${z.ptap || 0} van 11 punten · elke druk is een punt` : z.zwait === 'geheim' ? 'Logo · druk op FLITS! als ze foto’s maken van de kluis' : z.mcz && t >= d ? 'Druk op AUWT! als ze afgetreden zijn' : z.vrz ? 'Ze blijven zoeken · druk op GEVONDEN! als ze het Vrijthof vinden' : vast ? `${n} · loopt door tot je iets anders kiest` : !(d > 0) ? n : t >= d ? `${n} klaar · ${na ? `${z.zwait ? 'tik VERDER voor' : 'zo meteen'} ${nm(na)}` : 'blijft staan'}` : `${n} · nog ${Math.ceil(d - t)} s${na ? ` · daarna ${nm(na)}` : ''}`;
-      pr.className = k; pr.firstChild.style.width = k ? '100%' : `${(t / d * 100).toFixed(1)}%`; { const t2 = Glas.mooi(tx); if (pr.lastChild.textContent !== t2) pr.lastChild.textContent = t2; }
+      pr.classList.toggle('done', k === 'done'); pr.classList.toggle('loop', k === 'loop'); pr.classList.toggle('spoel', !!spBaar()); pr.firstChild.style.width = k ? '100%' : `${(t / d * 100).toFixed(1)}%`; { const t2 = Glas.mooi(tx); if (pr.lastChild.textContent !== t2) pr.lastChild.textContent = t2; }
     };
     const hierna = (now) => {
       const D = T.db || {}, w = T.zaal.zwait, z = D.nz || ['', -1], k = w || z[0], id = `${k}|${D.idx}`;
