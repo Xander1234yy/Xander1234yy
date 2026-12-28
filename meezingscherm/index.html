@@ -183,6 +183,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
     <label>Aftellen eerste nummer <small>seconden</small><input type="number" id="sIntro" min="0" step="1" inputmode="numeric"></label>
     <label>Pauze tussen nummers <small>seconden</small><input type="number" id="sGap" min="0" step="1" inputmode="numeric"></label>
    </div>
+   <label class="chk"><input type="checkbox" id="sClick"> Elk nummer start met een klik: klik op het scherm (of druk op de spatiebalk) als het liedje bijna begint</label>
    <label class="chk"><input type="checkbox" id="sLoop"> Na het laatste nummer opnieuw beginnen</label>
    <label class="chk"><input type="checkbox" id="sEar"> Luister naar de band via de microfoon</label>
    <div id="earBox">
@@ -255,7 +256,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:6px;font-size:14px;overf
  <div class="scr" id="sc"><canvas class="sn" aria-hidden="true"></canvas><div class="in"></div></div>
  <div class="bar" id="bar">
   <span class="hint" id="earSt"></span>
-  <span class="hint">Bijsturen kan, hoeft niet: ← → regel, ↑ ↓ nummer, spatie pauze · <b>versie 17 dec. e</b></span>
+  <span class="hint">Bijsturen kan, hoeft niet: ← → regel, ↑ ↓ nummer, spatie pauze · <b>versie 28 dec. b</b></span>
   <button id="fs">Volledig scherm</button>
   <button id="stop">Stop show</button>
  </div>
@@ -311,6 +312,7 @@ for(const k of ['ear','txt','sens','maxw'])if(S[k]==null)S[k]=demo[k];
 if(S.logo===undefined)S.logo='logo-caecilia.png';
 if(S.at==='20:11')S.at='20:30';
 /* wens: niet op een tijdstip beginnen, maar pas als de harmonie begint */
+if(!S.clickV){S.click=true;S.clickV=1;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 if(!S.bandStart){S.mode='now';S.bandStart=1;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 if(S.sponsors===undefined)S.sponsors=['geruba','cultuurfonds','feron','provincie','beeklevend'].map(n=>'sponsors/'+n+'.png');
 if(S.org===undefined)S.org='organisatoren.png';
@@ -391,7 +393,8 @@ function paint(scr,v,P,extra){
    const tot=wt.reduce((a,b)=>a+b,0);let n=0,acc=0;
    if(p>0)for(const x of wt){if(acc/tot<=p+1e-9)n++;else break;acc+=x}
    if(v.sung&&v.sung.i===v.i)n=Math.max(n,v.sung.k+1);
-   if(scr._n!==key+n){scr._n=key+n;W.forEach((e,k)=>{e.classList.toggle('on',k<n);e.classList.toggle('now',k===n-1)})}
+   if(p>=0)n=W.length;/* hele zin in één keer kleuren, niet woord voor woord */
+   if(scr._n!==key+n){scr._n=key+n;W.forEach((e,k)=>{e.classList.toggle('on',k<n);e.classList.toggle('now',false)})}
   }
   scr.style.setProperty('--w',(Math.min(1,v.st/(g.end-g.ss))*100).toFixed(2)+'%');
  }
@@ -418,7 +421,7 @@ function fillEd(){
  $('fTitle').value=on?s.title:'';$('fArt').value=on?s.artist:'';$('fLy').value=on?s.lyrics:'';$('fSpl').value=on?s.spl:'';$('fBpm').value=on&&s.bpm?s.bpm:'';$('bpmHint').textContent=on&&s.tmap?.length?`tempo per regel opgenomen (${Math.min(...s.tmap.map(x=>x[1]))}–${Math.max(...s.tmap.map(x=>x[1]))} BPM)`:'BPM, wordt gemeten bij opnemen';$('fLen').value=on&&s.len?mmss(s.len):'';drawLearn(s);$('fLang').value=on&&s.lang||'';
  pv0=performance.now();
 }
-function fillShow(){$('sMode').value=S.mode;$('sAt').value=S.at;$('sIntro').value=S.intro;$('sGap').value=S.gap;$('sLoop').checked=!!S.loop;$('sEar').checked=!!S.ear;$('sTxt').checked=!!S.txt;$('sSens').value=S.sens;$('sMax').value=S.maxw;$('earBox').hidden=!S.ear;meter();$('atWrap').hidden=S.mode!=='time'}
+function fillShow(){$('sMode').value=S.mode;$('sAt').value=S.at;$('sIntro').value=S.intro;$('sGap').value=S.gap;$('sLoop').checked=!!S.loop;$('sClick').checked=!!S.click;$('sEar').checked=!!S.ear;$('sTxt').checked=!!S.txt;$('sSens').value=S.sens;$('sMax').value=S.maxw;$('earBox').hidden=!S.ear;meter();$('atWrap').hidden=S.mode!=='time'}
 function all(){drawList();fillEd();fillShow();rebuild();drawLogo();drawSp()}
 
 $('list').addEventListener('click',e=>{
@@ -437,7 +440,7 @@ $('fLang').addEventListener('change',e=>{const s=cur();if(!s)return;if(e.target.
 $('fBpm').addEventListener('change',()=>{const s=cur();if(s&&s.tmap){delete s.tmap;save();fillEd()}});
 $('fLen').addEventListener('change',e=>{const s=cur();if(!s)return;const m=e.target.value.trim().match(/^(\d+)(?:[:.,](\d{1,2}))?$/);s.len=m?(m[2]!=null?+m[1]*60+ +m[2]:+m[1]*60):0;e.target.value=s.len?mmss(s.len):'';save();drawList();rebuild()});
 const bindS=(id,k,f)=>$(id).addEventListener('input',e=>{S[k]=f(e.target);save();fillShow();rebuild()});
-bindS('sMode','mode',t=>t.value);bindS('sAt','at',t=>t.value);bindS('sIntro','intro',t=>Math.max(0,+t.value||0));bindS('sGap','gap',t=>Math.max(0,+t.value||0));bindS('sLoop','loop',t=>t.checked);bindS('sEar','ear',t=>t.checked);bindS('sTxt','txt',t=>t.checked);bindS('sSens','sens',t=>+t.value);bindS('sMax','maxw',t=>Math.max(10,+t.value||120));
+bindS('sMode','mode',t=>t.value);bindS('sAt','at',t=>t.value);bindS('sIntro','intro',t=>Math.max(0,+t.value||0));bindS('sGap','gap',t=>Math.max(0,+t.value||0));bindS('sClick','click',t=>t.checked);bindS('sLoop','loop',t=>t.checked);bindS('sEar','ear',t=>t.checked);bindS('sTxt','txt',t=>t.checked);bindS('sSens','sens',t=>+t.value);bindS('sMax','maxw',t=>Math.max(10,+t.value||120));
 $('sEar').addEventListener('change',e=>{if(e.target.checked)earStart()});
 $('earTest').onclick=()=>earStart();
 
@@ -507,7 +510,7 @@ $('logoIn').addEventListener('change',e=>{
 $('logoDel').onclick=()=>{const old=S.logo;S.logo='';save();drawLogo();toast('Logo weggehaald',()=>{S.logo=old;save();drawLogo()})};
 
 const PROG=[
- ['Vaan Eijsde tot de Mookerhei','gezóng vaan ’t koor','1:39',{bpm:108}],
+ ['Vaan Eijsde tot de Mookerhei','gezóng vaan ’t koor','3:28',{bpm:108}],
  ['Pottentaote','gezóng vaan ’t koor','1:20',{bpm:123}],
  ['Carnaval de Paris','','4:00'],
  ['Laot de zon in dien hart','gezóng vaan Noëlle Hendrix en ’t koor','3:27',{bpm:123}],
@@ -642,22 +645,36 @@ const TEKSTEN=`# Wiellie Wiellie
 [02:54.8]
 
 # Vaan Eijsde tot de Mookerhei
-[00:07.9] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
-[00:16.9] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
-[00:25.9] * 't Is vasteloavend hiij, komt allemoal debiij.
-[00:33.8] * Hé, hé! Want luij, hiij is get oet, vaan Eysde tot in Mook.
+[00:12.6] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
+[00:21.7] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
+[00:31.1] * 't Is vasteloavend hiij, komt allemoal debiij.
+[00:40.0] * Hé, hé! Want luij, hiij is get oet, vaan Eysde tot in Mook.
 
-[00:43.7] Gans Limburg is 'nnen dolle boel, 't sjónkelt op en neer.
-[00:46.7] De zies nörreges gei water mie, de Maos zelfs ruuk noa beer.
-[00:49.7] D'n optoch trek door eder dörp, joa Limburg is noe ein.
-[00:52.7] En erm in erm trek eder mèt, want geine steit allein.
+[00:49.2] Gans Limburg is 'nnen dolle boel, 't sjónkelt op en neer.
+[00:53.8] De zies nörreges gei water mie, de Maos zelfs ruuk noa beer.
+[00:58.4] D'n optoch trek door eder dörp, joa Limburg is noe ein.
+[01:02.8] En erm in erm trek eder mèt, want geine steit allein.
 
-[00:56.8] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
-[01:05.6] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
-[01:14.6] * 't Is vasteloavend hiij, komt allemoal debiij.
-[01:22.5] * Hé, hé! Want luij, hiij is get oet, vaan Eysde tot in Mook.
-[01:31.5] * Vaan Eysde tot in Mook!
-[01:37.7]
+[01:08.0] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
+[01:16.7] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
+[01:26.1] * 't Is vasteloavend hiij, komt allemoal debiij.
+[01:34.3] * Hé, hé! Want luij, hiij is get oet, vaan Eysde tot in Mook.
+
+[01:43.8] Pestoer löp in e duuvelskleid, de börger es aajd wief.
+[01:48.9] en dee preutse vaan d'n hook mèt e bloet bovelief.
+[01:53.3] En ederein löp oet de maot, hermeniekes euveral.
+[01:57.7] Konfetti dwarrelt door de straot, jao dat is carnaval.
+
+[02:02.2] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
+[02:12.3] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
+[02:20.7] * 't Is vasteloavend hiij, komt allemoal debiij.
+[02:29.3] * Hé, hé! Want luij, hiij is get oet, vaan Eysde tot in Mook.
+[02:39.4] * Vaan Eysde tot de Mokerhei, löp ederein te zinge.
+[02:48.6] * Vaan Eysde tot de Mokerhei, sjteit ederein te springe.
+[02:57.6] * 't Is vasteloavend hiij, komt allemoal debiij.
+[03:05.1] * Hé, hé! Want luij, hiij is get oet, vaan Eysde tot in Mook.
+[03:15.0] * Vaan Eysde tot in Mook!
+[03:20.9]
 
 # Pottentaote
 [00:00.0] * De Pottentaote zin weer hie, me zuut ze euveral.
@@ -934,7 +951,7 @@ const TX=new Map();{let t=null;for(const l of TEKSTEN.split('\n')){const m=l.mat
 const txOf=title=>TX.get(norm(title))||'';
 function progSongs(){return PROG.map(([title,artist,d,ex])=>{const [m,x]=d.split(':');return {id:uid(),title,artist,spl:4,len:+m*60+ +x,lyrics:txOf(title),...JSON.parse(JSON.stringify(ex||{}))}})}
 if(fresh){S.songs=progSongs();sel=S.songs[0].id;save()}
-else{let ch=0;for(const s of S.songs){const t=txOf(s.title);const OF={"Vaan Eijsde tot de Mookerhei": ["[00:15.2]","[00:12.6]"], "Pottentaote": ["[00:08.0]"], "Böhmische Liebe": ["[02:00.0]"], "Griechischer Wein": ["[00:10.0]"], "Heer späölde accordeon": ["[00:15.0]"], "Mie Limburgs Land": ["[00:50.6]","[00:50.1]"]};const isOld=s=>(OF[s.title]||[]).some(x=>String(s.lyrics).startsWith(x));if(t&&(!String(s.lyrics||'').trim()||(isOld(s)&&s.lyrics!==t)||(!/\[\d/.test(s.lyrics)&&/\[\d/.test(t))||(/Mookerhei/.test(s.title)&&/\[00:15\.2\]/.test(s.lyrics)&&!/Hé, hé/.test(s.lyrics)))){s.lyrics=t;delete s.learned;ch=1;const p=PROG.find(x=>x[0]===s.title&&x[3]);if(p){if(p[3].bpm)s.bpm=p[3].bpm;const[m,x]=p[2].split(':');s.len=+m*60+ +x}}}if(ch)save()}
+else{let ch=0;for(const s of S.songs){const t=txOf(s.title);const OF={"Vaan Eijsde tot de Mookerhei": ["[00:15.2]","[00:07.9]"], "Pottentaote": ["[00:08.0]"], "Böhmische Liebe": ["[02:00.0]"], "Griechischer Wein": ["[00:10.0]"], "Heer späölde accordeon": ["[00:15.0]"], "Mie Limburgs Land": ["[00:50.6]","[00:50.1]"]};const isOld=s=>(OF[s.title]||[]).some(x=>String(s.lyrics).startsWith(x));if(t&&(!String(s.lyrics||'').trim()||(isOld(s)&&s.lyrics!==t)||(!/\[\d/.test(s.lyrics)&&/\[\d/.test(t))||(/Mookerhei/.test(s.title)&&/\[00:15\.2\]/.test(s.lyrics)&&!/Hé, hé/.test(s.lyrics)))){s.lyrics=t;delete s.learned;ch=1;const p=PROG.find(x=>x[0]===s.title&&x[3]);if(p){if(p[3].bpm)s.bpm=p[3].bpm;const[m,x]=p[2].split(':');s.len=+m*60+ +x}}}if(ch)save()}
 
 $('bulkGo').onclick=()=>{
  const lines=$('bulk').value.split('\n'),blocks=new Map(),miss=[];let curS=null;
@@ -1134,7 +1151,7 @@ function txtMatch(){
  if(best<0)return;
  if(pl.ph==='song'&&bH&&bH.ts[bf]){pl.learn=pl.learn||{};if(pl.learn[best]==null)pl.learn[best]=Math.round(Math.max(0,(pl.wt??pl.st)-(now-bH.ts[bf]+1000)/1000*(pl.rate||1))*10)/10}
  if(best===cur)return;
- if(pl.ph==='gap'){toSong(pl.i,L[best].t+.8);pl.heard=true;pl.sure=true}
+ if(pl.ph==='gap'){if(S.click)return;toSong(pl.i,L[best].t+.8);pl.heard=true;pl.sure=true}
  else if(best>cur)pl.st=Math.max(pl.st,L[best].t+.8);
  else if(best===cur-1&&pl.st-L[cur].t<4)pl.st=L[best].t+(L[cur].t-L[best].t)*.6;
  else return;
@@ -1162,7 +1179,7 @@ function step(dt,lis){
    if(lis){
     const now=performance.now();pl.gt+=dt;
     if(!pl.arm&&!ear.mus&&now-ear.nonSince>1000)pl.arm=true;
-    if(pl.arm&&ear.mus&&now-ear.musSince>1500){
+    if(!S.click&&pl.arm&&ear.mus&&now-ear.musSince>1500){
      const base=ear.musSince-ear.lastQuiet<15000?ear.lastQuiet:ear.musSince-4000;
      toSong(pl.i,Math.max(0,(now-base)/1000));
     }/* geen tijdslimiet: een nummer begint alleen als de muziek (of de zang) echt begint */
@@ -1217,6 +1234,8 @@ $('stop').onclick=()=>{live=false;pl=null;delete S.live;save();$('stage').hidden
 function wakeBar(){$('bar').hidden=false;$('stage').classList.remove('idle');clearTimeout(idleTm);idleTm=setTimeout(()=>{$('bar').hidden=true;$('stage').classList.add('idle')},4000)}
 $('stage').addEventListener('pointermove',wakeBar);
 document.addEventListener('pointerdown',()=>{if(S.ear&&live&&!listening())earStart()});
+/* klik op het scherm als het liedje bijna begint: dan begint de tekst */
+$('stage').addEventListener('pointerdown',e=>{if(!live||!pl||e.target.closest('#bar,button,input,select,a'))return;if(pl.ph==='wait'||pl.ph==='gap'){pl.paused=false;toSong(pl.ph==='wait'?0:pl.i,0);pl.sure=true;persist();wakeBar()}});
 function stageKey(k){
  if(!pl)return false;
  const g=segOf(pl.i);
@@ -1232,7 +1251,9 @@ function stageKey(k){
   if(pl.ph==='song'&&pl.st>3)pl.st=0;
   else if(pl.ph==='end')toSong(Math.max(0,full.n-1),0);
   else toSong(Math.max(0,pl.i-1),0);
- }else if(k===' ')pl.paused=!pl.paused;
+ }else if(k===' '||k==='Enter'){
+  if(pl.ph==='wait'||pl.ph==='gap'){pl.paused=false;toSong(pl.ph==='wait'?0:pl.i,0)}else pl.paused=!pl.paused;
+ }
  else return false;
  if(pl.ph==='song')pl.sure=true;
  persist();return true;
