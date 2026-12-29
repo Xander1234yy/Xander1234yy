@@ -303,8 +303,17 @@
     slot: (P, st, R, E) => {
       P(0, (t) => S.whoosh(t, 0.6, 0.2)); P(0.55, (t) => { S.kick(t, 0.6); S.stab(t, [60, 64, 67], 0.12, 0.4); }); P(0.8, (t) => S.sparkle(t, 0.07, 8, 0.6));
       P(1.5, (t) => { S.boom(t, 0.6); S.fanfare(t, JINGLE, 0.18); S.crash(t + 0.45, 0.28); });
-      E(1.4, 1.6, (t, k) => S.firework(t, 0.35 + (k % 3) * 0.05), 1.6, 45);
+      E(1.4, 1.6, (t, k) => S.firework(t, 0.35 + (k % 3) * 0.05), 1.6, 17);
       P(2.2, (t) => S.applause(t, 7, 0.24));
+      /* daarna één ronde zachtjes mee met de andere beelden; is alles geweest, dan blijft het stil terwijl de zaal leegloopt */
+      P(18, (t) => S.whoosh(t, 0.6, 0.12)); P(18.7, (t) => { S.stab(t, [60, 64, 67], 0.1, 0.4); S.sparkle(t + 0.2, 0.04, 8, 0.6); });
+      E(0.5, 0, (t, k) => { tone(t, mtof([43, 50, 43, 47][k & 3]), 0.2, { type: 'triangle', vol: 0.13 }); if (k & 1) S.marimba(t, [67, 71, 74, 71][(k >> 1) & 3], 0.06); }, 19.5, 35);
+      P(36, (t) => S.whoosh(t, 0.6, 0.12)); P(36.6, (t) => S.stab(t, [62, 65, 69], 0.1, 0.4));
+      for (let i = 0; i < 5; i++) P(37.5 + ((i + 0.5) / 5 + 0.1) / 1.22 * 5.2, (t) => { S.pop(t, 520 + i * 70, 0.16); S.marimba(t, [72, 74, 76, 79, 84][i], 0.16); });
+      P(45, (t) => S.sparkle(t, 0.05, 10, 0.9));
+      P(52, (t) => S.whoosh(t, 0.6, 0.1, false)); [67, 64, 64, 65, 62, 60].forEach((m, i) => P(53.2 + i * 0.55, (t) => S.bell(t, mtof(m), 0.09)));
+      for (let i = 0; i < 6; i++) P(55.4 + i * 1.15, (t) => S.pop(t, 900 - i * 90, 0.07));
+      P(60.5, (t) => S.chord(t, [60, 64, 67], 3, 0.05, 'sine'));
     },
   };
 
