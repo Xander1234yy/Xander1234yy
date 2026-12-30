@@ -21,7 +21,7 @@
     { n: 'Baek', p: PIN, act: 'Act 5 · Leechsjtoet', fc: ['Martinuskèrk', 'Kasteil Genbroek', 'Vleegveld', 'Aelsmuseum'] },
   ];
   const SCENES = [
-    ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['ident', 'EBU-intro'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['paparazzi', 'Jeugraad paparazzi'], ['oppad', 'Reporters op pad'], ['live', 'Live vanoet…'], ['kaart', 'Ansichtkaart'], ['act', 'Act-animatie'], ['sjmiete', 'Appelsienesjmiete (scorebord)'], ['vrijthof', 'Waar is het Vrijthof?'], ['mooswief', 'Het Mooswief gaat omhoog'], ['opkomst', 'Opkomst'],
+    ['welkom', 'Wachtscherm binnenkomst'], ['intro', 'Intro-film'], ['logo', 'Logo'], ['draailogo', 'Draaiend logo'], ['straat', 'Lichtjes in de straat'], ['ident', 'EBU-intro'], ['allewiel', 'Allewiel!'], ['brief', 'Brief Den Haag'], ['nieuws', 'Wat is loos in Baek'], ['paparazzi', 'Jeugraad paparazzi'], ['oppad', 'Reporters op pad'], ['live', 'Live vanoet…'], ['kaart', 'Ansichtkaart'], ['act', 'Act-animatie'], ['sjmiete', 'Appelsienesjmiete (scorebord)'], ['vrijthof', 'Waar is het Vrijthof?'], ['mooswief', 'Het Mooswief gaat omhoog'], ['opkomst', 'Opkomst'],
     ['timelapse', 'Timelapse'], ['loterij', 'Loterij'], ['prins', 'Pottentaot/kluis + uitroepen'], ['applaus', 'Applaus'], ['merci', 'Merci oud-Jeugprins en Adjudant'], ['tekst', 'Eigen tekst'], ['eigen', 'Eigen animatie'],
     ['elfelf', 'Aftellen 14.11'], ['brievenbus', 'Brievenbus'], ['onthul', 'Onthulling (Pottentaot/kluis)'], ['meter', 'Applausmeter'], ['videobel', 'Videobel'], ['geheim', 'Geheime foto’s van de kluis'], ['raket', 'Raket naar de maan'], ['volkslied', 'Volkslied (vlag hijsen)'], ['gsm', 'Gsm: burgemeister belt'], ['dans', 'Danswedstrijd'], ['duif', 'Postduif: best verklede'], ['slot', 'Slotbeeld'],
   ];
@@ -2952,6 +2952,129 @@
     if (!c) { c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.translate(-X, -Y); fn(g); if (vastM.size > 14) vastM.delete(vastM.keys().next().value); vastM.set(ky, c); }
     x.drawImage(c, X, Y);
   }
+  /* ===== lichtjes in de donkere straat (punt 19): een straat in Beek bij nacht. Eerst alleen de maan, dan gaat van achter naar voren alles aan:
+     de klok, de lantaarns en de lichtslingers over de straat. Wat aan is wordt één keer getekend en bewaard, dus het blijft licht voor de Mac ===== */
+  const ST_F = 1150, ST_VX = 960, ST_VY = 640, ST_W = 5.2, ST_EIND = 52;
+  const stP = (X, Y, Z) => [ST_VX + ST_F * X / Z, ST_VY - ST_F * (Y - 1.75) / Z];
+  /* huizen: [kant, z voor, z achter, goothoogte, nok, kleur, gevel] ; gevel p = punt, t = trap, l = lijstgevel */
+  const ST_H = (() => { const L = [], kl = ['#9a4f3a', '#d8c49a', '#7d3f33', '#c9a77a', '#8a5a48', '#e0d2b4', '#a5614a', '#b98d62'], G = 'ptlplpt'; for (const sd of [-1, 1]) { let z = 3.1, i = sd > 0 ? 3 : 0; while (z < 47) { const b = 4.3 + 2.4 * rnd(i * 3.3 + 1), go = 5 + 2.1 * rnd(i * 5.1 + 2); L.push({ sd, a: z, b: z + b, go, top: go + 2.2 + 1.3 * rnd(i * 2.7), k: kl[(i * 3 + (sd > 0 ? 2 : 0)) % 8], g: G[(i * 2 + (sd > 0 ? 1 : 0)) % 7], n: i }); z += b; i++; } } return L.sort((p, q) => q.a - p.a); })();
+  /* lichtslingers van achter naar voren: [z, hoogte] */
+  const ST_S = [[43, 7.6], [34, 7.4], [27, 7.2], [21.5, 7], [17, 6.9], [13.6, 6.8], [10.9, 6.6], [8.6, 6.2]];
+  const ST_L = [[30, -1], [30, 1], [20, -1], [20, 1], [12.6, -1], [12.6, 1]];
+  const ST_T0 = 2.6, ST_DT = 1.35, ST_KL = ['#ff4b3e', '#ffc93c', '#41c463', '#ffe9b0'];
+  const stMix = (c, l, warm) => { const n = parseInt(c.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; return warm ? `rgb(${r * l * 1.02 | 0},${g * l * 0.78 | 0},${b * l * 0.56 | 0})` : `rgb(${r * l * 0.62 | 0},${g * l * 0.72 | 0},${(b * l + 26) | 0})`; };
+  const stPad = (x, P) => { x.beginPath(); P.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.closePath(); };
+  function stHuis(x, H, aan) {
+    const { sd, a, b, go, top, g, n } = H, X = sd * ST_W, m = (a + b) / 2, F = (z, y) => stP(X, y, z), far = Math.min(1, 9 / a), l = aan ? 0.5 + 0.18 * far : 0.13 + 0.05 * far;
+    /* dak en zijmuur, schuin naar achteren */
+    const Q = (z, y) => stP(sd * (ST_W + 5), y, z);
+    x.fillStyle = aan ? '#2a1a1e' : '#0d1022'; stPad(x, [F(a, 0), F(a, go), Q(a, go), Q(a, 0)]); x.fill();
+    x.fillStyle = aan ? '#38231f' : '#10142a'; stPad(x, [F(a, go), Q(a, go), Q(m, top), F(m, top)]); x.fill();
+    /* gevel */
+    const P = [F(a, 0), F(a, go)]; if (g === 'p') P.push(F(m, top)); else if (g === 't') { const N = 4; for (let i = 0; i < N; i++) { const z = lerp(a, m - 0.35, i / N), z2 = lerp(a, m - 0.35, (i + 1) / N), y = lerp(go, top, (i + 1) / N); P.push(F(z, y), F(z2, y)); } for (let i = N - 1; i >= 0; i--) { const z = lerp(b, m + 0.35, (i + 1) / N), z2 = lerp(b, m + 0.35, i / N), y = lerp(go, top, (i + 1) / N); P.push(F(z, y), F(z2, y)); } } else P.push(F(a, go + 0.7), F(b, go + 0.7));
+    P.push(F(b, go), F(b, 0)); stPad(x, P);
+    const y0 = F(a, top)[1], y1 = F(a, 0)[1], gr = x.createLinearGradient(0, y0, 0, y1); if (aan) { gr.addColorStop(0, stMix(H.k, l * 0.62, true)); gr.addColorStop(0.45, stMix(H.k, l * 1.35, true)); gr.addColorStop(1, stMix(H.k, l * 0.8, true)); } else { gr.addColorStop(0, stMix(H.k, l * 1.25)); gr.addColorStop(1, stMix(H.k, l * 0.7)); } x.fillStyle = gr; x.fill();
+    x.save(); x.clip();
+    /* metselwerk en plint */
+    x.strokeStyle = aan ? 'rgba(40,14,8,.17)' : 'rgba(0,0,10,.2)'; x.lineWidth = Math.max(0.6, 7 / a); if (a < 22) { /* losse bakstenen, hier en daar een donkerder of lichter */
+      const N = a < 9 ? 150 : 60; for (let i = 0; i < N; i++) { const z = a + rnd(n * 11 + i * 1.3) * (b - a), y = 0.6 + Math.floor(rnd(n * 5 + i * 2.7) * 58) * 0.13; x.fillStyle = rnd(i + n) > 0.5 ? (aan ? 'rgba(50,14,6,.2)' : 'rgba(0,0,12,.22)') : (aan ? 'rgba(255,220,160,.16)' : 'rgba(150,170,230,.05)'); stPad(x, [F(z, y), F(z, y + 0.1), F(z + 0.27, y + 0.1), F(z + 0.27, y)]); x.fill(); } }
+    x.fillStyle = aan ? 'rgba(30,14,14,.45)' : 'rgba(0,0,8,.4)'; stPad(x, [F(a, 0), F(a, 0.55), F(b, 0.55), F(b, 0)]); x.fill();
+    x.restore();
+    if (g === 'l') { x.fillStyle = stMix('#efe6d0', aan ? 0.72 : 0.2, aan); stPad(x, [F(a, go + 0.55), F(a, go + 0.95), F(b, go + 0.95), F(b, go + 0.55)]); x.fill(); }
+    x.strokeStyle = aan ? 'rgba(20,8,8,.55)' : 'rgba(2,3,14,.7)'; x.lineWidth = Math.max(0.8, 10 / a); x.beginPath(); const e0 = F(a, 0), e1 = F(a, go); x.moveTo(e0[0], e0[1]); x.lineTo(e1[0], e1[1]); x.stroke();
+    /* ramen: twee lagen en één in de punt; aan = warm licht achter de gordijnen */
+    const br = b - a, W = (z, y, wz, hy, licht, luik) => {
+      const kz = stMix('#efe6d0', aan ? 0.78 : 0.22, aan); x.fillStyle = kz; stPad(x, [F(z - 0.12, y - 0.12), F(z - 0.12, y + hy + 0.12), F(z + wz + 0.12, y + hy + 0.12), F(z + wz + 0.12, y - 0.12)]); x.fill();
+      if (luik && a > 5) { x.fillStyle = stMix(n % 2 ? '#2f7a4a' : '#a83228', aan ? 0.75 : 0.24, aan); for (const [p, q] of [[z - 0.5, z - 0.14], [z + wz + 0.14, z + wz + 0.5]]) { stPad(x, [F(p, y - 0.05), F(p, y + hy + 0.05), F(q, y + hy + 0.05), F(q, y - 0.05)]); x.fill(); } }
+      const A = F(z, y + hy), B2 = F(z, y), C = F(z + wz, y), D = F(z + wz, y + hy); stPad(x, [A, B2, C, D]);
+      if (licht) { const q = x.createLinearGradient(0, A[1], 0, B2[1]); q.addColorStop(0, '#ffe6a0'); q.addColorStop(1, '#f2a03c'); x.fillStyle = q; } else x.fillStyle = aan ? '#2b2434' : '#0b1024'; x.fill();
+      if (licht) { x.fillStyle = 'rgba(190,60,30,.5)'; for (const f of [0, 1]) { const zz = f ? z + wz : z, d = f ? -1 : 1; stPad(x, [F(zz, y + hy), F(zz + d * wz * 0.36, y + hy), F(zz + d * wz * 0.14, y + hy * 0.42), F(zz, y + hy * 0.3)]); x.fill(); } }
+      else { x.fillStyle = 'rgba(150,180,230,.10)'; stPad(x, [F(z, y + hy), F(z + wz * 0.5, y + hy), F(z + wz * 0.15, y), F(z, y)]); x.fill(); }
+      x.strokeStyle = kz; x.lineWidth = Math.max(0.7, 60 / (a * 9)); x.beginPath(); let p = F(z + wz / 2, y), q = F(z + wz / 2, y + hy); x.moveTo(p[0], p[1]); x.lineTo(q[0], q[1]); p = F(z, y + hy * 0.62); q = F(z + wz, y + hy * 0.62); x.moveTo(p[0], p[1]); x.lineTo(q[0], q[1]); x.stroke();
+    };
+    const dz = a + br * (n % 2 ? 0.12 : 0.66), wz = br * 0.2, licht = (i) => aan && rnd(n * 7.1 + i * 3.7 + H.sd) > 0.3;
+    for (const [i, f] of [[0, 0.12], [1, 0.42], [2, 0.7]]) { const z = a + br * f; if (Math.abs(z - dz) > br * 0.2) W(z, 1.05, wz, 1.45, licht(i), true); if (go > 4) W(z, 3.55, wz, Math.min(1.35, go - 4), licht(i + 4), true); }
+    if (g !== 'l' && top - go > 2.3) W(m - 0.35, go + 0.35, 0.7, 0.85, licht(9), false);
+    /* voordeur met bovenlicht en stoepje */
+    x.fillStyle = stMix('#efe6d0', aan ? 0.75 : 0.2, aan); stPad(x, [F(dz - 0.12, 0), F(dz - 0.12, 2.75), F(dz + 1.12, 2.75), F(dz + 1.12, 0)]); x.fill();
+    x.fillStyle = stMix(['#2f6a45', '#a22f26', '#2c4a7a'][n % 3], aan ? 0.8 : 0.26, aan); stPad(x, [F(dz, 0.15), F(dz, 2.15), F(dz + 1, 2.15), F(dz + 1, 0.15)]); x.fill();
+    x.fillStyle = aan ? '#ffd98a' : '#0b1024'; stPad(x, [F(dz, 2.25), F(dz, 2.65), F(dz + 1, 2.65), F(dz + 1, 2.25)]); x.fill();
+  }
+  /* de kerktoren van Beek achter in de straat, met de klok op elf over elf */
+  function stKerk(x, aan) {
+    const k = ST_F / 64, C = 960 - 8, G = stP(0, 0, 64)[1], c = aan ? '#5b4a5e' : '#161a36', d = aan ? '#453850' : '#10142c', R2 = (a, y, b, y2) => x.fillRect(C + a * k, G - y2 * k, (b - a) * k, (y2 - y) * k);
+    x.fillStyle = d; R2(-9, 0, 9, 6.5); stPad(x, [[C - 9.4 * k, G - 6.5 * k], [C - 7 * k, G - 11 * k], [C + 7 * k, G - 11 * k], [C + 9.4 * k, G - 6.5 * k]]); x.fill();
+    x.fillStyle = c; R2(-2.9, 0, 2.9, 20); x.fillStyle = 'rgba(0,0,12,.28)'; R2(1, 0, 2.9, 20); x.fillStyle = d; R2(-3.2, 19.6, 3.2, 20.2); R2(-3.1, 12.6, 3.1, 13);
+    stPad(x, [[C - 3.3 * k, G - 20.2 * k], [C, G - 25 * k], [C + 3.3 * k, G - 20.2 * k]]); x.fill();
+    x.strokeStyle = d; x.lineWidth = 2.2; x.beginPath(); x.moveTo(C, G - 25 * k); x.lineTo(C, G - 27 * k); x.moveTo(C - 0.55 * k, G - 26.2 * k); x.lineTo(C + 0.55 * k, G - 26.2 * k); x.stroke();
+    x.fillStyle = aan ? '#ffc766' : '#080b1c'; for (const q of [-1.1, 1.1]) { x.beginPath(); x.moveTo(C + (q - 0.5) * k, G - 13.6 * k); x.lineTo(C + (q - 0.5) * k, G - 15 * k); x.arc(C + q * k, G - 15 * k, 0.5 * k, Math.PI, 0); x.lineTo(C + (q + 0.5) * k, G - 13.6 * k); x.fill(); }
+    const cy = G - 17.6 * k; x.fillStyle = aan ? '#fff3cf' : '#2a3054'; x.beginPath(); x.arc(C, cy, 1.35 * k, 0, 7); x.fill(); x.strokeStyle = aan ? '#3a2417' : '#0b0f22'; x.lineWidth = 2.4; x.stroke(); x.lineCap = 'round'; x.beginPath();
+    for (const [u, L] of [[(11 + 11 / 60) / 12, 0.72], [11 / 60, 1.05]]) { x.moveTo(C, cy); x.lineTo(C + Math.sin(u * 2 * Math.PI) * L * k, cy - Math.cos(u * 2 * Math.PI) * L * k); } x.stroke();
+    if (aan) { const g = x.createRadialGradient(C, cy, 0, C, cy, 7 * k); g.addColorStop(0, 'rgba(255,220,140,.5)'); g.addColorStop(1, 'rgba(255,200,110,0)'); x.globalCompositeOperation = 'lighter'; x.fillStyle = g; x.fillRect(C - 8 * k, cy - 8 * k, 16 * k, 16 * k); x.globalCompositeOperation = 'source-over'; }
+  }
+  function stWeg(x) {
+    const H0 = stP(0, 0, 60)[1], g = x.createLinearGradient(0, H0, 0, 1080); g.addColorStop(0, '#12152c'); g.addColorStop(1, '#1b1e36'); x.fillStyle = g; x.fillRect(0, H0, 1920, 1080 - H0);
+    /* stoepen */
+    for (const sd of [-1, 1]) { x.fillStyle = '#23263f'; stPad(x, [stP(sd * 5.2, 0, 2.4), stP(sd * 5.2, 0, 60), stP(sd * 3.7, 0, 60), stP(sd * 3.7, 0, 2.4)]); x.fill(); x.fillStyle = '#343858'; stPad(x, [stP(sd * 3.7, 0, 2.4), stP(sd * 3.7, 0, 60), stP(sd * 3.55, 0, 60), stP(sd * 3.55, 0, 2.4)]); x.fill(); }
+    /* kinderkopjes, elke rij een beetje anders */
+    let z = 3, r = 0; while (z < 34) { const dz = 0.3, N = 18; for (let i = 0; i < N; i++) { const a = -3.5 + (i + (r % 2 ? 0.5 : 0)) * 7 / N, l = rnd(r * 31 + i); const A = stP(a + 0.03, 0, z), B2 = stP(a + 7 / N - 0.03, 0, z), C = stP(a + 7 / N - 0.03, 0, z + dz * 0.86), D = stP(a + 0.03, 0, z + dz * 0.86); if (a + 7 / N > 3.6) continue; x.fillStyle = `rgba(${96 + l * 50 | 0},${104 + l * 46 | 0},${150 + l * 40 | 0},${(0.1 + l * 0.12) * Math.min(1, 10 / z)})`; stPad(x, [A, B2, C, D]); x.fill(); } z += dz * (1 + z * 0.035); r++; }
+  }
+  const stGl = {};
+  function stGloed(col) { let c = stGl[col]; if (!c) { c = stGl[col] = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), n = parseInt(col.slice(1), 16), q = `${n >> 16},${(n >> 8) & 255},${n & 255}`, r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.11, 'rgba(255,255,255,.95)'); r.addColorStop(0.2, `rgba(${q},.85)`); r.addColorStop(0.45, `rgba(${q},.22)`); r.addColorStop(1, `rgba(${q},0)`); g.fillStyle = r; g.fillRect(0, 0, 64, 64); } return c; }
+  const stFig = {};
+  function stLampen(i) { /* alle lampjes van slinger i: [X, Y, straal, kleur, spiegelY] in 1920 × 1080 */
+    if (stFig[i]) return stFig[i]; const [Z, H] = ST_S[i], L = [], N = Z > 30 ? 15 : 21, k = ST_F / Z, r = clamp(k * 0.24, 5, 25), hang = (q) => H - 0.95 * (1 - q * q);
+    for (let j = 0; j <= N; j++) { const q = -1 + 2 * j / N, Y = hang(q) - 0.16, a = stP(q * ST_W, Y, Z), b = stP(q * ST_W, -Y, Z); L.push([a[0], a[1], r, ST_KL[j % 4], b[1]]); }
+    return (stFig[i] = L);
+  }
+  function stDraad(x, i) { const [Z, H] = ST_S[i]; x.strokeStyle = 'rgba(8,8,20,.9)'; x.lineWidth = Math.max(1, 22 / Z); x.beginPath(); for (let j = 0; j <= 24; j++) { const q = -1 + j / 12, p = stP(q * ST_W, H - 0.95 * (1 - q * q), Z); j ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]); } x.stroke(); }
+  function stLamp(x, [Z, sd], aan, gloed = aan) { /* oude straatlantaarn op de stoep */
+    const k = ST_F / Z, [px, py] = stP(sd * 4.25, 0, Z), T = py - 4.1 * k; x.fillStyle = aan ? '#2a2026' : '#080a18'; x.fillRect(px - 0.06 * k, T, 0.12 * k, 4.1 * k); x.fillRect(px - 0.14 * k, py - 0.7 * k, 0.28 * k, 0.7 * k); x.fillRect(px - 0.4 * k, T + 0.22 * k, 0.8 * k, 0.06 * k);
+    stPad(x, [[px - 0.17 * k, T], [px + 0.17 * k, T], [px + 0.28 * k, T - 0.62 * k], [px - 0.28 * k, T - 0.62 * k]]); x.fillStyle = aan ? '#fff0bd' : '#1b2140'; x.fill(); x.strokeStyle = '#080a18'; x.lineWidth = Math.max(1, 0.05 * k); x.stroke();
+    x.fillStyle = '#080a18'; stPad(x, [[px - 0.36 * k, T - 0.62 * k], [px, T - 1 * k], [px + 0.36 * k, T - 0.62 * k]]); x.fill();
+    if (gloed) { x.save(); x.globalCompositeOperation = 'lighter'; const cy = T - 0.3 * k, R = 3.1 * k, g = x.createRadialGradient(px, cy, 0, px, cy, R); g.addColorStop(0, 'rgba(255,214,130,.6)'); g.addColorStop(0.16, 'rgba(255,190,95,.2)'); g.addColorStop(0.5, 'rgba(255,175,80,.06)'); g.addColorStop(1, 'rgba(255,170,70,0)'); x.fillStyle = g; x.fillRect(px - R, cy - R, R * 2, R * 2);
+      x.translate(px, py); x.scale(1, 0.2); const g2 = x.createRadialGradient(0, 0, 0, 0, 0, 3.2 * k); g2.addColorStop(0, 'rgba(255,200,110,.24)'); g2.addColorStop(1, 'rgba(255,180,90,0)'); x.fillStyle = g2; x.fillRect(-3.3 * k, -3.3 * k, 6.6 * k, 6.6 * k); x.restore(); }
+  }
+  function stBasis(x) {
+    const g = x.createLinearGradient(0, 0, 0, 700); g.addColorStop(0, '#060a1f'); g.addColorStop(0.6, '#131a40'); g.addColorStop(1, '#2b2a57'); x.fillStyle = g; x.fillRect(0, 0, 1920, 1080);
+    for (let i = 0; i < 170; i++) { x.fillStyle = `rgba(255,255,240,${0.25 + 0.6 * rnd(i + 3)})`; const r = 0.8 + 1.5 * rnd(i + 9); x.beginPath(); x.arc(rnd(i) * 1920, rnd(i + 40) * 520, r, 0, 7); x.fill(); }
+    { const mx = 1165, my = 118, q = x.createRadialGradient(mx, my, 30, mx, my, 210); q.addColorStop(0, 'rgba(250,240,200,.32)'); q.addColorStop(1, 'rgba(250,240,200,0)'); x.fillStyle = q; x.fillRect(mx - 210, my - 210, 420, 420); x.fillStyle = '#f3e9c2'; x.beginPath(); x.arc(mx, my, 44, 0, 7); x.fill(); x.fillStyle = 'rgba(190,175,130,.35)'; for (const [a, b, r] of [[-14, -10, 9], [12, 8, 12], [-6, 20, 6]]) { x.beginPath(); x.arc(mx + a, my + b, r, 0, 7); x.fill(); } }
+    stKerk(x, false); stWeg(x); ST_H.forEach((H) => stHuis(x, H, false)); ST_L.forEach((L) => stLamp(x, L, false)); ST_S.forEach((_, i) => stDraad(x, i));
+  }
+  /* stap n: 0 = klok, 1 = lantaarns, daarna de slingers met de huizen eromheen */
+  const ST_N = ST_S.length + 2, stTijd = (n) => (n === 0 ? 1.1 : n === 1 ? ST_T0 : ST_T0 + 1.2 + (n - 2) * ST_DT);
+  const stRij = (H) => { let j = ST_S.length - 1; const m = (H.a + H.b) / 2; ST_S.forEach(([Z], i) => { if (Math.abs(Z - m) < Math.abs(ST_S[j][0] - m)) j = i; }); return j; };
+  function stStap(x, n) {
+    if (n === 0) { x.save(); x.beginPath(); x.rect(0, 0, 1920, stP(0, 0, 64)[1]); x.clip(); stKerk(x, true); x.restore(); ST_H.filter((H) => H.a > 38).forEach((H) => stHuis(x, H, false)); stDraad(x, 0); stDraad(x, 1); return; }
+    if (n === 1) { ST_L.forEach((L) => stLamp(x, L, true)); return; }
+    const i = n - 2, Z = ST_S[i][0];
+    for (const H of ST_H) if (stRij(H) === i) { const xa = ST_F * ST_W / H.a; x.save(); x.beginPath(); x.rect(H.sd < 0 ? 960 - xa : 0, 0, H.sd < 0 ? 960 + xa : 960 + xa, 1080); x.clip(); stHuis(x, H, true); x.restore(); }
+    ST_L.forEach((L) => { const eigen = stRij({ a: L[0], b: L[0] }) === i; if (eigen || L[0] < Z) stLamp(x, L, true, eigen && 0.6); });
+    for (let j = i; j < ST_S.length; j++) stDraad(x, j);
+    /* licht op straat en de lampjes met hun spiegeling op de natte stenen */
+    x.save(); x.globalCompositeOperation = 'lighter'; { const [px, py] = stP(0, 0, Z), R = ST_F * 6.5 / Z; x.save(); x.translate(px, py); x.scale(1, 0.24); const g = x.createRadialGradient(0, 0, 0, 0, 0, R); g.addColorStop(0, 'rgba(255,170,80,.26)'); g.addColorStop(1, 'rgba(255,150,70,0)'); x.fillStyle = g; x.fillRect(-R, -R, R * 2, R * 2); x.restore(); }
+    for (const [X, Y, r, c, sy] of stLampen(i)) { const s = stGloed(c); x.globalAlpha = 1; x.drawImage(s, X - r, Y - r, r * 2, r * 2); if (Math.abs(X - 960) < ST_F * 4.9 / Z && sy < 1200) { x.globalAlpha = 0.2; x.drawImage(s, X - r * 0.9, sy - r * 3.4, r * 1.8, r * 6.8); } }
+    x.restore();
+  }
+  const stCs = new Map(), stWg = [];
+  SC.straat = (x, w, h, t, st, u) => {
+    const s = h / 1080, sec = t / 1000, mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.setTransform(w / 1920, 0, 0, s, 0, 0); return { c, g }; };
+    const ck = w + 'x' + h; let stC = stCs.get(ck); if (!stC) { stC = { basis: mk(), nu: mk(), n: -1, stap: mk(), sn: -1 }; stBasis(stC.basis.g); if (stCs.size > 2) stCs.delete(stCs.keys().next().value); stCs.set(ck, stC); }
+    let vol = 0; while (vol < ST_N && u >= stTijd(vol) + 0.75) vol++;
+    if (stC.n < 0 || stC.n > vol) { stC.nu.g.drawImage(stC.basis.c, 0, 0, 1920, 1080); stC.n = 0; }
+    while (stC.n < vol) stStap(stC.nu.g, stC.n++);
+    x.save(); x.scale(w / 1920, s); x.drawImage(stC.nu.c, 0, 0, 1920, 1080);
+    /* de volgende springt aan: twee keer knipperen, dan blijft hij aan */
+    if (vol < ST_N && u > stTijd(vol)) { if (stC.sn !== vol) { stC.stap.g.save(); stC.stap.g.setTransform(1, 0, 0, 1, 0, 0); stC.stap.g.drawImage(stC.nu.c, 0, 0); stC.stap.g.restore(); stStap(stC.stap.g, vol); stC.sn = vol; }
+      const e = (u - stTijd(vol)) / 0.75, a = e < 0.12 ? e / 0.12 * 0.7 : e < 0.24 ? 0.18 : e < 0.36 ? 0.85 : e < 0.46 ? 0.35 : lerp(0.35, 1, eOut((e - 0.46) / 0.54)); x.globalAlpha = a; x.drawImage(stC.stap.c, 0, 0, 1920, 1080); x.globalAlpha = 1; } else if (vol !== stC.sn) stC.sn = -1;
+    /* achterin steekt af en toe een verlichte wagen de straat over */
+    const na = u - stTijd(ST_N) - 0.6, D = 13;
+    if (na > 0) { const n = Math.floor(na / D), q = (na % D) / 9; if (q < 1) { const i = [1, 0, 3, 2][n % 4]; if (!stWg[i]) { const c = document.createElement('canvas'); c.width = 640; c.height = 380; const g = c.getContext('2d'); g.translate(320, 350); g.scale(0.62, 0.62); LS_WAGEN[i](g, 1, true); g.fillStyle = '#2d1d52'; g.fillRect(-250, -34, 500, 46); g.fillStyle = '#0a0a18'; for (const q of [-170, -90, 90, 170]) { g.beginPath(); g.arc(q, 14, 24, 0, 7); g.fill(); } g.globalCompositeOperation = 'lighter'; for (let q = 0; q < 17; q++) g.drawImage(stGloed(ST_KL[q % 4]), -264 + q * 32, -46, 28, 28); stWg[i] = c; } const G = ST_F * 4.1 / ST_EIND, by = stP(0, 0, ST_EIND)[1]; x.save(); x.beginPath(); x.rect(960 - G, 300, G * 2, 420); x.clip(); x.drawImage(stWg[i], 960 + lerp(-G - 180, G + 5, q), by - 350 * 0.3 + Math.sin(sec * 7) * 0.5, 640 * 0.3, 380 * 0.3); x.restore(); } }
+    /* lampjes fonkelen: steeds een paar andere iets feller */
+    x.globalCompositeOperation = 'lighter'; for (let n = 2; n < vol; n++) { const L = stLampen(n - 2); for (let j = 0; j < L.length; j += 1) { const f = Math.sin(sec * 2.2 + j * 2.4 + n * 1.7); if (f < 0.72) continue; const [X, Y, r, c] = L[j]; x.globalAlpha = (f - 0.72) * 2.6; x.drawImage(stGloed(c), X - r * 1.35, Y - r * 1.35, r * 2.7, r * 2.7); } }
+    x.restore();
+  };
+
   /* ophangen (st.vbH = het moment van de knop): zwaaien, dan hapert het beeld, dan klapt het gesprek dicht */
   const VB_HAPER = 1.7, VB_DICHT = 2.7; let vbMini = null;
   function vbHaper(x, bx, by, bw, bh, q, zaad) {
