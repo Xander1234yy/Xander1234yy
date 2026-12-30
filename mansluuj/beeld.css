@@ -21,7 +21,12 @@
 .logo span{font-size:64px;font-weight:700;color:#2a1512}
 @media(prefers-reduced-motion:reduce){.laag,.kaart{transition:none}}
 /* titelbalk: ligt over elk kanaal heen */
-.titel{position:absolute;left:0;bottom:92px;max-width:1840px;background:#9d1f2b;color:#fffaf0;border-left:36px solid #f6c02c;box-shadow:0 10px 0 #2f7d46;transform:translateX(-110%);transition:transform .55s cubic-bezier(.2,.8,.2,1);display:flex;align-items:stretch}.titel.aan{transform:none}
+.titel{position:absolute;left:0;top:48px;max-width:1840px;background:#9d1f2b;color:#fffaf0;border-left:36px solid #f6c02c;box-shadow:0 10px 0 #2f7d46;transform:translateX(-110%);transition:transform .55s cubic-bezier(.2,.8,.2,1);display:flex;align-items:stretch}.titel.aan{transform:none}
 .titel .tk{padding:20px 64px 24px 84px;display:grid;gap:2px;align-content:center;min-width:0}.titel.met .tk{padding-left:48px}
 .titel .lg{display:none;background:#fffaf0;padding:16px 30px;place-items:center;flex:none}.titel.met .lg{display:grid}.titel .lg img{height:166px;max-width:340px;object-fit:contain;display:block}
 .titel b{font:700 92px/1.08 "IBM Plex Sans Condensed",Arial,sans-serif;white-space:nowrap}.titel span{font:500 48px/1.2 "IBM Plex Sans Condensed",Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.titel [hidden]{display:none}
+/* staat er een titel, dan schuift het grote logo iets omlaag zodat de balk er niet overheen valt */
+.logo .in{transition:transform .55s cubic-bezier(.2,.8,.2,1)}.mettitel .logo .in{transform:translateY(116px) scale(.84)}
+/* de sponsordia wordt dan ook kleiner, zo blijft elk logo helemaal te zien */
+.laag.sponsors{transition:opacity .6s,background .55s}.kaart{transform-origin:50% 100%;transition:opacity .7s,transform .55s cubic-bezier(.2,.8,.2,1)}.sponsors .slinger{transition:opacity .4s}
+.mettitel .laag.sponsors{background:#6d358c}.mettitel .sponsors .slinger{opacity:0}.mettitel .kaart{transform:scale(.73)}

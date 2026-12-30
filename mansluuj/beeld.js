@@ -73,7 +73,7 @@ class Beeld {
   }
   async zet(s) {
     this.s = s; this.kanaal(); this.q('.cam').classList.toggle('vul', s.camVul);
-    const T = this.q('.titel'), aan = !this.vast && s.tb.aan && !!(s.tb.t || s.tb.o); T.classList.toggle('aan', aan);
+    const T = this.q('.titel'), aan = !this.vast && s.tb.aan && !!(s.tb.t || s.tb.o); T.classList.toggle('aan', aan); this.d.classList.toggle('mettitel', aan);
     /* bij uitzetten blijft de tekst staan tot de balk weg is */
     if (aan) { const [t, o] = T.lastChild.children, lg = s.tb.logo && !!s.logo; T.classList.toggle('met', lg); if (lg && this.tlg !== s.logo) { this.tlg = s.logo; Plaatjes.pak(s.logo).then((u) => { T.querySelector('img').src = u || ''; }); } t.textContent = s.tb.t; o.textContent = s.tb.o; t.hidden = !s.tb.t; o.hidden = !s.tb.o; t.style.fontSize = ''; const w = t.scrollWidth, max = lg ? 1240 : 1560; if (w > max) t.style.fontSize = Math.floor(92 * max / w) + 'px'; }
     const [a, b] = this.q('.band').children; a.textContent = s.band;
