@@ -10,7 +10,7 @@ $('kan').append(...KANALEN.map((c, i) => { const m = mk('span', { className: 'mi
 const groot = new Beeld($('groot')), mini = KANALEN.map((c) => new Beeld(document.querySelector(`#k-${c} .mini`), c)), alle = [groot, ...mini];
 /* welke knop is nu op de tv, en bij automatisch: over hoeveel seconden de volgende */
 function lampjes() { const k = kanaalNu(S, Date.now()); KANALEN.forEach((c) => { const a = !S.zwart && k.ch === c, e = $('k-' + c); e.classList.toggle('aan', a); e.setAttribute('aria-pressed', a); e.querySelector('.t').textContent = S.auto && k.ch === c ? k.rest + ' s' : ''; }); }
-function toon() { alle.forEach((b) => b.zet(S)); lampjes(); $('auto').setAttribute('aria-pressed', !!S.auto); $('zwart').setAttribute('aria-pressed', !!S.zwart); $('titel').textContent = S.naam; $('tb-k').setAttribute('aria-pressed', !!S.tb.aan); }
+function toon() { alle.forEach((b) => b.zet(S)); lampjes(); $('auto').setAttribute('aria-pressed', !!S.auto); $('zwart').setAttribute('aria-pressed', !!S.zwart); $('titel').textContent = S.naam; tbKnoppen(); }
 function bewaar() { if (!Opslag.schrijf(S)) toast('Bewaren lukt niet: de browser heeft geen ruimte'); bc.postMessage({ s: S }); toon(); }
 /* bij elke wissel eerst onthouden waar de sponsors gebleven waren */
 function wissel(d) { const n = Date.now(), t = spTijd(S, n); Object.assign(S, d); S.spT = t; S.t0 = S.at0 = n; bewaar(); }
@@ -26,13 +26,27 @@ $('auto').onclick = () => {
   if (S.auto) { wissel({ ch: kanaalNu(S, Date.now()).ch, auto: false }); toast('Automatisch uit. Dit kanaal blijft staan'); }
   else { wissel({ auto: true, zwart: false }); toast('De regiebank wisselt nu zelf. Klik op een kanaal om het vast te zetten'); }
 };
-/* titelbalk: typen verandert de tv pas bij Enter of als je het vak verlaat, zo ziet de zaal geen halve woorden */
-const tbLees = () => { S.tb.t = $('tb-t').value.trim(); S.tb.o = $('tb-o').value.trim(); if (!S.tb.t && !S.tb.o) S.tb.aan = false; };
-for (const i of ['tb-t', 'tb-o']) $(i).onchange = () => { tbLees(); bewaar(); };
-$('tb').onsubmit = (e) => { e.preventDefault(); tbLees(); bewaar(); document.activeElement.blur(); };
-$('tb-k').onclick = () => { const w = !S.tb.aan; tbLees(); if (w && !S.tb.t && !S.tb.o) { $('tb-t').focus(); toast('Typ eerst een tekst voor de titelbalk'); return; } S.tb.aan = w; bewaar(); };
-const tbVul = () => { $('tb-t').value = S.tb.t; $('tb-o').value = S.tb.o; }; tbVul();
-const toets = (k) => { if (/^t$/i.test(k)) $('tb-k').click(); else if (k === '0') $('zwart').click(); else if (/^a$/i.test(k)) $('auto').click(); else if (k === 'ArrowRight') stap(1); else if (k === 'ArrowLeft') stap(-1); else kies(KANALEN[k - 1]); };
+/* titels: 'een' is wat in de vakken staat en maar één keer op de tv komt; 'titels' is de lijst om te herhalen. Wat op de tv staat zit in S.tb, met id als het uit de lijst komt */
+const eenLees = () => { S.een = { t: $('tb-t').value.trim(), o: $('tb-o').value.trim() }; };
+const tbVul = () => { $('tb-t').value = S.een.t; $('tb-o').value = S.een.o; }; tbVul();
+const eenAan = () => S.tb.aan && !S.tb.id, zelfde = () => S.tb.t === S.een.t && S.tb.o === S.een.o;
+/* een titel voor één keer is na gebruik weg, tenzij er intussen al een nieuwe is ingetikt */
+const eenOp = () => { if (eenAan() && zelfde()) { S.een = { t: '', o: '' }; tbVul(); } };
+const titelUit = () => { eenLees(); eenOp(); S.tb.aan = false; bewaar(); };
+const titelAan = (x) => { eenLees(); eenOp(); S.tb = { ...S.tb, aan: true, t: x.t, o: x.o, id: x.id }; S.laatst = x.id; bewaar(); };
+const eenKeer = () => { eenLees(); if (eenAan() && (zelfde() || !(S.een.t || S.een.o))) { titelUit(); return; } if (!S.een.t && !S.een.o) { $('tb-t').focus(); toast('Typ eerst een titel'); return; } S.tb = { ...S.tb, aan: true, ...S.een, id: '' }; bewaar(); };
+for (const i of ['tb-t', 'tb-o']) { $(i).onchange = () => { eenLees(); bewaar(); }; $(i).oninput = () => { eenLees(); tbKnoppen(); }; }
+$('tb').onsubmit = (e) => { e.preventDefault(); const uitVak = document.activeElement.tagName === 'INPUT'; eenLees(); if (!(uitVak && eenAan() && zelfde())) eenKeer(); document.activeElement.blur(); };
+$('tb-b').onclick = () => { eenLees(); if (!S.een.t && !S.een.o) { $('tb-t').focus(); toast('Typ eerst een titel'); return; } const x = { id: 't' + Date.now().toString(36), ...S.een }; S.titels.push(x); if (eenAan() && zelfde()) S.tb.id = x.id; S.een = { t: '', o: '' }; tbVul(); bewaar(); };
+$('tb-l').onclick = () => { S.tb.logo = !S.tb.logo; bewaar(); };
+function tbKnoppen() {
+  const weg = eenAan() && (zelfde() || !(S.een.t || S.een.o)); $('tb-k').textContent = weg ? 'Weghalen' : 'Eén keer tonen'; $('tb-k').setAttribute('aria-pressed', eenAan()); $('tb-l').setAttribute('aria-pressed', !!S.tb.logo);
+  const L = $('tl'); L.hidden = !S.titels.length; while (L.children.length > S.titels.length) L.lastChild.remove(); while (L.children.length < S.titels.length) L.append(mk('button', { type: 'button' }));
+  S.titels.forEach((x, i) => { const b = L.children[i], a = S.tb.aan && S.tb.id === x.id; b.textContent = x.t || x.o || 'Lege titel'; b.title = [x.t, x.o].filter(Boolean).join(', '); b.setAttribute('aria-pressed', a); b.onclick = () => { if (S.tb.aan && S.tb.id === x.id) titelUit(); else if (x.t || x.o) titelAan(x); }; });
+}
+/* T: weg als er een staat, anders wat in de vakken staat, anders de laatste uit de lijst */
+const titelToets = () => { eenLees(); if (S.tb.aan) return titelUit(); if (S.een.t || S.een.o) return eenKeer(); const x = S.titels.find((q) => q.id === S.laatst); if (x) titelAan(x); else toast('Typ eerst een titel, of klik er een in de lijst aan'); };
+const toets = (k) => { if (/^t$/i.test(k)) titelToets(); else if (k === '0') $('zwart').click(); else if (/^a$/i.test(k)) $('auto').click(); else if (k === 'ArrowRight') stap(1); else if (k === 'ArrowLeft') stap(-1); else kies(KANALEN[k - 1]); };
 document.addEventListener('keydown', (e) => { if (document.body.classList.contains('dicht') || $('dlg').open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return; if (/^[0-4at]$/i.test(e.key) || /^Arrow(Left|Right)$/.test(e.key)) toets(e.key); });
 bc.onmessage = (e) => { const d = e.data; if (d.toets && !document.body.classList.contains('dicht')) toets(d.toets); if (d.tv) { tvT = Date.now(); $('lamp').className = d.vol ? 'ok' : ''; $('stand').textContent = d.vol ? 'Tv staat aan' : 'Tv-venster open, klik erin voor schermvullend'; } };
 setInterval(() => { alle.forEach((b) => b.tik()); lampjes(); $('vor').hidden = $('vlg').hidden = !!S.zwart || kanaalNu(S, Date.now()).ch !== 'sponsors'; $('klok').textContent = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }); if (Date.now() - tvT > 5000) { $('lamp').className = ''; $('stand').textContent = 'Tv nog niet aan'; } }, 250);
@@ -79,6 +93,14 @@ const BL = {
       return mk('div', { className: 'r sp' }, im, n, s, mk('div', { className: 'kn' }, ...(x.img.endsWith('.mp4') ? [mk('em', {}, 'filmpje')] : [mk('button', { type: 'button', className: 'pas', onclick: () => pas(x) }, 'Aanpassen')]), kn('↑', () => schuif(S.sponsors, i, -1), 'Omhoog'), kn('↓', () => schuif(S.sponsors, i, 1), 'Omlaag'), kn('×', () => { bij(() => S.sponsors.splice(i, 1)); blad(); }, 'Weghalen'))); }),
     mk('p', { className: 'uit' }, 'Het getal is hoeveel seconden de sponsor blijft staan.'),
     mk('div', { className: 'ac' }, kn('Plaatjes toevoegen', () => kiesBestand(true, async (fs) => { try { for (const f of fs) { const img = await nieuwPlaatje(f); const vol = await isVol(f); bij(() => S.sponsors.push({ id: img, naam: f.name.replace(/\.\w+$/, ''), img, sec: 10, ...(vol ? { vol } : {}) })); } blad(); } catch (e) { toast('Dit plaatje kan ik niet bewaren'); } })), kn('Nieuwe dia', () => pas({ id: 'n' + Date.now(), naam: 'Nieuwe dia', img: '', sec: 10 }, true)), kn('Weggehaalde terugzetten', () => { bij(() => S.sponsors.push(...structuredClone(DIAS).filter((d) => !S.sponsors.some((x) => x.id === d.id)))); blad(); }))];
+  },
+  Titels() {
+    const op = (x) => { if (S.tb.id === x.id) Object.assign(S.tb, { t: x.t, o: x.o, aan: S.tb.aan && !!(x.t || x.o) }); bewaar(); };
+    const vak = (x, k, l, p) => { const i = mk('input', { value: x[k], maxLength: 80, placeholder: p, onchange: (e) => { x[k] = e.target.value.trim(); op(x); } }); i.setAttribute('aria-label', l); return i; };
+    return [mk('p', { className: 'uit' }, 'Deze titels staan als knop op het hoofdscherm en kun je zo vaak tonen als je wilt. Een titel voor één keer typ je daar in het vak.'),
+      ...S.titels.map((x, i) => mk('div', { className: 'r ti' }, vak(x, 't', 'Titel', 'Titel'), vak(x, 'o', 'Regel eronder', 'Regel eronder'), mk('div', { className: 'kn' }, kn('↑', () => schuif(S.titels, i, -1), 'Omhoog'), kn('↓', () => schuif(S.titels, i, 1), 'Omlaag'), kn('×', () => { if (S.tb.id === x.id) { S.tb.aan = false; S.tb.id = ''; } S.titels.splice(i, 1); bewaar(); blad(); }, 'Weghalen')))),
+      mk('div', { className: 'ac' }, kn('Titel erbij', () => { S.titels.push({ id: 't' + Date.now().toString(36), t: '', o: '' }); bewaar(); blad(); [...$('blad').querySelectorAll('.r.ti')].at(-1).querySelector('input').focus(); })),
+      mk('label', { className: 'vk' }, mk('input', { type: 'checkbox', checked: S.tb.logo, onchange: (e) => { S.tb.logo = e.target.checked; bewaar(); } }), 'Logo tonen bij de titels')];
   },
   Logo() { return [veld('Naam van de zitting', 'naam'), veld('Tekst eronder', 'onder'), mk('div', { className: 'ac' }, kn(S.logo ? 'Ander logo kiezen' : 'Logo kiezen', () => kiesBestand(false, async ([f]) => { try { S.logo = await nieuwPlaatje(f); bewaar(); blad(); } catch (e) { toast('Dit plaatje kan ik niet bewaren'); } })), ...(S.logo ? [kn('Logo weghalen', () => { S.logo = ''; bewaar(); blad(); })] : []))]; },
   Automatisch() {

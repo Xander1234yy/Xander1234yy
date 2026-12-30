@@ -2,11 +2,11 @@
 const KANALEN = ['sponsors', 'logo', 'camera', 'welkom'];
 /* het welkomstfilmpje heeft een eigen knop en draait daar rond; tussen de sponsors zit het niet meer */
 const WELKOM = 'img/d01.mp4';
-const STANDAARD = { ch: 'logo', t0: 0, at0: 0, spT: 0, naam: 'Mansluujzitting', onder: '3 januari', logo: 'img/logo.png', band: 'Met dank aan onze sponsors', camId: '', camVul: true, auto: false, duur: { sponsors: 60, logo: 10, camera: 30, welkom: 0 }, tb: { aan: false, t: '', o: '' }, sponsors: DIAS.filter((d) => !d.uit) };
+const STANDAARD = { ch: 'logo', t0: 0, at0: 0, spT: 0, naam: 'Mansluujzitting', onder: '3 januari', logo: 'img/logo.png', band: 'Met dank aan onze sponsors', camId: '', camVul: true, auto: false, duur: { sponsors: 60, logo: 10, camera: 30, welkom: 0 }, tb: { aan: false, t: '', o: '', id: '', logo: true }, een: { t: '', o: '' }, titels: [], sponsors: DIAS.filter((d) => !d.uit) };
 const Opslag = {
   /* wat al bewaard was blijft staan; alleen het welkomstfilmpje gaat één keer uit de sponsors */
   bij(o) {
-    const s = { ...structuredClone(STANDAARD), ...o }; s.duur = { ...STANDAARD.duur, ...o.duur }; s.tb = { ...STANDAARD.tb, ...o.tb };
+    const s = { ...structuredClone(STANDAARD), ...o }; s.duur = { ...STANDAARD.duur, ...o.duur }; s.tb = { ...STANDAARD.tb, ...o.tb }; if (o.tb && !o.een) s.een = { t: s.tb.t, o: s.tb.o };
     if (o.sponsors && !o.v4) s.sponsors = o.sponsors.filter((x) => x.id !== 'd01');
     s.v4 = true; return s;
   },
@@ -54,7 +54,7 @@ class Beeld {
     this.vast = vast; el.classList.add('vlak');
     const vlag = Array.from({ length: 16 }, (_, i) => { const x = i * 124 - 30, y = 46 + Math.sin((i % 4 + .5) / 4 * Math.PI) * 30; return `<path d="M${x} ${y}h104l-52 86z" fill="${['#f6c02c', '#2f7d46', '#fffaf0'][i % 3]}"/>`; }).join('');
     const sl = `<svg class="slinger" viewBox="0 0 1920 175">${[0, 1, 2, 3].map((i) => `<path d="M${i * 496 - 40} 44q248 64 496 0" fill="none" stroke="#5e0f18" stroke-width="7"/>`).join('')}${vlag}</svg>`;
-    el.innerHTML = `<div class="doek"><div class="laag logo"><div class="in"></div></div><div class="laag sponsors">${sl}<div class="kaart"></div><div class="kaart"></div><div class="band"><span></span><i></i></div></div><div class="laag cam"><video muted playsinline autoplay></video></div><div class="laag welkom"></div><div class="titel"><b></b><span></span></div><div class="laag zwart"></div></div>`;
+    el.innerHTML = `<div class="doek"><div class="laag logo"><div class="in"></div></div><div class="laag sponsors">${sl}<div class="kaart"></div><div class="kaart"></div><div class="band"><span></span><i></i></div></div><div class="laag cam"><video muted playsinline autoplay></video></div><div class="laag welkom"></div><div class="titel"><div class="lg"><img alt=""></div><div class="tk"><b></b><span></span></div></div><div class="laag zwart"></div></div>`;
     this.el = el; this.d = el.firstChild; this.q = (c) => this.d.querySelector(c); this.v = this.q('.cam video'); this.film(); this.beurt = 0; this.sp = '';
     this.ro = new ResizeObserver(() => this.maat()); this.ro.observe(el); this.maat();
   }
@@ -75,7 +75,7 @@ class Beeld {
     this.s = s; this.kanaal(); this.q('.cam').classList.toggle('vul', s.camVul);
     const T = this.q('.titel'), aan = !this.vast && s.tb.aan && !!(s.tb.t || s.tb.o); T.classList.toggle('aan', aan);
     /* bij uitzetten blijft de tekst staan tot de balk weg is */
-    if (aan) { const [t, o] = T.children; t.textContent = s.tb.t; o.textContent = s.tb.o; t.hidden = !s.tb.t; o.hidden = !s.tb.o; t.style.fontSize = ''; const w = t.scrollWidth; if (w > 1560) t.style.fontSize = Math.floor(92 * 1560 / w) + 'px'; }
+    if (aan) { const [t, o] = T.lastChild.children, lg = s.tb.logo && !!s.logo; T.classList.toggle('met', lg); if (lg && this.tlg !== s.logo) { this.tlg = s.logo; Plaatjes.pak(s.logo).then((u) => { T.querySelector('img').src = u || ''; }); } t.textContent = s.tb.t; o.textContent = s.tb.o; t.hidden = !s.tb.t; o.hidden = !s.tb.o; t.style.fontSize = ''; const w = t.scrollWidth, max = lg ? 1240 : 1560; if (w > max) t.style.fontSize = Math.floor(92 * max / w) + 'px'; }
     const [a, b] = this.q('.band').children; a.textContent = s.band;
     const lg = [s.logo, s.naam, s.onder].join('|'); if (lg !== this.lg) {
       this.lg = lg; const u = await Plaatjes.pak(s.logo), I = this.q('.in'); I.replaceChildren();
