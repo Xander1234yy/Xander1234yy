@@ -43,7 +43,7 @@ p{position:fixed;inset:auto 0 40%;margin:0;text-align:center;color:#666;font:15p
       if (now - saveT > 3000) { saveT = now; try { localStorage.setItem(KEY, JSON.stringify(snap)); } catch (e) { /* */ } }
     }
     /* de regie heeft dit beeld net al getekend: overnemen in plaats van alles nog eens te tekenen. Hapert de regie, dan tekent dit venster zelf */
-    try { const b = op && op.regiebankBeeld; if (b && b.t && now - b.t < 250 && b.c.width >= c.width) { if (b.t !== beeldT) { beeldT = b.t; x.drawImage(b.c, 0, 0, c.width, c.height); } return; } } catch (e) { /* zelf tekenen */ }
+    try { const b = op && op.regiebankBeeld; if (b && b.t && now - b.t < 250 && (b.licht || b.c.width >= c.width)) { if (b.t !== beeldT) { beeldT = b.t; x.imageSmoothingQuality = 'high'; x.drawImage(b.c, 0, 0, c.width, c.height); } return; } } catch (e) { /* zelf tekenen */ }
     beeldT = 0;
     const tries = [];
     if (op) tries.push(() => op.ZaalAnim.draw(x, c.width, c.height, now, op.regiebankZaal));

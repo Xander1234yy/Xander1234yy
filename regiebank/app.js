@@ -43,7 +43,7 @@ const S = {
   brb: { on: false, a: 0, title: 'Zo terug', sub: 'De uitzending gaat zo verder', bg: '#101010' },
   zaal: { on: false, a: 0, scene: 'logo', t0: 0, prev: '', prevT0: 0, loc: 0, act: '', rep: 'Freddy Flits & Sofie Sensatie', brief: 'Vastelaovend wurd aafgesjaf!',
     nieuws: 'Breef oet Den Haag: Vastelaovend in gevaar!', tl: 'Efkes later…', num: '11', pman: '1', ptap: [], ptitle: 'Jeugprins', pname: '', aword: 'APPLAUS!', applaus: '', text: 'Bedank alle vriewilligers van de jeugzitting', my: [], myA: null, myc: '',
-    tgt: '14:11', wtime: '', wmsg: 'Zet diene telefoon op stil|Pak get te drinke en gaot zitte|Allewiel!', post: 'En ’t bès verkleide kindj is…', mtitle: 'Klappemeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie Vastelaoves Zaake · Den Haag', callIn: 0, papa: [], ppman: '1', pps: [], vrman: '1', vrT: 0, mcT: 0, vbFeest: 0, vbFm: '', callImg: '', callFace: '', cfx: '0.5', cfy: '0.4', cfz: '0.55', cmy: '0.52', bmImg: '', bfx: '0.5', bfy: '0.4', bfz: '0.55', bmy: '0.52', talkw: '', vbLay: '', vbW: '0.3', vbCs: '1', vbBs: '1', credits: '' },
+    tgt: '14:11', wtime: '', wmsg: 'Zet diene telefoon op stil|Pak get te drinke en gaot zitte|Allewiel!', post: 'En ’t bès verkleide kindj is…', mtitle: 'Klappemeter', caller: 'Minister Christine Le Duc', csub: 'Ministerie Vastelaoves Zaake · Den Haag', callIn: 0, papa: [], ppman: '1', pps: [], vrman: '1', vrT: 0, mcT: 0, vbH: 0, vbOph: '', vbFeest: 0, vbFm: '', callImg: '', callFace: '', cfx: '0.5', cfy: '0.4', cfz: '0.55', cmy: '0.52', bmImg: '', bfx: '0.5', bfy: '0.4', bfz: '0.55', bmy: '0.52', talkw: '', vbLay: '', vbW: '0.3', vbCs: '1', vbBs: '1', credits: '' },
   audio: { master: 0, monitor: true, limiter: true, mic: { on: false, db: 0, mute: false, afv: false, deviceId: '', delay: 0, eq: defEq() }, ch: {} },
   macros: defMacros(),
   iso: false, res: '1080', gpu: true,
@@ -54,7 +54,7 @@ const S = {
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
-const ZAAL_KEYS = ['scene', 'pman', 'vrman', 'vbFeest', 'vbFm', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'myA', 'myc', 'papa', 'ppman', 'pps', 'kfoto', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'credits', 'cmouth', 'bmouth', 'cknip', 'bknip', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide', 'zhand', 'rek', 'rekp', 'rekd', 'akk', 'akkok', 'akh', 'akl', 'akl0', 'sjA', 'sjS', 'sjTa', 'sjTs', 'sjW', 'bdP', 'bdA', 'bdR', 'vkJ', 'vkM'];
+const ZAAL_KEYS = ['scene', 'pman', 'vrman', 'vbFeest', 'vbFm', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'myA', 'myc', 'papa', 'ppman', 'pps', 'kfoto', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbOph', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'credits', 'cmouth', 'bmouth', 'cknip', 'bknip', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide', 'zhand', 'rek', 'rekp', 'rekd', 'akk', 'akkok', 'akh', 'akl', 'akl0', 'sjA', 'sjS', 'sjTa', 'sjTs', 'sjW', 'bdP', 'bdA', 'bdR', 'vkJ', 'vkM'];
 /* ATEM Mini Extreme (via Companion): instellingen; de rest staat onderaan bij de ATEM-koppeling */
 const ATEM = { on: false, url: 'http://127.0.0.1:8000', label: 'atem', page: 10, mac: 8, names: ['Camera 1', 'Camera 2', 'Camera 3', 'Camera 4', 'Camera 5', 'Camera 6', 'Camera 7', 'Mac (Regiebank)'] };
 try { const e = JSON.parse(localStorage.getItem('regiebank-atem') || 'null'); if (e && typeof e === 'object') { Object.assign(ATEM, e); ATEM.names = Array.from({ length: 8 }, (_, i) => String((e.names || [])[i] ?? ATEM.names[i]).slice(0, 24)); } } catch (e) { /* */ }
@@ -98,7 +98,7 @@ function assignSnap(d) {
   if (d.pvw !== undefined) S.pvw = d.pvw;
 }
 let saveT;
-const miscObj = () => ({ actClip: S.actClip !== false, iso: S.iso, stream: S.stream, turn: S.turn, res: S.res, gpu: S.gpu, fps: S.fps, lite: S.lite, macCam: S.macCam, replay: S.replay, autodir: S.autodir });
+const miscObj = () => ({ actClip: S.actClip !== false, iso: S.iso, stream: S.stream, turn: S.turn, res: S.res, gpu: S.gpu, fps: S.fps, lite: S.lite, bewaak: S.bewaak !== false, macCam: S.macCam, replay: S.replay, autodir: S.autodir });
 /* automatisch opslaan: bij elke wijziging, elke 3 seconden als controle, en bij sluiten of wegklikken van de pagina */
 let lastSaved = '', saveOk = true, savedAt = 0;
 function autoSave(force) {
@@ -113,12 +113,32 @@ function autoSave(force) {
 }
 /* belastingsmeter: echte beelden per seconde en hoe zwaar elk beeld is */
 let fpsCnt = 0, fpsT = performance.now(), fpsReal = 0;
+/* bewaker: hapert een animatie op het scherm, dan vanzelf een lichtere stand voor díe animatie (1 = 30 beelden, 2 = ook kleiner tekenen, 3 = nog kleiner en 25 beelden).
+   Per animatie onthouden tot de regiebank opnieuw opent, zodat de andere animaties gewoon op volle kwaliteit blijven */
+const BEW = { per: {}, was: {}, vast: {}, k: '', sinds: 0, n: 0, som: 0, mis: 0 };
+const bewAan = () => S.bewaak !== false && typeof anOn === 'function' && anOn();
+const bewStand = () => (bewAan() ? BEW.per[S.zaal.scene] || 0 : 0);
+const doelFps = () => { const l = bewStand(); return l > 2 ? Math.min(S.fps, 25) : l ? Math.min(S.fps, 30) : S.fps; };
+const bewBreed = () => [1920, 1920, 1280, 960][bewStand()];
+function bewReset() { BEW.per = {}; BEW.was = {}; BEW.vast = {}; BEW.k = ''; }
+function bewTik(dur) { /* elke seconde één meting; de eerste seconden van een animatie (laden) en lange stiltes (venster weg) tellen niet */
+  const id = `${S.zaal.scene}|${S.zaal.t0}`, nu = performance.now();
+  if (BEW.k !== id || dur > 2500 || document.hidden || !bewAan() || live.pauze || live.recorder || live.whip || live.knipBezig) { BEW.k = id; BEW.sinds = nu; BEW.n = BEW.som = 0; return; }
+  if (nu - BEW.sinds < 2500) return;
+  BEW.n++; BEW.som += fpsReal; if (BEW.n < 3) return;
+  const gem = BEW.som / BEW.n, doel = doelFps(), l = bewStand(); BEW.n = BEW.som = 0; const sc = S.zaal.scene, w = BEW.was[sc]; if (gem >= doel * 0.7 || BEW.vast[sc]) return;
+  /* kleiner tekenen hielp niet echt: dan liever weer scherp, en verder afblijven */
+  if (w && l > 1 && gem < w.gem * 1.15) { BEW.per[sc] = w.l || (S.fps > 30 ? 1 : 0); BEW.vast[sc] = true; BEW.sinds = nu; logEv(`Bewaker: ${anScene(sc)} werd niet vloeiender, weer scherp gezet`); return; }
+  if (l > 2) return;
+  let naar = Math.max(l + 1, gem < 14 ? 2 : 1); if (naar === 1 && S.fps <= 30) naar = 2;
+  BEW.was[sc] = { l, gem }; BEW.per[sc] = naar; BEW.sinds = nu; logEv(`Bewaker: ${anScene(S.zaal.scene)} haperde (${Math.round(gem)} van ${doel} beelden), lichtere stand ${naar}`); toast('Dit beeld haperde: ik heb het vanzelf wat lichter gezet'); save();
+}
 function showPerf() {
   const el = document.getElementById('perfSt'); if (!el) return;
-  const load = Math.round(((live.perfMs || 0) / (1000 / S.fps)) * 100), slow = fpsReal < S.fps * 0.8 || load > 80;
-  el.className = `perfst ${slow ? (fpsReal < S.fps * 0.55 || load > 110 ? 'bad' : 'warn') : 'ok'}`;
-  el.textContent = `${fpsReal}/${S.fps} FPS · ${load}%`;
-  el.title = `De regie haalt ${fpsReal} van de ${S.fps} beelden per seconde; elk beeld kost ${Math.round(live.perfMs || 0)} ms (${load}% van de beschikbare tijd). Resolutie ${S.res}, ${S.lite ? 'lichte modus aan' : 'lichte modus uit'}, ${live.gl ? 'grafische chip' : 'processor'}, ${(live.outs || []).length} venster(s).`;
+  const doel = doelFps(), licht = bewStand(), load = Math.round(((live.perfMs || 0) / (1000 / doel)) * 100), slow = fpsReal < doel * 0.8 || load > 80;
+  el.className = `perfst ${slow ? (fpsReal < doel * 0.55 || load > 110 ? 'bad' : 'warn') : 'ok'}`;
+  el.textContent = `${fpsReal}/${doel} FPS · ${load}%${licht ? ' · LICHT' : ''}`;
+  el.title = `De regie haalt ${fpsReal} van de ${doel} beelden per seconde${licht ? ' (de bewaker heeft deze animatie lichter gezet)' : ''}; elk beeld kost ${Math.round(live.perfMs || 0)} ms (${load}% van de beschikbare tijd). Resolutie ${S.res}, ${S.lite ? 'lichte modus aan' : 'lichte modus uit'}, ${live.gl ? 'grafische chip' : 'processor'}, ${(live.outs || []).length} venster(s).`;
 }
 function showSaved() {
   const el = document.getElementById('saveSt'); if (!el) return;
@@ -303,7 +323,7 @@ function load() {
     const m = JSON.parse(localStorage.getItem('regiebank-macros') || 'null');
     if (Array.isArray(m)) m.forEach((x, i) => { if (S.macros[i]) S.macros[i] = { name: x.name, steps: x.steps || [] }; });
     const misc = JSON.parse(localStorage.getItem('regiebank-misc') || 'null');
-    if (misc) { S.actClip = misc.actClip !== false; S.iso = !!misc.iso; Object.assign(S.stream, misc.stream); Object.assign(S.turn, misc.turn); S.res = misc.res || '720'; S.gpu = misc.gpu !== false; S.fps = [25, 30, 60].includes(misc.fps) ? misc.fps : 30; S.lite = !!misc.lite; S.macCam = !!misc.macCam; Object.assign(S.replay, misc.replay); Object.assign(S.autodir, misc.autodir); }
+    if (misc) { S.actClip = misc.actClip !== false; S.iso = !!misc.iso; Object.assign(S.stream, misc.stream); Object.assign(S.turn, misc.turn); S.res = misc.res || '720'; S.gpu = misc.gpu !== false; S.fps = [25, 30, 60].includes(misc.fps) ? misc.fps : 30; S.lite = !!misc.lite; S.bewaak = misc.bewaak !== false; S.macCam = !!misc.macCam; Object.assign(S.replay, misc.replay); Object.assign(S.autodir, misc.autodir); }
   } catch (e) { /* negeren */ }
 }
 
@@ -1009,7 +1029,7 @@ function remoteSet(k, v) {
   else if (typeof k === 'string' && k.startsWith('z.') && zTextKey(k.slice(2))) { zaalText(k.slice(2), v); if (paneOn('keys')) renderKeysPane(); return; }
   else if (typeof k === 'string' && k.startsWith('z.') && ZAAL_KEYS.includes(k.slice(2)) && k !== 'z.scene' && k !== 'z.zhide' && k !== 'z.myA' && k !== 'z.papa' && k !== 'z.kfoto' && k !== 'z.pps' && k !== 'z.ppman') { const zk = k.slice(2); S.zaal[zk] = zk === 'loc' ? clamp(+v | 0, 0, 4) : zk === 'callIn' ? clamp(+v | 0, 0, N) : String(v ?? '').slice(0, zLen(zk)); if (zk === 'loc') zActSync(); else if (zk === 'act') zActStore(); }
   else if (k === 'res' && RES[v]) { if (live.recorder || live.whip) toast('Stop eerst opname/stream'); else setRes(v); }
-  else if (k === 'fps' && [25, 30, 60].includes(+v)) { if (!(live.recorder || live.whip)) { S.fps = +v; perfWarned = false; } }
+  else if (k === 'fps' && [25, 30, 60].includes(+v)) { if (!(live.recorder || live.whip)) { S.fps = +v; perfWarned = false; bewReset(); } }
   else if (k === 'lite') { S.lite = !!v; perfWarned = true; }
   else if (k === 'macCam') { S.macCam = !!v; S.inputs.forEach((x, i) => { if (x.type === 'camera') startCamera(i); }); }
   else if (k === 'tvq' && ['snel', 'scherp'].includes(v)) {
@@ -1134,8 +1154,8 @@ function sendTally(force) {
       ctLabel: S.count.label, mins: S.count.mins, brbT: S.brb.title, brbS: S.brb.sub,
       res: S.res, fps: S.fps, lite: S.lite, macCam: S.macCam, tvq: tvQ(), gpu: !!live.gl, tablet: IS_TABLET,
       accent: S.dsk1.accent, tbg: S.ticker.bg, opacity: S.dsk2.opacity, master: S.audio.master, saved: saveOk,
-      perf: `${fpsReal}/${S.fps} FPS · ${Math.round(((live.perfMs || 0) / (1000 / S.fps)) * 100)}%`,
-      perfLvl: fpsReal < S.fps * 0.55 ? 'bad' : fpsReal < S.fps * 0.8 ? 'warn' : 'ok',
+      perf: `${fpsReal}/${doelFps()} FPS · ${Math.round(((live.perfMs || 0) / (1000 / doelFps())) * 100)}%`,
+      perfLvl: fpsReal < doelFps() * 0.55 ? 'bad' : fpsReal < doelFps() * 0.8 ? 'warn' : 'ok',
       ...Object.fromEntries(ZAAL_KEYS.filter((k) => k !== 'scene' && k !== 'kfoto').map((k) => [`z.${k}`, S.zaal[k]])),
     },
   };
@@ -2071,7 +2091,7 @@ function zUndel(k) {
   });
 }
 /* hoe ver de lopende animatie is (starttijd, gegeven punten, AUWT, gevonden): na herladen of een vastloper gaat hij precies daar verder */
-const LOOP_K = ['scene', 't0', 'ptap', 'mcT', 'vrT', 'pps'];
+const LOOP_K = ['scene', 't0', 'ptap', 'mcT', 'vbH', 'vrT', 'pps'];
 let loopWas = '';
 function loopSave() {
   if (window.__rbNoSave || !S.zaal.t0) return; const o = {}; for (const k of LOOP_K) o[k] = S.zaal[k]; const j = JSON.stringify(o); if (j === loopWas && Date.now() % 10000 > 400) return;
@@ -2088,7 +2108,7 @@ function zaalGo(scene) {
   if (scene === 'prins') z.ptap = [];
   if (scene === 'vrijthof') z.vrT = 0;
   if (scene === 'merci') z.mcT = 0;
-  if (scene === 'videobel') z.vbFeest = vbFeestOf(DB_.idx);
+  if (scene === 'videobel') { z.vbFeest = vbFeestOf(DB_.idx); z.vbH = 0; }
   if (scene === 'paparazzi') z.pps = [];
   if (scene === 'elfelf') akkNew();
   if (paneOn('keys')) renderKeysPane();
@@ -2139,6 +2159,14 @@ function mcAuwt(auto) {
   S.zaal.mcT = Date.now(); logEv(`Zaal-tv: bordjes naar AUWT${auto ? '' : ' (zelf gedrukt)'}`);
   if (typeof anInfo === 'function') anInfo(true); save(); sendTally(true); return true;
 }
+/* videobel: eerste druk = OPHANGEN (zwaaien, haperen, verbinding verbroken), daarna pas het volgende punt. Pas als er verbinding is */
+const vbWacht = () => S.zaal.scene === 'videobel' && S.zaal.vbOph !== 'uit' && !+S.zaal.vbH && zEl() > 3.4;
+function vbOphangen(auto) {
+  if (!vbWacht()) return false;
+  if (live.pauze) { pauzeWarn(); return true; }
+  S.zaal.vbH = Date.now(); logEv(`Zaal-tv: videobel opgehangen${auto ? '' : ' (zelf gedrukt)'}`);
+  if (typeof anInfo === 'function') anInfo(true); save(); sendTally(true); return true;
+}
 function zVerder(ver) {
   if (S.zaal.scene === 'prins' && pMan()) { /* elke druk = een punt; dubbele tik telt niet en na punt 11 even wachten met doorgaan */
     const n = Date.now(), tp = Array.isArray(S.zaal.ptap) ? S.zaal.ptap : [], l = tp[tp.length - 1] || 0;
@@ -2147,6 +2175,7 @@ function zVerder(ver) {
   }
   if (S.zaal.scene === 'sjmiete') { const n = Date.now(); if (sjWacht()) { if (live.pauze) { pauzeWarn(); return true; } if (n - S.zaal.t0 < 1500) return true; sjDo('win'); logEv('Zaal-tv: winnaar is heel Sittard'); if (typeof anInfo === 'function') anInfo(true); return true; } if (n - S.zaal.sjW < 2000) return true; }
   if (mcAuwt()) return true; if (S.zaal.scene === 'merci' && Date.now() - S.zaal.mcT < 1200) return true; /* dubbele tik */
+  if (vbOphangen()) return true; if (S.zaal.scene === 'videobel' && Date.now() - S.zaal.vbH < 1200) return true;
   if (vrVind()) return true; if (S.zaal.scene === 'vrijthof' && S.zaal.vrman && Date.now() - S.zaal.vrT < 1200) return true; /* dubbele tik: niet meteen door */
   if (S.zaal.scene === 'geheim' && S.zaal.prev === 'logo' && Date.now() - S.zaal.t0 < 1500) return true;
   if (S.zaal.scene === 'mooswief' && S.zaal.prev === 'act' && Date.now() - S.zaal.t0 < 1500) return true; /* ook niet bij OMHOOG! */
@@ -2161,12 +2190,13 @@ const zDurOf = (k) => { const s0 = zSecRaw(k); return k === 'elfelf' && s0 == nu
 function zDurTally() {
   const z = S.zaal, zd = {}; for (const k of Object.keys(ZNEXT_DEF)) zd[k] = zDurOf(k);
   const r = zNextOf(z.scene), bd = window.ZaalAnim?.bumpOf?.(z) ? window.ZaalAnim.BUMP_DELAY : 0;
-  return { zd, zage: z.t0 ? Math.max(0, (Date.now() - z.t0 - bd) / 1000) : 0, zauto: r && !zIsHidden(r.next) ? r.next : '', zhand: S.zaal.zhand !== 'auto', zwait: r && zHandOf(z.scene) && !zIsHidden(r.next) ? r.next : '', ztgt: z.tgt || '14:11', vrman: z.vrman || '', vrT: +z.vrT || 0, vrz: vrZoekt(), mcT: +z.mcT || 0, mcz: mcWacht(), pz: pWacht(), sjz: sjWacht(), sjWt: +S.zaal.sjW || 0, ...(z.scene === 'merci' || z.scene === 'geheim' || z.scene === 'vrijthof' || z.scene === 'mooswief' ? { vrx: Object.fromEntries(Object.keys(window.ZaalAnim?.TXL || {}).filter((t) => z.txo?.[t] != null).map((t) => [t, z.txo[t]])) } : {}) };
+  return { zd, zage: z.t0 ? Math.max(0, (Date.now() - z.t0 - bd) / 1000) : 0, zauto: r && !zIsHidden(r.next) ? r.next : '', zhand: S.zaal.zhand !== 'auto', zwait: r && zHandOf(z.scene) && !zIsHidden(r.next) ? r.next : '', ztgt: z.tgt || '14:11', vrman: z.vrman || '', vrT: +z.vrT || 0, vrz: vrZoekt(), mcT: +z.mcT || 0, mcz: mcWacht(), vbH: +z.vbH || 0, vbz: vbWacht(), pz: pWacht(), sjz: sjWacht(), sjWt: +S.zaal.sjW || 0, ...(z.scene === 'merci' || z.scene === 'geheim' || z.scene === 'vrijthof' || z.scene === 'mooswief' ? { vrx: Object.fromEntries(Object.keys(window.ZaalAnim?.TXL || {}).filter((t) => z.txo?.[t] != null).map((t) => [t, z.txo[t]])) } : {}) };
 }
 function zNextTick() {
   if (live.oefa && !live.oefa.paused && pWacht() && !live.pauze && zEl() > 0.8 && Date.now() - ((S.zaal.ptap || []).at(-1) || 0) > 600) pTap(1);
   if (live.oefa && !live.oefa.paused && sjWacht() && !live.pauze && zEl() > 22) sjDo('win');
   if (live.oefa && mcWacht() && !live.pauze && zEl() > 17) mcAuwt(true);
+  if (live.oefa && !live.oefa.paused && vbWacht() && !live.pauze && zEl() > 14) vbOphangen(true);
   if (live.oefa && vrZoekt() && !live.pauze && zEl() > (window.ZaalAnim?.VR_ZOEK || 37.4) - 0.6) vrVind(true); /* oefenavond loopt vanzelf */
   const z = S.zaal, r = zNextOf(z.scene); if (!r || !z.t0 || live.pauze || live.znDone === z.t0) return;
   if (!window.ZaalAnim?.SCENES.some(([q]) => q === r.next) || zIsHidden(r.next) || zHandOf(z.scene)) return;
@@ -3356,7 +3386,7 @@ function begKlaar(wie) {
   if (live.oefa) oefStop();
   if (live.pauze) pauzeSet(false); if (live.panic) panic();
   S.ftb.on = false; S.ftb.a = 0; countReset();
-  Object.assign(S.zaal, { oefen: '', ptap: [], sjA: 0, sjS: 0, sjTa: 0, sjTs: 0, sjW: 0, vrT: 0, mcT: 0 });
+  Object.assign(S.zaal, { oefen: '', ptap: [], sjA: 0, sjS: 0, sjTa: 0, sjTs: 0, sjW: 0, vrT: 0, mcT: 0, vbH: 0 });
   rekDo('reset'); akkNew();
   { const now = Date.now(), I = cdInfo(); if (I) { for (const [k, at] of cdList(I)) if (at > now) delete cdFired[`${I.T}-${k}`]; try { localStorage.setItem('regiebank-cdfired', JSON.stringify(cdFired)); } catch (e) { /* */ } } }
   const zi = zaalIn(); if (regieWeg() && zi >= 0 && S.pgm !== zi) setPgm(zi);
@@ -3420,8 +3450,8 @@ let SPIEK = {}; try { const o = JSON.parse(localStorage.getItem('regiebank-spiek
 const spiekVan = (it) => (!it ? '' : typeof SPIEK[it.id] === 'string' ? SPIEK[it.id] : SPIEK_STD[it.id] || '');
 function spiekZet(it, v) { if (!it) return; v = String(v || '').trim().slice(0, 120); if (!v || v === SPIEK_STD[it.id]) delete SPIEK[it.id]; else SPIEK[it.id] = v; try { localStorage.setItem('regiebank-spiek', JSON.stringify(SPIEK)); } catch (e) { /* */ } anInfo(true); sendTally(true); }
 /* tussenstap binnen hetzelfde punt (kaart › Live vanoet › act) */
-function spiekStap() { const k = S.zaal.scene, r = zNextOf(k); if (pWacht() || mcWacht() || sjWacht() || !r || !zHandOf(k) || zIsHidden(r.next)) return ''; return k === 'kaart' ? 'Druk als de zaal de kaart gezien heeft' : k === 'volkslied' ? 'Druk als het Volkslied uit is' : r.next === 'act' ? (k === 'vrijthof' ? (vrZoekt() ? '' : 'Druk als de harmonie op het podium gaat spelen') : 'Druk als de act op het podium begint') : ''; }
-function spiekNu() { const st = spiekStap(); if (st) return st; const nx = DRAAIBOEK[DB_.idx + 1], v = spiekVan(nx); if (!nx) return 'Klaar! Dit beeld blijft staan'; const r = zNextOf(S.zaal.scene), eerst = pWacht() || mcWacht() || sjWacht() || (r && zHandOf(S.zaal.scene) && !zIsHidden(r.next)); return v ? (eerst ? `Daarna: ${v[0].toLowerCase()}${v.slice(1)}` : v) : ''; }
+function spiekStap() { const k = S.zaal.scene, r = zNextOf(k); if (vbWacht()) return 'Druk als ze uitgepraat zijn: dan hangt ze op'; if (pWacht() || mcWacht() || sjWacht() || !r || !zHandOf(k) || zIsHidden(r.next)) return ''; return k === 'kaart' ? 'Druk als de zaal de kaart gezien heeft' : k === 'volkslied' ? 'Druk als het Volkslied uit is' : r.next === 'act' ? (k === 'vrijthof' ? (vrZoekt() ? '' : 'Druk als de harmonie op het podium gaat spelen') : 'Druk als de act op het podium begint') : ''; }
+function spiekNu() { const st = spiekStap(); if (st) return st; const nx = DRAAIBOEK[DB_.idx + 1], v = spiekVan(nx); if (!nx) return 'Klaar! Dit beeld blijft staan'; const r = zNextOf(S.zaal.scene), eerst = pWacht() || mcWacht() || vbWacht() || sjWacht() || (r && zHandOf(S.zaal.scene) && !zIsHidden(r.next)); return v ? (eerst ? `Daarna: ${v[0].toLowerCase()}${v.slice(1)}` : v) : ''; }
 /* waar zijn we in het Word-draaiboek: regelnummer (zoals in de kantlijn), act of onderdeel, en wat daar staat.
    Per punt één of meer stappen, omdat je binnen een punt soms nog eens drukt. Hoort bij het punt zelf, dus verhuist mee met de volgorde. */
 const REGELS = { welkom: [[40, 'Inloop', 'Vrijwilligers in de schminkruimte']], elf: [[41, 'Inloop', 'Aftellen en de aftrap om 14.11 u']], brief: [[63, 'Begin, Beek', 'BG krijgt en opent de brief']], loos: [[70, 'Begin, Beek', 'Hofkapel speelt het Volkslied'], [74, 'Begin, Beek', 'Cameraploeg: Wat is loos in Baek']], jr: [[83, 'Jeugraad', 'Jeugraad komt naar voren']], plan: [[97, 'Reporters op stap', 'BG stuurt de reporters op stap']], bel1: [[112, 'Voor act 1', 'BG belt met CLD']],
@@ -3438,6 +3468,7 @@ function regelNu() {
     if (k === 'kaart' && hand) st = [L[0][0], L[0][1], 'Als het filmpje klaar is: Live vanoet']; else if (it.id === 'kluis' && pWacht()) { const n = (z.ptap || []).length; st = [L[0][0], L[0][1], `Bij punt ${n + 1} van de 11`]; } else if (L[i + 1] && (hand || sjWacht() || mcWacht() || vrZoekt())) st = L[i + 1];
   }
   const a = L?.[i], b = st || N?.[0], tot = a && b && b[0] - 1 > a[0] ? b[0] - 1 : 0;
+  if (a && vbWacht()) return { nu: [tot ? `${a[0]}–${tot}` : `${a[0]}`, a[1], a[2]], st: [`${tot || a[0]}`, a[1], 'Einde van het gesprek: ze hangt op'] };
   return { nu: a ? [tot ? `${a[0]}–${tot}` : `${a[0]}`, a[1], a[2].replace(/: (tik .*|AUWT!)$/, '')] : null, st: b ? [`${b[0]}`, b[1], b[2]] : null };
 }
 const regelHtml = (l, a, c) => (a ? `<div class="${c}"><small>${l}</small><b>regel ${a[0]}</b><span><strong>${esc(a[1])}</strong> ${esc(a[2])}</span></div>` : '');
@@ -3452,13 +3483,13 @@ function anInfo(force) {
   const z = S.zaal, r = zNextOf(z.scene), verder = r && zHandOf(z.scene) && !zIsHidden(r.next);
   const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1];
   const zv = (live.outs || []).filter((o) => !o.win.closed && o.zaal), zo = zv.length > 0, zMac = zo && zv.every((o) => outStatus(o).other === false);
-  const key = [z.scene, z.t0, z.vrT, z.mcT, z.scene === 'prins' ? (z.ptap || []).length + '/' + z.pman + z.ptitle : '', z.scene === 'sjmiete' ? +z.sjW || 0 : '', spiekNu(), JSON.stringify(regelNu()), DB_.idx, verder, zo, zMac, DRAAIBOEK.length].join('|');
+  const vz = vbWacht(), key = [z.scene, z.t0, z.vrT, z.mcT, vz, z.scene === 'prins' ? (z.ptap || []).length + '/' + z.pman + z.ptitle : '', z.scene === 'sjmiete' ? +z.sjW || 0 : '', spiekNu(), JSON.stringify(regelNu()), DB_.idx, verder, zo, zMac, DRAAIBOEK.length].join('|');
   if (!force && key === live.anInfo) return; live.anInfo = key;
   $('#anNow').textContent = `Nu: ${anScene(z.scene)}${it ? ` · punt ${DB_.idx + 1}. ${it.t}` : ''}`;
   const b = $('#anNext');
-  const mc = mcWacht(), pw = pWacht(), pn = (z.ptap || []).length, gh = verder && r.next === 'geheim', sw = sjWacht(); b.classList.toggle('verder', !!verder || mc || pw || sw); b.classList.toggle('end', !verder && !nx && !mc && !pw && !sw);
-  b.querySelector('b').textContent = pw ? `★ PUNT ${pn + 1}` : gh ? '★ FLITS!' : sw ? '★ WINNAAR!' : mc ? '★ AUWT!' : verder && vrZoekt() ? '★ GEVONDEN!' : verder && r.next === 'mooswief' ? '★ OMHOOG!' : verder ? '▶ VERDER' : nx ? '▶ VOLGENDE' : '■ EINDE';
-  $('#anNextT').textContent = pw ? (pn < 10 ? `Elke druk is een punt · ${pn} van 11 gegeven` : 'Het laatste punt: daarna gaat de Pottentaot vanzelf open') : gh ? 'Druk als ze foto’s maken van de kluis' : sw ? 'Druk na het grote sjmiete: HEEL SITTARD! · daarna VOLGENDE' : mc ? 'Bordjes: AUWT JEUGPRINS en AUWT ADJUDANT · daarna VOLGENDE' : verder && vrZoekt() ? 'Druk als ze het Vrijthof vinden · daarna VERDER' : verder && r.next === 'mooswief' ? 'Druk als het Mooswief omhoog gaat' : verder ? `Animatie: ${anScene(r.next)}` : nx ? `${DB_.idx + 2}. ${nx.t}${nx.z ? ` · animatie: ${anScene(nx.z)}` : ' · geen animatie'}` : 'Dit was het laatste punt';
+  const mc = mcWacht(), pw = pWacht(), pn = (z.ptap || []).length, gh = verder && r.next === 'geheim', sw = sjWacht(); b.classList.toggle('verder', !!verder || mc || pw || sw || vz); b.classList.toggle('end', !verder && !nx && !mc && !pw && !sw && !vz);
+  b.querySelector('b').textContent = pw ? `★ PUNT ${pn + 1}` : gh ? '★ FLITS!' : sw ? '★ WINNAAR!' : mc ? '★ AUWT!' : vz ? '★ OPHANGEN' : verder && vrZoekt() ? '★ GEVONDEN!' : verder && r.next === 'mooswief' ? '★ OMHOOG!' : verder ? '▶ VERDER' : nx ? '▶ VOLGENDE' : '■ EINDE';
+  $('#anNextT').textContent = pw ? (pn < 10 ? `Elke druk is een punt · ${pn} van 11 gegeven` : 'Het laatste punt: daarna gaat de Pottentaot vanzelf open') : gh ? 'Druk als ze foto’s maken van de kluis' : sw ? 'Druk na het grote sjmiete: HEEL SITTARD! · daarna VOLGENDE' : mc ? 'Bordjes: AUWT JEUGPRINS en AUWT ADJUDANT · daarna VOLGENDE' : vz ? 'De minister zwaait en de verbinding valt weg · daarna VOLGENDE' : verder && vrZoekt() ? 'Druk als ze het Vrijthof vinden · daarna VERDER' : verder && r.next === 'mooswief' ? 'Druk als het Mooswief omhoog gaat' : verder ? `Animatie: ${anScene(r.next)}` : nx ? `${DB_.idx + 2}. ${nx.t}${nx.z ? ` · animatie: ${anScene(nx.z)}` : ' · geen animatie'}` : 'Dit was het laatste punt';
   { const g = regelNu(); $('#anRg').innerHTML = regelHtml('NU', g.nu, 'nu') + regelHtml('DRUK BIJ', g.st, 'st'); }
   { const c = spiekNu(), m = $('#anSpM'); $('#anNextC').textContent = c; m.disabled = !nx || !!spiekStap(); }
   if (!$('#anSpI')) { $('#anSpT').textContent = spiekNu() || 'Nog geen spiekregel: klik op ✎ om er een te schrijven'; $('#anSp').classList.toggle('leeg', !spiekNu()); $('#anSpE').hidden = !nx || !!spiekStap(); }
@@ -3476,6 +3507,8 @@ function anProg() {
   else if (k === 'logo' && more) { cls = 'loop'; txt = 'Logo · druk op FLITS! als ze foto’s maken van de kluis'; }
   else if (k === 'sjmiete') { const n = sjWacht(); cls = n ? 'loop' : 'done'; w = 1; txt = n ? `Scorebord ${+z.sjA || 0} – ${+z.sjS || 0} · druk op WINNAAR! na het grote sjmiete` : 'Heel Sittard heeft gewonnen · blijft staan'; }
   else if (AN_LOOP.includes(k)) { cls = 'loop'; txt = `${nm} · loopt door tot je iets anders kiest`; }
+  else if (k === 'videobel' && +z.vbH) { cls = 'done'; w = 1; txt = 'Opgehangen · verbinding verbroken, blijft staan'; }
+  else if (vbWacht()) { cls = 'loop'; txt = 'Het gesprek loopt · druk op OPHANGEN als ze uitgepraat zijn'; }
   else if (vrZoekt()) { cls = 'loop'; txt = `Ze blijven zoeken (${Math.floor(t / 60)}:${pad2(Math.floor(t % 60))}) · druk op GEVONDEN! als ze het Vrijthof vinden`; }
   else if (k === 'vrijthof' && z.vrman) { cls = 'done'; w = 1; txt = `Gevonden! Ze blijven juichen${more ? ` · druk VERDER voor: ${nx}` : ''}`; }
   else if (dur > 0) {
@@ -3494,7 +3527,7 @@ function zSpoel(k, sec, slot = true) {
   const q = zSpoelbaar(), z = S.zaal; if (!q || q.k !== k || !isFinite(sec)) return;
   if (live.pauze) { pauzeWarn(); return; }
   const nu = Date.now(), oud = z.t0, t0 = Math.round(nu - clamp(sec, 0, Math.max(0, q.d - 0.3)) * 1000);
-  z.prev = ''; z.t0 = t0; if (+z.mcT) z.mcT = Math.min(nu, z.mcT + t0 - oud);
+  z.prev = ''; z.t0 = t0; if (+z.mcT) z.mcT = Math.min(nu, z.mcT + t0 - oud); if (+z.vbH) z.vbH = 0;
   /* een camera die na deze animatie komt, wacht gewoon verder */
   if (live.camJob?.t0 === oud) live.camJob.t0 = t0; if (live.zcamDone === oud) live.zcamDone = t0;
   anProg(); sendTally(true); if (slot) { save(); logEv(`Zaal-tv: ${anScene(k)} gespoeld naar ${Math.round(sec)} s`); }
@@ -3521,7 +3554,7 @@ function voorDraw(x, c) {
   if (q.vers) {
     ['feed', 'feed2', 'papaImg', 'kfImg'].forEach((n) => { A[n] = window.ZaalAnim[n]; });
     const z = S.zaal, t0 = q.nu - q.sec * 1000, vx = voorC.getContext('2d'); A.stil = q.nu; A.bezig = false;
-    vx.save(); try { A.draw(vx, voorC.width, voorC.height, q.nu, { ...z, prev: '', t0, tx: null, ...(+z.mcT ? { mcT: Math.min(q.nu, z.mcT + t0 - z.t0) } : {}) }); } catch (e) { console.warn(e); } vx.restore(); A.stil = 0;
+    vx.save(); try { A.draw(vx, voorC.width, voorC.height, q.nu, { ...z, prev: '', t0, tx: null, ...(+z.mcT ? { mcT: Math.min(q.nu, z.mcT + t0 - z.t0) } : {}), vbH: 0 }); } catch (e) { console.warn(e); } vx.restore(); A.stil = 0;
     /* film nog onderweg naar deze plek: het vorige beeld even laten staan in plaats van te knipperen */
     if (A.bezig && performance.now() - q.sinds < 4000) { if (!q.v) return false; x.drawImage(q.v, 0, 0, c.width, c.height); return true; }
     if (!q.v || q.v.width !== c.width) q.v = mk(c.width, c.height); q.v.getContext('2d').drawImage(voorC, 0, 0); q.vers = A.bezig || Date.now() - q.nu < 1500 /* foto's en simulaties die net klaar zijn */; q.sinds = performance.now();
@@ -3537,9 +3570,9 @@ function anDraw() {
   /* scherp op het scherm van de Mac: het beeld net zo groot tekenen als het getoond wordt (retina meegeteld, max 1080p) */
   if (frameNo % 30 === 0) { const pw = Math.min(1920, Math.round((c.clientWidth || 1280) * (window.devicePixelRatio || 1) / 16) * 16); if (pw >= 640 && pw !== c.width) { c.width = pw; c.height = Math.round(pw * 9 / 16); } }
   /* de animatie één keer tekenen: jouw scherm en de tv krijgen allebei hetzelfde beeld */
-  const tv = (live.outs || []).some((o) => o.zaal && !o.win.closed), bw = tv ? 1920 : c.width, bh = Math.round(bw * 9 / 16);
+  const tv = (live.outs || []).some((o) => o.zaal && !o.win.closed), bw = Math.min(bewBreed(), tv ? 1920 : c.width), bh = Math.round(bw * 9 / 16);
   if (!anB || anB.c.width !== bw || anB.c.height !== bh) { const q = mk(bw, bh); anB = { c: q, x: q.getContext('2d'), t: 0 }; }
-  if (window.ZaalAnim) { const nu = Date.now(); anB.x.save(); try { ZaalAnim.draw(anB.x, bw, bh, nu, S.zaal); anB.t = nu; } catch (e) { console.warn(e); } anB.x.restore(); }
+  if (window.ZaalAnim) { const nu = Date.now(); anB.x.save(); try { ZaalAnim.draw(anB.x, bw, bh, nu, S.zaal); anB.t = nu; anB.licht = bewStand() > 1; } catch (e) { console.warn(e); } anB.x.restore(); }
   if (voorDraw(x, c)) { /* alleen jij ziet dit */ }
   else { x.imageSmoothingQuality = 'high'; x.drawImage(anB.c, 0, 0, c.width, c.height); }
   if (frameNo % 8 === 0) { anInfo(); anTl(); }
@@ -3984,7 +4017,7 @@ function renderKeysPane() {
 }
 const keyForm = $('#keyForm');
 const zaalIn = () => S.inputs.findIndex((x) => x.type === 'zaal');
-const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'myA', 'myc', 'papa', 'kfoto', 'vrman', 'vbFeest', 'vbFm', 'ppman', 'pps', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'cmouth', 'bmouth', 'cknip', 'bknip', 'opk', 'ztr', 'oefen', 'znext', 'zhide', 'rek', 'rekp', 'rekd', 'zhand', 'akk', 'akkok', 'akh', 'akl', 'akl0'].includes(k);
+const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'myA', 'myc', 'papa', 'kfoto', 'vrman', 'vbFeest', 'vbFm', 'ppman', 'pps', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbOph', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'cmouth', 'bmouth', 'cknip', 'bknip', 'opk', 'ztr', 'oefen', 'znext', 'zhide', 'rek', 'rekp', 'rekd', 'zhand', 'akk', 'akkok', 'akh', 'akl', 'akl0'].includes(k);
 function zPendMark(el, k) {
   const same = el.value === String(S.zaal[k] ?? '');
   el.classList.toggle('zpend', !same);
@@ -4166,7 +4199,7 @@ function zaalCard() {
       <div class="row"><label>Gevoeligheid</label><input type="range" min="-20" max="20" step="1" value="${+z.msens || 0}" data-zmsens><output>${(+z.msens || 0) > 0 ? '+' : ''}${+z.msens || 0} dB</output></div>
       <p class="note"><b>Automatisch</b> = telefoon zodra die verbonden is, anders de laptop. Slaat de meter te snel helemaal uit? Gevoeligheid omlaag. Komt hij amper omhoog? Omhoog.</p></div>`,
     paparazzi: papaCard(z),
-    videobel: `<div class="row"><label>Versiering</label><button class="sbtn ${!z.vbFm ? 'on' : ''}" data-zvbf="">Per gesprek meer</button>${['Niets', 'Slinger', 'Ballonnen', 'Confetti'].map((n, i) => `<button class="sbtn ${z.vbFm === String(i) ? 'on' : ''}" data-zvbf="${i}">${n}</button>`).join('')}</div>${f('caller', 'Wie belt', 50)}${f('csub', 'Onderregel', 70)}<div class="row"><label>Beeld</label><select data-zcall><option value="0">${z.callImg ? 'Foto (hieronder)' : 'Getekende minister'}</option>${S.inputs.map((x, i) => `<option value="${i + 1}" ${+z.callIn === i + 1 ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div><div class="row"><label>Foto</label><select data-zimg><option value="">Geen foto</option>${live.media.filter((m) => m.kind === 'image').map((m) => `<option value="${esc(m.id)}" ${z.callImg === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file">Nieuwe foto<input type="file" accept="image/*" data-zimgfile></span></div>${z.callImg ? `<div class="row"><label>Weergave</label><button class="sbtn ${z.callFace !== 'heel' ? 'on' : ''}" data-zcf="">Gezicht in poppetje</button><button class="sbtn ${z.callFace === 'heel' ? 'on' : ''}" data-zcf="heel">Hele foto</button></div>${z.callFace !== 'heel' ? vbSliders(z, 'c') : ''}` : ''}<div class="row"><label>Burgemeester</label><select data-zbimg><option value="">Getekend</option>${live.media.filter((m) => m.kind === 'image').map((m) => `<option value="${esc(m.id)}" ${z.bmImg === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file">Nieuwe foto<input type="file" accept="image/*" data-zbimgfile></span></div>${z.bmImg ? vbSliders(z, 'b') : ''}<div class="row"><label>Wie praat</label>${[['', 'Om de beurt'], ['min', 'Minister'], ['bm', 'Burgemeester'], ['stil', 'Stil']].map(([v, n]) => `<button class="sbtn ${(z.talkw || '') === v ? 'on' : ''}" data-ztw="${v}">${n}</button>`).join('')}</div><div class="row"><label>Indeling</label>${[['', 'Klein venster'], ['naast', 'Naast elkaar (even groot)']].map(([v, n]) => `<button class="sbtn ${(z.vbLay || '') === v ? 'on' : ''}" data-zvl="${v}">${n}</button>`).join('')}</div>${[['vbCs', 'Grootte minister', 0.6, 1.6], ...(z.vbLay === 'naast' ? [] : [['vbW', 'Venster burgemeester', 0.2, 0.55]]), ['vbBs', 'Grootte burgemeester', 0.6, 1.6]].map(([k, n, a, b]) => `<div class="row"><label>${n}</label><input type="range" min="${a}" max="${b}" step="0.01" value="${esc(z[k] || (k === 'vbW' ? '0.3' : '1'))}" data-zcfr="${k}" style="flex:1"></div>`).join('')}<div class="row"><canvas id="vbPrev" width="480" height="270" style="width:100%;border-radius:6px;background:#111"></canvas></div><p class="note">Schuif tot elk gezicht mooi in het hoofd past. <b>Mond</b> = de lijn tussen de lippen: daar gaat de mond open bij praten. Bij <b>Om de beurt</b> praten de minister en de burgemeester afwisselend en bewegen hun handen mee; wie praat krijgt een groen randje.</p><p class="note">Eerst gaat de telefoon over, na 3 seconden is er verbinding. Kies een camera (bv. de iPhone bij de minister) om haar live in beeld te hebben, of zet bij <b>Foto</b> een foto van haar: die beweegt licht mee alsof ze echt belt. De foto blijft alleen op deze laptop (media pool) en gaat niet op internet.</p>`,
+    videobel: `<div class="row"><label>Versiering</label><button class="sbtn ${!z.vbFm ? 'on' : ''}" data-zvbf="">Per gesprek meer</button>${['Niets', 'Slinger', 'Ballonnen', 'Confetti'].map((n, i) => `<button class="sbtn ${z.vbFm === String(i) ? 'on' : ''}" data-zvbf="${i}">${n}</button>`).join('')}</div>${f('caller', 'Wie belt', 50)}${f('csub', 'Onderregel', 70)}<div class="row"><label>Beeld</label><select data-zcall><option value="0">${z.callImg ? 'Foto (hieronder)' : 'Getekende minister'}</option>${S.inputs.map((x, i) => `<option value="${i + 1}" ${+z.callIn === i + 1 ? 'selected' : ''}>${i + 1}  ${esc(x.name)}</option>`).join('')}</select></div><div class="row"><label>Foto</label><select data-zimg><option value="">Geen foto</option>${live.media.filter((m) => m.kind === 'image').map((m) => `<option value="${esc(m.id)}" ${z.callImg === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file">Nieuwe foto<input type="file" accept="image/*" data-zimgfile></span></div>${z.callImg ? `<div class="row"><label>Weergave</label><button class="sbtn ${z.callFace !== 'heel' ? 'on' : ''}" data-zcf="">Gezicht in poppetje</button><button class="sbtn ${z.callFace === 'heel' ? 'on' : ''}" data-zcf="heel">Hele foto</button></div>${z.callFace !== 'heel' ? vbSliders(z, 'c') : ''}` : ''}<div class="row"><label>Burgemeester</label><select data-zbimg><option value="">Getekend</option>${live.media.filter((m) => m.kind === 'image').map((m) => `<option value="${esc(m.id)}" ${z.bmImg === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select><span class="sbtn file">Nieuwe foto<input type="file" accept="image/*" data-zbimgfile></span></div>${z.bmImg ? vbSliders(z, 'b') : ''}<div class="row"><label>Wie praat</label>${[['', 'Om de beurt'], ['min', 'Minister'], ['bm', 'Burgemeester'], ['stil', 'Stil']].map(([v, n]) => `<button class="sbtn ${(z.talkw || '') === v ? 'on' : ''}" data-ztw="${v}">${n}</button>`).join('')}</div><div class="row"><label>Ophangen</label>${[['', 'Zelf drukken'], ['uit', 'Niet ophangen']].map(([v, n]) => `<button class="sbtn ${(z.vbOph || '') === v ? 'on' : ''}" data-zvo="${v}">${n}</button>`).join('')}</div><div class="row"><label>Indeling</label>${[['', 'Klein venster'], ['naast', 'Naast elkaar (even groot)']].map(([v, n]) => `<button class="sbtn ${(z.vbLay || '') === v ? 'on' : ''}" data-zvl="${v}">${n}</button>`).join('')}</div>${[['vbCs', 'Grootte minister', 0.6, 1.6], ...(z.vbLay === 'naast' ? [] : [['vbW', 'Venster burgemeester', 0.2, 0.55]]), ['vbBs', 'Grootte burgemeester', 0.6, 1.6]].map(([k, n, a, b]) => `<div class="row"><label>${n}</label><input type="range" min="${a}" max="${b}" step="0.01" value="${esc(z[k] || (k === 'vbW' ? '0.3' : '1'))}" data-zcfr="${k}" style="flex:1"></div>`).join('')}<div class="row"><canvas id="vbPrev" width="480" height="270" style="width:100%;border-radius:6px;background:#111"></canvas></div><p class="note">Schuif tot elk gezicht mooi in het hoofd past. <b>Mond</b> = de lijn tussen de lippen: daar gaat de mond open bij praten. Bij <b>Om de beurt</b> praten de minister en de burgemeester afwisselend en bewegen hun handen mee; wie praat krijgt een groen randje.</p><p class="note">Eerst gaat de telefoon over, na 3 seconden is er verbinding. Kies een camera (bv. de iPhone bij de minister) om haar live in beeld te hebben, of zet bij <b>Foto</b> een foto van haar: die beweegt licht mee alsof ze echt belt. De foto blijft alleen op deze laptop (media pool) en gaat niet op internet.</p>`,
     gsm: `${f('gsmWie', 'Wie wordt er gebeld', 14)}<p class="note">Een ouderwetse gsm gaat over (trilt, belt, groen schermpje met grove pixels): DE BURGEMEISTER BELT… ELMAR. Na 6,5 seconden: OPGENOMEN! en de teller loopt.</p>`,
     sjmiete: `<div class="row"><label>Team Appel: ${+z.sjA || 0}</label><button class="sbtn" data-sj="a+">+1 APPEL</button><button class="sbtn" data-sj="a-">−1</button></div>
       <div class="row"><label>Team Sien: ${+z.sjS || 0}</label><button class="sbtn" data-sj="s+">+1 SIEN</button><button class="sbtn" data-sj="s-">−1</button></div>
@@ -4356,6 +4389,7 @@ keyForm.addEventListener('click', (e) => {
   else if (ds.zpt) S.zaal.ptitle = ds.zpt;
   else if (ds.zcf !== undefined) S.zaal.callFace = ds.zcf;
   else if (ds.ztw !== undefined) S.zaal.talkw = ds.ztw;
+  else if (ds.zvo !== undefined) S.zaal.vbOph = ds.zvo;
   else if (ds.zvl !== undefined) S.zaal.vbLay = ds.zvl;
   else if (ds.zvbf !== undefined) { S.zaal.vbFm = ds.zvbf; S.zaal.vbFeest = vbFeestOf(DB_.idx); }
   else if (ds.zmouth) { mouthPick(ds.zmouth); return; }
@@ -4614,6 +4648,7 @@ function renderOut() {
     <div class="row"><label>Beelden/sec</label>${[25, 30, 60].map((f) => `<button class="sbtn ${S.fps === f ? 'on' : ''}" data-fps="${f}">${f}</button>`).join('')}<span class="note">${live.perfMs ? `regie gebruikt ${Math.round(live.perfMs / (10 / S.fps))}% van de tijd per beeld` : ''}</span></div>
     <div class="row"><label>Mac-camera</label><button class="sbtn ${S.macCam ? 'on' : ''}" data-maccam="1">${S.macCam ? 'Aan' : 'Uit'}</button><span class="note">De ingebouwde camera van de laptop. Uit = sneller; gebruik een kabel- of iPhone-camera.</span></div>
     <div class="row"><label>Lichte modus</label><button class="sbtn ${S.lite ? 'on' : ''}" data-lite="1">${S.lite ? 'Aan' : 'Uit'}</button><span class="note">Multiview en replay-geheugen op halve snelheid; programma en tv blijven vloeiend.</span></div>
+    <div class="row"><label>Bewaker</label><button class="sbtn ${S.bewaak !== false ? 'on' : ''}" data-bewaak="1">${S.bewaak !== false ? 'Aan' : 'Uit'}</button><span class="note">Hapert een animatie, dan wordt die ene vanzelf lichter gezet. De andere blijven op volle kwaliteit.</span></div>
     ${H > 1080 ? `<p class="note">${resName(S.res)}: ${W}×${H}. Haal het scherpste beeld via de kabel-uitgang (HDMI) op een ${resName(S.res)}-tv. Camera's leveren meestal 1080p of 4K; dat wordt netjes opgeschaald, graphics en tekst zijn wél echt ${resName(S.res)}. Vraagt veel van de Mac: wordt hij warm of schokkerig, kies dan 4K of 1080p.</p>` : ''}
     <div class="row"><label>Rekenen</label><button class="sbtn ${S.gpu ? 'on' : ''}" data-o="gpu">Grafische chip</button><span class="note">${live.gl ? 'Actief (GPU)' : S.gpu ? 'Niet beschikbaar, processor wordt gebruikt' : 'Processor (CPU)'}</span></div>
     <div class="row"><label>Volledige regie</label><button class="sbtn" data-o="regieweg">${regieWeg() ? 'Terughalen' : 'Weghalen'}</button><span class="note">${regieWeg() ? "Camera's, CUT/AUTO en de multiview staan nu weg, maar alles is bewaard." : "Haalt camera's, CUT/AUTO en de multiview weg. Dan zie je alleen nog de animaties. Alles blijft bewaard."}</span></div>
@@ -4681,11 +4716,12 @@ $('#outForm').addEventListener('click', async (e) => {
   if (b.dataset.tvq) { try { localStorage.setItem('regiebank-tvq2', b.dataset.tvq); } catch (err) { /* */ } Object.keys(live.tvs).forEach((id) => { const t = live.tvs[id]; startTv({ from: id, view: t.view, name: t.name }); }); renderOut(); return; }
   if (b.dataset.revoke) { const a = approved.splice(+b.dataset.revoke, 1)[0]; if (a && live.tvs[a.id]) stopTv(a.id); saveApproved(); renderOut(); return; }
   if (b.dataset.tvstop) { live.sig?.send({ type: 'deny', to: b.dataset.tvstop }); stopTv(b.dataset.tvstop); return; }
-  if (b.dataset.fps) { if (live.recorder || live.whip) { toast('Stop eerst opname/stream'); return; } S.fps = +b.dataset.fps; perfWarned = false; save(); renderOut(); return; }
+  if (b.dataset.fps) { if (live.recorder || live.whip) { toast('Stop eerst opname/stream'); return; } S.fps = +b.dataset.fps; perfWarned = false; bewReset(); save(); renderOut(); return; }
   if (b.dataset.maccam) {
     macCamZet();
     return;
   }
+  if (b.dataset.bewaak) { S.bewaak = S.bewaak === false; bewReset(); save(); renderOut(); return; }
   if (b.dataset.lite) { S.lite = !S.lite; perfWarned = true; save(); renderOut(); return; }
   if (b.dataset.res) {
     if (live.recorder || live.whip) { toast('Stop eerst opname/stream'); return; }
@@ -4902,14 +4938,14 @@ function tuneMv(avg) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  const step = 1000 / S.fps;
+  const step = 1000 / doelFps();
   if (now < nextAt - 2) return;
   nextAt = Math.max(nextAt + step, now - step);
   const t0 = performance.now();
   frame2(now);
   /* meet hoe zwaar het is; te zwaar? dan automatisch de lichte modus */
   perfAcc += performance.now() - t0; perfN++;
-  if (perfN >= S.fps * 4) {
+  if (perfN >= doelFps() * 4) {
     const avg = perfAcc / perfN; perfAcc = 0; perfN = 0;
     live.perfMs = avg;
     showPerf();
@@ -4918,7 +4954,7 @@ function frame(now) {
   }
 }
 function frame2(now) {
-  fpsCnt++; if (now - fpsT >= 1000) { fpsReal = Math.round(fpsCnt * 1000 / (now - fpsT)); fpsCnt = 0; fpsT = now; showPerf(); if (frameNo % 3 === 0) sendTally(); }
+  fpsCnt++; if (now - fpsT >= 1000) { const dur = now - fpsT; fpsReal = Math.round(fpsCnt * 1000 / dur); fpsCnt = 0; fpsT = now; bewTik(dur); showPerf(); if (frameNo % 3 === 0) sendTally(); }
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   curT = now / 1000; frameNo++;
   if (S.stingRun) {
@@ -5232,7 +5268,7 @@ function mouthPick(p) {
 /* voorbeeld in de videobel-kaart, zodat je het gezicht goed kunt zetten */
 (function vbPrevLoop() {
   const c = document.getElementById('vbPrev');
-  if (c && window.ZaalAnim) { try { ZaalAnim.draw(c.getContext('2d'), c.width, c.height, Date.now(), { ...S.zaal, scene: 'videobel', prev: '', t0: Date.now() - 6000 }); } catch (e) { /* */ } }
+  if (c && window.ZaalAnim) { try { ZaalAnim.draw(c.getContext('2d'), c.width, c.height, Date.now(), { ...S.zaal, scene: 'videobel', prev: '', vbH: 0, t0: Date.now() - 6000 }); } catch (e) { /* */ } }
   setTimeout(() => requestAnimationFrame(vbPrevLoop), c ? 40 : 500);
 })();
 if (window.ZaalAnim) ZaalAnim.feed = () => { const i = (S.zaal.callIn | 0) - 1; if (i >= 0 && S.inputs[i] && MEDIA_TYPES.includes(S.inputs[i].type)) return srcReady(i); return S.zaal.callImg && callPic.id === S.zaal.callImg ? callPic.img : null; };
@@ -5958,7 +5994,7 @@ function txFill() { if ($('#txEd').hidden) return; const k = txScenes().map(([q]
 function txPrev() {
   const c = $('#txEdC'); if (!c || $('#txEd').hidden) { TXED.raf = 0; return; }
   const now = Date.now(), d = Math.max(4, (zDurOf(TXED.k) > 0 ? zDurOf(TXED.k) : TXED.k === 'vrijthof' ? 41 : 8) + 3) * 1000; if (!TXED.t0 || now - TXED.t0 > d) TXED.t0 = now;
-  try { window.ZaalAnim?.preview?.(c.getContext('2d'), c.width, c.height, now, { ...S.zaal, scene: TXED.k, prev: '', t0: TXED.t0, tx: null, vrman: '', pman: '' }); } catch (e) { /* */ }
+  try { window.ZaalAnim?.preview?.(c.getContext('2d'), c.width, c.height, now, { ...S.zaal, scene: TXED.k, prev: '', t0: TXED.t0, tx: null, vrman: '', pman: '', vbH: TXED.t0 + 9000 }); } catch (e) { /* */ }
   TXED.raf = requestAnimationFrame(txPrev);
 }
 function openTxEd(on, k) {
@@ -7770,8 +7806,9 @@ function instPag(pag, dicht) {
   } else if (srt === 'beeld') {
     P.t = 'Beeldkwaliteit'; const bezig = () => { if (live.recorder || live.whip) throw new Error('Stop eerst de opname'); };
     kies('res', 'Resolutie', S.res, [['720', '720p'], ['1080', '1080p'], ['2160', '4K'], ['4320', '8K']], (v, ok) => { bezig(); if (String(v) === S.res) return; if (!ok) return { vraag: 'Het beeld op de tv kan even haperen. Doorgaan?' }; setRes(v); save(); });
-    kies('fps', 'Beelden per seconde', S.fps, [['25', '25'], ['30', '30'], ['60', '60']], (v) => { bezig(); if ([25, 30, 60].includes(+v)) { S.fps = +v; perfWarned = false; save(); } });
+    kies('fps', 'Beelden per seconde', S.fps, [['25', '25'], ['30', '30'], ['60', '60']], (v) => { bezig(); if ([25, 30, 60].includes(+v)) { S.fps = +v; perfWarned = false; bewReset(); save(); } });
     if (live.perfMs) uitleg(`De Mac gebruikt nu ${Math.round(live.perfMs / (10 / S.fps))}% van de tijd per beeld. Boven 100% gaat het beeld schokken.`);
+    aan('bewaak', 'Bewaker tegen haperen', S.bewaak !== false, (v) => { S.bewaak = !!v; bewReset(); save(); });
     aan('lite', 'Lichte modus', S.lite, (v) => { S.lite = !!v; perfWarned = true; save(); }); aan('gpu', 'Grafische chip gebruiken', S.gpu, (v, ok) => { if (!!v === S.gpu) return; if (!ok) return { vraag: 'Het beeld op de tv kan even haperen. Doorgaan?' }; S.gpu = !!v; initGL(); save(); }); aan('cam', 'Camera van de Mac', S.macCam, (v) => { if (!!v !== !!S.macCam) macCamZet(); });
   } else if (srt === 'db') {
     P.t = 'Draaiboek'; aan('follow', 'Zaal-tv loopt mee', DB_.follow, (v) => { DB_.follow = !!v; dbSave(); }); aan('mic', 'Meeluisteren met de microfoon', DB_.listen && live.sr, (v) => dbListen(!!v)); aan('cue', 'Volgende beeld klaarzetten', CUE.on, (v) => { if (!!v !== !!CUE.on) ctlExtra('cue'); });
@@ -7812,7 +7849,7 @@ function instPag(pag, dicht) {
     if (k === 'meter') { kies('msrc', 'Microfoon', z.msrc || '', [['', 'Automatisch'], ['laptop', 'Laptop'], ['phone', 'Telefoon in de zaal']], (v) => { z.msrc = ['laptop', 'phone'].includes(v) ? v : ''; save(); }); add('r', 'msens', 'Gevoeligheid', +z.msens || 0, (v) => { z.msens = String(clamp(+v || 0, -20, 20)); save(); }, { a: -20, b: 20, st: 1, e: ' dB' }); }
     if (k === 'videobel') {
       const reeks = (f, l, a, b, d) => add('r', f, l, +(z[f] || d), (v) => { z[f] = String(clamp(+v || 0, a, b)); save(); }, { a, b, st: 0.01, e: '' });
-      kies('vbFm', 'Versiering', z.vbFm || '', [['', 'Per gesprek meer'], ['0', 'Niets'], ['1', 'Slinger'], ['2', 'Ballonnen'], ['3', 'Confetti']], (v) => { z.vbFm = v; z.vbFeest = vbFeestOf(DB_.idx); save(); }); kies('talkw', 'Wie praat', z.talkw || '', [['', 'Om de beurt'], ['min', 'Minister'], ['bm', 'Burgemeester'], ['stil', 'Stil']], (v) => { z.talkw = v; save(); }); kies('vbLay', 'Indeling', z.vbLay || '', [['', 'Klein venster'], ['naast', 'Naast elkaar']], (v) => { z.vbLay = v; save(); });
+      kies('vbFm', 'Versiering', z.vbFm || '', [['', 'Per gesprek meer'], ['0', 'Niets'], ['1', 'Slinger'], ['2', 'Ballonnen'], ['3', 'Confetti']], (v) => { z.vbFm = v; z.vbFeest = vbFeestOf(DB_.idx); save(); }); kies('talkw', 'Wie praat', z.talkw || '', [['', 'Om de beurt'], ['min', 'Minister'], ['bm', 'Burgemeester'], ['stil', 'Stil']], (v) => { z.talkw = v; save(); }); kies('vbOph', 'Ophangen', z.vbOph || '', [['', 'Zelf drukken'], ['uit', 'Niet ophangen']], (v) => { z.vbOph = v === 'uit' ? 'uit' : ''; save(); }); kies('vbLay', 'Indeling', z.vbLay || '', [['', 'Klein venster'], ['naast', 'Naast elkaar']], (v) => { z.vbLay = v; save(); });
       reeks('vbCs', 'Grootte minister', 0.6, 1.6, 1); if (z.vbLay !== 'naast') reeks('vbW', 'Venster burgemeester', 0.2, 0.55, 0.3); reeks('vbBs', 'Grootte burgemeester', 0.6, 1.6, 1);
       kies('callIn', 'Beeld van de minister', +z.callIn || 0, [['0', z.callImg ? 'Foto' : 'Getekend'], ...S.inputs.map((x, i) => [String(i + 1), `${i + 1} ${x.name}`])], (v) => { z.callIn = clamp(+v | 0, 0, N); save(); });
       kop('Foto\'s'); geenFoto(); foto('callImg', 'Minister', z.callImg, callPic.img, (v) => { z.callImg = v; if (v) z.callIn = 0; callPicLoad(); save(); }); if (z.callImg) { kies('callFace', 'Weergave', z.callFace === 'heel' ? 'heel' : '', [['', 'Gezicht in poppetje'], ['heel', 'Hele foto']], (v) => { z.callFace = v; save(); }); }

@@ -2843,7 +2843,9 @@
       const f = sec * (2.1 + (sd > 0 ? 0.43 : 0)) + ph + (sd > 0 ? 1.7 : 0);
       /* rust: handen gevouwen voor de buik; praten: handen omhoog en opzij, ze gebaren mee */
       const g = act * (0.7 + 0.3 * Math.sin(f)), ex = cx + sd * 225 * u, ey = base - 45 * u + bob * 0.5;
-      const hx = cx + sd * lerp(70 * u, 215 * u + 30 * u * Math.sin(f * 0.7), act), hyy = lerp(base - 25 * u, base - 135 * u - 95 * u * g, act) + Math.sin(f * 2.6) * 12 * u * act + bob * 0.5;
+      let hx = cx + sd * lerp(70 * u, 215 * u + 30 * u * Math.sin(f * 0.7), act), hyy = lerp(base - 25 * u, base - 135 * u - 95 * u * g, act) + Math.sin(f * 2.6) * 12 * u * act + bob * 0.5;
+      /* dag zeggen: één hand omhoog naast het hoofd en zwaaien */
+      if (P.zw > 0 && sd > 0) { hx = lerp(hx, cx + 235 * u + Math.sin(sec * 10.5) * 42 * u, P.zw); hyy = lerp(hyy, Math.max(top + 45 * u, hy + HR * 0.2) - Math.abs(Math.cos(sec * 10.5)) * 8 * u, P.zw); }
       for (const [lw, col] of [[56 * u, 'rgba(0,0,0,.28)'], [46 * u, L.body]]) { x.strokeStyle = col; x.lineWidth = lw; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(cx + sd * 140 * u, shY); x.lineTo(ex, ey); x.lineTo(hx, hyy + 26 * u); x.stroke(); }
       hands.push([hx, hyy, sd, f]);
     }
@@ -2950,15 +2952,43 @@
     if (!c) { c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.translate(-X, -Y); fn(g); if (vastM.size > 14) vastM.delete(vastM.keys().next().value); vastM.set(ky, c); }
     x.drawImage(c, X, Y);
   }
+  /* ophangen (st.vbH = het moment van de knop): zwaaien, dan hapert het beeld, dan klapt het gesprek dicht */
+  const VB_HAPER = 1.7, VB_DICHT = 2.7; let vbMini = null;
+  function vbHaper(x, bx, by, bw, bh, q, zaad) {
+    const M = x.getTransform(), C = x.canvas, X = M.e + M.a * bx, Y = M.f + M.d * by, W = M.a * bw, H = M.d * bh; if (!C || !(W > 8 && H > 8)) return;
+    if (!vbMini) { vbMini = document.createElement('canvas'); vbMini.width = 48; vbMini.height = 27; }
+    vbMini.getContext('2d').drawImage(C, X, Y, W, H, 0, 0, 48, 27);
+    x.save(); x.beginPath(); rrect(x, bx, by, bw, bh, 20 * bh / 734); x.clip(); x.setTransform(1, 0, 0, 1, 0, 0);
+    for (let i = 0; i < 8; i++) { const r = rnd(zaad * 13.7 + i), yy = Math.round(Y + r * H), hh = Math.round(H * (0.03 + 0.09 * rnd(zaad * 3.1 + i * 7))), dx = (rnd(zaad * 5.9 + i * 3) - 0.5) * W * 0.16 * q; x.drawImage(C, X, yy, W, hh, X + dx, yy, W, hh); }
+    x.imageSmoothingEnabled = false;
+    for (let i = 0; i < 34 * q; i++) { const a = 2 + Math.floor(rnd(zaad + i * 2.3) * 7), b = 1 + Math.floor(rnd(zaad + i * 4.1) * 3), cx = Math.floor(rnd(zaad * 7.3 + i) * (48 - a)), cy = Math.floor(rnd(zaad * 2.9 + i * 5) * (27 - b)); x.drawImage(vbMini, cx, cy, a, b, X + cx * W / 48, Y + cy * H / 27, a * W / 48, b * H / 27); }
+    x.imageSmoothingEnabled = true; x.fillStyle = `rgba(12,16,28,${0.3 * q})`; x.fillRect(X, Y, W, H); x.restore();
+  }
   SC.videobel = (x, w, h, t, st, u) => {
-    const s = h / 1080, sec = t / 1000, ring = 3.2, who = st.caller || 'Minister Christine Le Duc', sub = st.csub || 'Ministerie Vastelaoves Zaake · Den Haag';
+    const ring = 3.2, vH = +st.vbH ? u - (t - st.vbH) / 1000 : 0, hng = vH > ring && +st.vbH <= t ? (t - st.vbH) / 1000 : -1, dicht = eInOut(seg(hng, VB_DICHT, VB_DICHT + 0.45));
+    /* vlak voor het haperen loopt het beeld al met schokjes, daarna staat het stil */
+    const stop = hng < 1.25 ? 0 : hng < VB_HAPER ? (hng - 1.25) % 0.22 : hng - VB_HAPER;
+    const s = h / 1080, sec = t / 1000 - stop, einde = hng >= VB_DICHT; if (SEEN) ['Verbinding verbroken', 'Gesprek duurde'].forEach(TX);
+    const who = st.caller || 'Minister Christine Le Duc', sub = st.csub || 'Ministerie Vastelaoves Zaake · Den Haag';
     const ini = who.replace(/^(minister|burgemeester|burgemeister|mw\.?|dhr\.?)\s+/i, '').split(/\s+/).map((p) => p[0]).filter(Boolean).slice(0, 3).join('').toUpperCase();
-    const cw = lerp(w * 0.34, w * 0.8, eOut(seg(u, ring, ring + 0.5))), ch = lerp(h * 0.78, h * 0.8, eOut(seg(u, ring, ring + 0.5))), cx = w / 2, cy = h * 0.5;
+    const open = eOut(seg(u, ring, ring + 0.5)) * (1 - dicht), cw = lerp(w * 0.34, w * 0.8, open), ch = lerp(h * 0.78, h * 0.8, open), cx = w / 2, cy = h * 0.5;
     const k = eBack(seg(u, 0, 0.5));
     x.save(); x.translate(cx, cy); x.scale(k, k);
-    const stil = u < ring ? u > 0.6 : u > ring + 0.55, lijst = (x) => { x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 40 * s; x.fillStyle = '#1d2330'; rrect(x, -cw / 2, -ch / 2, cw, ch, 34 * s); x.fill(); x.shadowColor = 'transparent'; x.shadowBlur = 0; };
+    const stil = u < ring ? u > 0.6 : u > ring + 0.55 && !(dicht > 0 && dicht < 1), lijst = (x) => { x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 40 * s; x.fillStyle = '#1d2330'; rrect(x, -cw / 2, -ch / 2, cw, ch, 34 * s); x.fill(); x.shadowColor = 'transparent'; x.shadowBlur = 0; };
     if (stil) vast(x, 'lijst', -cw / 2 - 90 * s, -ch / 2 - 90 * s, cw + 180 * s, ch + 180 * s, lijst); else lijst(x);
-    if (u < ring) {
+    if (einde) {
+      const a = eOut(seg(hng, VB_DICHT + 0.25, VB_DICHT + 0.7)), hk = eBack(seg(hng, VB_DICHT + 0.2, VB_DICHT + 0.65)), F = '"IBM Plex Sans Condensed", sans-serif', sc = Math.floor(vH - ring);
+      x.globalAlpha = a; rijk(x, -w * 0.17 + 36 * s, -ch / 2, 170 * s, '#e8edf5');
+      x.save(); x.translate(0, -ch * 0.1); x.scale(hk, hk); x.fillStyle = '#e53935'; x.beginPath(); x.arc(0, 0, 105 * s, 0, 7); x.fill();
+      /* de hoorn ligt erop */
+      x.rotate(-0.35 * (1 - eBack(seg(hng, VB_DICHT + 0.45, VB_DICHT + 0.95)))); x.strokeStyle = x.fillStyle = '#fff'; x.lineCap = 'butt'; x.lineWidth = 25 * s; x.beginPath(); x.arc(0, 42 * s, 58 * s, Math.PI * 1.13, Math.PI * 1.87); x.stroke();
+      for (const d of [-1, 1]) { x.save(); x.translate(d * 53 * s, 22 * s); x.rotate(d * 0.32); rrect(x, -17 * s, -15 * s, 34 * s, 36 * s, 9 * s); x.fill(); x.restore(); }
+      x.restore(); x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = '#fff'; x.font = `700 ${56 * s}px ${F}`; x.fillText('Verbinding verbroken', 0, ch * 0.13, w * 0.31);
+      x.fillStyle = '#aab3c5'; x.font = `500 ${32 * s}px ${F}`; x.fillText(who, 0, ch * 0.205, w * 0.31);
+      x.fillText('Gesprek duurde', 0, ch * 0.3, w * 0.31); x.fillStyle = '#e8edf5'; x.font = `700 ${50 * s}px ${F}`; x.fillText(`${String(Math.floor(sc / 60)).padStart(2, '0')}:${String(sc % 60).padStart(2, '0')}`, 0, ch * 0.36);
+      x.globalAlpha = 1;
+    } else if (u < ring) {
       rijk(x, -cw / 2 + 36 * s, -ch / 2, 170 * s, '#e8edf5');
       const sh = Math.sin(sec * 30) * (Math.sin(sec * 3) > 0 ? 4 : 0) * s;
       for (let i = 0; i < 3; i++) { const ph = ((sec * 0.8) + i / 3) % 1; x.globalAlpha = (1 - ph) * 0.5; x.strokeStyle = '#7ad3a0'; x.lineWidth = 6 * s; x.beginPath(); x.arc(0, -ch * 0.12, 110 * s * (1 + ph * 0.9), 0, 7); x.stroke(); }
@@ -2969,7 +2999,7 @@
       x.fillStyle = '#e8edf5'; x.font = `600 ${34 * s}px "IBM Plex Sans Condensed", sans-serif`; x.fillText('belt' + '.'.repeat(1 + Math.floor(sec * 2.5) % 3), 0, ch * 0.25);
       for (const [bx, col] of [[-0.18, '#e53935'], [0.18, '#43a047']]) { x.fillStyle = col; x.beginPath(); x.arc(cw * bx, ch * 0.38, 46 * s, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = `700 ${40 * s}px sans-serif`; x.fillText(bx < 0 ? '✕' : '✆', cw * bx, ch * 0.38 + 2 * s); }
     } else {
-      const v = u - ring, vw = cw - 40 * s, vh = ch - 130 * s, vx = -vw / 2, vy = -ch / 2 + 90 * s;
+      const v = (hng < 0 ? u : vH) - ring, zw = hng < 0 ? 0 : eOut(seg(hng, 0, 0.35)), vw = cw - 40 * s, vh = ch - 130 * s, vx = -vw / 2, vy = -ch / 2 + 90 * s;
       /* wie praat: om de beurt (minister begint), of vast één van beiden, of stil */
       const tw = st.talkw || ''; let spk = 0, a = 0, aH = 0;
       if (tw === 'min' || tw === 'bm') { spk = tw === 'bm' ? 1 : 0; a = aH = clamp(v / 0.5, 0, 1); }
@@ -2977,6 +3007,7 @@
         let t0 = 0;
         for (let n = 0; n < 5000; n++) { const d = 2.6 + 1.8 * (((Math.sin(n * 91.7 + 1) * 4375.5) % 1 + 1) % 1); if (t0 + d > v) { spk = n % 2; const i0 = v - t0, o0 = t0 + d - v; a = clamp((Math.min(i0, o0) - 0.15) / 0.2, 0, 1); aH = clamp(Math.min(i0, o0) / 0.6, 0, 1); break; } t0 += d; }
       }
+      if (hng >= 0) { a *= 1 - zw; aH *= 1 - zw; }
       /* spraak: lettergrepen (~5 per seconde) met wisselende openingen, korte pauzes tussen woorden; snel open, rustiger dicht */
       const mouth = (who2) => {
         if (who2 !== spk || a <= 0) return [0, 1];
@@ -3010,7 +3041,7 @@
         const stad = (x) => { const g = x.createLinearGradient(0, vy, 0, vy + vh); g.addColorStop(0, '#d9e2ec'); g.addColorStop(1, '#b9c6d6'); x.fillStyle = g; x.fillRect(mx, vy, mw, vh); x.save(); x.translate(mx, vy); x.globalAlpha = 0.5; sil2(x, mw, vh, 'denhaag', '#33506e', 1, 0, false); x.restore(); };
         if (stil) vast(x, 'denhaag', mx, vy, mw, vh, stad); else stad(x);
         vbFeest(x, mx, vy, mw, vh, st.vbFeest | 0, sec, false);
-        vbDoll(x, mx + mw / 2, vy + vh, Math.min(125 * s, vh * 0.36) * cs, vy, sec, 0, mouth(0), aH * (spk === 0 ? 1 : 0), inDoll ? feed : null, { fx: st.cfx, fy: st.cfy, fz: st.cfz, my: st.cmy, mp: inDoll && !(+st.callIn) ? vbMouth(st.cmouth, st.callImg) : null, kn: inDoll && !(+st.callIn) ? vbKnip(st.cknip, st.callImg) : null }, MIN_LOOK);
+        vbDoll(x, mx + mw / 2, vy + vh, Math.min(125 * s, vh * 0.36) * cs, vy, sec, 0, mouth(0), aH * (spk === 0 ? 1 : 0), inDoll ? feed : null, { zw, fx: st.cfx, fy: st.cfy, fz: st.cfz, my: st.cmy, mp: inDoll && !(+st.callIn) ? vbMouth(st.cmouth, st.callImg) : null, kn: inDoll && !(+st.callIn) ? vbKnip(st.cknip, st.callImg) : null }, MIN_LOOK);
       }
       vbFeest(x, mx, vy, mw, vh, st.vbFeest | 0, sec, true);
       if (spk === 0 && a > 0) { x.save(); x.globalAlpha = a; x.strokeStyle = '#7ad3a0'; x.lineWidth = 6 * s; rrect(x, mx + 3 * s, vy + 3 * s, mw - 6 * s, vh - 6 * s, 18 * s); x.stroke(); x.restore(); }
@@ -3022,13 +3053,13 @@
       const bm = window.ZaalAnim && window.ZaalAnim.feed2 ? window.ZaalAnim.feed2() : null;
       const baek = (x) => { x.fillStyle = '#f3e7c4'; rrect(x, px, py, pw, ph, pr); x.fill(); x.save(); x.beginPath(); rrect(x, px, py, pw, ph, pr); x.clip(); x.translate(px, py); sil2(x, pw, ph, 4, '#24492e', 0.6, 0, false); x.restore(); }; if (stil) vast(x, 'baek', px, py, pw, ph, baek); else baek(x);
       x.save(); x.beginPath(); rrect(x, px, py, pw, ph, pr); x.clip();
-      vbDoll(x, px + pw / 2, py + ph, (nx ? Math.min(125 * s, ph * 0.36) : ph * 0.26) * bs, py, sec, 2.1, mouth(1), aH * (spk === 1 ? 1 : 0), bm && bm.naturalWidth ? bm : null, { fx: st.bfx, fy: st.bfy, fz: st.bfz, my: st.bmy, mp: vbMouth(st.bmouth, st.bmImg), kn: vbKnip(st.bknip, st.bmImg) }, BM_LOOK);
+      vbDoll(x, px + pw / 2, py + ph, (nx ? Math.min(125 * s, ph * 0.36) : ph * 0.26) * bs, py, sec, 2.1, mouth(1), aH * (spk === 1 ? 1 : 0), bm && bm.naturalWidth ? bm : null, { zw: zw * seg(hng, 0.3, 0.65), fx: st.bfx, fy: st.bfy, fz: st.bfz, my: st.bmy, mp: vbMouth(st.bmouth, st.bmImg), kn: vbKnip(st.bknip, st.bmImg) }, BM_LOOK);
       x.restore();
       if (spk === 1 && a > 0) { x.save(); x.globalAlpha = a; x.strokeStyle = '#7ad3a0'; x.lineWidth = 5 * s; rrect(x, px, py, pw, ph, pr); x.stroke(); x.restore(); }
       x.font = `700 ${22 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'left'; x.textBaseline = 'middle';
       const bl = st.bmName || 'Burgemeister · Baek', blw = x.measureText(bl).width; x.fillStyle = 'rgba(0,0,0,.55)'; rrect(x, px + 8 * s, py + ph - 38 * s, blw + 20 * s, 30 * s, 8 * s); x.fill(); x.fillStyle = '#fff'; x.fillText(bl, px + 18 * s, py + ph - 23 * s);
       x.restore();
-      x.fillStyle = '#e53935'; x.beginPath(); x.arc(0, ch / 2 - 22 * s, 0, 0, 7); x.fill();
+      if (hng >= 1.25 && st.scene === 'videobel') vbHaper(x, vx, vy, vw, vh, hng < VB_HAPER ? 0.25 : clamp(0.4 + (hng - VB_HAPER) * 0.8, 0, 1), Math.floor(hng * 9));
     }
     x.restore();
   };
