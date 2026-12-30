@@ -96,7 +96,7 @@ class Beeld {
     nieuw.replaceChildren(el); nieuw.classList.toggle('dia', vol); nieuw.style.zIndex = 2; oud.style.zIndex = 1; nieuw.classList.add('aan');
     /* de oude dia blijft onder de nieuwe liggen tot die er helemaal staat, dan flitst er niets doorheen */
     clearTimeout(this.wt); this.wt = setTimeout(() => { oud.classList.remove('aan'); oud.replaceChildren(); }, 750);
-    this.q('.band i').textContent = x && u && !vol ? x.naam : '';
+    this.q('.sponsors').classList.toggle('isdia', vol); this.q('.band i').textContent = x && u && !vol ? x.naam : '';
   }
 }
 async function camStroom(id) { return navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(id ? { deviceId: { exact: id } } : {}), width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 50 } } }); }

@@ -29,4 +29,4 @@
 .logo .in{transition:transform .55s cubic-bezier(.2,.8,.2,1)}.mettitel .logo .in{transform:translateY(116px) scale(.84)}
 /* de sponsordia wordt dan ook kleiner, zo blijft elk logo helemaal te zien */
 .laag.sponsors{transition:opacity .6s,background .55s}.kaart{transform-origin:50% 100%;transition:opacity .7s,transform .55s cubic-bezier(.2,.8,.2,1)}.sponsors .slinger{transition:opacity .4s}
-.mettitel .laag.sponsors{background:#6d358c}.mettitel .sponsors .slinger{opacity:0}.mettitel .kaart{transform:scale(.73)}
+.mettitel .laag.sponsors{background:#6d358c}.mettitel .sponsors .slinger{opacity:0}.mettitel .kaart{transform:scale(.73)}.band{transition:opacity .4s}.mettitel .isdia .band{opacity:0}.mettitel .kaart.dia{clip-path:inset(5px)}
