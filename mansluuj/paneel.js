@@ -5,7 +5,7 @@ const HASH = '46635b56d3c7f0b7bb26adae2a1692debbfd145d4a0986a9137fe91e73e70360';
 let S = Opslag.lees(), st = null, camKey = null, tvT = 0, tvw = null, scrD = null, toastT = 0;
 const bc = new BroadcastChannel('zitting');
 const toast = (t) => { const e = $('toast'); e.textContent = t; e.classList.add('aan'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('aan'), 4500); };
-const NM = { sponsors: 'Sponsors', logo: 'Logo', camera: 'Camera' };
+const NM = { sponsors: 'Sponsors', logo: 'Logo', camera: 'Camera', welkom: 'Welkom' };
 $('kan').append(...KANALEN.map((c, i) => { const m = mk('span', { className: 'mini' }), b = mk('button', { className: 'k', id: 'k-' + c, onclick: () => kies(c) }, m, mk('span', { className: 'n' }, NM[c], mk('span', { className: 't' }), mk('kbd', {}, String(i + 1)))); return b; }));
 const groot = new Beeld($('groot')), mini = KANALEN.map((c) => new Beeld(document.querySelector(`#k-${c} .mini`), c)), alle = [groot, ...mini];
 /* welke knop is nu op de tv, en bij automatisch: over hoeveel seconden de volgende */
@@ -27,7 +27,7 @@ $('auto').onclick = () => {
   else { wissel({ auto: true, zwart: false }); toast('De regiebank wisselt nu zelf. Klik op een kanaal om het vast te zetten'); }
 };
 const toets = (k) => { if (k === '0') $('zwart').click(); else if (/^a$/i.test(k)) $('auto').click(); else if (k === 'ArrowRight') stap(1); else if (k === 'ArrowLeft') stap(-1); else kies(KANALEN[k - 1]); };
-document.addEventListener('keydown', (e) => { if (document.body.classList.contains('dicht') || $('dlg').open || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return; if (/^[0-3a]$/i.test(e.key) || /^Arrow(Left|Right)$/.test(e.key)) toets(e.key); });
+document.addEventListener('keydown', (e) => { if (document.body.classList.contains('dicht') || $('dlg').open || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return; if (/^[0-4a]$/i.test(e.key) || /^Arrow(Left|Right)$/.test(e.key)) toets(e.key); });
 bc.onmessage = (e) => { const d = e.data; if (d.toets && !document.body.classList.contains('dicht')) toets(d.toets); if (d.tv) { tvT = Date.now(); $('lamp').className = d.vol ? 'ok' : ''; $('stand').textContent = d.vol ? 'Tv staat aan' : 'Tv-venster open, klik erin voor schermvullend'; } };
 setInterval(() => { alle.forEach((b) => b.tik()); lampjes(); $('vor').hidden = $('vlg').hidden = !!S.zwart || kanaalNu(S, Date.now()).ch !== 'sponsors'; $('klok').textContent = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }); if (Date.now() - tvT > 5000) { $('lamp').className = ''; $('stand').textContent = 'Tv nog niet aan'; } }, 250);
 
@@ -80,7 +80,7 @@ const BL = {
   Bewaren() {
     return [mk('p', { className: 'uit' }, 'Alles wordt vanzelf in deze browser bewaard. Maak een back-up als je naar een andere Mac wilt.'), mk('div', { className: 'ac' }, kn('Back-up opslaan', async () => { const p = {}; for (const id of [S.logo, ...S.sponsors.map((x) => x.img)]) { if (!id || id.startsWith('img/')) continue; const b = await Plaatjes.blob(id); if (b) p[id] = await new Promise((q) => { const r = new FileReader(); r.onload = () => q(r.result); r.readAsDataURL(b); }); }
       const a = mk('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ zitting: 1, s: S, p })], { type: 'application/json' })), download: 'regiebank-zitting.json' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); }),
-    kn('Back-up openen', () => kiesBestand(false, async ([f]) => { try { const o = JSON.parse(await f.text()); if (!o.zitting || !Array.isArray(o.s.sponsors)) throw 0; for (const id in o.p) await Plaatjes.zet(id, await (await fetch(o.p[id])).blob()); S = { ...structuredClone(STANDAARD), ...o.s }; bewaar(); bc.postMessage({ plaatjes: 1 }); blad(); toast('Back-up staat erin'); } catch (e) { toast('Dit is geen back-up van deze regiebank'); } }, '.json')))];
+    kn('Back-up openen', () => kiesBestand(false, async ([f]) => { try { const o = JSON.parse(await f.text()); if (!o.zitting || !Array.isArray(o.s.sponsors)) throw 0; for (const id in o.p) await Plaatjes.zet(id, await (await fetch(o.p[id])).blob()); S = Opslag.bij(o.s); bewaar(); bc.postMessage({ plaatjes: 1 }); blad(); toast('Back-up staat erin'); } catch (e) { toast('Dit is geen back-up van deze regiebank'); } }, '.json')))];
   }
 };
 function blad() { $('tabs').replaceChildren(...Object.keys(BL).map((t) => { const b = kn(t, () => { tab = t; blad(); }); b.setAttribute('aria-pressed', t === tab); return b; })); $('blad').replaceChildren(...BL[tab]()); }

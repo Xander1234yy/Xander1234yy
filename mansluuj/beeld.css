@@ -2,6 +2,7 @@
 .doek{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;font-family:"IBM Plex Sans Condensed",Arial,sans-serif;color:#2a1512}
 .laag{position:absolute;inset:0;opacity:0;transition:opacity .6s;background:#9d1f2b}
 .laag.aan{opacity:1}
+.laag.welkom{background:#000}.welkom>*{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .laag.cam,.laag.zwart{background:#000}
 .cam video{width:100%;height:100%;object-fit:contain}
 .cam.vul video{object-fit:cover}

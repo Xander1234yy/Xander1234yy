@@ -1,8 +1,16 @@
 /* tekent de kanalen; dezelfde code voor de tv en voor de voorbeelden in het bedieningsscherm */
-const KANALEN = ['sponsors', 'logo', 'camera'];
-const STANDAARD = { ch: 'logo', t0: 0, at0: 0, spT: 0, naam: 'Mansluujzitting', onder: '3 januari', logo: 'img/logo.png', band: 'Met dank aan onze sponsors', camId: '', camVul: true, auto: false, duur: { sponsors: 60, logo: 10, camera: 30 }, sponsors: DIAS.filter((d) => !d.uit) };
+const KANALEN = ['sponsors', 'logo', 'camera', 'welkom'];
+/* het welkomstfilmpje heeft een eigen knop en draait daar rond; tussen de sponsors zit het niet meer */
+const WELKOM = 'img/d01.mp4';
+const STANDAARD = { ch: 'logo', t0: 0, at0: 0, spT: 0, naam: 'Mansluujzitting', onder: '3 januari', logo: 'img/logo.png', band: 'Met dank aan onze sponsors', camId: '', camVul: true, auto: false, duur: { sponsors: 60, logo: 10, camera: 30, welkom: 0 }, sponsors: DIAS.filter((d) => !d.uit) };
 const Opslag = {
-  lees() { try { return { ...structuredClone(STANDAARD), ...JSON.parse(localStorage.getItem('zitting') || '{}') }; } catch (e) { return structuredClone(STANDAARD); } },
+  /* wat al bewaard was blijft staan; alleen het welkomstfilmpje gaat één keer uit de sponsors */
+  bij(o) {
+    const s = { ...structuredClone(STANDAARD), ...o }; s.duur = { ...STANDAARD.duur, ...o.duur };
+    if (o.sponsors && !o.v4) s.sponsors = o.sponsors.filter((x) => x.id !== 'd01');
+    s.v4 = true; return s;
+  },
+  lees() { try { return this.bij(JSON.parse(localStorage.getItem('zitting') || '{}')); } catch (e) { return structuredClone(STANDAARD); } },
   schrijf(s) { try { localStorage.setItem('zitting', JSON.stringify(s)); return true; } catch (e) { return false; } }
 };
 const Plaatjes = {
@@ -46,16 +54,22 @@ class Beeld {
     this.vast = vast; el.classList.add('vlak');
     const vlag = Array.from({ length: 16 }, (_, i) => { const x = i * 124 - 30, y = 46 + Math.sin((i % 4 + .5) / 4 * Math.PI) * 30; return `<path d="M${x} ${y}h104l-52 86z" fill="${['#f6c02c', '#2f7d46', '#fffaf0'][i % 3]}"/>`; }).join('');
     const sl = `<svg class="slinger" viewBox="0 0 1920 175">${[0, 1, 2, 3].map((i) => `<path d="M${i * 496 - 40} 44q248 64 496 0" fill="none" stroke="#5e0f18" stroke-width="7"/>`).join('')}${vlag}</svg>`;
-    el.innerHTML = `<div class="doek"><div class="laag logo">${sl.replaceAll("#fffaf0", "#c8202e")}<div class="in"></div></div><div class="laag sponsors">${sl}<div class="kaart"></div><div class="kaart"></div><div class="band"><span></span><i></i></div></div><div class="laag cam"><video muted playsinline autoplay></video></div><div class="laag zwart"></div></div>`;
-    this.el = el; this.d = el.firstChild; this.q = (c) => this.d.querySelector(c); this.v = this.q('video'); this.beurt = 0; this.sp = '';
+    el.innerHTML = `<div class="doek"><div class="laag logo">${sl.replaceAll("#fffaf0", "#c8202e")}<div class="in"></div></div><div class="laag sponsors">${sl}<div class="kaart"></div><div class="kaart"></div><div class="band"><span></span><i></i></div></div><div class="laag cam"><video muted playsinline autoplay></video></div><div class="laag welkom"></div><div class="laag zwart"></div></div>`;
+    this.el = el; this.d = el.firstChild; this.q = (c) => this.d.querySelector(c); this.v = this.q('.cam video'); this.film(); this.beurt = 0; this.sp = '';
     this.ro = new ResizeObserver(() => this.maat()); this.ro.observe(el); this.maat();
   }
   maat() { const w = this.el.clientWidth, h = this.el.clientHeight, k = Math.min(w / 1920, h / 1080); this.d.style.transform = `translate(${(w - 1920 * k) / 2}px,${(h - 1080 * k) / 2}px) scale(${k})`; }
+  async film() {
+    const L = this.q('.welkom'); if (this.vast) { if (this.vast === 'welkom') L.append(Object.assign(new Image(), { src: 'img/welkom.webp' })); return; }
+    const v = this.w = Object.assign(document.createElement('video'), { muted: true, playsInline: true, loop: true, poster: 'img/welkom.webp' }); L.append(v);
+    v.src = await Plaatjes.pak(WELKOM) || WELKOM; if (L.classList.contains('aan')) v.play().catch(() => {});
+  }
   stroom(s) { if (this.v.srcObject !== s) { this.v.srcObject = s; if (s) this.v.play().catch(() => {}); } this.heeft = !!s; if (this.s) this.kanaal(); }
   kanaal() {
     let c = this.vast || (this.s.zwart ? 'zwart' : kanaalNu(this.s, Date.now()).ch);
     if (c === 'camera') c = this.heeft ? 'cam' : 'logo'; /* geen camera: nooit een zwart scherm, maar het logo */
     for (const l of this.d.children) l.classList.toggle('aan', l.classList.contains(c));
+    const w = this.w; if (w && (c === 'welkom') !== this.wA) { this.wA = c === 'welkom'; clearTimeout(this.wU); if (this.wA) { w.currentTime = 0; w.play().catch(() => {}); } else this.wU = setTimeout(() => w.pause(), 700); }
   }
   async zet(s) {
     this.s = s; this.kanaal(); this.q('.cam').classList.toggle('vul', s.camVul);

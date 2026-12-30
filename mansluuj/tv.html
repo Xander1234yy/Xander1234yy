@@ -3,7 +3,7 @@
 <body><div id="b"></div><div id="hint">Klik hier voor schermvullend</div><script src="dias.js"></script><script src="beeld.js"></script><script>{
 const b = new Beeld(document.getElementById('b')), bc = new BroadcastChannel('zitting'); let s = Opslag.lees(), st = null, id = null, bezig = false;
 const meld = () => bc.postMessage({ tv: 1, vol: !!document.fullscreenElement, cam: !!st });
-/* de camera blijft altijd klaarstaan, zodat kanaal 4 meteen beeld geeft; valt hij weg, dan elke 3 seconden opnieuw proberen */
+/* de camera blijft altijd klaarstaan, zodat kanaal 3 meteen beeld geeft; valt hij weg, dan elke 3 seconden opnieuw proberen */
 async function cam() {
   if (bezig || !s.camAan || (st && st.active && id === s.camId)) return; bezig = true;
   try { const o = st; const n = await camStroom(s.camId); if (o) o.getTracks().forEach((t) => t.stop()); st = n; id = s.camId; b.stroom(st); n.getVideoTracks()[0].onended = () => { if (st === n) { st = null; b.stroom(null); meld(); } }; } catch (e) { if (st && !st.active) { st = null; b.stroom(null); } }
@@ -18,7 +18,7 @@ window.addEventListener('message', (e) => { if (e.origin !== location.origin || 
 document.addEventListener('click', () => { if (!document.fullscreenElement) vol(); });
 document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('vol', !!document.fullscreenElement); meld(); });
 /* staat dit venster vooraan, dan werken de cijfertoetsen gewoon door */
-document.addEventListener('keydown', (e) => { if (/^[0-3a]$/i.test(e.key) || /^Arrow(Left|Right)$/.test(e.key)) bc.postMessage({ toets: e.key }); });
+document.addEventListener('keydown', (e) => { if (/^[0-4a]$/i.test(e.key) || /^Arrow(Left|Right)$/.test(e.key)) bc.postMessage({ toets: e.key }); });
 const wak = () => { if (document.visibilityState === 'visible' && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); }; wak(); document.addEventListener('visibilitychange', wak);
 Promise.race([klaar, new Promise((q) => setTimeout(q, 700))]).then(() => { window.klaar = true; });
 }</script></body></html>

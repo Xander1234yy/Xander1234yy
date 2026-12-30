@@ -14,10 +14,10 @@ header{display:flex;align-items:center;gap:12px}#titel{font-size:22px;flex:1;ove
 #groot{position:relative!important;inset:auto!important;width:min(100cqw,177.78cqh);aspect-ratio:16/9;border-radius:16px;box-shadow:0 0 0 1px #fff3,0 18px 50px #0008}
 #nu p{margin:0;display:flex;align-items:center;gap:10px;width:100%;justify-content:center}#lamp{width:14px;height:14px;border-radius:50%;background:#e8b04a}#lamp.ok{background:#4fd07f}#vor{margin-left:16px}#vor,#vlg{font-size:24px;line-height:1;padding:0;width:52px}#auto[aria-pressed=true]{background:#4fd07f;color:#0d2415}#kan .t{margin-left:auto;margin-right:8px;font-variant-numeric:tabular-nums}.r.au{grid-template-columns:minmax(0,1fr) 100px}#zwart[aria-pressed=true]{background:#fff;color:#000}
 kbd{font:600 13px ui-monospace,monospace;border:1px solid currentColor;border-radius:5px;padding:0 6px;opacity:.7;margin-left:6px}
-#kan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:min(100%,1080px);margin:0 auto}
+#kan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;width:min(100%,1320px);margin:0 auto}
 .k{padding:10px;border-radius:22px;display:block;text-align:left;border:3px solid #fff2}.k .mini{position:relative;aspect-ratio:16/9;border-radius:13px;overflow:hidden;display:block}.k .n{display:flex;justify-content:space-between;align-items:center;font-size:21px;font-weight:700;padding:8px 6px 0}
 .k.aan{background:#c8202e;border-color:#ff5d66}
-@media(max-width:760px){#nu p{flex-wrap:wrap}#klok{display:none}.k .n{font-size:18px}header button{padding:0 14px}}
+@media(max-width:760px){#nu p{flex-wrap:wrap}#kan{grid-template-columns:1fr 1fr}#klok{display:none}.k .n{font-size:18px}header button{padding:0 14px}}
 dialog{width:min(860px,94vw);height:min(720px,90vh);border:1px solid #fff3;border-radius:28px;background:#2a1c21;color:#fff;padding:0;overflow:hidden}dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#0009}
 .kop{display:flex;gap:10px;padding:16px;border-bottom:1px solid #fff2;align-items:center}#tabs{display:flex;gap:6px;flex:1;overflow-x:auto}#tabs button{flex:none;padding:0 16px}#tabs [aria-pressed=true]{background:#fff;color:#2a1512}
 #blad{padding:18px;overflow:auto;flex:1;display:grid;gap:14px;align-content:start}#blad label{display:grid;gap:4px;font-size:15px}

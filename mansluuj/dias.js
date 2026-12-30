@@ -1,6 +1,6 @@
 /* de dia's uit de presentatie van de zitting; 'uit' loopt niet mee, maar is terug te zetten */
 const DIAS = [
-  {"id": "d01", "naam": "Zeuk ein sjwaon plaats", "img": "img/d01.mp4", "sec": 20},
+  {"id": "d01", "naam": "Zeuk ein sjwaon plaats", "img": "img/d01.mp4", "sec": 20, "uit": true},
   {"id": "d02", "naam": "Beurskens Schoenmode", "img": "img/d02.webp", "sec": 10},
   {"id": "d03", "naam": "Aetbuffet hamburger", "img": "img/d03.webp", "sec": 10, "uit": true},
   {"id": "d04", "naam": "Aetbuffet loempia", "img": "img/d04.webp", "sec": 10, "uit": true},
