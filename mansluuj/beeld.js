@@ -54,7 +54,7 @@ class Beeld {
     this.vast = vast; el.classList.add('vlak');
     const vlag = Array.from({ length: 16 }, (_, i) => { const x = i * 124 - 30, y = 46 + Math.sin((i % 4 + .5) / 4 * Math.PI) * 30; return `<path d="M${x} ${y}h104l-52 86z" fill="${['#f6c02c', '#2f7d46', '#fffaf0'][i % 3]}"/>`; }).join('');
     const sl = `<svg class="slinger" viewBox="0 0 1920 175">${[0, 1, 2, 3].map((i) => `<path d="M${i * 496 - 40} 44q248 64 496 0" fill="none" stroke="#5e0f18" stroke-width="7"/>`).join('')}${vlag}</svg>`;
-    el.innerHTML = `<div class="doek"><div class="laag logo">${sl.replaceAll("#fffaf0", "#c8202e")}<div class="in"></div></div><div class="laag sponsors">${sl}<div class="kaart"></div><div class="kaart"></div><div class="band"><span></span><i></i></div></div><div class="laag cam"><video muted playsinline autoplay></video></div><div class="laag welkom"></div><div class="laag zwart"></div></div>`;
+    el.innerHTML = `<div class="doek"><div class="laag logo"><div class="in"></div></div><div class="laag sponsors">${sl}<div class="kaart"></div><div class="kaart"></div><div class="band"><span></span><i></i></div></div><div class="laag cam"><video muted playsinline autoplay></video></div><div class="laag welkom"></div><div class="laag zwart"></div></div>`;
     this.el = el; this.d = el.firstChild; this.q = (c) => this.d.querySelector(c); this.v = this.q('.cam video'); this.film(); this.beurt = 0; this.sp = '';
     this.ro = new ResizeObserver(() => this.maat()); this.ro.observe(el); this.maat();
   }

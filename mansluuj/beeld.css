@@ -15,7 +15,7 @@
 .band{position:absolute;left:0;right:0;bottom:0;height:132px;background:#f6c02c;display:flex;align-items:center;justify-content:space-between;padding:0 190px;font-size:54px;font-weight:700}
 .band i{font-style:normal;font-weight:500}
 .logo.laag{background:#fffaf0}.logo{display:grid;place-items:center}
-.logo .in{display:grid;justify-items:center;gap:44px;margin-top:60px}
+.logo .in{display:grid;justify-items:center;gap:44px}
 .logo img{width:1180px;max-height:650px;object-fit:contain}
 .logo b{font:400 140px/1.08 Ultra,Georgia,serif;color:#9d1f2b;text-align:center;max-width:1600px}
 .logo span{font-size:64px;font-weight:700;color:#2a1512}
