@@ -18,7 +18,7 @@ window.addEventListener('message', (e) => { if (e.origin !== location.origin || 
 document.addEventListener('click', () => { if (!document.fullscreenElement) vol(); });
 document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('vol', !!document.fullscreenElement); meld(); });
 /* staat dit venster vooraan, dan werken de cijfertoetsen gewoon door */
-document.addEventListener('keydown', (e) => { if (/^[0-4a]$/i.test(e.key) || /^Arrow(Left|Right)$/.test(e.key)) bc.postMessage({ toets: e.key }); });
+document.addEventListener('keydown', (e) => { if (/^[0-4at]$/i.test(e.key) || /^Arrow(Left|Right)$/.test(e.key)) bc.postMessage({ toets: e.key }); });
 const wak = () => { if (document.visibilityState === 'visible' && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); }; wak(); document.addEventListener('visibilitychange', wak);
 Promise.race([klaar, new Promise((q) => setTimeout(q, 700))]).then(() => { window.klaar = true; });
 }</script></body></html>
