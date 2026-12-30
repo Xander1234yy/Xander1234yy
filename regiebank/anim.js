@@ -2818,6 +2818,21 @@
   const vbFaceCv = {};
   /** aangewezen mondpunten 'fotoId|lx,ly,rx,ry,mx,my,kx,ky' (0..1 in de foto); alleen geldig voor dezelfde foto */
   function vbMouth(v, id) { if (!v || !id) return null; const [pid, nums] = String(v).split('|'); if (pid !== id || !nums) return null; const a = nums.split(',').map(Number); return a.length === 8 && a.every((n) => isFinite(n)) && a[0] < a[4] && a[4] < a[2] ? a : null; }
+  /** uitgeknipt gezicht 'fotoId|x,y,x,y,…' (rand langs het hoofd, 0..1 in de foto); alleen geldig voor dezelfde foto */
+  const vbKnC = new Map();
+  function vbKnip(v, id) { if (!v || !id) return null; const ky = id + ' ' + v; if (vbKnC.has(ky)) return vbKnC.get(ky); const [pid, nums] = String(v).split('|'), a = pid === id && nums ? nums.split(',').map(Number) : [], ok = a.length >= 12 && a.length <= 800 && a.length % 2 === 0 && a.every((n) => isFinite(n)) ? a : null; if (vbKnC.size > 12) vbKnC.clear(); vbKnC.set(ky, ok); return ok; }
+  /* het hoofd één keer klein en klaar uitknippen en bewaren. Vroeger werd elk beeld honderden keren uit de grote foto getekend: dat haperde */
+  const vbBakM = new WeakMap();
+  function vbBak(pic, iw, ih, k, kn, reg) {
+    let M = vbBakM.get(pic); if (!M) vbBakM.set(pic, M = { L: [] });
+    let [rx, ry, rw, rh] = reg; rx = Math.max(0, Math.floor(rx)); ry = Math.max(0, Math.floor(ry)); rw = Math.min(iw, Math.ceil(reg[0] + reg[2])) - rx; rh = Math.min(ih, Math.ceil(reg[1] + reg[3])) - ry;
+    if (!(rw > 1 && rh > 1)) return null;
+    const q = Math.min(1, Math.pow(2, Math.ceil(Math.log2(k) * 2) / 2)), hit = M.L.find((b) => b.kn === kn && b.q === q && b.rx === rx && b.ry === ry && b.rw === rw && b.rh === rh); if (hit) return hit;
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(rw * q)); c.height = Math.max(1, Math.round(rh * q)); const g = c.getContext('2d'), qx = c.width / rw, qy = c.height / rh; g.imageSmoothingQuality = 'high';
+    if (kn) { const n = kn.length / 2, X = (i) => (kn[(i % n) * 2] * iw - rx) * qx, Y = (i) => (kn[(i % n) * 2 + 1] * ih - ry) * qy; g.beginPath(); g.moveTo((X(0) + X(1)) / 2, (Y(0) + Y(1)) / 2); for (let i = 1; i <= n; i++) g.quadraticCurveTo(X(i), Y(i), (X(i) + X(i + 1)) / 2, (Y(i) + Y(i + 1)) / 2); g.closePath(); g.clip(); }
+    g.drawImage(pic, rx, ry, rw, rh, 0, 0, c.width, c.height);
+    const b = { kn, q, rx, ry, rw, rh, c, qx, qy }; M.L.push(b); if (M.L.length > 8) M.L.shift(); return b;
+  }
   function vbDoll(x, cx, base, HR, top, sec, ph, talk, act, pic, P, L) {
     const u = HR / 125, bob = Math.sin(sec * 1.4 + ph) * 6 * u;
     const hy = Math.max(top + HR * 1.15 + 8 * u, base - 170 * u - HR * 1.15) + bob, shY = base - 150 * u + bob * 0.5;
@@ -2838,13 +2853,17 @@
       const k = (2 * HR) / (fz * iw), ix = cx - fx * iw * k, iy = hy - fy * ih * k, mY = iy + my * ih * k, gap = talk * HR * 0.3;
       /* hoofd knikt een heel klein beetje mee met het praten */
       x.save(); x.translate(cx, hy + HR); x.rotate(Math.sin(sec * 1.7 + ph) * 0.03 * act + talk * 0.015); x.translate(-cx, -hy - HR);
-      x.save(); x.beginPath(); x.ellipse(cx, hy, HR, HR * 1.15, 0, 0, 7); x.clip();
+      const kn = P.kn || null; let reg = [fx * iw - HR / k * 1.03, fy * ih - HR / k * 1.18, HR / k * 2.06, HR / k * 2.36];
+      if (kn) { let a = 9, b = 9, c = -9, d = -9; for (let i = 0; i < kn.length; i += 2) { a = Math.min(a, kn[i]); c = Math.max(c, kn[i]); b = Math.min(b, kn[i + 1]); d = Math.max(d, kn[i + 1]); } reg = [a * iw - 2, b * ih - 2, (c - a) * iw + 4, (d - b) * ih + 4]; }
+      const B = pic.videoWidth ? { c: pic, rx: 0, ry: 0, rw: iw, rh: ih, qx: 1, qy: 1 } : vbBak(pic, iw, ih, k, kn, reg) || { c: pic, rx: 0, ry: 0, rw: iw, rh: ih, qx: 1, qy: 1 };
+      const uit = (sx, sy, sw, sh, dx, dy, dw, dh) => { if (sh > 0) g.drawImage(B.c, (sx - B.rx) * B.qx, (sy - B.ry) * B.qy, sw * B.qx, sh * B.qy, dx, dy, dw, dh); };
+      x.save(); if (!kn) { x.beginPath(); x.ellipse(cx, hy, HR, HR * 1.15, 0, 0, 7); x.clip(); }
       /* gezicht eerst los tekenen (pixel-recht), zodat de verschoven kolommen geen streepjes geven */
-      const ow = Math.ceil(HR * 2) + 4, oh = Math.ceil(HR * 2.3) + 4, ox0 = Math.floor(cx - ow / 2), oy0 = Math.floor(hy - oh / 2);
+      const ow = Math.ceil(kn ? B.rw * k + HR * 0.2 : HR * 2) + 4, oh = Math.ceil(kn ? B.rh * k + HR * 0.5 : HR * 2.3) + 4, ox0 = Math.floor(kn ? ix + B.rx * k - HR * 0.1 : cx - ow / 2), oy0 = Math.floor(kn ? iy + B.ry * k : hy - oh / 2);
       const ocv = vbFaceCv[ph] || (vbFaceCv[ph] = document.createElement('canvas')); if (ocv.width !== ow || ocv.height !== oh) { ocv.width = ow; ocv.height = oh; }
       const g = ocv.getContext('2d'); g.setTransform(1, 0, 0, 1, -ox0, -oy0); g.clearRect(ox0, oy0, ow, oh);
-      g.fillStyle = '#3a2a22'; g.fillRect(cx - HR * 2, hy - HR * 2, HR * 4, HR * 4);
-      g.drawImage(pic, ix, iy, iw * k, ih * k);
+      if (!kn) { g.fillStyle = '#3a2a22'; g.fillRect(cx - HR * 2, hy - HR * 2, HR * 4, HR * 4); }
+      g.drawImage(B.c, ix + B.rx * k, iy + B.ry * k, B.rw * k, B.rh * k);
       /* mond: precies langs de aangewezen lippen (mondhoeken, midden, kin); anders geschat vanaf de mondlijn */
       const mp = P.mp, D = (px, py) => [ix + px * iw * k, iy + py * ih * k];
       const [Lx, Ly] = mp ? D(mp[0], mp[1]) : [cx - HR * 0.3, mY], [Rx, Ry] = mp ? D(mp[2], mp[3]) : [cx + HR * 0.3, mY];
@@ -2855,13 +2874,13 @@
         const mo = mw * clamp(wide, 0.7, 1), jw = Math.max(mw * 1.8, Math.abs(Kx - xm) + mw * 1.4);
         const offLip = (X) => { const q = (X - xm) / mo; return Math.abs(q) >= 1 ? 0 : gapM * Math.pow(1 - q * q, 0.6); };
         const offJaw = (X) => { const q = (X - Kx) / jw; return Math.abs(q) >= 1 ? 0 : gapM * 0.9 * Math.pow(Math.cos(q * Math.PI / 2), 2); };
-        const band = 2.5 / k;
-        for (let X = Math.floor(Math.min(xm, Kx) - jw); X < Math.max(xm, Kx) + jw; X++) {
-          const oL = offLip(X + 0.5), oJ = offJaw(X + 0.5); if (oL < 0.25 && oJ < 0.25) continue;
-          const s0 = lipY(X + 0.5), sx = (X - ix) / k, ss = (s0 - iy) / k, sk = (Ky - iy) / k; if (sk <= ss + 1) continue;
-          g.drawImage(pic, sx, ss - band, 1 / k, band, X, s0 - 2.5, 1, oL + 2.6);
-          g.drawImage(pic, sx, ss, 1 / k, sk - ss, X, s0 + oL, 1, (Ky + oJ) - (s0 + oL));
-          g.drawImage(pic, sx, sk, 1 / k, ih - sk, X, Ky + oJ, 1, (ih - sk) * k);
+        const band = 2.5 / k, SB = HR > 90 ? 2 : 1, onder = B.ry + B.rh;
+        for (let X = Math.floor(Math.min(xm, Kx) - jw); X < Math.max(xm, Kx) + jw; X += SB) {
+          const xh = X + SB / 2, oL = offLip(xh), oJ = offJaw(xh); if (X + SB <= ix + B.rx * k || X >= ix + (B.rx + B.rw) * k) continue; if (oL < 0.25 && oJ < 0.25) continue;
+          const s0 = lipY(xh), sx = (X - ix) / k, ss = (s0 - iy) / k, sk = (Ky - iy) / k; if (sk <= ss + 1) continue;
+          uit(sx, ss - band, SB / k, band, X, s0 - 2.5, SB, oL + 2.6);
+          uit(sx, ss, SB / k, sk - ss, X, s0 + oL, SB, (Ky + oJ) - (s0 + oL));
+          uit(sx, sk, SB / k, onder - sk, X, Ky + oJ, SB, (onder - sk) * k);
         }
         /* mondholte: tussen de bovenlip (blijft staan) en de onderlip (zakt mee) */
         const N = 32, topY = (X) => lipY(X) - offLip(X) * 0.06, botY = (X) => lipY(X) + offLip(X);
@@ -2875,7 +2894,7 @@
       }
       x.drawImage(ocv, ox0, oy0);
       x.restore(); x.restore();
-      x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 3 * u; x.beginPath(); x.ellipse(cx, hy, HR, HR * 1.15, 0, 0, 7); x.stroke();
+      if (!kn) { x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 3 * u; x.beginPath(); x.ellipse(cx, hy, HR, HR * 1.15, 0, 0, 7); x.stroke(); }
     } else {
       x.fillStyle = L.skin; x.beginPath(); x.arc(cx, hy, HR * 0.95, 0, 7); x.fill();
       x.fillStyle = L.hair; x.beginPath(); x.arc(cx, hy - HR * 0.06, HR * 1.01, Math.PI * 1.05, Math.PI * 1.95); x.fill();
@@ -2924,13 +2943,21 @@
   }
 
   /* ===== 8. videobel met Den Haag ===== */
+  /* stilstaande stukken één keer tekenen en als plaatje bewaren */
+  const vastM = new Map();
+  function vast(x, key, X, Y, W, H, fn) {
+    X = Math.floor(X); Y = Math.floor(Y); W = Math.ceil(W) + 1; H = Math.ceil(H) + 1; const ky = [key, X, Y, W, H].join('|'); let c = vastM.get(ky);
+    if (!c) { c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.translate(-X, -Y); fn(g); if (vastM.size > 14) vastM.delete(vastM.keys().next().value); vastM.set(ky, c); }
+    x.drawImage(c, X, Y);
+  }
   SC.videobel = (x, w, h, t, st, u) => {
     const s = h / 1080, sec = t / 1000, ring = 3.2, who = st.caller || 'Minister Christine Le Duc', sub = st.csub || 'Ministerie Vastelaoves Zaake · Den Haag';
     const ini = who.replace(/^(minister|burgemeester|burgemeister|mw\.?|dhr\.?)\s+/i, '').split(/\s+/).map((p) => p[0]).filter(Boolean).slice(0, 3).join('').toUpperCase();
     const cw = lerp(w * 0.34, w * 0.8, eOut(seg(u, ring, ring + 0.5))), ch = lerp(h * 0.78, h * 0.8, eOut(seg(u, ring, ring + 0.5))), cx = w / 2, cy = h * 0.5;
     const k = eBack(seg(u, 0, 0.5));
     x.save(); x.translate(cx, cy); x.scale(k, k);
-    x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 40 * s; x.fillStyle = '#1d2330'; rrect(x, -cw / 2, -ch / 2, cw, ch, 34 * s); x.fill(); x.shadowColor = 'transparent';
+    const stil = u < ring ? u > 0.6 : u > ring + 0.55, lijst = (x) => { x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 40 * s; x.fillStyle = '#1d2330'; rrect(x, -cw / 2, -ch / 2, cw, ch, 34 * s); x.fill(); x.shadowColor = 'transparent'; x.shadowBlur = 0; };
+    if (stil) vast(x, 'lijst', -cw / 2 - 90 * s, -ch / 2 - 90 * s, cw + 180 * s, ch + 180 * s, lijst); else lijst(x);
     if (u < ring) {
       rijk(x, -cw / 2 + 36 * s, -ch / 2, 170 * s, '#e8edf5');
       const sh = Math.sin(sec * 30) * (Math.sin(sec * 3) > 0 ? 4 : 0) * s;
@@ -2980,10 +3007,10 @@
         }
       }
       else {
-        const g = x.createLinearGradient(0, vy, 0, vy + vh); g.addColorStop(0, '#d9e2ec'); g.addColorStop(1, '#b9c6d6'); x.fillStyle = g; x.fillRect(mx, vy, mw, vh);
-        x.save(); x.translate(mx, vy); x.globalAlpha = 0.5; sil2(x, mw, vh, 'denhaag', '#33506e', 1, 0, false); x.restore();
+        const stad = (x) => { const g = x.createLinearGradient(0, vy, 0, vy + vh); g.addColorStop(0, '#d9e2ec'); g.addColorStop(1, '#b9c6d6'); x.fillStyle = g; x.fillRect(mx, vy, mw, vh); x.save(); x.translate(mx, vy); x.globalAlpha = 0.5; sil2(x, mw, vh, 'denhaag', '#33506e', 1, 0, false); x.restore(); };
+        if (stil) vast(x, 'denhaag', mx, vy, mw, vh, stad); else stad(x);
         vbFeest(x, mx, vy, mw, vh, st.vbFeest | 0, sec, false);
-        vbDoll(x, mx + mw / 2, vy + vh, Math.min(125 * s, vh * 0.36) * cs, vy, sec, 0, mouth(0), aH * (spk === 0 ? 1 : 0), inDoll ? feed : null, { fx: st.cfx, fy: st.cfy, fz: st.cfz, my: st.cmy, mp: inDoll && !(+st.callIn) ? vbMouth(st.cmouth, st.callImg) : null }, MIN_LOOK);
+        vbDoll(x, mx + mw / 2, vy + vh, Math.min(125 * s, vh * 0.36) * cs, vy, sec, 0, mouth(0), aH * (spk === 0 ? 1 : 0), inDoll ? feed : null, { fx: st.cfx, fy: st.cfy, fz: st.cfz, my: st.cmy, mp: inDoll && !(+st.callIn) ? vbMouth(st.cmouth, st.callImg) : null, kn: inDoll && !(+st.callIn) ? vbKnip(st.cknip, st.callImg) : null }, MIN_LOOK);
       }
       vbFeest(x, mx, vy, mw, vh, st.vbFeest | 0, sec, true);
       if (spk === 0 && a > 0) { x.save(); x.globalAlpha = a; x.strokeStyle = '#7ad3a0'; x.lineWidth = 6 * s; rrect(x, mx + 3 * s, vy + 3 * s, mw - 6 * s, vh - 6 * s, 18 * s); x.stroke(); x.restore(); }
@@ -2993,9 +3020,9 @@
       /* burgemeester van Baek, ook als poppetje: klein venster rechtsonder, of even groot ernaast */
       const pwF = clamp(+st.vbW || 0.3, 0.15, 0.6), pw = nx ? mw : vw * pwF, ph = nx ? vh : pw * 9 / 16, px = nx ? vx + vw - pw : vx + vw - pw - 20 * s, py = nx ? vy : vy + vh - ph - 20 * s, pr = (nx ? 20 : 12) * s;
       const bm = window.ZaalAnim && window.ZaalAnim.feed2 ? window.ZaalAnim.feed2() : null;
-      x.fillStyle = '#f3e7c4'; rrect(x, px, py, pw, ph, pr); x.fill(); x.save(); x.beginPath(); rrect(x, px, py, pw, ph, pr); x.clip(); x.translate(px, py); sil2(x, pw, ph, 4, '#24492e', 0.6, 0, false); x.restore();
+      const baek = (x) => { x.fillStyle = '#f3e7c4'; rrect(x, px, py, pw, ph, pr); x.fill(); x.save(); x.beginPath(); rrect(x, px, py, pw, ph, pr); x.clip(); x.translate(px, py); sil2(x, pw, ph, 4, '#24492e', 0.6, 0, false); x.restore(); }; if (stil) vast(x, 'baek', px, py, pw, ph, baek); else baek(x);
       x.save(); x.beginPath(); rrect(x, px, py, pw, ph, pr); x.clip();
-      vbDoll(x, px + pw / 2, py + ph, (nx ? Math.min(125 * s, ph * 0.36) : ph * 0.26) * bs, py, sec, 2.1, mouth(1), aH * (spk === 1 ? 1 : 0), bm && bm.naturalWidth ? bm : null, { fx: st.bfx, fy: st.bfy, fz: st.bfz, my: st.bmy, mp: vbMouth(st.bmouth, st.bmImg) }, BM_LOOK);
+      vbDoll(x, px + pw / 2, py + ph, (nx ? Math.min(125 * s, ph * 0.36) : ph * 0.26) * bs, py, sec, 2.1, mouth(1), aH * (spk === 1 ? 1 : 0), bm && bm.naturalWidth ? bm : null, { fx: st.bfx, fy: st.bfy, fz: st.bfz, my: st.bmy, mp: vbMouth(st.bmouth, st.bmImg), kn: vbKnip(st.bknip, st.bmImg) }, BM_LOOK);
       x.restore();
       if (spk === 1 && a > 0) { x.save(); x.globalAlpha = a; x.strokeStyle = '#7ad3a0'; x.lineWidth = 5 * s; rrect(x, px, py, pw, ph, pr); x.stroke(); x.restore(); }
       x.font = `700 ${22 * s}px "IBM Plex Sans Condensed", sans-serif`; x.textAlign = 'left'; x.textBaseline = 'middle';

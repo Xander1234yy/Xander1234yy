@@ -25,7 +25,7 @@ p{position:fixed;inset:auto 0 40%;margin:0;text-align:center;color:#666;font:15p
      Dit venster tekent de animaties zelf en onthoudt steeds de laatste stand van de regie.
      Valt de regie weg (herladen, vastgelopen, per ongeluk dicht), dan loopt de animatie hier gewoon door.
      Gaat een animatie fout, dan komt het logo in beeld in plaats van zwart. */
-  let snap = null, snapT = 0, saveT = 0, lastFrame = 0, errN = 0;
+  let snap = null, snapT = 0, saveT = 0, lastFrame = 0, errN = 0, beeldT = 0;
   try { snap = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { snap = null; }
   function regie() {
     try {
@@ -37,11 +37,14 @@ p{position:fixed;inset:auto 0 40%;margin:0;text-align:center;color:#666;font:15p
   }
   function drawZaal() {
     const now = Date.now(), op = regie(), z = window.rbZ || { w: 1920, h: 1080 };
-    if (c.width !== z.w || c.height !== z.h) { c.width = z.w; c.height = z.h; }
+    if (c.width !== z.w || c.height !== z.h) { c.width = z.w; c.height = z.h; beeldT = 0; }
     if (op && now - snapT > 400) {
       try { snap = JSON.parse(JSON.stringify(op.regiebankZaal)); snapT = now; } catch (e) { /* oude stand houden */ }
       if (now - saveT > 3000) { saveT = now; try { localStorage.setItem(KEY, JSON.stringify(snap)); } catch (e) { /* */ } }
     }
+    /* de regie heeft dit beeld net al getekend: overnemen in plaats van alles nog eens te tekenen. Hapert de regie, dan tekent dit venster zelf */
+    try { const b = op && op.regiebankBeeld; if (b && b.t && now - b.t < 250 && b.c.width >= c.width) { if (b.t !== beeldT) { beeldT = b.t; x.drawImage(b.c, 0, 0, c.width, c.height); } return; } } catch (e) { /* zelf tekenen */ }
+    beeldT = 0;
     const tries = [];
     if (op) tries.push(() => op.ZaalAnim.draw(x, c.width, c.height, now, op.regiebankZaal));
     if (snap && window.ZaalAnim) tries.push(() => ZaalAnim.draw(x, c.width, c.height, now, snap));

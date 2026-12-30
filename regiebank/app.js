@@ -54,7 +54,7 @@ const S = {
   turn: { url: '', user: '', cred: '' },
 };
 const KEYERS = ['key', 'dsk1', 'dsk2', 'ticker', 'pres', 'count', 'brb', 'zaal'];
-const ZAAL_KEYS = ['scene', 'pman', 'vrman', 'vbFeest', 'vbFm', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'myA', 'myc', 'papa', 'ppman', 'pps', 'kfoto', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'credits', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide', 'zhand', 'rek', 'rekp', 'rekd', 'akk', 'akkok', 'akh', 'akl', 'akl0', 'sjA', 'sjS', 'sjTa', 'sjTs', 'sjW', 'bdP', 'bdA', 'bdR', 'vkJ', 'vkM'];
+const ZAAL_KEYS = ['scene', 'pman', 'vrman', 'vbFeest', 'vbFm', 'loc', 'act', 'rep', 'brief', 'nieuws', 'tl', 'num', 'ptitle', 'pname', 'aword', 'applaus', 'text', 'myA', 'myc', 'papa', 'ppman', 'pps', 'kfoto', 'tgt', 'post', 'mtitle', 'caller', 'csub', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'credits', 'cmouth', 'bmouth', 'cknip', 'bknip', 'opk', 'ztr', 'oefen', 'wtime', 'wmsg', 'znext', 'zhide', 'zhand', 'rek', 'rekp', 'rekd', 'akk', 'akkok', 'akh', 'akl', 'akl0', 'sjA', 'sjS', 'sjTa', 'sjTs', 'sjW', 'bdP', 'bdA', 'bdR', 'vkJ', 'vkM'];
 /* ATEM Mini Extreme (via Companion): instellingen; de rest staat onderaan bij de ATEM-koppeling */
 const ATEM = { on: false, url: 'http://127.0.0.1:8000', label: 'atem', page: 10, mac: 8, names: ['Camera 1', 'Camera 2', 'Camera 3', 'Camera 4', 'Camera 5', 'Camera 6', 'Camera 7', 'Mac (Regiebank)'] };
 try { const e = JSON.parse(localStorage.getItem('regiebank-atem') || 'null'); if (e && typeof e === 'object') { Object.assign(ATEM, e); ATEM.names = Array.from({ length: 8 }, (_, i) => String((e.names || [])[i] ?? ATEM.names[i]).slice(0, 24)); } } catch (e) { /* */ }
@@ -3138,6 +3138,8 @@ function pgmNeeded() {
   return !!(live.recorder || live.whip || Object.keys(live.tvs).length || live.isoRecs?.length || (live.outs || []).some((o) => !o.x));
 }
 function drawPgmTo(x, w, h) { if (live.fromGL) x.drawImage(glC, 0, 0, W, H, 0, 0, w, h); else x.drawImage(pgmC, 0, 0, w, h); }
+/* niemand gebruikt het samengestelde programmabeeld: geen opname, stream, schermvullend, gewoon uitvoervenster of live-beeld naar een telefoon */
+const rustig = () => regieWeg() && anOn() && !live.recorder && !live.whip && $('#fs').hidden && !Object.keys(live.thPcs).length && !(live.outs || []).some((o) => !o.zaal && !o.win.closed) && !Object.keys(live.tvs).length && !(live.stillWant > 0) && !live.isoRecs?.length;
 function pushOuts() {
   if (!live.outs?.length) return;
   live.outs = live.outs.filter((o) => {
@@ -3528,18 +3530,21 @@ function voorDraw(x, c) {
 }
 Glas.spoel($('#anProg'), zSpoelbaar, zSpoel, zVoor);
 $('#anProg').addEventListener('pointerenter', voorKlaar);
+let anB = null;
 function anDraw() {
   if (!anOn()) return;
-  const c = $('#anC'), x = c.getContext('2d'), zi = zaalIn();
+  const c = $('#anC'), x = c.getContext('2d');
   /* scherp op het scherm van de Mac: het beeld net zo groot tekenen als het getoond wordt (retina meegeteld, max 1080p) */
   if (frameNo % 30 === 0) { const pw = Math.min(1920, Math.round((c.clientWidth || 1280) * (window.devicePixelRatio || 1) / 16) * 16); if (pw >= 640 && pw !== c.width) { c.width = pw; c.height = Math.round(pw * 9 / 16); } }
-  const gc = zi >= 0 ? genCanvas(zi) : null;
+  /* de animatie één keer tekenen: jouw scherm en de tv krijgen allebei hetzelfde beeld */
+  const tv = (live.outs || []).some((o) => o.zaal && !o.win.closed), bw = tv ? 1920 : c.width, bh = Math.round(bw * 9 / 16);
+  if (!anB || anB.c.width !== bw || anB.c.height !== bh) { const q = mk(bw, bh); anB = { c: q, x: q.getContext('2d'), t: 0 }; }
+  if (window.ZaalAnim) { const nu = Date.now(); anB.x.save(); try { ZaalAnim.draw(anB.x, bw, bh, nu, S.zaal); anB.t = nu; } catch (e) { console.warn(e); } anB.x.restore(); }
   if (voorDraw(x, c)) { /* alleen jij ziet dit */ }
-  else if (gc && gc.width >= c.width) { x.imageSmoothingQuality = 'high'; x.drawImage(gc, 0, 0, c.width, c.height); }
-  else if (window.ZaalAnim) { x.save(); try { ZaalAnim.draw(x, c.width, c.height, Date.now(), S.zaal); } catch (e) { /* */ } x.restore(); }
+  else { x.imageSmoothingQuality = 'high'; x.drawImage(anB.c, 0, 0, c.width, c.height); }
   if (frameNo % 8 === 0) { anInfo(); anTl(); }
   if (frameNo % 3 === 0) anProg();
-  if (frameNo % 4 === 0) anNxDraw();
+  if (frameNo % (S.lite ? 12 : 6) === 0) anNxDraw();
 }
 /* tijdlijn: alle draaiboekpunten als blokjes; waar je nu bent licht rood op, het volgende groen */
 function anTl() {
@@ -3979,7 +3984,7 @@ function renderKeysPane() {
 }
 const keyForm = $('#keyForm');
 const zaalIn = () => S.inputs.findIndex((x) => x.type === 'zaal');
-const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'myA', 'myc', 'papa', 'kfoto', 'vrman', 'vbFeest', 'vbFm', 'ppman', 'pps', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'cmouth', 'bmouth', 'opk', 'ztr', 'oefen', 'znext', 'zhide', 'rek', 'rekp', 'rekd', 'zhand', 'akk', 'akkok', 'akh', 'akl', 'akl0'].includes(k);
+const zTextKey = (k) => ZAAL_KEYS.includes(k) && !['scene', 'myA', 'myc', 'papa', 'kfoto', 'vrman', 'vbFeest', 'vbFm', 'ppman', 'pps', 'pman', 'loc', 'callIn', 'callImg', 'callFace', 'cfx', 'cfy', 'cfz', 'cmy', 'bmImg', 'bfx', 'bfy', 'bfz', 'bmy', 'talkw', 'vbLay', 'vbW', 'vbCs', 'vbBs', 'cmouth', 'bmouth', 'cknip', 'bknip', 'opk', 'ztr', 'oefen', 'znext', 'zhide', 'rek', 'rekp', 'rekd', 'zhand', 'akk', 'akkok', 'akh', 'akl', 'akl0'].includes(k);
 function zPendMark(el, k) {
   const same = el.value === String(S.zaal[k] ?? '');
   el.classList.toggle('zpend', !same);
@@ -4354,6 +4359,9 @@ keyForm.addEventListener('click', (e) => {
   else if (ds.zvl !== undefined) S.zaal.vbLay = ds.zvl;
   else if (ds.zvbf !== undefined) { S.zaal.vbFm = ds.zvbf; S.zaal.vbFeest = vbFeestOf(DB_.idx); }
   else if (ds.zmouth) { mouthPick(ds.zmouth); return; }
+  else if (ds.zknip) { knipAuto(ds.zknip, true); return; }
+  else if (ds.zknipz) { knipZelf(ds.zknipz); return; }
+  else if (ds.zknipx) { knipOvaal(ds.zknipx); return; }
   else if (ds.zmouthx) { S.zaal[ds.zmouthx === 'c' ? 'cmouth' : 'bmouth'] = ''; save(); renderKeysPane(); return; }
   else if (ds.ppom) { const [i, d] = ds.ppom.split(':').map(Number); papaMove(i, i + d); return; }
   else if (ds.pppick !== undefined) { papaPick(ds.pppick === 'terug' ? 'terug' : +ds.pppick); return; }
@@ -4934,7 +4942,9 @@ function frame2(now) {
   let done = false, mvGpu = false;
   live.fromGL = false;
   const mvNow = live.gl ? true : !S.lite || (mvTick++ & 1) === 0;
-  if (live.gl && live.gl.frame()) {
+  /* alleen animaties: het oude programma- en preview-beeld ziet niemand, dus dat niet elk beeld mee tekenen (scheelt de helft of meer van het werk) */
+  const rust = rustig() && frameNo % (live.thumbWant && Date.now() - live.thumbWant < 12000 ? 8 : 30) !== 0;
+  if (!rust && live.gl && live.gl.frame()) {
     try {
       sizeGLC();
       composeGL(true);
@@ -4944,7 +4954,7 @@ function frame2(now) {
       done = true; live.fromGL = true;
     } catch (e) { console.warn('GPU-weergave faalt, terug naar CPU', e); live.gl = null; }
   }
-  if (!done) { compose(pgmX, W, H, curT, true); compose(pvwX, PW, PH, curT, false); }
+  if (!done && !rust) { compose(pgmX, W, H, curT, true); compose(pvwX, PW, PH, curT, false); }
   if (mvNow && !anOn()) drawMv(curT, mvGpu);
   anDraw();
   rpCapture(now);
@@ -5120,7 +5130,64 @@ setInterval(callPicLoad, 1000);
 const VB_SLIDE = ['cfx', 'cfy', 'cfz', 'cmy', 'bfx', 'bfy', 'bfz', 'bmy', 'vbW', 'vbCs', 'vbBs'];
 function vbSliders(z, p) {
   const m = p === 'c' ? 'cmy' : 'bmy', mk = p === 'c' ? 'cmouth' : 'bmouth', id = p === 'c' ? z.callImg : z.bmImg, set = String(z[mk] || '').split('|')[0] === id;
-  return `<div class="row"><label>Mond</label><button class="sbtn ${set ? 'on' : ''}" data-zmouth="${p}">👄 ${set ? 'Mond opnieuw aanwijzen' : 'Mond precies aanwijzen'}</button>${set ? `<button class="sbtn" data-zmouthx="${p}">Wissen</button>` : ''}</div>` + [[p + 'fz', 'Grootte', 0.2, 1.2], [p + 'fx', 'Links/rechts', 0.1, 0.9], [p + 'fy', 'Op/neer', 0.1, 0.9], ...(set ? [] : [[m, 'Mondlijn', 0.2, 0.9]])].map(([k, n, a, b]) => `<div class="row"><label>${n}</label><input type="range" min="${a}" max="${b}" step="0.005" value="${esc(z[k])}" data-zcfr="${k}" style="flex:1"></div>`).join('');
+  const kv = String(z[p + 'knip'] || '').split('|'), kaan = kv[0] === id && kv[1] && kv[1] !== '-';
+  return `<div class="row"><label>Uitknippen</label><button class="sbtn ${kaan ? 'on' : ''}" data-zknip="${p}">${live.knipBezig ? 'Bezig…' : 'Alleen het gezicht'}</button><button class="sbtn" data-zknipz="${p}">Zelf omtrekken</button><button class="sbtn ${kaan ? '' : 'on'}" data-zknipx="${p}">Ovaal</button></div><div class="row"><label>Mond</label><button class="sbtn ${set ? 'on' : ''}" data-zmouth="${p}">👄 ${set ? 'Mond opnieuw aanwijzen' : 'Mond precies aanwijzen'}</button>${set ? `<button class="sbtn" data-zmouthx="${p}">Wissen</button>` : ''}</div>` + [[p + 'fz', 'Grootte', 0.05, 1.2], [p + 'fx', 'Links/rechts', 0.1, 0.9], [p + 'fy', 'Op/neer', 0.1, 0.9], ...(set ? [] : [[m, 'Mondlijn', 0.2, 0.9]])].map(([k, n, a, b]) => `<div class="row"><label>${n}</label><input type="range" min="${a}" max="${b}" step="0.005" value="${esc(z[k])}" data-zcfr="${k}" style="flex:1"></div>`).join('');
+}
+/* ===== alleen het gezicht: het hoofd langs de echte rand uitknippen =====
+   Gebeurt één keer per foto, op deze Mac zelf (de foto gaat nergens heen). Bewaard als 'fotoId|rand|oude stand' ; '-' = bewust een ovaal. */
+const knipPic = (p) => { const P = p === 'c' ? callPic : bmPic, id = p === 'c' ? S.zaal.callImg : S.zaal.bmImg; return id && P.id === id && P.img ? { id, img: P.img } : null; };
+const knipOud = (p) => { const o = String(S.zaal[p + 'knip'] || '').split('|'), z = S.zaal; return o[0] === (p === 'c' ? z.callImg : z.bmImg) && o[2] ? o[2] : [z[p + 'fx'], z[p + 'fy'], z[p + 'fz']].join(','); };
+function knipZet(p, id, pts, img) {
+  const z = S.zaal, X = pts.map((q) => q[0]), Y = pts.map((q) => q[1]), a = Math.min(...X), b = Math.max(...X), c = Math.min(...Y), d = Math.max(...Y), oud = knipOud(p);
+  z[p + 'knip'] = `${id}|${pts.map((q) => q[0].toFixed(4) + ',' + q[1].toFixed(4)).join(',')}|${oud}`;
+  /* meteen passend: het hele hoofd net zo hoog als het oude ovaal, de kin op de kraag */
+  z[p + 'fx'] = ((a + b) / 2).toFixed(4); z[p + 'fy'] = ((c + d) / 2).toFixed(4); z[p + 'fz'] = clamp(0.8 * (d - c) * img.naturalHeight / img.naturalWidth, 0.05, 1.2).toFixed(4);
+  save(); sendTally(true); if (paneOn('keys')) renderKeysPane();
+}
+function knipOvaal(p) {
+  const z = S.zaal, id = p === 'c' ? z.callImg : z.bmImg, o = knipOud(p).split(','); if (o.length === 3) [z[p + 'fx'], z[p + 'fy'], z[p + 'fz']] = o;
+  z[p + 'knip'] = `${id}|-`; save(); sendTally(true); renderKeysPane();
+}
+async function knipAuto(p, zelf) {
+  const q = knipPic(p); if (!q) { if (zelf) toast('De foto is nog niet geladen, probeer het zo nog eens'); return; }
+  if (live.knipBezig) return; live.knipBezig = true; if (zelf) { renderKeysPane(); toast('Gezicht uitknippen… de eerste keer duurt dat even'); }
+  try {
+    if (!window.Knip) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'knip.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+    const pts = await window.Knip.hoofd(q.img); if (knipPic(p)?.id !== q.id) return;
+    if (pts) { knipZet(p, q.id, pts, q.img); toast(`Gezicht van de ${p === 'c' ? 'minister' : 'burgemeester'} is uitgeknipt`); }
+    else if (zelf) toast('Ik vind geen duidelijk gezicht op deze foto. Kies Zelf omtrekken');
+  } catch (e) { console.warn('knip', e); if (zelf) toast('Uitknippen lukt nu niet: daarvoor is één keer internet nodig. Zelf omtrekken kan altijd'); }
+  finally { live.knipBezig = false; if (zelf) renderKeysPane(); }
+}
+/* nieuwe foto: vanzelf één keer proberen, maar nooit als het videobellen op de tv staat */
+const knipGeprobeerd = new Set();
+setInterval(() => {
+  if (live.knipBezig || S.zaal.scene === 'videobel' || document.hidden) return;
+  for (const p of ['c', 'b']) { const q = knipPic(p); if (!q || (p === 'c' && S.zaal.callFace === 'heel') || String(S.zaal[p + 'knip'] || '').split('|')[0] === q.id || knipGeprobeerd.has(p + q.id)) continue; knipGeprobeerd.add(p + q.id); knipAuto(p); return; }
+}, 3000);
+/* zelf met de muis of vinger om het gezicht heen tekenen */
+function knipZelf(p) {
+  const q = knipPic(p); if (!q) { toast('De foto is nog niet geladen, probeer het zo nog eens'); return; }
+  const img = q.img, iw = img.naturalWidth, ih = img.naturalHeight, ov = document.createElement('div'); ov.className = 'mpick';
+  ov.innerHTML = `<style>.mpick{position:fixed;inset:0;z-index:9999;background:#0b0b0d;display:flex;flex-direction:column;color:#eee;font:600 16px -apple-system,system-ui}.mpick .bar{display:flex;gap:8px;align-items:center;padding:10px 12px;background:#18181b}.mpick .bar b{flex:1;font-size:18px;color:#f2b632}.mpick canvas{flex:1;width:100%;min-height:0;touch-action:none;cursor:crosshair}.mpick button{height:44px;padding:0 16px;border-radius:8px;border:1px solid #000;background:#333;color:#eee;font:600 15px -apple-system,system-ui}.mpick button.ok{background:#2fbf62;color:#012}.mpick button[disabled]{opacity:.35}</style><div class="bar"><b></b><button data-a="undo">Opnieuw</button><button data-a="cancel">Annuleren</button><button data-a="ok" class="ok" disabled>Opslaan</button></div><canvas></canvas>`;
+  document.body.appendChild(ov);
+  const cv = ov.querySelector('canvas'), x = cv.getContext('2d'), okB = ov.querySelector('[data-a="ok"]'), lab = ov.querySelector('b'); let L = [], bezig = false;
+  const view = () => { const sc = Math.min(cv.width / iw, cv.height / ih); return { sc, ox: (cv.width - iw * sc) / 2, oy: (cv.height - ih * sc) / 2 }; };
+  const klaar = () => !bezig && L.length >= 12;
+  const draw = () => {
+    const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect(), a = Math.round(r.width * dpr), b = Math.round(r.height * dpr); if (cv.width !== a || cv.height !== b) { cv.width = a; cv.height = b; }
+    const v = view(); x.fillStyle = '#0b0b0d'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(img, v.ox, v.oy, iw * v.sc, ih * v.sc);
+    if (L.length > 1) { x.beginPath(); L.forEach((q2, i) => x[i ? 'lineTo' : 'moveTo'](v.ox + q2[0] * iw * v.sc, v.oy + q2[1] * ih * v.sc)); if (klaar()) { x.closePath(); x.save(); x.rect(0, 0, cv.width, cv.height); x.fillStyle = 'rgba(0,0,0,.72)'; x.fill('evenodd'); x.restore(); } else { x.strokeStyle = '#f2b632'; x.lineWidth = 3 * dpr; x.lineJoin = 'round'; x.stroke(); } }
+    lab.textContent = klaar() ? 'Goed zo? Tik op Opslaan' : 'Teken in één keer om het gezicht heen'; okB.disabled = !klaar();
+  };
+  const pt = (e) => { const r = cv.getBoundingClientRect(), d = cv.width / r.width, v = view(); return [clamp(((e.clientX - r.left) * d - v.ox) / v.sc / iw, 0, 1), clamp(((e.clientY - r.top) * d - v.oy) / v.sc / ih, 0, 1)]; };
+  cv.addEventListener('pointerdown', (e) => { bezig = true; L = [pt(e)]; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* */ } draw(); });
+  cv.addEventListener('pointermove', (e) => { if (!bezig) return; const n = pt(e), o = L[L.length - 1]; if (Math.hypot((n[0] - o[0]) * iw, (n[1] - o[1]) * ih) > Math.max(iw, ih) * 0.004) { L.push(n); draw(); } });
+  const los = () => { if (!bezig) return; bezig = false; draw(); }; cv.addEventListener('pointerup', los); cv.addEventListener('pointercancel', los);
+  const sluit = () => { window.removeEventListener('resize', draw); ov.remove(); };
+  ov.querySelector('[data-a="undo"]').onclick = () => { L = []; draw(); }; ov.querySelector('[data-a="cancel"]').onclick = sluit;
+  okB.onclick = () => { const n = Math.min(120, L.length), P = Array.from({ length: n }, (_, i) => L[Math.floor(i * L.length / n)]); knipZet(p, q.id, P, img); sluit(); toast('Gezicht uitgeknipt'); };
+  window.addEventListener('resize', draw); requestAnimationFrame(draw);
 }
 /* mond precies aanwijzen: eerst op de mond tikken (inzoomen), dan mondhoeken, midden tussen de lippen en kin */
 function mouthPick(p) {
@@ -7750,7 +7817,7 @@ function instPag(pag, dicht) {
       kies('callIn', 'Beeld van de minister', +z.callIn || 0, [['0', z.callImg ? 'Foto' : 'Getekend'], ...S.inputs.map((x, i) => [String(i + 1), `${i + 1} ${x.name}`])], (v) => { z.callIn = clamp(+v | 0, 0, N); save(); });
       kop('Foto\'s'); geenFoto(); foto('callImg', 'Minister', z.callImg, callPic.img, (v) => { z.callImg = v; if (v) z.callIn = 0; callPicLoad(); save(); }); if (z.callImg) { kies('callFace', 'Weergave', z.callFace === 'heel' ? 'heel' : '', [['', 'Gezicht in poppetje'], ['heel', 'Hele foto']], (v) => { z.callFace = v; save(); }); }
       foto('bmImg', 'Burgemeester', z.bmImg, bmPic.img, (v) => { z.bmImg = v; callPicLoad(); save(); });
-      [['c', 'minister', z.callImg && z.callFace !== 'heel'], ['b', 'burgemeester', z.bmImg]].forEach(([q, n, on]) => { if (!on) return; const id = q === 'c' ? z.callImg : z.bmImg, set = String(z[q === 'c' ? 'cmouth' : 'bmouth'] || '').split('|')[0] === id; reeks(q + 'fz', `Gezicht ${n}: grootte`, 0.2, 1.2, 0.5); reeks(q + 'fx', `Gezicht ${n}: links/rechts`, 0.1, 0.9, 0.5); reeks(q + 'fy', `Gezicht ${n}: op/neer`, 0.1, 0.9, 0.5); if (!set) reeks(q + 'my', `Gezicht ${n}: mond`, 0.2, 0.9, 0.5); }); if (z.callImg || z.bmImg) uitleg('De mond precies aanwijzen op de foto doe je op de Mac.');
+      [['c', 'minister', z.callImg && z.callFace !== 'heel'], ['b', 'burgemeester', z.bmImg]].forEach(([q, n, on]) => { if (!on) return; const id = q === 'c' ? z.callImg : z.bmImg, set = String(z[q === 'c' ? 'cmouth' : 'bmouth'] || '').split('|')[0] === id; reeks(q + 'fz', `Gezicht ${n}: grootte`, 0.05, 1.2, 0.5); reeks(q + 'fx', `Gezicht ${n}: links/rechts`, 0.1, 0.9, 0.5); reeks(q + 'fy', `Gezicht ${n}: op/neer`, 0.1, 0.9, 0.5); if (!set) reeks(q + 'my', `Gezicht ${n}: mond`, 0.2, 0.9, 0.5); }); if (z.callImg || z.bmImg) uitleg('De mond precies aanwijzen op de foto doe je op de Mac.');
     }
     if (k === 'paparazzi') {
       kies('ppman', 'Wie komt', z.ppman ? '1' : '', [['1', 'Zelf kiezen'], ['', 'Automatisch op volgorde']], metHerstart(k, (v) => { z.ppman = v ? '1' : ''; }));
@@ -7806,6 +7873,8 @@ async function instFoto(m) {
 }
 window.__rb = { S, live, act, exec, DB, openWin, PR };
 Object.defineProperty(window, 'regiebankZaal', { get: () => S.zaal });
+/* het laatst getekende beeld, voor het venster op de tv (alleen in 'alleen animaties') */
+Object.defineProperty(window, 'regiebankBeeld', { get: () => (anOn() ? anB : null) });
 /* voor het zaalvenster: alleen de stand overnemen als de regie echt draait (niet tijdens opstarten na herladen) */
 Object.defineProperty(window, 'regiebankZaalLive', { get: () => !!$('#splash')?.hidden });
 }
