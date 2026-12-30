@@ -1,6 +1,6 @@
 /* tekent de kanalen; dezelfde code voor de tv en voor de voorbeelden in het bedieningsscherm */
 const KANALEN = ['sponsors', 'logo', 'camera'];
-const STANDAARD = { ch: 'logo', t0: 0, at0: 0, spT: 0, naam: 'Mansluujzitting', onder: '3 januari', logo: 'img/logo.png', band: 'Met dank aan onze sponsors', camId: '', camVul: true, auto: false, duur: { sponsors: 60, logo: 10, camera: 30 }, sponsors: DIAS };
+const STANDAARD = { ch: 'logo', t0: 0, at0: 0, spT: 0, naam: 'Mansluujzitting', onder: '3 januari', logo: 'img/logo.png', band: 'Met dank aan onze sponsors', camId: '', camVul: true, auto: false, duur: { sponsors: 60, logo: 10, camera: 30 }, sponsors: DIAS.filter((d) => !d.uit) };
 const Opslag = {
   lees() { try { return { ...structuredClone(STANDAARD), ...JSON.parse(localStorage.getItem('zitting') || '{}') }; } catch (e) { return structuredClone(STANDAARD); } },
   schrijf(s) { try { localStorage.setItem('zitting', JSON.stringify(s)); return true; } catch (e) { return false; } }

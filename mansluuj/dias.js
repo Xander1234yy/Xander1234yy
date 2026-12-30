@@ -1,10 +1,10 @@
-/* de dia's uit de presentatie van de zitting */
+/* de dia's uit de presentatie van de zitting; 'uit' loopt niet mee, maar is terug te zetten */
 const DIAS = [
   {"id": "d01", "naam": "Zeuk ein sjwaon plaats", "img": "img/d01.mp4", "sec": 20},
   {"id": "d02", "naam": "Beurskens Schoenmode", "img": "img/d02.webp", "sec": 10},
-  {"id": "d03", "naam": "Aetbuffet hamburger", "img": "img/d03.webp", "sec": 10},
-  {"id": "d04", "naam": "Aetbuffet loempia", "img": "img/d04.webp", "sec": 10},
-  {"id": "d05", "naam": "Aetbuffet snacks", "img": "img/d05.webp", "sec": 10},
+  {"id": "d03", "naam": "Aetbuffet hamburger", "img": "img/d03.webp", "sec": 10, "uit": true},
+  {"id": "d04", "naam": "Aetbuffet loempia", "img": "img/d04.webp", "sec": 10, "uit": true},
+  {"id": "d05", "naam": "Aetbuffet snacks", "img": "img/d05.webp", "sec": 10, "uit": true},
   {"id": "d06", "naam": "Café d'n Dobbele Vônck", "img": "img/d06.webp", "sec": 10},
   {"id": "d07", "naam": "Brand Bierbrouwerij", "img": "img/d07.webp", "sec": 10},
   {"id": "d08", "naam": "Necon", "img": "img/d08.webp", "sec": 10},
