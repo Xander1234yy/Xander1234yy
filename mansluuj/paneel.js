@@ -4,7 +4,7 @@ const $ = (i) => document.getElementById(i), mk = (t, p, ...k) => { const e = Ob
 const HASH = '46635b56d3c7f0b7bb26adae2a1692debbfd145d4a0986a9137fe91e73e70360';
 let S = Opslag.lees(), st = null, camKey = null, tvT = 0, tvw = null, scrD = null, toastT = 0;
 const bc = new BroadcastChannel('zitting');
-const toast = (t) => { const e = $('toast'); e.textContent = t; e.classList.add('aan'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('aan'), 4500); };
+const toast = (t) => { const e = $('toast'); e.textContent = t; try { e.hidePopover(); e.showPopover(); } catch (x) { /* oude browser */ } e.classList.add('aan'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('aan'), 4500); };
 const NM = { sponsors: 'Sponsors', logo: 'Logo', camera: 'Camera', welkom: 'Welkom' };
 $('kan').append(...KANALEN.map((c, i) => { const m = mk('span', { className: 'mini' }), b = mk('button', { className: 'k', id: 'k-' + c, onclick: () => kies(c) }, m, mk('span', { className: 'n' }, NM[c], mk('span', { className: 't' }), mk('kbd', {}, String(i + 1)))); return b; }));
 const groot = new Beeld($('groot')), mini = KANALEN.map((c) => new Beeld(document.querySelector(`#k-${c} .mini`), c)), alle = [groot, ...mini];
@@ -57,14 +57,22 @@ const veld = (l, k, p = {}) => mk('label', {}, l, mk('input', { value: S[k], id:
 const kn = (t, f, a) => { const b = mk('button', { type: 'button', onclick: f }, t); if (a) b.setAttribute('aria-label', a); return b; };
 const kiesBestand = (veel, f, soort = 'image/*') => { const i = mk('input', { type: 'file', accept: soort, multiple: veel, onchange: () => f([...i.files]) }); i.click(); };
 const nieuwPlaatje = async (f) => { const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await Plaatjes.zet(id, f); return id; };
-const schuif = (l, i, d) => { const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; bewaar(); blad(); };
+/* de lijst veranderen terwijl hij loopt: de dia die nu op de tv staat blijft gewoon staan */
+function bij(f) {
+  const n = Date.now(), a = sponsorNu(S, n), x = S.sponsors[a.i], t = spTijd(S, n); f(); let i = S.sponsors.indexOf(x), rest = a.in; if (i < 0) { i = Math.min(Math.max(a.i, 0), S.sponsors.length); rest = 0; }
+  S.spT += S.sponsors.slice(0, i).reduce((s, y) => s + spSec(y), 0) + (S.sponsors[i] ? Math.min(rest, spSec(S.sponsors[i]) - 1) : 0) - t; bewaar();
+}
+const schuif = (l, i, d) => { const j = i + d; if (j < 0 || j >= l.length) return; bij(() => { [l[i], l[j]] = [l[j], l[i]]; }); blad(); };
+const pas = (x, nieuw) => bewerkDia(x, { nieuwPlaatje, kiesBestand, toast, klaar: (n) => { bij(() => { Object.assign(x, n); if (nieuw) S.sponsors.push(x); }); blad(); if (nieuw) $('blad').querySelector('.r.sp:last-of-type')?.scrollIntoView({ block: 'center' }); toast('Dia bewaard'); } });
+/* een plaatje dat al schermvullend is (een dia uit PowerPoint) komt zonder rand in beeld */
+const isVol = async (f) => { try { const b = await createImageBitmap(f); return b.width >= 1200 && Math.abs(b.width / b.height - 16 / 9) < .03; } catch (e) { return false; } };
 const BL = {
   Sponsors() {
     return [veld('Tekst onder nieuwe plaatjes', 'band'), ...S.sponsors.map((x, i) => { const im = mk('img', { className: 'th', alt: '' }); Plaatjes.pak(foto(x.img)).then((u) => { if (u) im.src = u; });
-      const n = mk('input', { value: x.naam, oninput: (e) => { x.naam = e.target.value; bewaar(); } }), s = mk('input', { type: 'number', min: 2, max: 120, value: x.sec, oninput: (e) => { x.sec = +e.target.value || 10; bewaar(); } }); n.setAttribute('aria-label', 'Naam sponsor'); s.setAttribute('aria-label', 'Seconden in beeld'); s.title = 'Seconden in beeld';
-      return mk('div', { className: 'r sp' }, im, n, s, mk('div', { className: 'kn' }, kn('↑', () => schuif(S.sponsors, i, -1), 'Omhoog'), kn('↓', () => schuif(S.sponsors, i, 1), 'Omlaag'), kn('×', () => { S.sponsors.splice(i, 1); bewaar(); blad(); }, 'Weghalen'))); }),
+      const n = mk('input', { value: x.naam, oninput: (e) => { x.naam = e.target.value; bewaar(); } }), s = mk('input', { type: 'number', min: 2, max: 120, value: x.sec, oninput: (e) => { bij(() => { x.sec = +e.target.value || 10; }); } }); n.setAttribute('aria-label', 'Naam sponsor'); s.setAttribute('aria-label', 'Seconden in beeld'); s.title = 'Seconden in beeld';
+      return mk('div', { className: 'r sp' }, im, n, s, mk('div', { className: 'kn' }, ...(x.img.endsWith('.mp4') ? [mk('em', {}, 'filmpje')] : [mk('button', { type: 'button', className: 'pas', onclick: () => pas(x) }, 'Aanpassen')]), kn('↑', () => schuif(S.sponsors, i, -1), 'Omhoog'), kn('↓', () => schuif(S.sponsors, i, 1), 'Omlaag'), kn('×', () => { bij(() => S.sponsors.splice(i, 1)); blad(); }, 'Weghalen'))); }),
     mk('p', { className: 'uit' }, 'Het getal is hoeveel seconden de sponsor blijft staan.'),
-    mk('div', { className: 'ac' }, kn('Plaatjes toevoegen', () => kiesBestand(true, async (fs) => { try { for (const f of fs) { const img = await nieuwPlaatje(f); S.sponsors.push({ id: img, naam: f.name.replace(/\.\w+$/, ''), img, sec: 10 }); } bewaar(); blad(); } catch (e) { toast('Dit plaatje kan ik niet bewaren'); } })), kn('Alleen een naam', () => { S.sponsors.push({ id: 'n' + Date.now(), naam: 'Nieuwe sponsor', img: '', sec: 10 }); bewaar(); blad(); }), kn('Weggehaalde terugzetten', () => { S.sponsors.push(...structuredClone(DIAS).filter((d) => !S.sponsors.some((x) => x.id === d.id))); bewaar(); blad(); }))];
+    mk('div', { className: 'ac' }, kn('Plaatjes toevoegen', () => kiesBestand(true, async (fs) => { try { for (const f of fs) { const img = await nieuwPlaatje(f); const vol = await isVol(f); bij(() => S.sponsors.push({ id: img, naam: f.name.replace(/\.\w+$/, ''), img, sec: 10, ...(vol ? { vol } : {}) })); } blad(); } catch (e) { toast('Dit plaatje kan ik niet bewaren'); } })), kn('Nieuwe dia', () => pas({ id: 'n' + Date.now(), naam: 'Nieuwe dia', img: '', sec: 10 }, true)), kn('Weggehaalde terugzetten', () => { bij(() => S.sponsors.push(...structuredClone(DIAS).filter((d) => !S.sponsors.some((x) => x.id === d.id)))); blad(); }))];
   },
   Logo() { return [veld('Naam van de zitting', 'naam'), veld('Tekst eronder', 'onder'), mk('div', { className: 'ac' }, kn(S.logo ? 'Ander logo kiezen' : 'Logo kiezen', () => kiesBestand(false, async ([f]) => { try { S.logo = await nieuwPlaatje(f); bewaar(); blad(); } catch (e) { toast('Dit plaatje kan ik niet bewaren'); } })), ...(S.logo ? [kn('Logo weghalen', () => { S.logo = ''; bewaar(); blad(); })] : []))]; },
   Automatisch() {
@@ -78,7 +86,7 @@ const BL = {
     return [mk('div', { className: 'ac' }, kn('Camera zoeken', async () => { if (await cam(true)) await vul(); })), mk('label', {}, 'Welke camera', s), mk('label', { className: 'vk' }, mk('input', { type: 'checkbox', checked: S.camVul, onchange: (e) => { S.camVul = e.target.checked; bewaar(); } }), 'Beeld vult het hele scherm'), mk('p', { className: 'uit' }, 'Kies de HDMI-adapter en niet de camera van de Mac zelf. Is de camera weg, dan komt vanzelf het logo op de tv.')];
   },
   Bewaren() {
-    return [mk('p', { className: 'uit' }, 'Alles wordt vanzelf in deze browser bewaard. Maak een back-up als je naar een andere Mac wilt.'), mk('div', { className: 'ac' }, kn('Back-up opslaan', async () => { const p = {}; for (const id of [S.logo, ...S.sponsors.map((x) => x.img)]) { if (!id || id.startsWith('img/')) continue; const b = await Plaatjes.blob(id); if (b) p[id] = await new Promise((q) => { const r = new FileReader(); r.onload = () => q(r.result); r.readAsDataURL(b); }); }
+    return [mk('p', { className: 'uit' }, 'Alles wordt vanzelf in deze browser bewaard. Maak een back-up als je naar een andere Mac wilt.'), mk('div', { className: 'ac' }, kn('Back-up opslaan', async () => { const p = {}; for (const id of new Set([S.logo, ...S.sponsors.flatMap((x) => [x.img, ...(x.dia ? x.dia.el.map((e) => e.id) : [])])])) { if (!id || id.startsWith('img/')) continue; const b = await Plaatjes.blob(id); if (b) p[id] = await new Promise((q) => { const r = new FileReader(); r.onload = () => q(r.result); r.readAsDataURL(b); }); }
       const a = mk('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ zitting: 1, s: S, p })], { type: 'application/json' })), download: 'regiebank-zitting.json' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); }),
     kn('Back-up openen', () => kiesBestand(false, async ([f]) => { try { const o = JSON.parse(await f.text()); if (!o.zitting || !Array.isArray(o.s.sponsors)) throw 0; for (const id in o.p) await Plaatjes.zet(id, await (await fetch(o.p[id])).blob()); S = Opslag.bij(o.s); bewaar(); bc.postMessage({ plaatjes: 1 }); blad(); toast('Back-up staat erin'); } catch (e) { toast('Dit is geen back-up van deze regiebank'); } }, '.json')))];
   }

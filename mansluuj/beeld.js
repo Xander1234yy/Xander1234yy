@@ -85,7 +85,7 @@ class Beeld {
     if (!this.s) return; this.kanaal(); const n = sponsorNu(this.s, Date.now()), x = this.s.sponsors[n.i], k = x ? x.id + x.naam + x.img : '-';
     if (k === this.sp) return; this.sp = k;
     const film = x && x.img.endsWith('.mp4') && !this.vast, u = x ? await Plaatjes.pak(film ? x.img : foto(x.img)) : ''; if (this.sp !== k) return;
-    const K = this.d.querySelectorAll('.kaart'), vol = !!(x && x.img.startsWith('img/')); let el;
+    const K = this.d.querySelectorAll('.kaart'), vol = !!(x && (x.vol || x.img.startsWith('img/'))); let el;
     if (film && u) { el = document.createElement('video'); el.muted = true; el.playsInline = true; el.src = u; el.currentTime = Math.max(0, sponsorNu(this.s, Date.now()).in / 1000); el.play().catch(() => {}); }
     else if (u) { el = new Image(); el.src = u; await el.decode().catch(() => {}); if (this.sp !== k) return; }
     else { el = document.createElement('b'); el.textContent = x ? x.naam : ''; }
