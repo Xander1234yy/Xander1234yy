@@ -173,7 +173,7 @@ function restoreBackupGo(b) {
   const keepMisc = localStorage.getItem('regiebank-misc');
   for (const k of SHOW_KEYS) { try { if (b.ls[k] != null) localStorage.setItem(k, b.ls[k]); } catch (e) { /* */ } }
   if (keepMisc) try { localStorage.setItem('regiebank-misc', keepMisc); } catch (e) { /* */ }
-  clearTimeout(saveT); window.__rbNoSave = true; location.reload();
+  clearTimeout(saveT); window.__rbNoSave = true; window.rbMagWeg = true; location.reload();
 }
 /* ---------- elk uur een back-up als bestand, buiten de browser ----------
    Chrome/Edge: in een map naar keuze (kies je Dropbox-map op de Mac, dan staat hij vanzelf ook in Dropbox).
@@ -312,7 +312,7 @@ async function importShow(file) {
     }
     for (const k of SHOW_KEYS) { try { if (head.ls[k] != null) localStorage.setItem(k, head.ls[k]); else if (!SHOW_EXTRA.includes(k) || head.v >= 2) localStorage.removeItem(k); } catch (e) { /* */ } }
     try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); if (m.stream && !m.stream.token) m.stream.token = keep.token; if (m.turn && !m.turn.cred) m.turn.cred = keep.cred; Object.assign(m, { res: keep.res, fps: keep.fps, lite: keep.lite, gpu: keep.gpu, macCam: !!keep.macCam }); localStorage.setItem('regiebank-misc', JSON.stringify(m)); } catch (e) { /* */ }
-    clearTimeout(saveT); window.__rbNoSave = true;
+    clearTimeout(saveT); window.__rbNoSave = true; window.rbMagWeg = true;
     location.reload();
   } catch (e) { toast('Openen mislukt: ' + (e.message || e)); }
 }
@@ -1065,7 +1065,7 @@ function ctlAck(m, ok, why) {
 function handleCtl(m) {
   const { a, v } = m;
   live.ctlLast = Date.now(); if (m.thumbs) live.thumbWant = Date.now();
-  if (a === 'ping') { if (m.wake !== undefined) live.padWake = m.wake; if (m.bat !== undefined) live.padBat = m.bat; }
+  if (a === 'ping') { if (m.wake !== undefined) live.padWake = m.wake; if (m.bat !== undefined) live.padBat = m.bat; if (typeof m.vast === 'string') { live.padVast = m.vast; live.padVastT = Date.now(); } }
   if (thCtl(m)) return;
   if (lnCtl(m)) return;
   if (a === 'ping') return;
@@ -3435,7 +3435,7 @@ $('#anNext').addEventListener('click', (e) => { const t = e.isTrusted ? drukMs(e
 $('#anPrev').addEventListener('click', () => { const f = DB_.follow; DB_.follow = true; dbGo(DB_.idx - 1); DB_.follow = f; anInfo(true); });
 window.addEventListener('keydown', (e) => {
   if (!anOn() || e.metaKey || e.ctrlKey || e.altKey || e.target.matches?.('input, select, textarea, [contenteditable]')) return;
-  if (!$('#ask').hidden || !$('#dbEd').hidden || !$('#txEd').hidden || !$('#chk').hidden || !$('#vul').hidden || !$('#beg').hidden || !$('#soep').hidden || !$('#sr').hidden) return;
+  if (!$('#ask').hidden || !$('#dbEd').hidden || !$('#txEd').hidden || !$('#chk').hidden || !$('#vul').hidden || !$('#beg').hidden || !$('#soep').hidden || !$('#vast').hidden || !$('#sr').hidden) return;
   if (e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'PageDown') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { live.drukT = drukMs(e); $('#anNext').click(); } }
   else if (e.code === 'ArrowLeft' || e.code === 'PageUp') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) $('#anPrev').click(); }
 }, true);
@@ -6628,6 +6628,7 @@ function checks() {
     if (Array.isArray(live.padBat)) { const [pc, ch] = live.padBat; add(ch ? 'ok' : pc < 30 ? 'bad' : 'warn', 'iPad aan de lader', ch ? `Aan de lader (${pc}%)` : `Op de accu: ${pc}%`); }
   }
   add(pad ? 'ok' : 'warn', 'iPad', pad ? (lnOpenCount() ? 'Verbonden · rechtstreeks over de wifi (werkt ook zonder internet)' : 'Verbonden via internet') : 'Niet verbonden (of nog niet herladen)', pad ? null : ['iPad koppelen', 'pad']);
+  if (anOn() && Slot.klaar) add(Slot.nu ? (vastPad() && live.padVast !== Slot.nu.v ? 'warn' : 'ok') : 'warn', 'Versie op slot', Slot.nu ? `${Slot.nu.v} staat vast${vastPad() ? (live.padVast === Slot.nu.v ? ', ook op de iPad' : ', maar de iPad nog niet') : ''}` : 'Nog niet: doe dit na je laatste oefening', [Slot.nu ? 'Bekijken' : 'Op slot', 'vast']);
   if (live.offl.length) add('ok', 'Zonder internet gekoppeld', live.offl.map((x) => offLabel(x.kind, x.slot)).join(' · '));
   const net = netLast === 'online' && navigator.onLine;
   add(net || live.offl.length ? 'ok' : 'warn', 'Netwerk', net ? 'Online (nodig voor iPhones en iPad)' : live.offl.length ? 'Geen internet, maar gekoppelde toestellen werken rechtstreeks over de wifi' : "Geen internet: kabels en opnemen werken wel. iPhones en iPad koppel je met 📶 Zonder internet", net ? null : ['📶 Koppelen', 'offpair']);
@@ -6726,6 +6727,7 @@ $('#chk').addEventListener('click', (e) => {
   if (k === 'clk') clkCheck().then(() => { chkLast = ''; renderChk(); });
   else if (k === 'win') openWin(regieWeg() ? 'zaal' : undefined);
   else if (k === 'vul') { openChk(false); openVul(true); }
+  else if (k === 'vast') { openChk(false); vastOpen(true); }
   else if (k === 'soep') { openChk(false); soepOpen(true); }
   else if (k === 'inputs') tab('inputs');
   else if (k === 'audio') tab('audio');
@@ -7266,7 +7268,7 @@ function ctlTally() {
   const C = checks(), sm = chkSummary(C);
   const aud = [['master', 'Master', S.audio.master, false, false], ['mic', 'Microfoon', S.audio.mic.db, !!S.audio.mic.mute, false, !!S.audio.mic.on]];
   S.inputs.forEach((x, i) => { const c = S.audio.ch[i]; if (live.nodes[i] && c) aud.push([i, `${i + 1} ${x.name}`, c.db, !!c.mute, !!c.afv]); });
-  return { pr: prState(), fe: live.fe ? { id: live.fe.id, label: live.fe.label, from: live.fe.from, left: Math.max(0, Math.ceil((FE_MS - (Date.now() - live.fe.t)) / 1000)) } : null, chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, rek: rekInfo(), ad: { on: !!S.autodir.on, mode: S.autodir.mode || 'praat', cams: S.autodir.cams, wide: S.autodir.wide }, vc: vcTally(), cq: cqTally(), al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
+  return { vast: Slot.klaar ? Slot.nu?.v || '' : null, pr: prState(), fe: live.fe ? { id: live.fe.id, label: live.fe.label, from: live.fe.from, left: Math.max(0, Math.ceil((FE_MS - (Date.now() - live.fe.t)) / 1000)) } : null, chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, rek: rekInfo(), ad: { on: !!S.autodir.on, mode: S.autodir.mode || 'praat', cams: S.autodir.cams, wide: S.autodir.wide }, vc: vcTally(), cq: cqTally(), al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
 }
 
 /* ================= code op de regie en de iPad ================= */
@@ -7676,10 +7678,11 @@ $('#startBtn').addEventListener('click', async () => {
 });
 document.addEventListener('pointerdown', () => { if (live.ac && live.ac.state === 'suspended') live.ac.resume(); }, { passive: true });
 navigator.mediaDevices?.addEventListener?.('devicechange', async () => { await listDevices(); renderInputs(); });
-window.addEventListener('beforeunload', (e) => { if (live.recorder || live.whip) { e.preventDefault(); e.returnValue = ''; } });
+/* niet per ongeluk sluiten of herladen (Cmd+W, Cmd+Q, Cmd+R, kruisje): de browser vraagt eerst of je het zeker weet, zodra de tv open is of het draaiboek loopt */
+const wegVraag = () => !window.rbMagWeg && $('#splash').hidden && !!(live.recorder || live.whip || DB_.idx > 0 || (live.outs || []).some((o) => !o.win.closed));
+window.addEventListener('beforeunload', (e) => { if (wegVraag()) { e.preventDefault(); e.returnValue = 'Weet je zeker dat je wilt sluiten?'; } });
 if (!navigator.mediaDevices?.getUserMedia) toast('Camera vereist https');
-if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').then((r) => setInterval(() => r.update().catch(() => {}), 300000)).catch(() => {});
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || document.getElementById('rbUpd')) return; const b = document.createElement('button'); b.id = 'rbUpd'; b.textContent = 'Nieuwe versie van de Regiebank – tik om te vernieuwen'; b.style.cssText = 'position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;padding:14px 20px;border-radius:12px;border:0;background:#f2b632;color:#1a1000;font:700 15px -apple-system,system-ui;box-shadow:0 6px 24px rgba(0,0,0,.5)'; b.onclick = () => location.reload(); document.body.appendChild(b); }); }
+Slot.start();
 /* ================= ATEM Mini Extreme via Bitfocus Companion (gratis) =================
    Regiebank praat met Companion op deze Mac (HTTP-API). Companion praat met de ATEM.
    Op één Companion-pagina staan de knoppen: rij 0 = Program 1-8, rij 1 = Preview 1-8, rij 2 = CUT, AUTO, FTB.
@@ -8025,6 +8028,27 @@ $('#soep').addEventListener('click', (e) => {
 /* tijdens de test doen spatie en de pijlen niets; Escape stopt */
 window.addEventListener('keydown', (e) => { if ($('#soep').hidden) return; if (e.key === 'Escape') { e.preventDefault(); if (live.soep) soepStop(); else soepOpen(false); } else if (['Tab', 'Enter', ' '].includes(e.key) && e.target.closest?.('#soep')) { e.stopImmediatePropagation(); return; } else e.preventDefault(); e.stopImmediatePropagation(); }, true);
 soepLaad();
+/* ===== Versie op slot: na de laatste oefening blijft precies deze versie staan, op de Mac en op de iPad ===== */
+const vastPad = () => Date.now() - (live.padVastT || 0) < 15000;
+async function vastDoe(aan) {
+  if (live.vastBezig) return; live.vastBezig = true; live.vastFout = ''; vastTeken();
+  const d = document.getElementById('rbUpd') && aan ? { fout: 'nieuw' } : await Slot.vraag(aan ? 'aan' : 'uit'); live.vastBezig = false;
+  if (d.fout) live.vastFout = d.fout === 'nieuw' ? 'Er staat een nieuwere versie klaar. Sluit de regiebank, open hem opnieuw en oefen daar eerst mee.' : d.fout === 'vol' ? 'De Mac heeft te weinig ruimte. Maak ruimte vrij en probeer het nog eens.' : d.fout === 'kan' ? 'Dat kan in deze browser niet. Open de regiebank in Chrome.' : 'Het ophalen lukte niet helemaal. Kijk of er internet is en probeer het nog eens.';
+  else { logEv(aan ? `Versie op slot (${Slot.nu?.v})` : 'Versie van het slot'); toast(aan ? 'Versie op slot: er verandert niets meer' : 'Slot eraf: na opnieuw openen krijg je weer de nieuwste versie'); }
+  vastTeken(); sendTally(true); chkBadge();
+}
+function vastTeken() {
+  $('#vastBtn').textContent = Slot.nu ? '🔒 Versie op slot: aan' : '🔓 Versie op slot'; if ($('#vast').hidden) return; const n = Slot.nu, K = $('#vastK');
+  $('#vastS').textContent = n ? `Op slot · ${n.v}` : ''; $('#vastS').className = `chksum${n ? ' ok' : ''}`;
+  const html = (live.vastFout ? `<p class="soeplet">${esc(live.vastFout)}</p>` : '') + (live.vastBezig ? '<p>Bezig. Alle bestanden worden op deze Mac gezet. Laat dit venster even open.</p>' : n ? `<p>Deze versie staat vast sinds ${new Date(n.t).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })} om ${hhmm(n.t)}. Er verandert niets meer, ook niet als er online iets nieuws staat.</p><p>${vastPad() ? (live.padVast === n.v ? 'De iPad staat op dezelfde versie vast.' : 'De iPad is nog bezig of staat op een andere versie.') : 'De iPad gaat vanzelf op slot zodra hij verbonden is.'}</p>` : '<p>Precies deze versie blijft dan staan, op deze Mac en op je iPad. Ook als er online iets nieuws komt, verandert er bij jou niets.</p><p>Doe dit na je laatste oefening. Teksten, namen en foto\'s kun je daarna gewoon nog aanpassen.</p>');
+  if (html === live.vastHtml && K.innerHTML) return; live.vastHtml = html; $('#vastB').innerHTML = html;
+  K.innerHTML = live.vastBezig ? '' : n ? '<button class="sbtn" data-vast="uit">Slot eraf</button><button class="sbtn on" data-vast="dicht">Klaar</button>' : '<button class="sbtn" data-vast="dicht">Annuleren</button><button class="sbtn on" data-vast="aan">Zet op slot</button>';
+}
+function vastOpen(on) { if (!on && live.vastBezig) return; $('#vast').hidden = !on; live.vastFout = ''; live.vastHtml = ''; if (on) { Slot.vraag('stand').then(vastTeken); vastTeken(); $('#vastK .on')?.focus(); } }
+$('#vastBtn').addEventListener('click', () => vastOpen(true));
+$('#vast').addEventListener('click', (e) => { const k = e.target.closest('[data-vast]')?.dataset.vast; if (k === 'dicht' || e.target.id === 'vast') vastOpen(false); else if (k) vastDoe(k === 'aan'); });
+window.addEventListener('keydown', (e) => { if ($('#vast').hidden) return; if (e.key === 'Escape') { e.preventDefault(); vastOpen(false); } else if (!['Tab', 'Enter', ' '].includes(e.key)) e.preventDefault(); e.stopImmediatePropagation(); }, true);
+setInterval(vastTeken, 2000);
 window.__rb = { S, live, act, exec, DB, openWin, PR };
 Object.defineProperty(window, 'regiebankZaal', { get: () => S.zaal });
 /* het laatst getekende beeld, voor het venster op de tv (alleen in 'alleen animaties') */
