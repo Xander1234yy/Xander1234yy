@@ -116,14 +116,14 @@ let fpsCnt = 0, fpsT = performance.now(), fpsReal = 0;
 /* bewaker: hapert een animatie op het scherm, dan vanzelf een lichtere stand voor díe animatie (1 = 30 beelden, 2 = ook kleiner tekenen, 3 = nog kleiner en 25 beelden).
    Per animatie onthouden tot de regiebank opnieuw opent, zodat de andere animaties gewoon op volle kwaliteit blijven */
 const BEW = { per: {}, was: {}, vast: {}, k: '', sinds: 0, n: 0, som: 0, mis: 0 };
-const bewAan = () => S.bewaak !== false && typeof anOn === 'function' && anOn();
+const bewAan = () => (S.bewaak !== false || !!live.soep) && typeof anOn === 'function' && anOn();
 const bewStand = () => (bewAan() ? BEW.per[S.zaal.scene] || 0 : 0);
 const doelFps = () => { const l = bewStand(); return l > 2 ? Math.min(S.fps, 25) : l ? Math.min(S.fps, 30) : S.fps; };
 const bewBreed = () => [1920, 1920, 1280, 960][bewStand()];
-function bewReset() { BEW.per = {}; BEW.was = {}; BEW.vast = {}; BEW.k = ''; }
+function bewReset() { BEW.per = {}; BEW.was = {}; BEW.vast = {}; BEW.k = ''; if (typeof soepLaad === 'function') soepLaad(); /* wat de Soepeltest vond blijft gelden */ }
 function bewTik(dur) { /* elke seconde één meting; de eerste seconden van een animatie (laden) en lange stiltes (venster weg) tellen niet */
   const id = `${S.zaal.scene}|${S.zaal.t0}`, nu = performance.now();
-  if (BEW.k !== id || dur > 2500 || document.hidden || !bewAan() || live.pauze || live.recorder || live.whip || live.knipBezig) { BEW.k = id; BEW.sinds = nu; BEW.n = BEW.som = 0; return; }
+  if (BEW.k !== id || dur > 2500 || document.hidden || !bewAan() || live.soep || live.pauze || live.recorder || live.whip || live.knipBezig) { BEW.k = id; BEW.sinds = nu; BEW.n = BEW.som = 0; return; }
   if (nu - BEW.sinds < 2500) return;
   BEW.n++; BEW.som += fpsReal; if (BEW.n < 3) return;
   const gem = BEW.som / BEW.n, doel = doelFps(), l = bewStand(); BEW.n = BEW.som = 0; const sc = S.zaal.scene, w = BEW.was[sc]; if (gem >= doel * 0.7 || BEW.vast[sc]) return;
@@ -1078,6 +1078,7 @@ function handleCtl(m) {
 }
 function ctlDoe(m) {
   const { a, v } = m;
+  if (live.soep) { soepStop(); if (a !== 'panic') { toast('Er werd op de iPad gedrukt: de Soepeltest is gestopt'); return; } setTimeout(() => ctlDoe(m), 1900); return; }
   if (a === 'inst') { instCtl(m); return; }
   if (a === 'instf') { instFoto(m); return; }
   if (ctlExtra(a, v)) { sendTally(true); return; }
@@ -2099,6 +2100,7 @@ function loopSave() {
 }
 setInterval(loopSave, 300); window.addEventListener('pagehide', loopSave);
 function zaalGo(scene) {
+  if (live.soep) { live.ctlNee = 'test'; toast('De Soepeltest loopt nog. Stop die eerst'); return; }
   if (live.pauze) { pauzeWarn(); return; }
   if (typeof scene === 'string' && scene.startsWith('eigen:')) { const a = myGet(scene.slice(6)); if (!a) { toast('Deze eigen animatie bestaat niet meer'); return; } S.zaal.myA = myClean(a); S.zaal.myc = a.id; scene = 'eigen'; logEv(`Zaal-tv: eigen animatie "${a.n || ''}"`); }
   if (!window.ZaalAnim?.SCENES.some(([k]) => k === scene)) { live.ctlNee = 'weg'; return; }
@@ -2193,6 +2195,7 @@ function zDurTally() {
   return { zd, zage: z.t0 ? Math.max(0, (Date.now() - z.t0 - bd) / 1000) : 0, zauto: r && !zIsHidden(r.next) ? r.next : '', zhand: S.zaal.zhand !== 'auto', zwait: r && zHandOf(z.scene) && !zIsHidden(r.next) ? r.next : '', ztgt: z.tgt || '14:11', vrman: z.vrman || '', vrT: +z.vrT || 0, vrz: vrZoekt(), mcT: +z.mcT || 0, mcz: mcWacht(), vbH: +z.vbH || 0, vbz: vbWacht(), pz: pWacht(), sjz: sjWacht(), sjWt: +S.zaal.sjW || 0, ...(z.scene === 'merci' || z.scene === 'geheim' || z.scene === 'vrijthof' || z.scene === 'mooswief' ? { vrx: Object.fromEntries(Object.keys(window.ZaalAnim?.TXL || {}).filter((t) => z.txo?.[t] != null).map((t) => [t, z.txo[t]])) } : {}) };
 }
 function zNextTick() {
+  if (live.soep) return;
   if (live.oefa && !live.oefa.paused && pWacht() && !live.pauze && zEl() > 0.8 && Date.now() - ((S.zaal.ptap || []).at(-1) || 0) > 600) pTap(1);
   if (live.oefa && !live.oefa.paused && sjWacht() && !live.pauze && zEl() > 22) sjDo('win');
   if (live.oefa && mcWacht() && !live.pauze && zEl() > 17) mcAuwt(true);
@@ -2712,6 +2715,7 @@ setInterval(() => {
   if (left <= 0 && !live.pauze) bwSwitch();
 }, 400);
 function panic() {
+  if (live.soep) { soepStop(); const w = setInterval(() => { if (!live.soep) { clearInterval(w); panic(); } }, 60); return; }
   const z = zaalIn();
   if (live.panic) {
     const p = live.panic; live.panic = null;
@@ -3431,7 +3435,7 @@ $('#anNext').addEventListener('click', (e) => { const t = e.isTrusted ? drukMs(e
 $('#anPrev').addEventListener('click', () => { const f = DB_.follow; DB_.follow = true; dbGo(DB_.idx - 1); DB_.follow = f; anInfo(true); });
 window.addEventListener('keydown', (e) => {
   if (!anOn() || e.metaKey || e.ctrlKey || e.altKey || e.target.matches?.('input, select, textarea, [contenteditable]')) return;
-  if (!$('#ask').hidden || !$('#dbEd').hidden || !$('#txEd').hidden || !$('#chk').hidden || !$('#vul').hidden || !$('#beg').hidden || !$('#sr').hidden) return;
+  if (!$('#ask').hidden || !$('#dbEd').hidden || !$('#txEd').hidden || !$('#chk').hidden || !$('#vul').hidden || !$('#beg').hidden || !$('#soep').hidden || !$('#sr').hidden) return;
   if (e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'PageDown') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { live.drukT = drukMs(e); $('#anNext').click(); } }
   else if (e.code === 'ArrowLeft' || e.code === 'PageUp') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) $('#anPrev').click(); }
 }, true);
@@ -3572,7 +3576,7 @@ function anDraw() {
   /* de animatie één keer tekenen: jouw scherm en de tv krijgen allebei hetzelfde beeld */
   const tv = (live.outs || []).some((o) => o.zaal && !o.win.closed), bw = Math.min(bewBreed(), tv ? 1920 : c.width), bh = Math.round(bw * 9 / 16);
   if (!anB || anB.c.width !== bw || anB.c.height !== bh) { const q = mk(bw, bh); anB = { c: q, x: q.getContext('2d'), t: 0 }; }
-  if (window.ZaalAnim) { const nu = Date.now(); anB.x.save(); try { ZaalAnim.draw(anB.x, bw, bh, nu, S.zaal); anB.t = nu; anB.licht = bewStand() > 1; } catch (e) { console.warn(e); } anB.x.restore(); }
+  if (window.ZaalAnim) { const nu = Date.now(); anB.x.save(); try { ZaalAnim.draw(anB.x, bw, bh, nu, S.zaal); anB.t = nu; anB.licht = bewStand() > 1; if (live.soep) live.soep.mac.push(performance.now()); } catch (e) { console.warn(e); } anB.x.restore(); }
   if (voorDraw(x, c)) { /* alleen jij ziet dit */ }
   else { x.imageSmoothingQuality = 'high'; x.drawImage(anB.c, 0, 0, c.width, c.height); }
   if (frameNo % 8 === 0) { anInfo(); anTl(); }
@@ -4649,7 +4653,7 @@ function renderOut() {
     <div class="row"><label>Beelden/sec</label>${[25, 30, 60].map((f) => `<button class="sbtn ${S.fps === f ? 'on' : ''}" data-fps="${f}">${f}</button>`).join('')}<span class="note">${live.perfMs ? `regie gebruikt ${Math.round(live.perfMs / (10 / S.fps))}% van de tijd per beeld` : ''}</span></div>
     <div class="row"><label>Mac-camera</label><button class="sbtn ${S.macCam ? 'on' : ''}" data-maccam="1">${S.macCam ? 'Aan' : 'Uit'}</button><span class="note">De ingebouwde camera van de laptop. Uit = sneller; gebruik een kabel- of iPhone-camera.</span></div>
     <div class="row"><label>Lichte modus</label><button class="sbtn ${S.lite ? 'on' : ''}" data-lite="1">${S.lite ? 'Aan' : 'Uit'}</button><span class="note">Multiview en replay-geheugen op halve snelheid; programma en tv blijven vloeiend.</span></div>
-    <div class="row"><label>Bewaker</label><button class="sbtn ${S.bewaak !== false ? 'on' : ''}" data-bewaak="1">${S.bewaak !== false ? 'Aan' : 'Uit'}</button><span class="note">Hapert een animatie, dan wordt die ene vanzelf lichter gezet. De andere blijven op volle kwaliteit.</span></div>
+    <div class="row"><label>Bewaker</label><button class="sbtn ${S.bewaak !== false ? 'on' : ''}" data-bewaak="1">${S.bewaak !== false ? 'Aan' : 'Uit'}</button><span class="note">Hapert een animatie, dan wordt die ene vanzelf lichter gezet. De andere blijven op volle kwaliteit.</span></div>${anOn() ? '<div class="row"><label>Soepeltest</label><button class="sbtn" data-o="soep">Openen</button><span class="note">Speelt alle animaties kort af en meet of ze soepel lopen.</span></div>' : ''}
     ${H > 1080 ? `<p class="note">${resName(S.res)}: ${W}×${H}. Haal het scherpste beeld via de kabel-uitgang (HDMI) op een ${resName(S.res)}-tv. Camera's leveren meestal 1080p of 4K; dat wordt netjes opgeschaald, graphics en tekst zijn wél echt ${resName(S.res)}. Vraagt veel van de Mac: wordt hij warm of schokkerig, kies dan 4K of 1080p.</p>` : ''}
     <div class="row"><label>Rekenen</label><button class="sbtn ${S.gpu ? 'on' : ''}" data-o="gpu">Grafische chip</button><span class="note">${live.gl ? 'Actief (GPU)' : S.gpu ? 'Niet beschikbaar, processor wordt gebruikt' : 'Processor (CPU)'}</span></div>
     <div class="row"><label>Volledige regie</label><button class="sbtn" data-o="regieweg">${regieWeg() ? 'Terughalen' : 'Weghalen'}</button><span class="note">${regieWeg() ? "Camera's, CUT/AUTO en de multiview staan nu weg, maar alles is bewaard." : "Haalt camera's, CUT/AUTO en de multiview weg. Dan zie je alleen nog de animaties. Alles blijft bewaard."}</span></div>
@@ -4729,6 +4733,7 @@ $('#outForm').addEventListener('click', async (e) => {
     setRes(b.dataset.res); save(); renderOut(); return;
   }
   const o = b.dataset.o;
+  if (o === 'soep') { soepOpen(true); return; }
   if (o === 'regieweg') { const w = !regieWeg(); setRegieWeg(w); toast(w ? 'Alleen de animaties zijn er nog. Terughalen: ⚙ Instellingen › Kwaliteit' : 'De volledige regie is terug'); return; }
   if (o === 'rec') { act('rec'); setTimeout(renderOut, 50); }
   if (o === 'iso') { S.iso = !S.iso; save(); renderOut(); }
@@ -4950,6 +4955,7 @@ function frame(now) {
     const avg = perfAcc / perfN; perfAcc = 0; perfN = 0;
     live.perfMs = avg;
     showPerf();
+    if (live.soep) return;
     if (S.lite && avg > step * 0.9 && RES[S.res] > 1920 && !live.recorder && !live.whip) { setRes('1080'); save(); toast(`Regie bleef te zwaar: resolutie naar 1080p gezet (${regieWeg() ? 'Instellingen › Kwaliteit' : 'Uitvoer › Beeld'})`); if (paneOn('out')) renderOut(); }
     if (!S.lite && avg > step * 0.75 && !perfWarned) { perfWarned = true; S.lite = true; save(); toast(`Regie liep zwaar: lichte modus staat aan (${regieWeg() ? 'Instellingen › Kwaliteit' : 'Uitvoer › Beeld'})`); if (paneOn('out')) renderOut(); }
   }
@@ -5625,7 +5631,7 @@ function showTick() {
 /* naar een onderdeel springen: zaal-tv volgt (als meelopen aan staat) */
 /* VOLGENDE (grote knop op de iPad): volgend punt + de animatie op de zaal-tv (ook als meelopen uit staat) + eerste beeld op preview */
 function dbVolgende(ver, druk) { /* ver = vanaf iPad of telefoon: die houdt dubbele tikken zelf al tegen */
-  if (live.probe) return;
+  if (live.probe || live.soep) return;
   /* dubbel gedrukt (Mac, iPad of allebei tegelijk) telt als één keer, anders sla je een punt over. De 11 punten hebben hun eigen, kortere rem */
   { const n = druk || Date.now(); if (!pWacht() && Math.abs(n - (live.volgT || 0)) < 700) return; live.volgT = n; }
   if (zVerder(ver)) return;
@@ -5633,6 +5639,7 @@ function dbVolgende(ver, druk) { /* ver = vanaf iPad of telefoon: die houdt dubb
   const f = DB_.follow; DB_.follow = true; dbGo(DB_.idx + 1, 'volgende'); DB_.follow = f; dbSave();
 }
 function dbGo(i, why) {
+  if (live.soep) return; /* de Soepeltest loopt */
   i = clamp(i | 0, 0, DRAAIBOEK.length - 1);
   if (i === DB_.idx && why !== 'force') return;
   DB_.idx = i; dbSave(); showMark(i); cueFrom(i);
@@ -6347,7 +6354,7 @@ setInterval(() => {
   const [hh, mm] = String(S.zaal.tgt || '14:11').split(/[:.]/).map((n) => +n || 0), tg = new Date(); tg.setHours(hh, mm, 0, 0);
   const left = tg - Date.now(), key = 'regiebank-chkauto', day = new Date().toDateString();
   let was = ''; try { was = localStorage.getItem(key) || ''; } catch (e) { /* */ }
-  if (left > 0 && left <= 40 * 60e3 && was !== day && $('#splash').hidden) {
+  if (left > 0 && left <= 40 * 60e3 && was !== day && $('#splash').hidden && $('#soep').hidden) {
     try { localStorage.setItem(key, day); } catch (e) { /* */ }
     openChk(true); toast('Nog 40 minuten tot de aftrap: tijd voor de startcontrole'); logEv('Startcontrole vanzelf geopend (40 min voor de aftrap)');
   }
@@ -6626,6 +6633,7 @@ function checks() {
   add(net || live.offl.length ? 'ok' : 'warn', 'Netwerk', net ? 'Online (nodig voor iPhones en iPad)' : live.offl.length ? 'Geen internet, maar gekoppelde toestellen werken rechtstreeks over de wifi' : "Geen internet: kabels en opnemen werken wel. iPhones en iPad koppel je met 📶 Zonder internet", net ? null : ['📶 Koppelen', 'offpair']);
   const pe = $('#perfSt'), pc = pe?.className || '';
   add(pc.includes('bad') ? 'bad' : pc.includes('warn') ? 'warn' : 'ok', 'Snelheid', pe?.textContent || '');
+  if (anOn()) { const s = SOEP && soepSom(); add(!s ? 'warn' : s.st === 'ok' && !SOEP.tv ? 'warn' : s.st, 'Soepel beeld', !s ? 'Nog niet getest of alle animaties soepel lopen' : `${s.txt}${SOEP.tv ? '' : ' · nog zonder tv getest'}`, [s ? 'Bekijken' : 'Soepeltest', 'soep']); }
   add(live.test ? 'warn' : 'ok', 'Testbeeld en toon', live.test ? 'Staat nu op programma, met piep. Zet uit voor de show' : 'Kleurenbalk met piep: stel vooraf tv/beamer (randen, scherpte, kleur) en het geluid af', live.test ? ['Testbeeld uit', 'test'] : ['Testbeeld + toon', 'test']);
   add(live.panic || S.ftb.on ? 'bad' : 'ok', 'Noodknop en zwart', live.panic ? 'De noodknop staat aan' : S.ftb.on ? 'Het beeld staat op zwart (FTB)' : 'Allebei uit', live.panic ? ['Terug naar de show', 'panic'] : S.ftb.on ? ['Zwart uit', 'ftb'] : null);
   add(DB_.idx === 0 ? 'ok' : 'warn', 'Draaiboek', DB_.idx === 0 ? 'Staat op het begin' : `Staat op stap ${DB_.idx + 1}: ${DRAAIBOEK[DB_.idx].t}`, DB_.idx === 0 ? null : ['Naar het begin', 'db0']);
@@ -6718,6 +6726,7 @@ $('#chk').addEventListener('click', (e) => {
   if (k === 'clk') clkCheck().then(() => { chkLast = ''; renderChk(); });
   else if (k === 'win') openWin(regieWeg() ? 'zaal' : undefined);
   else if (k === 'vul') { openChk(false); openVul(true); }
+  else if (k === 'soep') { openChk(false); soepOpen(true); }
   else if (k === 'inputs') tab('inputs');
   else if (k === 'audio') tab('audio');
   else if (k === 'pad') { openChk(false); if (regieWeg()) zakShow(true); else showPadHint(true); }
@@ -7911,6 +7920,111 @@ async function instFoto(m) {
     const f = instPag(pag, true).doe[String(id)]; if (!f) throw new Error('Dit staat er niet meer'); f(q.id, true); await new Promise((r) => setTimeout(r, 500)); if (paneOn('keys')) renderKeysPane(); sendTally(true); instToon(m, pag, { klaar: id, n });
   } catch (e) { instStuur(m, { fout: e.message || 'Niet gelukt', i: id, n }); }
 }
+/* ===== Soepeltest: speelt elke animatie van het draaiboek kort af en meet of het beeld soepel loopt, op de tv als die open is.
+   Hapert er iets, dan zoekt hij de lichtste nodige stand en onthoudt die (de bewaker begint daar de volgende keer mee). Tijdens de test wordt er niets opgeslagen */
+const SOEP_KEY = 'regiebank-soepel', SOEP_NM = ['', '30 beelden', 'iets kleiner getekend', 'kleiner getekend'];
+let SOEP = null; try { SOEP = JSON.parse(localStorage.getItem(SOEP_KEY) || 'null'); if (!Array.isArray(SOEP?.rij)) SOEP = null; } catch (e) { /* */ }
+function soepLaad() { if (SOEP && SOEP.fps === S.fps) for (const [k, l] of Object.entries(SOEP.per || {})) if (l > 0 && l < 4) BEW.per[k] = l; }
+/* alle beelden uit het draaiboek, met wat er vanzelf of met VERDER na komt; dezelfde animatie met dezelfde plaats maar één keer */
+function soepLijst() {
+  const L = [], had = {}, i0 = DB_.idx, l0 = S.zaal.loc, kan = (k) => !zIsHidden(k) && window.ZaalAnim?.SCENES.some(([q]) => q === k);
+  DRAAIBOEK.forEach((it, i) => {
+    let k = it.z, n = 0; DB_.idx = i; if (it.loc != null) S.zaal.loc = it.loc;
+    while (k && n++ < 5) { const id = ZLOC_Z.includes(k) || k === 'act' || k === 'live' ? `${k}|${S.zaal.loc}` : k; if (kan(k) && !had[id]) { had[id] = 1; L.push({ k, loc: S.zaal.loc, p: i + 1, i, tx: it.tx }); } const j = zNextOf(k)?.next; if (!j || j === k) break; k = j; }
+  });
+  DB_.idx = i0; S.zaal.loc = l0; return L;
+}
+const soepNaam = (q) => anScene(q.k) + (ZLOC_Z.includes(q.k) || q.k === 'act' || q.k === 'live' ? ` · ${ZLOCS[q.loc]}` : '');
+const soepTv = () => (live.outs || []).find((o) => o.zaal && !o.win.closed);
+/* beelden tellen: de momenten waarop er echt een nieuw beeld stond, op de Mac en in het tv-venster zelf */
+function soepTel(P) {
+  const o = soepTv(); let was = 0;
+  const tik = () => { if (live.soep !== P || o.win.closed) return; if (anB && anB.t !== was) { was = anB.t; P.tv.push(performance.now()); } try { o.win.requestAnimationFrame(tik); } catch (e) { /* */ } };
+  if (o) try { o.win.requestAnimationFrame(tik); } catch (e) { /* */ }
+}
+function soepReken(T, a, b, doel) {
+  const q = T.filter((t) => t >= a && t <= b), g = [a, ...q, b]; let hik = 0, lang = 0;
+  for (let i = 1; i < g.length; i++) { const d = g[i] - g[i - 1]; if (d > Math.max(110, 3300 / doel)) hik++; lang = Math.max(lang, d); }
+  const fps = q.length * 1000 / (b - a); return { fps, hik, lang, goed: fps >= doel * 0.87 && (!hik || (hik === 1 && lang < 170)) };
+}
+async function soepMeet(P, q, deel, st) {
+  const z = S.zaal, nu = Date.now();
+  BEW.per[q.k] = st; z.loc = q.loc; zActSync(); if (q.tx && q.k === 'tekst') z.text = q.tx; if (q.tx && q.k === 'loterij') z.num = String(q.tx).replace(/[^0-9]/g, '').slice(0, 6);
+  if (q.k === 'videobel') z.vbFeest = vbFeestOf(q.i);
+  const d = zDurOf(q.k), dur = d > 0 ? d : 14, t0 = Math.round(nu - dur * deel * 1000);
+  Object.assign(z, { scene: q.k, prev: '', prevT0: 0, t0, vbH: 0, vrT: 0, pps: [], mcT: q.k === 'merci' && deel > 0.7 ? nu - 1500 : 0, ptap: q.k === 'prins' ? Array.from({ length: Math.round(1 + deel * 9) }, (_, i, a) => nu - 700 * (9 - i)) : [] });
+  await sleep(P.snel ? 500 : 1300); if (P.stop) return null;
+  /* venster even weg of een ander bureaublad: wachten, anders lijkt alles te haperen */
+  while (document.hidden && !P.stop) { P.wacht = true; soepTeken(); await sleep(400); } if (P.wacht) { P.wacht = false; await sleep(1200); }
+  const a = performance.now(); P.mac = []; P.tv.length = 0; await sleep(P.snel ? 700 : 1700); if (P.stop) return null;
+  const b = performance.now(), doel = doelFps(), M = soepReken(P.mac, a, b, doel), V = P.tv.length > 2 ? soepReken(P.tv, a, b, doel) : null; if (V) P.tvOk++;
+  return { ...(V && V.fps < M.fps ? V : V && V.hik > M.hik ? V : M), st, deel };
+}
+async function soepStart(snel) {
+  if (live.soep || !anOn()) return; if (live.probe || live.stest || live.oefa) { toast('Stop eerst de andere test'); return; } if (live.recorder || live.whip) { toast('Stop eerst de opname of stream'); return; }
+  if (live.pauze) { pauzeWarn(); return; } if (live.panic) { toast('Zet eerst de noodknop uit'); return; }
+  const L = soepLijst(), P = live.soep = { L, n: 0, rij: [], mac: [], tv: [], tvOk: 0, stop: false, snel: !!snel, t0: Date.now(), tvAan: !!soepTv() }, z0 = { ...S.zaal }, per0 = { ...BEW.per }, ns0 = window.__rbNoSave;
+  autoSave(true); window.__rbNoSave = 1; window.regiebankStil = true; BEW.per = {}; Object.assign(S.zaal, { pname: '', oefen: '1', vrman: '', ppman: '', pman: '' });
+  logEv('Soepeltest gestart'); soepTel(P); soepTeken(); sendTally(true);
+  const per = {}, sts = S.fps > 30 ? [0, 1, 2, 3] : [0, 2, 3];
+  try {
+    for (const q of L) {
+      if (P.stop) break; P.nu = q; soepTeken();
+      const s0 = per[q.k] || 0; let W = null;
+      for (const deel of [0.12, 0.45, 0.8]) { let m = await soepMeet(P, q, deel, s0); if (P.stop) break; if (m && !m.goed && m.fps >= doelFps() * 0.87) { const m2 = await soepMeet(P, q, deel, s0); /* één tik: nog eens kijken of het echt zo is */ if (P.stop) break; if (m2 && (m2.goed || m2.hik < m.hik)) m = m2; } if (m && (!W || (W.goed && !m.goed) || (W.goed === m.goed && m.fps < W.fps))) W = m; }
+      if (P.stop || !W) break;
+      let best = W;
+      if (!W.goed) for (const st of sts.filter((x) => x > s0)) { P.zoek = st; soepTeken(); const m = await soepMeet(P, q, W.deel, st); if (P.stop || !m) break; if (m.goed) { best = m; break; } if (m.fps > best.fps * 1.15) best = m; }
+      P.zoek = 0; if (P.stop) break;
+      per[q.k] = Math.max(per[q.k] || 0, best.st); P.n++;
+      P.rij.push({ p: q.p, t: soepNaam(q), k: q.k, st: best.st, fps: Math.round(best.fps), hik: best.hik, eerst: Math.round(W.fps), r: best.goed ? 'ok' : best.fps >= 18 ? 'warn' : 'bad' }); soepTeken();
+    }
+  } catch (e) { console.warn('soepeltest', e); P.stop = true; P.fout = true; }
+  const klaar = !P.stop, S0 = S.zaal; for (const k of Object.keys(S0)) if (!(k in z0)) delete S0[k]; Object.assign(S0, z0); live.znDone = S0.t0; live.soep = null; window.regiebankStil = false; if (ns0) window.__rbNoSave = ns0; else delete window.__rbNoSave;
+  BEW.per = per0; BEW.was = {}; BEW.vast = {}; BEW.k = '';
+  if (klaar) {
+    for (const k of Object.keys(per)) if (!per[k]) delete per[k];
+    /* de stand geldt voor de hele animatie: is die bij een andere plaats lichter gezet, dan staat dat er overal bij */
+    P.rij.forEach((q) => { q.st = per[q.k] || 0; });
+    SOEP = { t: Date.now(), fps: S.fps, tv: P.tvOk > L.length, per, rij: P.rij }; try { localStorage.setItem(SOEP_KEY, JSON.stringify(SOEP)); } catch (e) { toast('Bewaren lukte niet: de lijst geldt tot je de regiebank sluit'); }
+    S.bewaak = true; BEW.per = {}; soepLaad(); live.soepGestopt = '';
+  } else live.soepGestopt = P.fout ? 'Er ging iets mis tijdens de test. Er is niets veranderd.' : 'Gestopt. Er is niets veranderd.';
+  logEv(klaar ? `Soepeltest klaar: ${soepSom().txt}` : 'Soepeltest gestopt'); save(); sendTally(true); soepTeken(); showPerf(); chkBadge();
+}
+function soepStop() { const P = live.soep; if (P) P.stop = true; }
+const soepSom = () => { const n = (r) => SOEP.rij.filter((q) => q.r === r).length, a = n('ok'), b = n('warn'), c = n('bad'); return { st: c ? 'bad' : b ? 'warn' : 'ok', txt: !b && !c ? `Alles soepel (${a})` : [`${a} soepel`, b ? `${b} ${b > 1 ? 'haperen' : 'hapert'} af en toe` : '', c ? `${c} ${c > 1 ? 'haperen' : 'hapert'}` : ''].filter(Boolean).join(', ') }; };
+const soepWoord = (q) => (q.r === 'ok' ? (q.st ? `Soepel · lichter gezet: ${SOEP_NM[q.st]}` : 'Soepel') : `${q.r === 'warn' ? 'Hapert af en toe' : 'Hapert'}${q.st ? ` · al lichter gezet: ${SOEP_NM[q.st]}` : ''}`);
+function soepTeken() {
+  const m = $('#soep'), P = live.soep, B = $('#soepB'), K = $('#soepK'); if (m.hidden && !P) return;
+  m.classList.toggle('loopt', !!P); const som = $('#soepSum');
+  if (P) {
+    const rest = Math.max(1, Math.round((P.L.length - P.n) * (P.n > 2 ? (Date.now() - P.t0) / P.n : 9500) / 60e3)), n = (r) => P.rij.filter((q) => q.r === r).length;
+    som.textContent = `${Math.min(P.n + 1, P.L.length)} van ${P.L.length}`; som.className = 'chksum';
+    B.innerHTML = `<p class="soepnu"><b>${esc(P.nu ? soepNaam(P.nu) : 'Start')}</b><span>${P.wacht ? 'Wacht: laat dit venster open en in beeld staan' : P.zoek ? 'Hapert. Zoekt een lichtere stand' : 'Aan het meten'}</span></p><div class="soepbalk"><i style="width:${(P.n / P.L.length * 100).toFixed(1)}%"></i></div><p class="note"><span class="sd ok"></span>${n('ok')} soepel <span class="sd warn"></span>${n('warn')} af en toe <span class="sd bad"></span>${n('bad')} hapert · nog ongeveer ${rest} ${rest > 1 ? 'minuten' : 'minuut'}</p>`;
+    K.innerHTML = '<button class="sbtn on" data-soep="stop">Stop de test</button>'; return;
+  }
+  const tv = !!soepTv();
+  if (SOEP && !live.soepOpnieuw) {
+    const s = soepSom(), O = { bad: 0, warn: 1, ok: 2 }, R = [...SOEP.rij].sort((a, b) => O[a.r] - O[b.r] || a.p - b.p); som.textContent = s.txt; som.className = `chksum ${s.st}`;
+    B.innerHTML = `${live.soepGestopt ? `<p class="soeplet">${esc(live.soepGestopt)} Dit is de vorige uitslag.</p>` : ''}<p>${s.st === 'ok' ? 'Alle animaties lopen soepel op deze Mac.' : 'Druk op Kopieer en plak de lijst in je gesprek met Claude. Van wat nog hapert komt dan een gewoon filmpje.'} ${SOEP.per && Object.keys(SOEP.per).length ? 'Wat lichter is gezet, blijft zo onthouden.' : ''}</p>${SOEP.tv ? '' : '<p class="soeplet">Alleen op de Mac gemeten, zonder tv. Doe de test nog een keer met de tv aan.</p>'}${SOEP.fps !== S.fps ? `<p class="soeplet">Je hebt daarna een ander aantal beelden per seconde gekozen (${S.fps}). Doe de test opnieuw.</p>` : ''}<ul class="chklist soepl">${R.map((q) => `<li class="${q.r}"><i>${q.r === 'ok' ? '✓' : '!'}</i><b title="Punt ${q.p} van het draaiboek">${q.p}. ${esc(q.t)}</b><span>${esc(soepWoord(q))}</span><em>${q.fps}</em></li>`).join('')}</ul><p class="note">Het getal rechts is het aantal beelden per seconde. Hoe hoger, hoe vloeiender. Getest op ${new Date(SOEP.t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })} om ${hhmm(SOEP.t)}.</p>`;
+    K.innerHTML = '<button class="sbtn" data-soep="weer">Opnieuw testen</button><button class="sbtn" data-soep="kopie">Kopieer</button><button class="sbtn on" data-soep="dicht">Klaar</button>'; return;
+  }
+  som.textContent = ''; const L = soepLijst(), min = Math.max(1, Math.round(L.length * 9.5 / 60));
+  B.innerHTML = `${live.soepGestopt ? `<p class="soeplet">${esc(live.soepGestopt)}</p>` : ''}<p>Alle ${L.length} beelden van het draaiboek spelen kort af. De regiebank meet of ze soepel lopen en zet wat hapert vanzelf lichter. Dit duurt ongeveer ${min} minuten. Jij hoeft niets te doen.</p><ul class="soepr"><li>Doe dit alleen vóór de zitting: alles komt op de tv, ook de geheime dingen. De naam van de Jeugprins blijft verborgen.</li><li>Steek de lader in de Mac en sluit andere programma's.</li><li>Er is geen geluid en je draaiboek blijft staan waar het staat.</li></ul>${tv ? '' : '<p class="soeplet">De tv is nog niet open. Klik eerst op Naar tv / ATEM, dan wordt de tv ook gemeten.</p>'}`;
+  K.innerHTML = `<button class="sbtn" data-soep="dicht">Annuleren</button><button class="sbtn on" data-soep="start">${tv ? 'Start de test' : 'Start zonder tv'}</button>`;
+}
+function soepOpen(on) { if (!on && live.soep) return; live.soepOpnieuw = false; if (on) live.soepGestopt = ''; $('#soep').hidden = !on; if (on) { soepTeken(); $('#soepK .on')?.focus(); } }
+$('#soepBtn').addEventListener('click', () => soepOpen(true));
+$('#soep').addEventListener('click', (e) => {
+  if (e.target.id === 'soep') { soepOpen(false); return; }
+  const k = e.target.closest('[data-soep]')?.dataset.soep; if (!k) return;
+  if (k === 'start') soepStart(); else if (k === 'stop') soepStop(); else if (k === 'dicht') soepOpen(false);
+  else if (k === 'weer') { live.soepOpnieuw = true; live.soepGestopt = ''; soepTeken(); live.soepOpnieuw = false; }
+  else if (k === 'kopie') { const t = `Soepeltest ${new Date(SOEP.t).toLocaleString('nl-NL')} · ${SOEP.fps} beelden · ${SOEP.tv ? 'met tv' : 'zonder tv'}\n${SOEP.rij.map((q) => `${q.p}. ${q.t}: ${soepWoord(q)} (${q.fps}, eerst ${q.eerst})`).join('\n')}`; navigator.clipboard.writeText(t).then(() => toast('Gekopieerd: plak het in je bericht aan Claude'), () => toast('Kopiëren lukte niet. Maak een foto van de lijst')); }
+});
+/* tijdens de test doen spatie en de pijlen niets; Escape stopt */
+window.addEventListener('keydown', (e) => { if ($('#soep').hidden) return; if (e.key === 'Escape') { e.preventDefault(); if (live.soep) soepStop(); else soepOpen(false); } else if (['Tab', 'Enter', ' '].includes(e.key) && e.target.closest?.('#soep')) { e.stopImmediatePropagation(); return; } else e.preventDefault(); e.stopImmediatePropagation(); }, true);
+soepLaad();
 window.__rb = { S, live, act, exec, DB, openWin, PR };
 Object.defineProperty(window, 'regiebankZaal', { get: () => S.zaal });
 /* het laatst getekende beeld, voor het venster op de tv (alleen in 'alleen animaties') */

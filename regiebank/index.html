@@ -131,7 +131,7 @@
   </div>
 
   <div id="insM" class="insm" role="menu" aria-label="Instellingen" hidden>
-    <div id="insA"><h4>Voor de show</h4><button id="begBtn" class="sbtn insbeg" title="Zet alles klaar voor 14.11 uur: draaiboek op punt 1, score en 11 punten op nul, wachtscherm aan">🎬 Begin van de show</button><button id="anVul" class="sbtn anvul" title="Alles wat nog leeg is: lotnummers, namen, foto's. Meteen in te vullen">📝 Nog invullen</button><button id="anSet" class="sbtn" title="Draaiboek en alle instellingen van de animaties (teksten, namen, plaatsen)">📋 Draaiboek</button><button id="anQ" class="sbtn" title="Beeldkwaliteit: resolutie, beelden per seconde, lichte modus, grafische chip">⚙ Kwaliteit</button><button id="anSpM" class="sbtn" title="De zin in de groene knop aanpassen: waar je op wacht voordat je drukt">✎ Zin in de knop aanpassen</button></div>
+    <div id="insA"><h4>Voor de show</h4><button id="begBtn" class="sbtn insbeg" title="Zet alles klaar voor 14.11 uur: draaiboek op punt 1, score en 11 punten op nul, wachtscherm aan">🎬 Begin van de show</button><button id="anVul" class="sbtn anvul" title="Alles wat nog leeg is: lotnummers, namen, foto's. Meteen in te vullen">📝 Nog invullen</button><button id="anSet" class="sbtn" title="Draaiboek en alle instellingen van de animaties (teksten, namen, plaatsen)">📋 Draaiboek</button><button id="soepBtn" class="sbtn" title="Speelt alle animaties kort af en meet of ze soepel lopen op deze Mac en de tv">🏃 Soepeltest</button><button id="anQ" class="sbtn" title="Beeldkwaliteit: resolutie, beelden per seconde, lichte modus, grafische chip">⚙ Kwaliteit</button><button id="anSpM" class="sbtn" title="De zin in de groene knop aanpassen: waar je op wacht voordat je drukt">✎ Zin in de knop aanpassen</button></div>
     <div id="insB"><h4>Bedienen met</h4><button id="anPadQr" class="sbtn" title="iPad met hetzelfde scherm als hier: tijdlijn, beeld, VOLGENDE en alle animatieknoppen">📲 iPad</button><button id="anZak" class="sbtn" title="Telefoon als afstandsbediening: één grote knop VOLGENDE">📱 Zakbediening</button></div>
     <div id="insD"><h4>Dit scherm</h4></div>
     <div id="insC"><h4>Beeld, geluid en meer</h4></div>
@@ -166,6 +166,9 @@
       <p class="note">Typ en druk op Enter of ✓: het staat er meteen in. Het getal is het punt in het draaiboek.</p>
       <div id="vulList"></div>
       <div class="row"><button id="vulClose" class="sbtn on">Klaar</button></div></div>
+  </div>
+  <div id="soep" class="ask" role="dialog" aria-labelledby="soepT" hidden>
+    <div class="ask-card chk-card soep-card"><div class="chk-head"><b id="soepT">SOEPELTEST</b><span id="soepSum" class="chksum" role="status"></span></div><div id="soepB"></div><div class="row" id="soepK"></div></div>
   </div>
   <div id="chk" class="ask" role="dialog" aria-labelledby="chkTitle" hidden>
     <div class="ask-card chk-card"><div class="chk-head"><b id="chkTitle">STARTCONTROLE</b><span id="chkSum" class="chksum"></span></div>

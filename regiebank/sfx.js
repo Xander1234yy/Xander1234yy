@@ -320,7 +320,7 @@
   /* ---------- meelopen met de zaal-tv ---------- */
   let cur = null, lastU = 0, lastWall = 0;
   function tick() {
-    if (!cfg.on || !window.ZaalAnim?.uOf || !window.regiebankZaalLive) return;
+    if (!cfg.on || window.regiebankStil || !window.ZaalAnim?.uOf || !window.regiebankZaalLive) return;
     const st = window.regiebankZaal; if (!st || !st.scene) return;
     const c = ctx(); if (!c || c.state !== 'running') return;
     const now = Date.now(), key = st.scene + ':' + st.t0;
@@ -380,7 +380,7 @@
   /* bumper tussen twee animaties (zaal-tv-overgang 'Bumper'): whoosh, knal, en een whoosh bij het openen */
   let lastBump = 0;
   function bumpTick() {
-    if (!cfg.on || cfg.mute.bumper) return; const st = window.regiebankZaal; if (!st || !st.t0 || !window.regiebankZaalLive) return;
+    if (!cfg.on || window.regiebankStil || cfg.mute.bumper) return; const st = window.regiebankZaal; if (!st || !st.t0 || !window.regiebankZaalLive) return;
     if (st.t0 === lastBump || !window.ZaalAnim?.bumpOf?.(st)) return;
     lastBump = st.t0; if (Date.now() - st.t0 > 400) return;
     const c = ctx(); if (!c || c.state !== 'running' || !master) return; const t = c.currentTime + 0.01, o = { out: master };
