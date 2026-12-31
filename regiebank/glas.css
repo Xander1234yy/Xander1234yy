@@ -273,3 +273,6 @@ body.ani #inV{position:absolute;inset:0;z-index:5;display:grid;place-items:cente
 :root{--i-golf:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 17a8.5 8.5 0 1 1 16 0M12 15l4-5'/%3E%3C/svg%3E")}
 body.animonly .insm :is(#soepBtn,#vastBtn)::before{content:"";flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:var(--i-golf) center/contain no-repeat;mask:var(--i-golf) center/contain no-repeat}
 body.animonly .insm #vastBtn::before{-webkit-mask-image:var(--i-lock);mask-image:var(--i-lock)}
+/* tv-alarm */
+.tvweg{position:fixed;left:16px;right:16px;top:8px;z-index:95;display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;padding:14px 20px;border-radius:20px;background:#c4170c;color:#fff;font:500 17px -apple-system,system-ui,sans-serif;box-shadow:0 0 0 3px #fff,0 14px 50px #000c}.tvweg[hidden]{display:none}
+.tvweg b{font-size:26px;font-weight:800;letter-spacing:0;color:#fff}.tvweg span{flex:1;min-width:200px}.tvweg button{height:46px;padding:0 22px;border:0;border-radius:99px;background:#fff;color:#a30f06;font:700 17px -apple-system,system-ui,sans-serif}.tvweg button.kl{background:#0003;color:#fff;font-weight:500;font-size:15px}

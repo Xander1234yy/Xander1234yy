@@ -1246,6 +1246,11 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
           $('#akkL').hidden = !rk.h; $('#akkL').querySelectorAll('[data-akl]').forEach((b) => b.classList.toggle('on', (b.dataset.akl === '1') === !!rk.lg));
           if (rk.h && !cdRender.akkBuzz) { cdRender.akkBuzz = 1; haptic([300, 120, 300]); } if (!rk.h) cdRender.akkBuzz = 0; } }
       if (!rr.hidden) { const left = c ? c.at - Date.now() : null; $('#rekTx').innerHTML = `Aftellen ${rk.h ? '<b>WACHT OP AKKOORD</b>' : rk.p ? '<b>STAAT STIL</b>' : left > 0 ? `nog <b>${cdFmt(left)}</b>` : ''}${rk.off ? ` · gerekt <b>+${rekF(rk.off)}</b>` : ''}`; } }
+    { /* tv-alarm van de Mac; terugzetten kan alleen op de Mac (de browser wil daar een klik) */
+      const w = T && allowed ? T.tvw || '' : ''; let b = document.getElementById('tvWeg');
+      if (!b && w) { b = document.createElement('div'); b.id = 'tvWeg'; b.className = 'tvweg'; b.setAttribute('role', 'alert'); document.body.append(b); }
+      if (b && b.dataset.w !== w) { b.dataset.w = w; b.hidden = !w; b.innerHTML = `<b>Geen beeld op de tv!</b><span>${w === 'dicht' ? 'Klik op de Mac op Zet beeld terug.' : 'Steek de HDMI-kabel in de Mac. Het beeld gaat dan vanzelf terug.'}</span>`; }
+    }
     const al = T && allowed ? T.al : null;
     if (al && al.id !== cdSeen) {
       cdSeen = al.id; const el = $('#cdAl');

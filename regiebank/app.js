@@ -7268,7 +7268,7 @@ function ctlTally() {
   const C = checks(), sm = chkSummary(C);
   const aud = [['master', 'Master', S.audio.master, false, false], ['mic', 'Microfoon', S.audio.mic.db, !!S.audio.mic.mute, false, !!S.audio.mic.on]];
   S.inputs.forEach((x, i) => { const c = S.audio.ch[i]; if (live.nodes[i] && c) aud.push([i, `${i + 1} ${x.name}`, c.db, !!c.mute, !!c.afv]); });
-  return { vast: Slot.klaar ? Slot.nu?.v || '' : null, pr: prState(), fe: live.fe ? { id: live.fe.id, label: live.fe.label, from: live.fe.from, left: Math.max(0, Math.ceil((FE_MS - (Date.now() - live.fe.t)) / 1000)) } : null, chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, rek: rekInfo(), ad: { on: !!S.autodir.on, mode: S.autodir.mode || 'praat', cams: S.autodir.cams, wide: S.autodir.wide }, vc: vcTally(), cq: cqTally(), al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
+  return { tvw: live.tvWeg || '', vast: Slot.klaar ? Slot.nu?.v || '' : null, pr: prState(), fe: live.fe ? { id: live.fe.id, label: live.fe.label, from: live.fe.from, left: Math.max(0, Math.ceil((FE_MS - (Date.now() - live.fe.t)) / 1000)) } : null, chk: { txt: sm.txt, st: sm.st, items: C.filter((c) => c.st !== 'ok').map((c) => [c.st, c.t, c.d]) }, aud, dark: document.body.classList.contains('dark'), locked: !!live.locked, showOn: !!SHOW.start, stest: live.stest ? live.stest.step : '', stRep: live.stRep ? { t: live.stRep.t, items: live.stRep.items } : null, cd: (() => { const I = cdInfo(); return I ? { at: I.T, doors: I.doors, tgt: hhmm(I.T) } : null; })(), doors: +SHOW.doors || 0, tgt: S.zaal.tgt, rek: rekInfo(), ad: { on: !!S.autodir.on, mode: S.autodir.mode || 'praat', cams: S.autodir.cams, wide: S.autodir.wide }, vc: vcTally(), cq: cqTally(), al: live.cdAlert && Date.now() - live.cdAlert.t < 15000 ? live.cdAlert : null };
 }
 
 /* ================= code op de regie en de iPad ================= */
@@ -8049,6 +8049,24 @@ $('#vastBtn').addEventListener('click', () => vastOpen(true));
 $('#vast').addEventListener('click', (e) => { const k = e.target.closest('[data-vast]')?.dataset.vast; if (k === 'dicht' || e.target.id === 'vast') vastOpen(false); else if (k) vastDoe(k === 'aan'); });
 window.addEventListener('keydown', (e) => { if ($('#vast').hidden) return; if (e.key === 'Escape') { e.preventDefault(); vastOpen(false); } else if (!['Tab', 'Enter', ' '].includes(e.key)) e.preventDefault(); e.stopImmediatePropagation(); }, true);
 setInterval(vastTeken, 2000);
+/* ===== tv-alarm: stond het beeld op de tv en is het weg (venster dicht of kabel eruit), dan een grote rode balk op de Mac en de iPad. Komt nooit op de tv zelf ===== */
+const TVW = { goed: 0, mis: 0, aan: false };
+function tvStaat() { const o = (live.outs || []).find((q) => q.zaal && !q.win.closed); if (!o) return 'dicht'; const st = outStatus(o); return st.other === null ? 'weet' : st.other ? '' : 'los'; }
+function tvWacht() {
+  const s = tvStaat(), nu = Date.now(); if (s === 'weet') return;
+  if (!s) { TVW.mis = 0; TVW.goed ||= nu; if (nu - TVW.goed > 2500) TVW.aan = true; if (live.tvWeg) { live.tvWeg = ''; tvTeken(); toast('Er is weer beeld op de tv'); logEv('Er is weer beeld op de tv'); sendTally(true); } return; }
+  TVW.goed = 0; if (!TVW.aan) return; TVW.mis ||= nu; if (nu - TVW.mis < 1500 || live.tvWeg === s) return;
+  if (!live.tvWeg) logEv(s === 'dicht' ? 'Geen beeld op de tv: het venster is dicht' : 'Geen beeld op de tv: kabel of tv losgeraakt'); live.tvWeg = s; tvTeken(); sendTally(true);
+}
+function tvTeken() {
+  const b = $('#tvWeg'), s = live.tvWeg; b.hidden = !s; if (!s) return;
+  b.innerHTML = `<b>Geen beeld op de tv!</b><span>${s === 'dicht' ? 'Het venster op de tv is dicht.' : 'Steek de HDMI-kabel erin. Het beeld gaat dan vanzelf terug.'}</span><button data-tvw="terug">Zet beeld terug</button><button data-tvw="uit" class="kl">Dit klopt zo</button>`;
+}
+$('#tvWeg').addEventListener('click', (e) => {
+  const k = e.target.closest('[data-tvw]')?.dataset.tvw; if (!k) return; e.target.blur();
+  if (k === 'terug') openWin('zaal'); else { TVW.aan = false; TVW.mis = 0; live.tvWeg = ''; tvTeken(); sendTally(true); }
+});
+setInterval(tvWacht, 500);
 window.__rb = { S, live, act, exec, DB, openWin, PR };
 Object.defineProperty(window, 'regiebankZaal', { get: () => S.zaal });
 /* het laatst getekende beeld, voor het venster op de tv (alleen in 'alleen animaties') */
