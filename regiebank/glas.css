@@ -276,3 +276,14 @@ body.animonly .insm #vastBtn::before{-webkit-mask-image:var(--i-lock);mask-image
 /* tv-alarm */
 .tvweg{position:fixed;left:16px;right:16px;top:8px;z-index:95;display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;padding:14px 20px;border-radius:20px;background:#c4170c;color:#fff;font:500 17px -apple-system,system-ui,sans-serif;box-shadow:0 0 0 3px #fff,0 14px 50px #000c}.tvweg[hidden]{display:none}
 .tvweg b{font-size:26px;font-weight:800;letter-spacing:0;color:#fff}.tvweg span{flex:1;min-width:200px}.tvweg button{height:46px;padding:0 22px;border:0;border-radius:99px;background:#fff;color:#a30f06;font:700 17px -apple-system,system-ui,sans-serif}.tvweg button.kl{background:#0003;color:#fff;font-weight:500;font-size:15px}
+
+:root{--i-neer:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12M7.5 10.5 12 15l4.5-4.5'/%3E%3Cpath d='M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3'/%3E%3C/svg%3E");--i-op:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V3M7.5 7.5 12 3l4.5 4.5'/%3E%3Cpath d='M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3'/%3E%3C/svg%3E")}
+#insE{grid-template-columns:1fr 1fr}#insE h4{grid-column:1/-1}
+body.animonly .insm :is(#bkUit,#bkIn)::before{content:"";flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:var(--i-neer) center/contain no-repeat;mask:var(--i-neer) center/contain no-repeat}
+body.animonly .insm #bkIn::before{-webkit-mask-image:var(--i-op);mask-image:var(--i-op)}
+/* zwaai cam en kiss cam: geheugensteun onder de regels */
+:is(.an-rg,#aniRg){flex-wrap:wrap}
+:is(.an-rg,#aniRg)>div.cam{flex:1 0 100%;display:flex;align-items:baseline;gap:12px}
+:is(body.animonly .an-rg,body.ani #aniRg)>div.cam{background:#ffc845;border-color:#ffe29a;padding:8px 16px 9px}
+:is(body.animonly .an-rg,body.ani #aniRg)>div.cam b{color:#2a1c00}:is(body.animonly .an-rg,body.ani #aniRg)>div.cam span{color:#2a1c00;font-weight:600;white-space:normal;grid-column:auto}
+#insB{grid-template-columns:1fr 1fr}#insB :is(h4,#offBtn){grid-column:1/-1}

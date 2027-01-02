@@ -260,7 +260,7 @@ const SHOW_EXTRA = ['regiebank-dbeigen', 'regiebank-cue', 'regiebank-zcam', 'reg
 const SHOW_KEYS = ['regiebank', 'regiebank-macros', 'regiebank-misc', 'regiebank-scenes', 'regiebank-keys', 'regiebank-tvq2', 'regiebank-prompt', ...SHOW_EXTRA];
 /* Alles gaat mee, behalve wat bij één apparaat hoort: koppelcode, pincode, goedgekeurde apparaten, de back-ups zelf en tijdelijke dingen.
    Nieuwe instellingen komen zo vanzelf in het bestand (sinds versie 3) */
-const SHOW_NIET = new Set(['room', 'pin', 'approved', 'cid', 'ok', 'rw', 'backups', 'fbk', 'sess', 'soepel', 'zloop', 'zaal-laatst', 'dnd', 'chkauto'].map((k) => `regiebank-${k}`));
+const SHOW_NIET = new Set(['room', 'pin', 'approved', 'cid', 'ok', 'rw', 'backups', 'fbk', 'sess', 'soepel', 'zloop', 'zaal-laatst', 'dnd', 'chkauto', 'bkt'].map((k) => `regiebank-${k}`));
 const showKey = (k) => /^regiebank(-|$)/.test(k) && !SHOW_NIET.has(k) && !k.startsWith('regiebank-pinh-');
 const lsKeys = () => Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(Boolean);
 function showLs() { const ls = {}; try { for (const k of lsKeys().filter(showKey).sort()) ls[k] = localStorage.getItem(k); } catch (e) { /* */ } return ls; }
@@ -292,8 +292,15 @@ async function exportShow() {
     const a = Object.assign(document.createElement('a'), { href: url, download: `regiebank-show-${stamp()}.regiebank` });
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 120000);
-    toast(`Alles bewaard (${mb(file.size)}): ${n} foto's en films mee`);
+    try { localStorage.setItem('regiebank-bkt', String(Date.now())); } catch (e) { /* */ }
+    toast(`Back-up staat in Downloads (${mb(file.size)}): ${n} foto's en films mee`); if (typeof renderChk === 'function' && !$('#chk').hidden) renderChk();
   } catch (e) { toast('Bewaren mislukt: ' + (e.message || e)); }
+}
+/* laatste back-up als bestand (zelf gemaakt of de automatische van elk uur) */
+function bkOud() {
+  let t = 0; try { t = +localStorage.getItem('regiebank-bkt') || 0; } catch (e) { /* */ } t = Math.max(t, +FBK.last || 0); if (!t) return null;
+  const m = Math.max(0, Math.round((Date.now() - t) / 60000)), u = Math.round(m / 60), d = Math.round(m / 1440);
+  return { oud: m >= 1440, t: m < 2 ? 'net gemaakt' : m < 60 ? `${m} minuten geleden` : u < 24 ? `${u} uur geleden` : d < 2 ? '1 dag geleden' : `${d} dagen geleden` };
 }
 async function importShow(file) {
   try {
@@ -3447,6 +3454,10 @@ window.addEventListener('keydown', (e) => { const o = document.getElementById('o
 { const x = document.createElement('button'); x.id = 'anSideX'; x.className = 'sbtn'; x.textContent = '✕ Terug naar de animaties'; x.addEventListener('click', () => anSide(document.body.classList.contains('anq') ? 'q' : 'db')); $('.side').prepend(x); }
 $('#anSet').addEventListener('click', () => anSide('db'));
 $('#anQ').addEventListener('click', () => anSide('q'));
+/* back-up in één klik, zonder de volledige regie terug te halen */
+$('#bkUit').addEventListener('click', () => exportShow());
+$('#bkIn').addEventListener('click', () => $('#bkFile').click());
+$('#bkFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) fbkOpen(f); });
 $('#anSpM').addEventListener('click', () => { if (document.body.classList.contains('anset')) anSide(''); $('#anSpE').click(); });
 $('#anWin').addEventListener('click', () => openWin('zaal'));
 /* het moment van de echte druk telt, niet wanneer een drukke Mac eraan toekomt */
@@ -3483,6 +3494,8 @@ const REGELS = { welkom: [[28, 'Inloop', 'Vrijwilligers in de schminkruimte']], 
   sjm: [[223, 'Act 3, Sittard', 'De teams worden geroepen'], [240, 'Act 3, Sittard', 'Team appel wint: tik +1 APPEL'], [252, 'Act 3, Sittard', 'Allebei gewonnen: tik +1 APPEL en +1 SIEN'], [262, 'Act 3, Sittard', 'Team sien wint: tik +1 SIEN'], [270, 'Act 3, Sittard', 'Op de eerste plaats: heel Sittard']], im2: [[286, 'Na act 3', 'BG en CLD over het appelsienesjmiete']], a4: [[301, 'Act 4, Maastricht', 'Introfilmpje']],
   vrijt: [[305, 'Act 4, Maastricht', 'De harmonie zoekt het Vrijthof'], [310, 'Act 4, Maastricht', 'De kinderen komen het podium op'], [315, 'Act 4, Maastricht', 'De kinderen beginnen met optreden'], [323, 'Act 4, Maastricht', 'Snollebollekes: het Mooswief gaat omhoog']], lot4: [[325, 'Act 4, Maastricht', 'Lot 111 wint de vierde prijs']], im3: [[334, 'Na act 4', 'BG vertelt over de wagens'], [338, 'Na act 4', 'Foto’s maken van de kluis']], a5: [[341, 'Act 5, Beek', 'Introfilmpje'], [343, 'Act 5, Beek', 'Leechstoet begint']], lot5: [[346, 'Act 5, Beek', 'Nummer op de locomotief']],
   flash: [[359, 'Flashmob', 'De flashmob begint']], im4: [[370, 'Na de flashmob', 'BG belt: Nokia-tune']], aftr: [[380, 'Aftreden', 'De oude prinsen treden af'], [381, 'Aftreden', 'Ze zijn afgetreden: AUWT!']], kluis: [[390, 'Uitroepen', 'De 11 punten'], [392, 'Uitroepen', 'De nieuwe Jeugprins']], uitr: [[393, 'Uitroepen', 'De nieuwe Adjudant']], bedank: [[397, 'Bedankjes', 'Ouders naar voren, bedankjes']], slot: [[399, 'Slot', 'Medailles uitgedeeld']] };
+/* camera-moment tussen twee punten (draaiboek 10B): alleen een geheugensteun voor de regie, hij drukt zelf op de ATEM. Hoort bij het punt, dus verhuist mee */
+const CAMTIP = { lot2: ['Zwaai cam', 'Camera op de kinderen: macro 4. Na 20 tot 30 tellen macro 5, dan pas Volgende'], lot4: ['Kiss cam', 'Camera op grote mensen: macro 3. Na 20 tot 30 tellen macro 5, dan pas Volgende'] };
 function regelNu() {
   const it = DRAAIBOEK[DB_.idx], nx = DRAAIBOEK[DB_.idx + 1], z = S.zaal, k = z.scene, L = REGELS[it?.id], N = REGELS[nx?.id]; let i = 0, st = null;
   if (L) {
@@ -3492,8 +3505,9 @@ function regelNu() {
     if (k === 'kaart' && hand) st = [L[0][0], L[0][1], 'Als het filmpje klaar is: Live vanoet']; else if (it.id === 'kluis' && pWacht()) { const n = (z.ptap || []).length; st = [L[0][0], L[0][1], `Bij punt ${n + 1} van de 11`]; } else if (L[i + 1] && (hand || sjWacht() || mcWacht() || vrZoekt())) st = L[i + 1];
   }
   const a = L?.[i], b = st || N?.[0], tot = a && b && b[0] - 1 > a[0] ? b[0] - 1 : 0;
-  if (a && vbWacht()) return { nu: [tot ? `${a[0]}–${tot}` : `${a[0]}`, a[1], a[2]], st: [`${tot || a[0]}`, a[1], 'Einde van het gesprek: ze hangt op'] };
-  return { nu: a ? [tot ? `${a[0]}–${tot}` : `${a[0]}`, a[1], a[2].replace(/: (tik .*|AUWT!)$/, '')] : null, st: b ? [`${b[0]}`, b[1], b[2]] : null };
+  const cam = CAMTIP[it?.id] || null;
+  if (a && vbWacht()) return { cam, nu: [tot ? `${a[0]}–${tot}` : `${a[0]}`, a[1], a[2]], st: [`${tot || a[0]}`, a[1], 'Einde van het gesprek: ze hangt op'] };
+  return { cam, nu: a ? [tot ? `${a[0]}–${tot}` : `${a[0]}`, a[1], a[2].replace(/: (tik .*|AUWT!)$/, '')] : null, st: b ? [`${b[0]}`, b[1], b[2]] : null };
 }
 const regelHtml = (l, a, c) => (a ? `<div class="${c}"><small>${l}</small><b>regel ${a[0]}</b><span><strong>${esc(a[1])}</strong> ${esc(a[2])}</span></div>` : '');
 $('#anSpE').addEventListener('click', () => {
@@ -3514,7 +3528,7 @@ function anInfo(force) {
   const mc = mcWacht(), pw = pWacht(), pn = (z.ptap || []).length, gh = verder && r.next === 'geheim', sw = sjWacht(); b.classList.toggle('verder', !!verder || mc || pw || sw || vz); b.classList.toggle('end', !verder && !nx && !mc && !pw && !sw && !vz);
   b.querySelector('b').textContent = pw ? `★ PUNT ${pn + 1}` : gh ? '★ FLITS!' : sw ? '★ WINNAAR!' : mc ? '★ AUWT!' : vz ? '★ OPHANGEN' : verder && vrZoekt() ? '★ GEVONDEN!' : verder && r.next === 'mooswief' ? '★ OMHOOG!' : verder ? '▶ VERDER' : nx ? '▶ VOLGENDE' : '■ EINDE';
   $('#anNextT').textContent = pw ? (pn < 10 ? `Elke druk is een punt · ${pn} van 11 gegeven` : 'Het laatste punt: daarna gaat de Pottentaot vanzelf open') : gh ? 'Druk als ze foto’s maken van de kluis' : sw ? 'Druk na het grote sjmiete: HEEL SITTARD! · daarna VOLGENDE' : mc ? 'Bordjes: AUWT JEUGPRINS en AUWT ADJUDANT · daarna VOLGENDE' : vz ? 'De minister zwaait en de verbinding valt weg · daarna VOLGENDE' : verder && vrZoekt() ? 'Druk als ze het Vrijthof vinden · daarna VERDER' : verder && r.next === 'mooswief' ? 'Druk als het Mooswief omhoog gaat' : verder ? `Animatie: ${anScene(r.next)}` : nx ? `${DB_.idx + 2}. ${nx.t}${nx.z ? ` · animatie: ${anScene(nx.z)}` : ' · geen animatie'}` : 'Dit was het laatste punt';
-  { const g = regelNu(); $('#anRg').innerHTML = regelHtml('NU', g.nu, 'nu') + regelHtml('DRUK BIJ', g.st, 'st'); }
+  { const g = regelNu(); $('#anRg').innerHTML = regelHtml('NU', g.nu, 'nu') + regelHtml('DRUK BIJ', g.st, 'st') + (g.cam ? `<div class="cam"><b>${esc(g.cam[0])}</b><span>${esc(g.cam[1])}</span></div>` : ''); }
   { const c = spiekNu(), m = $('#anSpM'); $('#anNextC').textContent = c; m.disabled = !nx || !!spiekStap(); }
   if (!$('#anSpI')) { $('#anSpT').textContent = spiekNu() || 'Nog geen spiekregel: klik op ✎ om er een te schrijven'; $('#anSp').classList.toggle('leeg', !spiekNu()); $('#anSpE').hidden = !nx || !!spiekStap(); }
   const o = $('#anOut'); o.className = 'an-out ' + (zo && !zMac ? 'ok' : 'bad');
@@ -6659,6 +6673,7 @@ function checks() {
   add(live.panic || S.ftb.on ? 'bad' : 'ok', 'Noodknop en zwart', live.panic ? 'De noodknop staat aan' : S.ftb.on ? 'Het beeld staat op zwart (FTB)' : 'Allebei uit', live.panic ? ['Terug naar de show', 'panic'] : S.ftb.on ? ['Zwart uit', 'ftb'] : null);
   add(DB_.idx === 0 ? 'ok' : 'warn', 'Draaiboek', DB_.idx === 0 ? 'Staat op het begin' : `Staat op stap ${DB_.idx + 1}: ${DRAAIBOEK[DB_.idx].t}`, DB_.idx === 0 ? null : ['Naar het begin', 'db0']);
   { const v = vulLijst().filter((q) => !q.geheim && !q.v); add(v.length ? 'warn' : 'ok', 'Nog invullen', v.length ? v.map((q) => `${q.p} ${q.t}`).join(' · ') : 'Alle namen, nummers en foto\'s staan erin', ['📝 Invullen', 'vul']); }
+  { const b = bkOud(); add(b && !b.oud ? 'ok' : 'warn', 'Back-up', b ? `Laatste: ${b.t}` : 'Nog geen back-up als bestand gemaakt', ['Back-up maken', 'bk']); }
   const pr = live.probeRep, prBad = pr ? pr.rep.filter((r) => !r[0]).length : 0;
   add(pr && !prBad && !pr.stopped ? 'ok' : 'warn', 'Proefdraai', !pr ? 'Nog niet gedaan (1 minuut)' : prBad ? `${prBad} punt(en) mislukt` : pr.stopped ? 'Afgebroken' : `Gelukt om ${hhmm(pr.t)}`, pr && !prBad && !pr.stopped ? null : ['Probeermodus', 'probe']);
   return C;
@@ -6748,6 +6763,7 @@ $('#chk').addEventListener('click', (e) => {
   else if (k === 'win') openWin(regieWeg() ? 'zaal' : undefined);
   else if (k === 'vul') { openChk(false); openVul(true); }
   else if (k === 'vast') { openChk(false); vastOpen(true); }
+  else if (k === 'bk') exportShow();
   else if (k === 'soep') { openChk(false); soepOpen(true); }
   else if (k === 'inputs') tab('inputs');
   else if (k === 'audio') tab('audio');

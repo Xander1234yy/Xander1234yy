@@ -133,10 +133,12 @@
   <div id="tvWeg" class="tvweg" role="alert" hidden></div>
   <div id="insM" class="insm" role="menu" aria-label="Instellingen" hidden>
     <div id="insA"><h4>Voor de show</h4><button id="begBtn" class="sbtn insbeg" title="Zet alles klaar voor 14.11 uur: draaiboek op punt 1, score en 11 punten op nul, wachtscherm aan">🎬 Begin van de show</button><button id="anVul" class="sbtn anvul" title="Alles wat nog leeg is: lotnummers, namen, foto's. Meteen in te vullen">📝 Nog invullen</button><button id="anSet" class="sbtn" title="Draaiboek en alle instellingen van de animaties (teksten, namen, plaatsen)">📋 Draaiboek</button><button id="soepBtn" class="sbtn" title="Speelt alle animaties kort af en meet of ze soepel lopen op deze Mac en de tv">🏃 Soepeltest</button><button id="vastBtn" class="sbtn" title="Na je laatste oefening: precies deze versie blijft staan, er verandert niets meer">🔓 Versie op slot</button><button id="anQ" class="sbtn" title="Beeldkwaliteit: resolutie, beelden per seconde, lichte modus, grafische chip">⚙ Kwaliteit</button><button id="anSpM" class="sbtn" title="De zin in de groene knop aanpassen: waar je op wacht voordat je drukt">✎ Zin in de knop aanpassen</button></div>
+    <div id="insE"><h4>Back-up</h4><button id="bkUit" class="sbtn" title="Alles in één bestand in Downloads: foto's, films, teksten, draaiboek en instellingen">Maken</button><button id="bkIn" class="sbtn" title="Een back-up van deze of een andere Mac terugzetten. Vraagt eerst of je het zeker weet, en je code">Importeren</button></div>
     <div id="insB"><h4>Bedienen met</h4><button id="anPadQr" class="sbtn" title="iPad met hetzelfde scherm als hier: tijdlijn, beeld, VOLGENDE en alle animatieknoppen">📲 iPad</button><button id="anZak" class="sbtn" title="Telefoon als afstandsbediening: één grote knop VOLGENDE">📱 Zakbediening</button></div>
     <div id="insD"><h4>Dit scherm</h4></div>
     <div id="insC"><h4>Beeld, geluid en meer</h4></div>
   </div>
+  <input id="bkFile" type="file" accept=".regiebank,.json,application/json" hidden>
   <div id="beg" class="ask" role="alertdialog" aria-labelledby="begT" hidden>
     <div class="ask-card beg"><b id="begT">🎬 BEGIN VAN DE SHOW</b><p id="begW" class="begw" hidden></p><p>Dit wordt klaargezet voor 14.11 uur:</p><ul id="begL"></ul><p class="note">Namen, lotnummers, foto's en de volgorde van de Jeugraad blijven staan.</p>
       <div class="row"><button id="begNo" class="sbtn">Annuleren</button><button id="begYes" class="sbtn on">Ja, zet alles klaar</button></div></div>
