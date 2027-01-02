@@ -1,0 +1,32 @@
+.vlak{position:absolute;inset:0;overflow:hidden;background:#000}
+.doek{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;font-family:"IBM Plex Sans Condensed",Arial,sans-serif;color:#2a1512}
+.laag{isolation:isolate;position:absolute;inset:0;opacity:0;transition:opacity .6s;background:#9d1f2b}
+.laag.aan{opacity:1}
+.laag.welkom{background:#000}.welkom>*{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.laag.cam,.laag.zwart{background:#000}
+.cam video{width:100%;height:100%;object-fit:contain}
+.cam.vul video{object-fit:cover}
+.slinger{position:absolute;left:0;top:0;width:1920px;height:175px}
+.kaart{position:absolute;left:190px;right:190px;top:178px;bottom:196px;background:#fffaf0;border-radius:18px;box-shadow:0 16px 0 #0003;display:grid;place-items:center;overflow:hidden;opacity:0;transition:opacity .7s}
+.kaart.aan{opacity:1}
+.kaart img{position:absolute;inset:44px;width:calc(100% - 88px);height:calc(100% - 88px);object-fit:contain;mix-blend-mode:multiply}
+.kaart b{font:400 118px/1.12 Ultra,Georgia,serif;text-align:center;padding:0 70px;overflow-wrap:anywhere}
+.kaart.dia{inset:0;border-radius:0;box-shadow:none;background:#000}.kaart.dia img,.kaart.dia video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;mix-blend-mode:normal}
+.band{position:absolute;left:0;right:0;bottom:0;height:132px;background:#f6c02c;display:flex;align-items:center;justify-content:space-between;padding:0 190px;font-size:54px;font-weight:700}
+.band i{font-style:normal;font-weight:500}
+.logo.laag{background:#fffaf0}.logo{display:grid;place-items:center}
+.logo .in{display:grid;justify-items:center;gap:44px}
+.logo img{width:1180px;max-height:650px;object-fit:contain}
+.logo b{font:400 140px/1.08 Ultra,Georgia,serif;color:#9d1f2b;text-align:center;max-width:1600px}
+.logo span{font-size:64px;font-weight:700;color:#2a1512}
+@media(prefers-reduced-motion:reduce){.laag,.kaart{transition:none}}
+/* titelbalk: ligt over elk kanaal heen */
+.titel{position:absolute;left:0;top:48px;max-width:1840px;background:#9d1f2b;color:#fffaf0;border-left:36px solid #f6c02c;box-shadow:0 10px 0 #2f7d46;transform:translateX(-110%);transition:transform .55s cubic-bezier(.2,.8,.2,1);display:flex;align-items:stretch}.titel.aan{transform:none}
+.titel .tk{padding:20px 64px 24px 84px;display:grid;gap:2px;align-content:center;min-width:0}.titel.met .tk{padding-left:48px}
+.titel .lg{display:none;background:#fffaf0;padding:16px 30px;place-items:center;flex:none}.titel.met .lg{display:grid}.titel .lg img{height:166px;max-width:340px;object-fit:contain;display:block}
+.titel b{font:700 92px/1.08 "IBM Plex Sans Condensed",Arial,sans-serif;white-space:nowrap}.titel span{font:500 48px/1.2 "IBM Plex Sans Condensed",Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.titel [hidden]{display:none}
+/* staat er een titel, dan schuift het grote logo iets omlaag zodat de balk er niet overheen valt */
+.logo .in{transition:transform .55s cubic-bezier(.2,.8,.2,1)}.mettitel .logo .in{transform:translateY(116px) scale(.84)}
+/* de sponsordia wordt dan ook kleiner, zo blijft elk logo helemaal te zien */
+.laag.sponsors{transition:opacity .6s,background .55s}.kaart{transform-origin:50% 100%;transition:opacity .7s,transform .55s cubic-bezier(.2,.8,.2,1)}.sponsors .slinger{transition:opacity .4s}
+.mettitel .laag.sponsors{background:#6d358c}.mettitel .sponsors .slinger{opacity:0}.mettitel .kaart{transform:scale(.73)}.band{transition:opacity .4s}.mettitel .isdia .band{opacity:0}.mettitel .kaart.dia{clip-path:inset(5px)}

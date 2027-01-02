@@ -1,0 +1,24 @@
+<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Tv-beeld</title><link rel="stylesheet" href="fonts/fonts.css"><link rel="stylesheet" href="beeld.css">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}body.vol{cursor:none}#hint{position:fixed;left:50%;bottom:6%;transform:translateX(-50%);background:#000c;color:#fff;font:600 20px "IBM Plex Sans Condensed",Arial,sans-serif;padding:14px 24px;border-radius:30px;white-space:nowrap}body.vol #hint{display:none}</style></head>
+<body><div id="b"></div><div id="hint">Klik hier voor schermvullend</div><script src="dias.js"></script><script src="beeld.js"></script><script>{
+const b = new Beeld(document.getElementById('b')), bc = new BroadcastChannel('zitting'); let s = Opslag.lees(), st = null, id = null, bezig = false;
+const meld = () => bc.postMessage({ tv: 1, vol: !!document.fullscreenElement, cam: !!st });
+/* de camera blijft altijd klaarstaan, zodat kanaal 3 meteen beeld geeft; valt hij weg, dan elke 3 seconden opnieuw proberen */
+async function cam() {
+  if (bezig || !s.camAan || (st && st.active && id === s.camId)) return; bezig = true;
+  try { const o = st; const n = await camStroom(s.camId); if (o) o.getTracks().forEach((t) => t.stop()); st = n; id = s.camId; b.stroom(st); n.getVideoTracks()[0].onended = () => { if (st === n) { st = null; b.stroom(null); meld(); } }; } catch (e) { if (st && !st.active) { st = null; b.stroom(null); } }
+  bezig = false; meld();
+}
+const zet = (n) => { s = n; b.zet(s); cam(); };
+bc.onmessage = (e) => { if (e.data.s) zet(e.data.s); if (e.data.hoe) meld(); if (e.data.plaatjes) { b.lg = b.sp = ''; zet(s); } if (e.data.dicht) window.close(); };
+setInterval(() => b.tik(), 200); setInterval(cam, 3000); setInterval(meld, 1500); zet(s);
+let scr = null; const klaar = window.getScreenDetails ? window.getScreenDetails().then((d) => { scr = d; }, () => {}) : Promise.resolve();
+const vol = (o) => { try { const p = document.documentElement.requestFullscreen(o); p && p.catch(() => {}); } catch (e) { /* bij de volgende klik */ } };
+window.addEventListener('message', (e) => { if (e.origin !== location.origin || !e.data.vol || document.fullscreenElement) return; const z = scr && scr.screens.find((q) => q.left === e.data.vol.l && q.top === e.data.vol.t); vol(z ? { screen: z } : {}); });
+document.addEventListener('click', () => { if (!document.fullscreenElement) vol(); });
+document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('vol', !!document.fullscreenElement); meld(); });
+/* staat dit venster vooraan, dan werken de cijfertoetsen gewoon door */
+document.addEventListener('keydown', (e) => { if (/^[0-4at]$/i.test(e.key) || /^Arrow(Left|Right)$/.test(e.key)) bc.postMessage({ toets: e.key }); });
+const wak = () => { if (document.visibilityState === 'visible' && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); }; wak(); document.addEventListener('visibilitychange', wak);
+Promise.race([klaar, new Promise((q) => setTimeout(q, 700))]).then(() => { window.klaar = true; });
+}</script></body></html>

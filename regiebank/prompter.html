@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Regiebank – Autocue</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
+#p{position:fixed;inset:0}
+#hint{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);color:#777;font:500 14px -apple-system,system-ui;background:rgba(20,20,20,.85);padding:8px 14px;border-radius:8px;transition:opacity .6s;cursor:default}
+#st{position:fixed;right:16px;top:12px;color:#ff9800;font:700 14px -apple-system,system-ui;letter-spacing:.08em}
+</style>
+</head>
+<body>
+<div id="p"></div>
+<div id="st"></div>
+<div id="hint">Klik = schermvullend · Spatie = start/pauze · ↑/↓ = 10 s terug/verder</div>
+<script src="prompt.js"></script>
+<script>
+/* Autocue-scherm op dezelfde computer als de regie (tweede scherm / tv). Krijgt de stand via de browser zelf, zonder internet. */
+const view = RBPrompt(document.getElementById('p'));
+let st = null, lastMsg = 0;
+const bc = new BroadcastChannel('regiebank-prompt');
+bc.onmessage = (e) => { if (e.data && e.data.type === 'state') { st = e.data; lastMsg = Date.now(); } };
+bc.postMessage({ type: 'hello' });
+const ctl = (v) => bc.postMessage({ type: 'ctl', v });
+function pos() { if (!st) return 0; return Math.min(st.txt.length, st.pos + (st.run ? RBPrompt.cps(st.wpm) * (Date.now() - st.at) / 1000 : 0)); }
+(function loop() {
+  if (st) { view.setText(st.txt, `${st.title || ''}\n(nog geen tekst voor deze act)`); view.render(pos(), st.size, st.mirror); }
+  else view.setText('', 'Wacht op de regie… (open dit venster vanaf de regie: Graphics › Autocue)');
+  document.getElementById('st').textContent = !st ? '' : Date.now() - lastMsg > 4000 ? 'GEEN VERBINDING MET DE REGIE' : st.run ? '' : 'PAUZE';
+  requestAnimationFrame(loop);
+})();
+document.addEventListener('click', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); });
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') { e.preventDefault(); ctl('play'); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); ctl('back'); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); ctl('fwd'); }
+  else if (e.key === '+' || e.key === '=') ctl('faster');
+  else if (e.key === '-') ctl('slower');
+});
+let ht = setTimeout(() => { document.getElementById('hint').style.opacity = 0; }, 6000);
+document.addEventListener('mousemove', () => { document.getElementById('hint').style.opacity = 1; clearTimeout(ht); ht = setTimeout(() => { document.getElementById('hint').style.opacity = 0; }, 3000); });
+try { navigator.wakeLock?.request('screen').catch(() => {}); } catch (e) { /* */ }
+</script>
+</body>
+</html>
