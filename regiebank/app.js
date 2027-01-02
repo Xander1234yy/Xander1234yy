@@ -157,7 +157,7 @@ function backups() { try { return JSON.parse(localStorage.getItem(BK_KEY) || '[]
 function makeBackup(force) {
   if (window.__rbNoSave) return;
   autoSave();
-  const ls = {}; for (const k of SHOW_KEYS) { try { const v = localStorage.getItem(k); if (v != null) ls[k] = v; } catch (e) { /* */ } }
+  const ls = showLs();
   const list = backups(), sig = JSON.stringify(ls);
   if (!force && list[0] && JSON.stringify(list[0].ls) === sig) return;
   list.unshift({ at: Date.now(), ls });
@@ -171,13 +171,13 @@ function restoreBackup(i) {
 function restoreBackupGo(b) {
   makeBackup(true);
   const keepMisc = localStorage.getItem('regiebank-misc');
-  for (const k of SHOW_KEYS) { try { if (b.ls[k] != null) localStorage.setItem(k, b.ls[k]); } catch (e) { /* */ } }
+  for (const k of Object.keys(b.ls)) { try { if (showKey(k)) localStorage.setItem(k, b.ls[k]); } catch (e) { /* */ } }
   if (keepMisc) try { localStorage.setItem('regiebank-misc', keepMisc); } catch (e) { /* */ }
   clearTimeout(saveT); window.__rbNoSave = true; window.rbMagWeg = true; location.reload();
 }
 /* ---------- elk uur een back-up als bestand, buiten de browser ----------
    Chrome/Edge: in een map naar keuze (kies je Dropbox-map op de Mac, dan staat hij vanzelf ook in Dropbox).
-   Safari: elk uur een download in de map Downloads. Alleen instellingen (klein bestand); media zitten in 'Show exporteren'. */
+   Safari: elk uur een download in de map Downloads. Hetzelfde volledige bestand als 'Show exporteren', dus mét foto's en films. */
 const FBK = (() => { try { return Object.assign({ mode: '', last: 0, name: '', n: 0 }, JSON.parse(localStorage.getItem('regiebank-fbk') || '{}')); } catch (e) { return { mode: '', last: 0, name: '', n: 0 }; } })();
 const FBK_EVERY = 60 * 60 * 1000, FBK_KEEP = 48;
 let fbkDir = null, fbkPerm = '';
@@ -197,31 +197,30 @@ async function fbkLoad() {
   try { fbkDir = await fbkKv('readonly', (s) => s.get('bkdir')) || null; fbkPerm = fbkDir ? await fbkDir.queryPermission({ mode: 'readwrite' }) : ''; } catch (e) { fbkDir = null; }
   if (paneOn('out')) renderBackups();
 }
-function fbkData() {
-  autoSave();
-  const ls = {}; for (const k of SHOW_KEYS) { try { const v = localStorage.getItem(k); if (v != null) ls[k] = v; } catch (e) { /* */ } }
-  try { const m = JSON.parse(ls['regiebank-misc'] || '{}'); if (m.stream) m.stream.token = ''; if (m.turn) m.turn.cred = ''; ls['regiebank-misc'] = JSON.stringify(m); } catch (e) { /* */ }
-  return JSON.stringify({ app: 'regiebank-backup', v: 2, at: Date.now(), ls });
-}
-const fbkName = () => `regiebank-backup-${stamp()}.json`;
+const fbkName = () => `regiebank-backup-${stamp()}.regiebank`;
+let fbkBezig = false;
 async function fbkWrite(why) {
-  const txt = fbkData(), nm = fbkName();
+  if (fbkBezig) return false; fbkBezig = true;
+  try { return await fbkSchrijf(why); } catch (e) { toast('Back-up mislukt: ' + (e.message || e)); return false; } finally { fbkBezig = false; }
+}
+async function fbkSchrijf(why) {
+  const { file, n } = await showFile(), nm = fbkName();
   if (FBK.mode === 'dir') {
     if (!fbkDir) { await fbkLoad(); if (!fbkDir) return false; }
     try { fbkPerm = await fbkDir.queryPermission({ mode: 'readwrite' }); } catch (e) { fbkPerm = ''; }
     if (fbkPerm !== 'granted') { if (why === 'klik') { try { fbkPerm = await fbkDir.requestPermission({ mode: 'readwrite' }); } catch (e) { /* */ } } if (fbkPerm !== 'granted') { if (paneOn('out')) renderBackups(); return false; } }
     try {
-      const fh = await fbkDir.getFileHandle(nm, { create: true }), w = await fh.createWritable(); await w.write(txt); await w.close();
-      /* alleen de nieuwste 48 bewaren (2 dagen) */
-      const old = []; for await (const [n, h] of fbkDir.entries()) if (h.kind === 'file' && /^regiebank-backup-.*\.json$/.test(n)) old.push(n);
-      old.sort().reverse().slice(FBK_KEEP).forEach((n) => fbkDir.removeEntry(n).catch(() => {}));
+      const fh = await fbkDir.getFileHandle(nm, { create: true }), w = await fh.createWritable(); await w.write(file); await w.close();
+      /* de nieuwste 48 bewaren (2 dagen); met grote films erin minder, zodat de map niet volloopt (samen zo'n 2 GB, altijd minstens 4) */
+      const old = []; for await (const [n, h] of fbkDir.entries()) if (h.kind === 'file' && /^regiebank-backup-.*\.(json|regiebank)$/.test(n)) old.push(n);
+      old.sort().reverse().slice(Math.max(4, Math.min(FBK_KEEP, Math.floor(2e9 / file.size)))).forEach((n) => fbkDir.removeEntry(n).catch(() => {}));
     } catch (e) { toast('Back-up naar de map mislukt: ' + (e.message || e)); return false; }
   } else if (FBK.mode === 'dl') {
-    const url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
+    const url = URL.createObjectURL(file);
     const a = Object.assign(document.createElement('a'), { href: url, download: nm }); document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   } else return false;
-  FBK.last = Date.now(); FBK.name = nm; FBK.n++; fbkSave(); logEv(`Back-up-bestand bewaard: ${nm}`);
+  FBK.last = Date.now(); FBK.name = nm; FBK.n++; fbkSave(); logEv(`Back-up-bestand bewaard: ${nm} (${n} foto's en films mee)`);
   if (paneOn('out')) renderBackups();
   return true;
 }
@@ -237,9 +236,11 @@ async function fbkPick() {
 function fbkOff() { FBK.mode = ''; fbkSave(); fbkDir = null; fbkKv('readwrite', (s) => s.delete('bkdir')).catch(() => {}); renderBackups(); toast('Back-up-bestanden staan uit (de back-ups in de browser lopen gewoon door)'); }
 async function fbkOpen(file) {
   try {
+    if (await file.slice(0, SHOW_MAGIC.length).text() === SHOW_MAGIC) { importShow(file); return; }
+    /* ouder back-up-bestand (.json): alleen instellingen */
     const d = JSON.parse(await file.text());
     if (d.app !== 'regiebank-backup' || !d.ls) throw new Error('dit is geen back-up van de regiebank');
-    if (!confirm(`Back-up van ${new Date(d.at).toLocaleString('nl-NL')} terugzetten? De huidige stand wordt eerst zelf als back-up bewaard. Media blijven staan.`)) return;
+    if (!confirm(`Back-up van ${new Date(d.at).toLocaleString('nl-NL')} terugzetten? Dit is een ouder bestand: er zitten geen foto\'s en films in. De huidige stand wordt eerst zelf als back-up bewaard.`)) return;
     fourEyes('Back-up-bestand terugzetten', () => restoreBackupGo({ ls: d.ls }));
   } catch (e) { toast('Openen mislukt: ' + (e.message || e)); }
 }
@@ -250,27 +251,28 @@ function fbkHtml() {
   const need = FBK.mode === 'dir' && fbkDir && fbkPerm && fbkPerm !== 'granted';
   const st = !FBK.mode ? '<span class="fbk off">○ uit</span>' : need ? '<span class="fbk warn">⚠ map opnieuw toestaan</span>' : `<span class="fbk on">● elk uur · laatste ${esc(when)}</span>`;
   return `<div class="fbkbox"><div class="row"><b>📁 Elk uur een back-up-bestand</b>${st}</div>
-    <div class="row">${fbkCan() ? `<button class="sbtn ${FBK.mode === 'dir' ? 'on' : ''}" data-o="fbkdir">${FBK.mode === 'dir' ? `📂 ${esc(FBK.dir || 'map')} · andere map` : '📂 Kies een map'}</button>` : ''}<button class="sbtn ${FBK.mode === 'dl' ? 'on' : ''}" data-o="fbkdl">⬇ Elk uur downloaden</button>${need ? '<button class="sbtn red" data-o="fbknow">Toestaan en nu bewaren</button>' : FBK.mode ? '<button class="sbtn" data-o="fbknow">Nu bewaren</button>' : ''}${FBK.mode ? '<button class="sbtn" data-o="fbkoff">Uit</button>' : ''}<span class="sbtn file">Back-up-bestand openen<input type="file" accept=".json,application/json" data-f="fbkimp"></span></div>
-    <p class="note">${fbkCan() ? 'Kies je <b>Dropbox-map</b> op de Mac (bv. Dropbox › Regiebank): dan staat elke back-up vanzelf ook in Dropbox, ook als de Mac kapotgaat. ' : 'Deze browser kan geen map kiezen: de back-up komt elk uur in <b>Downloads</b>. Zet in Safari › Instellingen › Algemeen de downloadmap eventueel op je Dropbox-map. '}De nieuwste 48 blijven in de map staan (2 dagen). Het bestand is klein: alleen instellingen, draaiboek en camera's, geen media en geen wachtwoorden.${need ? ' <b>Na het herladen vraagt de browser opnieuw om toestemming voor de map:</b> tik op <b>Toestaan en nu bewaren</b>.' : ''}</p></div>`;
+    <div class="row">${fbkCan() ? `<button class="sbtn ${FBK.mode === 'dir' ? 'on' : ''}" data-o="fbkdir">${FBK.mode === 'dir' ? `📂 ${esc(FBK.dir || 'map')} · andere map` : '📂 Kies een map'}</button>` : ''}<button class="sbtn ${FBK.mode === 'dl' ? 'on' : ''}" data-o="fbkdl">⬇ Elk uur downloaden</button>${need ? '<button class="sbtn red" data-o="fbknow">Toestaan en nu bewaren</button>' : FBK.mode ? '<button class="sbtn" data-o="fbknow">Nu bewaren</button>' : ''}${FBK.mode ? '<button class="sbtn" data-o="fbkoff">Uit</button>' : ''}<span class="sbtn file">Back-up-bestand openen<input type="file" accept=".regiebank,.json,application/json" data-f="fbkimp"></span></div>
+    <p class="note">${fbkCan() ? 'Kies je <b>Dropbox-map</b> op de Mac (bv. Dropbox › Regiebank): dan staat elke back-up vanzelf ook in Dropbox, ook als de Mac kapotgaat. ' : 'Deze browser kan geen map kiezen: de back-up komt elk uur in <b>Downloads</b>. Zet in Safari › Instellingen › Algemeen de downloadmap eventueel op je Dropbox-map. '}Alles zit erin: foto's, films, teksten, draaiboek en instellingen. De nieuwste 48 blijven in de map staan (minder als er grote films in zitten).${need ? ' <b>Na het herladen vraagt de browser opnieuw om toestemming voor de map:</b> tik op <b>Toestaan en nu bewaren</b>.' : ''}</p></div>`;
 }
 /* ---------- show bewaren / openen: alle instellingen + media in één .regiebank-bestand ---------- */
 /* SHOW_EXTRA: draaiboek, camera's per punt/animatie en eigen woorden (sinds versie 2 van het bestand) */
 const SHOW_EXTRA = ['regiebank-dbeigen', 'regiebank-cue', 'regiebank-zcam', 'regiebank-dbwords', 'regiebank-spiek'];
 const SHOW_KEYS = ['regiebank', 'regiebank-macros', 'regiebank-misc', 'regiebank-scenes', 'regiebank-keys', 'regiebank-tvq2', 'regiebank-prompt', ...SHOW_EXTRA];
+/* Alles gaat mee, behalve wat bij één apparaat hoort: koppelcode, pincode, goedgekeurde apparaten, de back-ups zelf en tijdelijke dingen.
+   Nieuwe instellingen komen zo vanzelf in het bestand (sinds versie 3) */
+const SHOW_NIET = new Set(['room', 'pin', 'approved', 'cid', 'ok', 'rw', 'backups', 'fbk', 'sess', 'soepel', 'zloop', 'zaal-laatst', 'dnd', 'chkauto'].map((k) => `regiebank-${k}`));
+const showKey = (k) => /^regiebank(-|$)/.test(k) && !SHOW_NIET.has(k) && !k.startsWith('regiebank-pinh-');
+const lsKeys = () => Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(Boolean);
+function showLs() { const ls = {}; try { for (const k of lsKeys().filter(showKey).sort()) ls[k] = localStorage.getItem(k); } catch (e) { /* */ } return ls; }
 const SHOW_MAGIC = 'REGIEBANK-SHOW-1\n';
-async function exportShow() {
-  clearTimeout(saveT);
-  try {
-    localStorage.setItem('regiebank', JSON.stringify(snapshot()));
-    localStorage.setItem('regiebank-macros', JSON.stringify(S.macros));
-    localStorage.setItem('regiebank-misc', JSON.stringify(miscObj()));
-  } catch (e) { /* */ }
-  const ls = {};
-  for (const k of SHOW_KEYS) { try { const v = localStorage.getItem(k); if (v != null) ls[k] = v; } catch (e) { /* */ } }
+async function showFile() {
+  clearTimeout(saveT); autoSave(true);
+  if (!saveOk) throw new Error('opslag vol, de laatste wijzigingen staan er niet in');
+  const ls = showLs();
   /* wachtwoorden en tokens gaan niet mee in het bestand */
   try { const m = JSON.parse(ls['regiebank-misc'] || '{}'); if (m.stream) m.stream.token = ''; if (m.turn) m.turn.cred = ''; ls['regiebank-misc'] = JSON.stringify(m); } catch (e) { /* */ }
-  let media = [];
-  try { media = await DB.all('media'); } catch (e) { /* */ }
+  /* lukt het lezen van de foto's niet, dan liever een fout dan een stil onvolledig bestand */
+  const media = await DB.all('media');
   const parts = [], list = [];
   let off = 0;
   for (const r of media) {
@@ -279,14 +281,19 @@ async function exportShow() {
     list.push({ ...meta, type: blob.type, size: blob.size, off });
     parts.push(blob); off += blob.size;
   }
-  const head = JSON.stringify({ app: 'regiebank', v: 2, at: Date.now(), ls, media: list });
+  const head = JSON.stringify({ app: 'regiebank', v: 3, at: Date.now(), ls, media: list });
   const hb = new TextEncoder().encode(head);
   const file = new Blob([SHOW_MAGIC, String(hb.length).padStart(12, '0'), hb, ...parts], { type: 'application/octet-stream' });
-  const url = URL.createObjectURL(file);
-  const a = Object.assign(document.createElement('a'), { href: url, download: `regiebank-show-${stamp()}.regiebank` });
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 120000);
-  toast(`Show bewaard (${mb(file.size)}): ${list.length} mediabestand${list.length === 1 ? '' : 'en'} mee`);
+  return { file, n: list.length };
+}
+async function exportShow() {
+  try {
+    const { file, n } = await showFile(), url = URL.createObjectURL(file);
+    const a = Object.assign(document.createElement('a'), { href: url, download: `regiebank-show-${stamp()}.regiebank` });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+    toast(`Alles bewaard (${mb(file.size)}): ${n} foto's en films mee`);
+  } catch (e) { toast('Bewaren mislukt: ' + (e.message || e)); }
 }
 async function importShow(file) {
   try {
@@ -295,27 +302,39 @@ async function importShow(file) {
     const hl = +(await file.slice(SHOW_MAGIC.length, SHOW_MAGIC.length + 12).text());
     const start = SHOW_MAGIC.length + 12, head = JSON.parse(await file.slice(start, start + hl).text()), base = start + hl;
     if (head.app !== 'regiebank') throw new Error('onbekend bestand');
-    if (!confirm(`Show openen van ${new Date(head.at).toLocaleString('nl-NL')}? Je huidige instellingen en media op dit apparaat worden vervangen. Opnames blijven staan.`)) return;
+    const M = head.media || [], tot = M.reduce((n, m) => Math.max(n, m.off + m.size), 0);
+    if (file.size < base + tot) throw new Error('het bestand is niet compleet, kopieer het opnieuw');
+    if (!confirm(`Show openen van ${new Date(head.at).toLocaleString('nl-NL')}? Er zitten ${M.length} foto's en films in. Je huidige instellingen en media op dit apparaat worden vervangen. Opnames blijven staan.`)) return;
     if (!await feWait('Andere show openen (alles wordt vervangen)')) return;
     toast('Show openen…');
     /* oude wachtwoorden op dit apparaat bewaren */
     /* wachtwoorden én apparaat-instellingen (resolutie, beelden/sec, lichte modus, grafische chip) van dít apparaat houden:
        een Mac kan 4K/8K aan, een iPad niet */
     let keep = {}; try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); keep = { token: m.stream?.token || '', cred: m.turn?.cred || '', res: m.res || '1080', fps: m.fps || 30, lite: !!m.lite, gpu: m.gpu !== false, macCam: !!m.macCam }; } catch (e) { keep = { res: '1080', fps: 30, lite: false, gpu: true }; }
-    for (const r of await DB.all('media').catch(() => [])) await DB.del('media', r.id).catch(() => {});
-    for (const m of head.media || []) {
+    /* eerst alles erbij zetten, dan pas het oude weg: gaat er iets mis, dan is er niets kwijt */
+    for (const m of M) {
       const { off, size, type, ...meta } = m;
       /* echte kopie van de bytes opslaan: een 'verwijzing' naar het gekozen bestand werkt op iPad/Safari na herladen niet meer
          (iOS geeft maar tijdelijk toegang tot dat bestand), waardoor logo's en dia's leeg bleven */
       const bytes = await file.slice(base + off, base + off + size).arrayBuffer();
       await DB.put('media', { ...meta, blob: new Blob([bytes], { type: type || '' }) });
     }
-    for (const k of SHOW_KEYS) { try { if (head.ls[k] != null) localStorage.setItem(k, head.ls[k]); else if (!SHOW_EXTRA.includes(k) || head.v >= 2) localStorage.removeItem(k); } catch (e) { /* */ } }
-    try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); if (m.stream && !m.stream.token) m.stream.token = keep.token; if (m.turn && !m.turn.cred) m.turn.cred = keep.cred; Object.assign(m, { res: keep.res, fps: keep.fps, lite: keep.lite, gpu: keep.gpu, macCam: !!keep.macCam }); localStorage.setItem('regiebank-misc', JSON.stringify(m)); } catch (e) { /* */ }
+    const ids = new Set(M.map((m) => m.id)), nu = await DB.all('media');
+    if (nu.filter((r) => ids.has(r.id) && r.blob && r.blob.size).length < ids.size) throw new Error("niet alle foto's zijn opgeslagen, is de schijf vol?");
+    for (const r of nu) if (!ids.has(r.id)) await DB.del('media', r.id).catch(() => {});
+    clearTimeout(saveT); window.__rbNoSave = true;
+    if (head.v >= 3) { for (const k of lsKeys()) if (showKey(k) && head.ls[k] == null) localStorage.removeItem(k); for (const k of Object.keys(head.ls)) if (showKey(k)) localStorage.setItem(k, head.ls[k]); }
+    else for (const k of SHOW_KEYS) { try { if (head.ls[k] != null) localStorage.setItem(k, head.ls[k]); else if (!SHOW_EXTRA.includes(k) || head.v >= 2) localStorage.removeItem(k); } catch (e) { /* */ } }
+    for (const k of ['regiebank-sess', 'regiebank-zloop']) localStorage.removeItem(k); /* anders komt het beeld van vóór het openen terug */
+    try { sessionStorage.setItem('regiebank-terug', String(M.length)); } catch (e) { /* */ }
+    try { const m = JSON.parse(localStorage.getItem('regiebank-misc') || '{}'); if (m.stream && !m.stream.token) m.stream.token = keep.token; if (m.turn && !m.turn.cred) m.turn.cred = keep.cred; if (head.v < 3 || IS_TABLET) Object.assign(m, { res: keep.res, fps: keep.fps, lite: keep.lite, gpu: keep.gpu, macCam: !!keep.macCam }); localStorage.setItem('regiebank-misc', JSON.stringify(m)); } catch (e) { /* */ }
     clearTimeout(saveT); window.__rbNoSave = true; window.rbMagWeg = true;
     location.reload();
-  } catch (e) { toast('Openen mislukt: ' + (e.message || e)); }
+  } catch (e) { window.__rbNoSave = false; toast('Openen mislukt: ' + (e.message || e)); }
 }
+/* na het openen en inloggen even laten zien dat alles er is */
+{ let n = null; try { n = sessionStorage.getItem('regiebank-terug'); sessionStorage.removeItem('regiebank-terug'); } catch (e) { /* */ }
+  if (n != null) { const t = setInterval(() => { if (!$('#splash').hidden) return; clearInterval(t); setTimeout(() => toast(`Alles staat terug: ${n} foto's en films`), 1500); }, 500); } }
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem('regiebank') || 'null');
@@ -1064,8 +1083,9 @@ function ctlAck(m, ok, why) {
 }
 function handleCtl(m) {
   const { a, v } = m;
-  live.ctlLast = Date.now(); if (m.thumbs) live.thumbWant = Date.now();
-  if (a === 'ping') { if (m.wake !== undefined) live.padWake = m.wake; if (m.bat !== undefined) live.padBat = m.bat; if (typeof m.vast === 'string') { live.padVast = m.vast; live.padVastT = Date.now(); } }
+  /* emb = de animatieknoppen in het eigen scherm van de Mac: dat is geen iPad, dus telt niet als verbonden en mag niets goedkeuren */
+  live.ctlLast = Date.now(); if (!m.emb) live.padLast = live.ctlLast; if (m.thumbs) live.thumbWant = Date.now();
+  if (a === 'ping' && !m.emb) { if (m.wake !== undefined) live.padWake = m.wake; if (m.bat !== undefined) live.padBat = m.bat; if (typeof m.vast === 'string') { live.padVast = m.vast; live.padVastT = Date.now(); } }
   if (thCtl(m)) return;
   if (lnCtl(m)) return;
   if (a === 'ping') return;
@@ -4668,7 +4688,7 @@ function renderOut() {
     <div class="row"><button class="sbtn on" data-o="showexp">Show exporteren</button><span class="sbtn file">Show openen<input type="file" accept=".regiebank" data-f="showimp"></span></div>
     <p class="note"><b>Automatisch opslaan staat altijd aan:</b> elke wijziging wordt meteen op dit apparaat bewaard (zie ✓ OPGESLAGEN bovenin). Elke 5 minuten maakt de regie ook een back-up in de browser, en elk uur een bestand op de Mac (als je dat hieronder aanzet). Hieronder kun je een eerdere stand terugzetten.</p>
     <div id="bkList"></div>
-    <p class="note">Bewaart alles in één bestand: ingangen, graphics, logo, presentatie, media, scènes, macro's, toetsen en instellingen. Open het op een andere Mac, iPad of pc via regiebank.vercel.app › Uitvoer › Show openen. Opnames zitten er niet in (die download je los), wachtwoorden en tokens ook niet. Camera's kies je op het nieuwe apparaat opnieuw (knop bij Ingangen).</p>
+    <p class="note">Bewaart alles in één bestand: foto's, films, teksten, draaiboek, kleuren, notities, ATEM, geluiden, ingangen, graphics, macro's, toetsen en instellingen. Open het op een andere Mac, iPad of pc via regiebank.vercel.app › Uitvoer › Show openen. Opnames zitten er niet in (die download je los), wachtwoorden, de pincode en de koppeling met je iPad ook niet. Camera's kies je op het nieuwe apparaat opnieuw (knop bij Ingangen).</p>
   </div>
   <div class="card"><h3>Tv / beamer via kabel (geen wifi nodig)</h3>
     <div class="row"><button class="sbtn" data-o="win">Kabel-uitgang programma</button><button class="sbtn" data-o="winmv">Kabel-uitgang multiview</button></div>
@@ -6090,7 +6110,7 @@ const WIZ = [
     chk() { const o = (live.outs || []).find((x) => !x.win.closed && !x.mv && !x.zaal); if (!o) return ['warn', 'Niet open (niet nodig zonder tweede scherm)'];
       const st = outStatus(o); if (st.other === false) return ['warn', 'Staat nog op het scherm van de MacBook', 'Sleep het venster naar het andere scherm.']; if (!st.fs) return ['warn', 'Open, nog niet schermvullend', 'Klik één keer in het venster.']; return ['ok', 'Tv-venster staat schermvullend']; } },
   { t: 'iPad koppelen', do: ['Zet de iPad op dezelfde wifi als de MacBook.', 'Klik op <b>iPad koppelen</b> en scan de code met de camera van de iPad.', 'Tik op de iPad één keer op het scherm, zodat hij wakker blijft.'], btn: [['iPad koppelen', 'pad']],
-    chk() { const pad = Date.now() - (live.ctlLast || 0) < 15000; if (!pad) return ['bad', 'De iPad is nog niet verbonden'];
+    chk() { const pad = Date.now() - (live.padLast || 0) < 15000; if (!pad) return ['bad', 'De iPad is nog niet verbonden'];
       return live.padWake ? ['ok', 'iPad verbonden en blijft wakker'] : ['warn', 'iPad verbonden, maar kan op zwart gaan', 'Tik één keer op de iPad. Zeker weten: Instellingen › Scherm en helderheid › Automatische vergrendeling › Nooit.']; } },
   { t: 'Geluid', do: ['Sluit de microfoon of het mengpaneel aan op de MacBook.', 'Ga naar <b>Audio</b>, zet de microfoon aan en praat even: de meter moet bewegen.'], btn: [['Naar Audio', 'audio']],
     chk() { const m = S.audio.mic; return !m.on ? ['bad', 'De microfoon staat uit'] : m.mute ? ['warn', 'De microfoon staat aan maar is gedempt'] : ['ok', 'Microfoon staat aan']; } },
@@ -6622,7 +6642,7 @@ function checks() {
   if (live.store) add(live.store.sec < 45 * 60 ? 'bad' : live.store.sec < 3 * 3600 ? 'warn' : 'ok', 'Opslag', `Ruimte voor nog ongeveer ${durTxt(live.store.sec)} opname${live.store.sec < 3 * 3600 ? ': ruim oude opnames op (Uitvoer) voor een lange show' : ''}`);
   add(live.recorder ? 'ok' : window.MediaRecorder ? 'ok' : 'bad', 'Opnemen', live.recorder ? 'Opname loopt' : window.MediaRecorder ? 'Klaar: druk op REC (of R) bij de start' : 'Opnemen kan niet in deze browser');
   if (live.store != null) { const gb = live.store / 1e9; add(gb > 10 ? 'ok' : gb > 3 ? 'warn' : 'bad', 'Opslagruimte', `± ${gb >= 10 ? Math.round(gb) : gb.toFixed(1)} GB vrij voor opnames`); }
-  const pad = Date.now() - (live.ctlLast || 0) < 15000;
+  const pad = Date.now() - (live.padLast || 0) < 15000;
   if (pad) {
     add(live.padWake ? 'ok' : 'warn', 'iPad blijft wakker', live.padWake ? 'De iPad gaat niet op zwart' : live.padWake === false ? 'Tik één keer op de iPad, dan blijft hij wakker. Zeker weten: Instellingen › Scherm en helderheid › Automatische vergrendeling › Nooit' : 'Deze iPad kan het niet zelf: zet Instellingen › Scherm en helderheid › Automatische vergrendeling op Nooit');
     if (Array.isArray(live.padBat)) { const [pc, ch] = live.padBat; add(ch ? 'ok' : pc < 30 ? 'bad' : 'warn', 'iPad aan de lader', ch ? `Aan de lader (${pc}%)` : `Op de accu: ${pc}%`); }
@@ -7191,7 +7211,7 @@ keyForm.addEventListener('input', (e) => {
 const FE = { on: (() => { try { return localStorage.getItem('regiebank-4ogen') !== '0'; } catch (e) { return true; } })() };
 const FE_MS = 45000;
 live.fe = null;
-const padOn = () => Date.now() - (live.ctlLast || 0) < 12000;
+const padOn = () => Date.now() - (live.padLast || 0) < 12000;
 /* run = uitvoeren na akkoord; no = (optioneel) bij weigeren/verlopen */
 function fourEyes(label, run, no) {
   if (!FE.on) { run(); return; }
@@ -7218,10 +7238,17 @@ function feRender() {
   if (!el) { el = document.createElement('div'); el.id = 'feBar'; el.className = 'febar'; el.setAttribute('role', 'alertdialog'); document.body.appendChild(el); }
   const f = live.fe, left = Math.max(0, Math.ceil((FE_MS - (Date.now() - f.t)) / 1000));
   el.innerHTML = f.from === 'regie'
-    ? `<b>VIER-OGEN</b><span>${esc(f.label)}</span><em>Wacht op bevestiging op de iPad… nog ${left} s</em><div><button class="sbtn" data-fe="0">Annuleren</button></div>`
+    ? `<b>VIER-OGEN</b><span>${esc(f.label)}</span><em>Bevestig op de iPad, of hier met je code · nog ${left} s</em><div><button class="sbtn red" data-fe="code">Met code op de Mac</button><button class="sbtn" data-fe="0">Annuleren</button></div>`
     : `<b>DE IPAD VRAAGT</b><span>${esc(f.label)}</span><em>Bevestig hier op de regie (vier-ogen) · nog ${left} s</em><div><button class="sbtn red" data-fe="1">Bevestigen</button><button class="sbtn" data-fe="0">Weigeren</button></div>`;
 }
-document.addEventListener('click', (e) => { const b = e.target.closest('#feBar [data-fe]'); if (b) feAnswer(b.dataset.fe === '1', 'regie'); });
+document.addEventListener('click', (e) => { const b = e.target.closest('#feBar [data-fe]'); if (!b) return; if (b.dataset.fe === 'code') feCode(); else feAnswer(b.dataset.fe === '1', 'regie'); });
+/* iPad niet bij de hand: op de Mac zelf bevestigen met de code (net als wanneer er geen iPad verbonden is) */
+function feCode() {
+  const f = live.fe; if (!f || f.from !== 'regie') return;
+  const ja = () => { if (live.fe === f) feAnswer(true, 'code op de Mac'); else toast('Te laat of al beantwoord, probeer het opnieuw'); };
+  f.t = Date.now(); /* weer de volle tijd om de code te typen */
+  if (live.pin) pinAsk('Bevestigen', `${f.label}: typ je code.`, ja); else if (confirm(`${f.label}?`)) ja();
+}
 setInterval(() => { if (!live.fe) return; if (Date.now() - live.fe.t > FE_MS) feAnswer(false, 'tijd'); else feRender(); }, 1000);
 function feSet(on) {
   if (on) { FE.on = true; try { localStorage.setItem('regiebank-4ogen', '1'); } catch (e) { /* */ } toast('Vier-ogen aan'); logEv('Vier-ogen aan'); renderOut(); return; }
@@ -7592,7 +7619,7 @@ async function startTest() {
     add(zw.length ? 'ok' : 'warn', 'Zaal-tv-venster', zw.length ? 'Open' : 'Niet open (Graphics › Zaal-tv › Zaal-tv venster)');
     /* 3. iPad: reageert hij, en werkt hij ook zonder internet? */
     await step('iPad');
-    if (Date.now() - (live.ctlLast || 0) > 10000) add('warn', 'iPad', 'Niet verbonden');
+    if (Date.now() - (live.padLast || 0) > 10000) add('warn', 'iPad', 'Niet verbonden');
     else {
       live.stPong = null;
       const msg = { type: 'stping', t: performance.now() };

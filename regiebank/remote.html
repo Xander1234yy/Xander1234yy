@@ -972,7 +972,7 @@ body.zak:has(#rbPairBtn:not([hidden])) #zakBox{padding-bottom:64px}
     /* zelfde computer (apart venster, bv. via Sidecar op de iPad): rechtstreeks met de regie, geen internet nodig */
     const bc = new BroadcastChannel('regiebank-local');
     bc.onmessage = (e) => onMsg(e.data || {});
-    sig = { send: (m) => bc.postMessage(m) };
+    sig = { send: (m) => bc.postMessage(EMB ? { ...m, emb: 1 } : m) };
     st('Zelfde computer · verbinden…'); hello();
     setInterval(() => { if (!allowed) hello(); }, 1500);
   }
